@@ -1,0 +1,72 @@
+// Puts the generated world on screen: scenery batches, terrain, roads, sea, sky, lamps, signals, signs, grass.
+import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, DynamicDrawUsage, ShaderMaterial, type Camera, type Vector4 } from 'three';
+import { SIZE, X0, Z0, CELL, N } from './map.ts';
+import { Ground } from './ground.ts';
+import { PREFABS, type Inst, type Layout } from './layout.ts';
+import type { RoadNet } from './roads.ts';
+import type { Terrain } from './terrain.ts';
+import { Buckets } from '../core/math.ts';
+import { GeoPool, StaticBatch } from '../gfx/batch.ts';
+import { ChunkBatch, groundBatch, terrainBatch } from '../gfx/chunks.ts';
+import type { Geo } from '../gfx/glb.ts';
+import { U, mats } from '../gfx/materials.ts';
+import type { Pipeline } from '../gfx/pipeline.ts';
+import { biomeMap, heightTexture, lampMap, rgba, type Lamp } from '../gfx/textures.ts';
+import { hideSigns, signAtlas, signMesh } from '../gfx/signs.ts';
+import { seaGrid, type Sea } from './sea.ts';
+
+export const LEAFY = new Set(['coq_a', 'coq_b', 'coq_c', 'palm_a', 'palm_b', 'banana', 'arv_a', 'arv_b', 'arv_c', 'arv_d', 'arv_e', 'arv_f', 'arauc', 'mangue', 'mato_a', 'mato_b', 'flor_a', 'flor_b', 'capim', 'capim_b', 'restinga', 'vaso']);
+/** Street furniture that gives way when hit by a vehicle. */
+export const LOOSE = new Set(['hidrante', 'orelhao', 'lixeira', 'pare', 'rua', 'cone', 'barreira', 'cavalete', 'banco', 'caixa', 'caixa_g', 'barril', 'guardasol', 'cadeira', 'mesa', 'fradinho', 'cesta', 'pallet', 'bola', 'poste_s', 'lanterna']);
+export type Lib = Map<string, Geo>;
+const quad = (g: BufferGeometry) => { g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
+
+export class WorldView {
+  ground: Ground; solid!: StaticBatch; plants!: StaticBatch; slot!: Int32Array; plantSlot!: Int32Array; plantRef: Inst[] = []; solidRef: Inst[] = []; lamps: Lamp[] = []; bio!: Uint8Array; grass: Mesh | null = null; private tlc!: InstancedBufferAttribute; private tl: { he: number; i: number }[] = []; private t = 0; net: RoadNet; ter: Terrain; lay: Layout;
+  constructor(net: RoadNet, ter: Terrain, lay: Layout) { this.net = net; this.ter = ter; this.lay = lay; this.ground = new Ground(net, ter, lay); }
+
+  signs: BufferGeometry | null = null;
+  signOff(i: Inst, off: boolean) { if (this.signs) hideSigns(this.signs, i, off); }
+  /** `small`: half-size sign atlas for weak machines. */
+  async build(p: Pipeline, lib: Lib, a2c: boolean, small = false) {
+    const inv = 1 / SIZE, M = (N + 1) * CELL; (U.uMap.value as Vector4).set(X0, Z0, inv, 3.1); (U.uMapS.value as Vector4).set(X0 - CELL / 2, Z0 - CELL / 2, 1 / M, 0); U.uDepth.value = heightTexture(this.ter); this.bio = biomeMap(this.ter, this.lay); U.uBio.value = rgba(this.bio, N + 1); const lm = lampMap(this.ter, this.lay); U.uLamp.value = lm.tex; this.lamps = lm.lamps;
+    const env = (vs: ShaderMaterial): ShaderMaterial => { const m = new ShaderMaterial({ uniforms: vs.uniforms, vertexShader: vs.vertexShader, fragmentShader: vs.fragmentShader, defines: { ...vs.defines, SHQ: 0, NPL: 0, NSL: 0, PROBE: 1 }, side: vs.side, transparent: vs.transparent, depthWrite: vs.depthWrite }); delete m.defines.ENVMAP; return m; };
+    const list: Inst[] = [], green: Inst[] = []; for (const i of [...this.lay.inst, ...this.lay.plants]) (LEAFY.has(i.n) ? green : list).push(i); this.solidRef = list; this.plantRef = green;
+    const pool = (names: Set<string>) => { const l: { key: string; g: Geo }[] = []; for (const [key, g] of lib) if (names.has(g.name)) l.push({ key, g }); return new GeoPool(l); };
+    const wm = mats.world(); this.solid = new StaticBatch(pool(new Set(list.map((i) => i.n))), wm, list.length, false); this.slot = this.solid.fill(list); p.add(this.solid, { depth: mats.depth('PLACED'), env: env(wm) });
+    const gm = mats.ground(), gb: ChunkBatch = groundBatch(this.ground.chunks.values(), gm); p.add(gb, { env: env(gm), far: false }); const tm = mats.terrain(), tb = terrainBatch(this.ter, tm); p.add(tb, { depth: mats.depth(), env: env(tm) });
+    const names = [...new Set(this.net.edges.map((e) => e.name))], at = await signAtlas(names, small ? 0.5 : 1); U.uAtlas.value = at.tex; const sm = mats.sign(), sg = new Mesh(signMesh(this.lay, at.cells, this.net, names), sm); this.signs = sg.geometry; sg.frustumCulled = false; p.add(sg, { env: env(sm) });
+    const lf = mats.leaf(a2c); this.plants = new StaticBatch(pool(new Set(green.map((i) => i.n))), lf, green.length, true); this.plantSlot = this.plants.fill(green); p.add(this.plants, { depth: mats.depth('PLACED', 'LEAF'), env: env(lf) });
+    this.grass = this.makeGrass(a2c); p.add(this.grass);
+    const sky = mats.sky(), sk = new Mesh(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), sky); sk.frustumCulled = false; sk.onBeforeRender = (_r, _s, c: Camera) => { U.uIVP.value.copy(c.matrixWorld).multiply(c.projectionMatrixInverse); }; p.add(sk, { env: env(sky) });
+    const wt = mats.water(), sea = new Mesh(seaGrid(), wt); sea.frustumCulled = false; p.add(sea, { env: env(wt) }, 1); this.makeSignals(p); this.makeHalos(p);
+  }
+  setSea(s: Sea) { U.uWv.value = s.wv; U.uWp.value = s.wp; }
+
+  private makeGrass(a2c: boolean): Mesh {
+    const g = new InstancedBufferGeometry(), pos: number[] = [], ix: number[] = []; for (let k = 0; k < 2; k++) { const a = (k * Math.PI) / 2 + 0.4, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5, o = k * 4; pos.push(-x, 0, -z, x, 0, z, x, 1, z, -x, 1, -z); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); } g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(ix);
+    const S = 62, st = 0.62, n = Math.floor(S / st), o: number[] = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) o.push(i * st, j * st); g.setAttribute('iO', new InstancedBufferAttribute(new Float32Array(o), 2)); g.instanceCount = n * n; (U.uGr.value as Vector4).set(st, n * st, 0.62, 1.1); const m = new Mesh(g, mats.grass(a2c)); m.frustumCulled = false; return m;
+  }
+  /** Lit discs on every traffic light, recoloured a few times per second. */
+  private makeSignals(p: Pipeline) {
+    const pos: number[] = [], sig = this.lay.signals, tl = PREFABS.semaforo.tl!; for (const s of sig) { const c = Math.cos(s.r), q = Math.sin(s.r); for (const l of tl) { pos.push(s.x + l[0] * c + (l[2] - 0.05) * q, s.y + l[1], s.z - l[0] * q + (l[2] - 0.05) * c, 0.14); this.tl.push({ he: s.he, i: l[3] }); } }
+    const g = quad(new InstancedBufferGeometry()) as InstancedBufferGeometry; g.setAttribute('iP', new InstancedBufferAttribute(new Float32Array(pos), 4)); this.tlc = new InstancedBufferAttribute(new Float32Array(this.tl.length * 4), 4); this.tlc.setUsage(DynamicDrawUsage); g.setAttribute('iC', this.tlc); g.instanceCount = this.tl.length; const m = new Mesh(g, mats.halo(0, 2.6, 0.03)); m.frustumCulled = false; p.add(m, {}, 3); this.halos.push(m.material as ShaderMaterial);
+  }
+  private halos: ShaderMaterial[] = []; private haloC: InstancedBufferAttribute | null = null;
+  /** Puts out (or relights) the lamp of a post that was knocked down. */
+  lampOff(x: number, z: number, off: boolean) { const c = this.haloC; if (!c) return; const a = c.array as Float32Array; this.lamps.forEach((l, i) => { if (Math.hypot(l.x - x, l.z - z) < 2.6) a[i * 4 + 3] = off ? 0 : 1.5; }); c.needsUpdate = true; }
+  private makeHalos(p: Pipeline) {
+    const n = this.lamps.length, pos = new Float32Array(n * 4), col = new Float32Array(n * 4), lin = (v: number) => Math.pow(v / 255, 2.2); this.lamps.forEach((l, i) => { pos.set([l.x, l.y - 0.1, l.z, l.y - this.ter.y(l.x, l.z) > 5 ? 0.85 : 0.42], i * 4); col.set([lin((l.c >> 16) & 255), lin((l.c >> 8) & 255), lin(l.c & 255), 1.5], i * 4); });
+    const g = quad(new InstancedBufferGeometry()) as InstancedBufferGeometry; g.setAttribute('iP', new InstancedBufferAttribute(pos, 4)); g.setAttribute('iC', (this.haloC = new InstancedBufferAttribute(col, 4))); g.instanceCount = n; const m = new Mesh(g, mats.halo(1, 1)); m.frustumCulled = false; p.add(m, {}, 3); this.halos.push(m.material as ShaderMaterial);
+  }
+  private grid: Buckets<number> | null = null; private street = /^(poste|poste_s|lanterna)$/;
+  /** Picks the street lamp that throws shadows around a point; its weight fades before another one takes over. */
+  hero(x: number, y: number, z: number, night: number): { x: number; y: number; z: number; r: number; h: number } | null {
+    const W = U.uHL.value as Vector4; W.w = 0; if (night < 0.55) return null; if (!this.grid) { this.grid = new Buckets<number>(24); this.lamps.forEach((l, i) => { if (this.street.test(this.lay.inst[l.src].n)) this.grid!.add(l.x, l.z, i); }); }
+    let b = -1, d1 = 1e9, d2 = 1e9, s1 = -1; const alive = this.haloC?.array as Float32Array | undefined, seen: [number, number][] = []; this.grid.near(x, z, 26, (i) => { const l = this.lamps[i]; if (alive && alive[i * 4 + 3] <= 0) return; const d = Math.hypot(l.x - x, l.z - z); if (y > l.y - 0.4 || l.y - y > 14) return; seen.push([d, i]); if (d < d1) { d1 = d; b = i; s1 = l.src; } }); if (b < 0) return null; const L = this.lamps[b]; let twin = false, dt = 1e9; for (const [d, i] of seen) { if (i === b) continue; if (this.lamps[i].src === s1) { twin = true; dt = Math.min(dt, d); } else d2 = Math.min(d2, d); }
+    const rr = L.r * 1.5, sm = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); }, w = sm((d2 - d1) / 3.5) * (twin ? sm((dt - d1) / 1.3) : 1) * sm((rr - d1) / 5) * sm((night - 0.55) / 0.3); if (w < 0.01) return null; const h = Math.max(1.5, L.y - this.ter.y(L.x, L.z)), lin = (v: number) => Math.pow(v / 255, 2.2), g = (Math.min(1, 0.35 + h * 0.1) / 2.2) * (U.uMap.value as Vector4).w * night * (twin ? 1.7 : 1), c = U.uHC.value as Vector4; W.set(L.x, L.y, L.z, w); c.set(lin((L.c >> 16) & 255) * g, lin((L.c >> 8) & 255) * g, lin(L.c & 255) * g, rr * rr); U.uHH.value = h * h; return { x: L.x, y: L.y, z: L.z, r: Math.min(rr, 18), h };
+  }
+  update(time: number, dt: number, pixelAt1m: number) {
+    for (const h of this.halos) (h.uniforms.uHalo.value as Vector4).x = pixelAt1m; this.t -= dt; if (this.t > 0) return; this.t = 0.15; const a = this.tlc.array as Float32Array; this.tl.forEach((q, i) => { const on = this.net.signal(q.he, time) === q.i, o = i * 4; a[o] = q.i === 2 ? 0.05 : 1; a[o + 1] = q.i === 0 ? 0.05 : q.i === 1 ? 0.55 : 1; a[o + 2] = q.i === 2 ? 0.35 : 0.02; a[o + 3] = on ? 1.6 : 0; }); this.tlc.needsUpdate = true;
+  }
+}

@@ -1,0 +1,112 @@
+# Vento Sul
+
+**Jogo de ação em mundo aberto, brasileiro, que roda direto no navegador.** Original, gratuito e de código aberto.
+
+### [▶ Jogar agora](https://OWNER.github.io/vento-sul/)
+
+[English version](README.en.md)
+
+![Téo dirige pela orla de São Telmo no fim da tarde](docs/imagens/capa.webp)
+
+São Telmo é uma cidade litorânea inventada, com um pedaço de cada canto do Brasil. Téo Amaral, piloto e mecânica, volta para casa três anos depois da queda do avião do pai e encontra as sirenes de tempestade mentindo para a população. Alguém está esvaziando os bairros para comprar tudo barato. E a maior tempestade da história está chegando.
+
+Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
+
+## O que tem no jogo
+
+- **Uma história completa**: 10 missões dubladas em português do Brasil, com perseguições, voos, barcos e uma tempestade no final.
+- **Cidade aberta**: orla, centro, cidade velha, morro, porto, mangue, serra, ilha e aeroclube, com dia, tarde, noite, chuva e temporal.
+- **20 veículos com física própria**: carros, moto, van, ônibus, caminhão, buggy, lancha, jet ski, traineira, avião, jato e helicóptero.
+- **O carrinho da firma com escada no teto**: pegue a escada extensível, estique, encoste num muro ou poste e suba nos telhados.
+- **Polícia que depende de testemunhas**: ela procura a roupa e o carro que alguém viu. Troque de roupa ou de carro e despiste.
+- **Muito Brasil**: ruas com nomes de todos os estados, 27 barracas com um prato típico de cada estado e do Distrito Federal, 30 pipas escondidas, seis rádios com 19 músicas próprias.
+- **Nove atividades** fora da história: entregas, táxi, corridas, regata, voo por anéis, resgate e salto de paraquedas.
+- **Para qualquer pessoa**: três dificuldades, ajuda para dirigir, voar e mirar, legendas, texto grande, teclas configuráveis, controle, celular e quatro níveis de qualidade gráfica.
+
+![A escada do carro da firma encostada num sobrado da cidade velha](docs/imagens/escada.webp)
+
+| | |
+| --- | --- |
+| ![O carrinho da firma com a escada no teto](docs/imagens/carrinho.webp) | ![Em cima do telhado, com a cidade velha ao fundo](docs/imagens/telhado.webp) |
+| ![O elenco na praça da igreja](docs/imagens/elenco.webp) | ![Dirigindo na chuva, à noite](docs/imagens/noite.webp) |
+| ![Helicóptero sobre a cidade](docs/imagens/helicoptero.webp) | ![Avião sobre a ponte estaiada](docs/imagens/aviao.webp) |
+
+## Idiomas
+
+As falas são sempre em português do Brasil. Menus e legendas aparecem em **11 idiomas**: português, inglês, espanhol, francês, italiano, alemão, polonês, russo, japonês, coreano e chinês. O jogo começa no idioma do navegador e dá para trocar em *Ajustes*. Quer o seu? Veja [como traduzir](docs/IDIOMAS.md).
+
+## Controles
+
+| Ação | Teclado e mouse | Controle |
+| --- | --- | --- |
+| Andar, dirigir | `W` `A` `S` `D` | analógico esquerdo, gatilhos |
+| Olhar | mouse | analógico direito |
+| Correr | `Shift` | `B` |
+| Pular, escalar, freio de mão | `Espaço` | `A` |
+| Falar, usar, pegar a escada | `E` | `X` |
+| Entrar e sair de veículo | `F` | `Y` |
+| Atacar, mirar | botões do mouse | `RT`, `LT` |
+| Recarregar, recolher a escada, trocar de rádio | `R` | `B` ou direcional |
+| Esticar a escada, trocar de arma | roda do mouse | `LB`, `RB` |
+| Celular, mapa, pausa | `T`, `M`, `Esc` | direcional, `Back`, `Start` |
+| Helicóptero sobe e desce | `Espaço`, `Ctrl` | `RB`, `LB` |
+| Avião | mouse aponta, `W` acelera | analógico e gatilhos |
+
+No celular os botões aparecem na tela e mudam conforme a situação. Todas as teclas podem ser trocadas em *Ajustes*.
+
+## O que é preciso para jogar
+
+Um navegador atual (Chrome, Edge, Firefox ou Safari) com WebGL 2. O jogo baixa cerca de 35 MB para começar; as falas e as músicas vêm conforme aparecem. Num computador simples, escolha a qualidade *Baixa*: ela diminui sombras, distância e trânsito.
+
+> **Limite conhecido:** o jogo foi testado de forma automática em Chromium. Em placas de vídeo, celulares e controles reais ainda há pouco teste. Se algo estranho aparecer, [abra um relato](../../issues) dizendo o aparelho e o navegador.
+
+## Rodar no seu computador
+
+É preciso ter o [Node.js](https://nodejs.org) 22 ou mais novo.
+
+```bash
+git clone https://github.com/OWNER/vento-sul.git
+cd vento-sul
+npm install
+npm run dev
+```
+
+Outros comandos: `npm run build` (gera a pasta `dist`, que funciona em qualquer hospedagem de arquivos), `npm test` (joga as missões inteiras sem tela) e `npm run typecheck`.
+
+## Hospedar a sua cópia de graça
+
+1. Faça um *fork* deste repositório.
+2. No fork, abra **Settings → Pages** e escolha **GitHub Actions** em *Source*.
+3. Em **Actions**, rode o fluxo *Publicar o jogo* (ou envie qualquer mudança para a `main`).
+
+Em alguns minutos o jogo estará em `https://SEU-USUARIO.github.io/vento-sul/`.
+
+## Como é feito
+
+TypeScript, [three.js](https://threejs.org) para desenhar e [Rapier](https://rapier.rs) para a física. Não há motor de jogo pronto por baixo.
+
+- **Modelos 3D**: criados por código em Python com o Blender. Dá para abrir todos em Blender, Unity ou Godot com `node tools/unpack.mjs`. Detalhes em [docs/ASSETS.md](docs/ASSETS.md).
+- **Física**: suspensão, pneus que escorregam, câmbio, lataria que amassa, asa e leme, rotor, casco que flutua, corpo que cai de verdade.
+- **Som**: motores, tiros, chuva e passos são calculados na hora, sem gravações. As músicas também foram compostas em código.
+- **Vozes**: 455 falas geradas com um modelo aberto. Veja [docs/VOZES.md](docs/VOZES.md).
+
+| Pasta | O que tem |
+| --- | --- |
+| `src/world` | mapa, ruas, prédios, clima, mar |
+| `src/physics` | carros, motos, barcos, aeronaves, corpo do jogador |
+| `src/actors` | pessoas, animação, trânsito, pedestres, polícia |
+| `src/game` | regras do jogo, lojas, atividades, escada |
+| `src/story` | elenco e missões |
+| `src/gfx`, `src/audio`, `src/ui` | imagem, som, interface |
+| `tests` | testes que jogam de verdade |
+| `tools` | modelagem, música, vozes, traduções |
+
+## Contribuir
+
+Correções, traduções, missões, veículos e ideias são bem-vindos. Comece por [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licença e créditos
+
+O código, os modelos, as músicas e os textos estão sob a [licença MIT](LICENSE): use, mude e distribua, inclusive comercialmente. Componentes de terceiros estão em [CREDITS.md](CREDITS.md).
+
+Vento Sul é um jogo original, inspirado no gênero de mundo aberto. Não tem vínculo com a Rockstar Games nem com a Take-Two Interactive, e não usa nenhum material delas. Pessoas, marcas e lugares são fictícios. As pesquisas que orientaram o projeto estão em [docs/REFERENCIAS.md](docs/REFERENCIAS.md).

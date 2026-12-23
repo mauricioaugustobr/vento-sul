@@ -1,0 +1,90 @@
+# Modelos, texturas e sons
+
+Tudo o que se vê e ouve foi feito para o jogo, quase sempre por código.
+
+## Abrir os modelos em outro programa
+
+Os modelos do jogo são compactados. Para gerar cópias comuns em GLB, que abrem em Blender, Unity, Unreal e Godot:
+
+```bash
+node tools/unpack.mjs modelos
+```
+
+A pasta `modelos` recebe veículos (`v`), pessoas (`p`) e prédios e objetos (`b`). Cada modelo tem três níveis de detalhe, com final `.0`, `.1` e `.2`.
+
+Duas informações vão guardadas nos vértices, e não em imagens:
+
+- `COLOR_0`: cor (sRGB) e, no alfa, a sombra de contato;
+- `_PBR`: rugosidade, metal, tipo do material e um valor extra. Os tipos estão em `KIND`, no arquivo `tools/blender/vslib.py`. O tipo 1 é a pintura do carro, que o jogo colore na hora.
+
+A exceção são as pessoas, que usam imagens em `public/assets/p/t1024`.
+
+## Refazer ou criar modelos
+
+Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`pip install bpy`), com `numpy`, `scipy`, `pillow`, `fonttools` e `brotli`.
+
+| Programa em `tools/blender` | O que faz |
+| --- | --- |
+| `cars.py`, `carlib.py`, `carkit.py` | carros |
+| `craft.py`, `wings.py`, `boats.py`, `heavy.py`, `bike.py` | aeronaves, barcos, ônibus, caminhão, moto |
+| `build_vehicles.py` | exporta um veículo com os três níveis de detalhe |
+| `builds.py`, `arch.py` | prédios |
+| `props.py`, `feira.py`, `escada.py` | objetos de rua, barracas de comida, a escada |
+| `flora.py`, `leaves.py` | plantas |
+| `detail.py` | texturas de detalhe do chão e das paredes |
+
+Para ver um carro sem exportar (as imagens vão para a pasta `PV`):
+
+```bash
+PV=. VIEW=fq,rq,side python tools/blender/cars.py hum --preview
+```
+
+Para exportar um veículo e preparar os arquivos do jogo:
+
+```bash
+python tools/blender/build_vehicles.py hum
+```
+
+```bash
+node tools/pack.mjs v
+```
+
+```bash
+node tools/hulls.ts
+```
+
+Os arquivos intermediários ficam em `assets-src`, que não vai para o repositório porque é grande e pode ser refeito.
+
+### Um veículo novo
+
+1. Descreva o carro em `tools/blender/cars.py` (copie `pipoca` ou `hum`) e coloque o nome em `SPECS`.
+2. Exporte, prepare e gere os cascos de colisão com os três comandos acima.
+3. Acrescente o nome em `CARS` (`src/core/assets.ts`) e as medidas de direção em `SPEC` (`src/physics/specs.ts`).
+4. Para ele aparecer na rua, inclua-o em `src/actors/looks.ts`; para ser vendido, em `src/game/shops.ts`.
+
+### O carrinho da firma
+
+O nome do carro, o da companhia de luz e o lema ficam numa linha só, em `tools/blender/cars.py`:
+
+```python
+CARNAME, UTILITY, MOTTO = 'Hum Mil', 'ELEN', 'a luz vai, mas volta'
+```
+
+Depois de mudar, exporte `hum` e a escada (`python tools/blender/escada.py all --out assets-src/b/escada.glb`) e rode `node tools/pack.mjs v b`. O nome que aparece nos menus está em `src/physics/specs.ts`.
+
+## Pessoas
+
+Os programas estão em `tools/people`. Eles partem dos dados do MakeHuman e do MPFB2, que não ficam neste repositório (veja [CREDITS.md](../CREDITS.md)). Coloque-os em `tools/people/data/mh` e `tools/people/data/mpfb` e rode:
+
+```bash
+python tools/people/build.py
+```
+
+```bash
+node tools/people/lod.mjs
+```
+
+## Sons e música
+
+- Efeitos e motores são calculados pelo próprio jogo, em `src/audio`.
+- As 19 músicas são compostas em `tools/audio/musicas.py`, com os instrumentos de `tools/audio/orquestra.py`. O script `tools/audio/exportar.sh` gera os MP3.

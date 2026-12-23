@@ -1,0 +1,86 @@
+# Vento Sul
+
+**A Brazilian open-world action game that runs in your browser.** Original, free and open source.
+
+### [▶ Play now](https://OWNER.github.io/vento-sul/)
+
+[Versão em português](README.md)
+
+![Téo drives along the São Telmo seafront in the late afternoon](docs/imagens/capa.webp)
+
+São Telmo is a made-up coastal city with a piece of every corner of Brazil. Téo Amaral, pilot and mechanic, comes home three years after her father's plane went down and finds the storm sirens lying to the people. Somebody is emptying the neighbourhoods to buy them cheap. And the biggest storm on record is on its way.
+
+Nothing to install, no account, no download page. Open the link and play.
+
+## What is in it
+
+- **A complete story**: 10 missions voiced in Brazilian Portuguese, with chases, flights, boats and a storm at the end.
+- **An open city**: seafront, downtown, old town, hillside, port, mangrove, mountains, island and airfield, with day, evening, night, rain and storms.
+- **20 vehicles with their own physics**: cars, motorbike, van, bus, truck, buggy, speedboat, jet ski, trawler, plane, jet and helicopter.
+- **The works car with a ladder on the roof**: take the extension ladder, slide it out, lean it on a wall or a pole and climb on to the roofs.
+- **Police that rely on witnesses**: they look for the clothes and the car somebody saw. Change either one and slip away.
+- **Plenty of Brazil**: streets named after every state, 27 food stalls with one dish per state, 30 hidden kites and six radio stations with 19 original tracks.
+- **Nine activities** outside the story: deliveries, taxi, races, regatta, flying through rings, rescue and parachuting.
+- **For anyone**: three difficulty levels, help with driving, flying and aiming, subtitles, large text, configurable keys, gamepad, phone and four levels of graphics quality.
+
+![The ladder leaning on a house in the old town](docs/imagens/escada.webp)
+
+| | |
+| --- | --- |
+| ![The works car with the ladder on its roof](docs/imagens/carrinho.webp) | ![On a roof above the old town](docs/imagens/telhado.webp) |
+| ![The cast in the church square](docs/imagens/elenco.webp) | ![Driving in the rain at night](docs/imagens/noite.webp) |
+| ![Helicopter over the city](docs/imagens/helicoptero.webp) | ![Plane above the cable-stayed bridge](docs/imagens/aviao.webp) |
+
+## Languages
+
+Everyone speaks Brazilian Portuguese. Menus and subtitles come in **11 languages**: Portuguese, English, Spanish, French, Italian, German, Polish, Russian, Japanese, Korean and Chinese. The game starts in the language of your browser; change it under *Settings*. To add yours, see [docs/IDIOMAS.md](docs/IDIOMAS.md) (in Portuguese, with commands you can follow).
+
+## Controls
+
+| Action | Keyboard and mouse | Gamepad |
+| --- | --- | --- |
+| Walk, drive | `W` `A` `S` `D` | left stick, triggers |
+| Look | mouse | right stick |
+| Run | `Shift` | `B` |
+| Jump, climb, handbrake | `Space` | `A` |
+| Talk, use, take the ladder | `E` | `X` |
+| Get in and out | `F` | `Y` |
+| Attack, aim | mouse buttons | `RT`, `LT` |
+| Reload, fold the ladder, change station | `R` | `B` or d-pad |
+| Slide the ladder, change weapon | mouse wheel | `LB`, `RB` |
+| Phone, map, pause | `T`, `M`, `Esc` | d-pad, `Back`, `Start` |
+| Helicopter up and down | `Space`, `Ctrl` | `RB`, `LB` |
+| Plane | point with the mouse, `W` for power | stick and triggers |
+
+On a phone the buttons appear on screen and follow what you are doing. Every key can be changed under *Settings*.
+
+## What you need
+
+A current browser (Chrome, Edge, Firefox or Safari) with WebGL 2. It downloads about 35 MB to get going; voices and music follow as they are needed. On a modest computer choose *Low* quality.
+
+> **Known limit:** the game has been tested automatically in Chromium. Real graphics cards, phones and gamepads have had little testing so far. If something looks wrong, [open an issue](../../issues) and name the device and the browser.
+
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+git clone https://github.com/OWNER/vento-sul.git
+cd vento-sul
+npm install
+npm run dev
+```
+
+`npm run build` writes the `dist` folder, which works on any static host. `npm test` plays the missions without a screen.
+
+To host your own copy for free, fork the repository, choose **GitHub Actions** under **Settings → Pages**, and run the *Publicar o jogo* workflow.
+
+## How it is made
+
+TypeScript, [three.js](https://threejs.org) for drawing and [Rapier](https://rapier.rs) for physics, with no ready-made game engine underneath. The 3D models are written in Python for Blender; `node tools/unpack.mjs` turns them into plain GLB files for Blender, Unity or Godot. Engines, shots, rain and footsteps are calculated on the fly, and the music is composed in code.
+
+## Licence and credits
+
+Code, models, music and texts are under the [MIT licence](LICENSE). Third-party parts are listed in [CREDITS.md](CREDITS.md). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Vento Sul is an original game inspired by the open-world genre. It is not affiliated with Rockstar Games or Take-Two Interactive and uses none of their material. People, brands and places are fictional.

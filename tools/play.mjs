@@ -1,0 +1,6 @@
+// Drives the real page for screenshots: node tools/play.mjs out-dir script.js   (the script receives `page`, `shot` and `ev`; needs `vite` on :5199)
+import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; const { chromium } = createRequire(import.meta.url)('playwright');
+const [out, script] = process.argv.slice(2), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await b.newPage({ viewport: { width: +(process.env.W ?? 1280), height: +(process.env.H ?? 720) } });
+page.on('console', (m) => { const t = m.text(); if (!/GPU stall|GL Driver/.test(t)) console.log('[page]', t.slice(0, 2400)); }); page.on('pageerror', (e) => console.log('[error]', e.message, (e.stack ?? '').slice(0, 900)));
+await page.goto((process.env.URL ?? 'http://127.0.0.1:5199/') + '?manual&' + (process.env.Q ?? 'q=alta')); await page.waitForFunction('window.VS&&window.VS.ready===true', null, { timeout: 240000 }); const ev = (f, a) => page.evaluate(f, a), shot = async (n) => { await ev(() => { window.VS.draw(); }); await page.screenshot({ path: `${out}/${n}.png` }); console.log('shot', n); };
+await (await import(pathToFileURL(script).href)).default({ page, ev, shot }); await b.close();

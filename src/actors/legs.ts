@@ -1,0 +1,38 @@
+// Locomotion shared by everybody on foot except the player: smooth speed, stairs, sliding along walls and feeling the way around obstacles.
+import { approach, clamp, wrapPi } from '../core/math.ts';
+import type { Game } from '../game/game.ts';
+import { LAYER, mask, type Vec } from '../physics/world.ts';
+import type { Person } from './person.ts';
+
+const SOLID = mask(0xffff, LAYER.world | LAYER.car | LAYER.prop | LAYER.loose), TRY = [0, 0.55, -0.55, 1.1, -1.1, 1.7, -1.7, 2.6, -2.6];
+export class Legs {
+  g: Game; p: Person; wx = 0; wz = 0; private side = 0; private sideT = 0; private feelT = 0; private head = 0; stuck = 0; private fy = 0; private floorT = 0; swim = false; /** turning speed */ turn = 6; private vy = 0; free = true;
+  constructor(g: Game, p: Person) { this.g = g; this.p = p; this.floorT = g.rnd() * 0.2; this.fy = p.p.y; }
+  stop() { this.wx = this.wz = 0; }
+  /** Straight-line wish, metres per second. */
+  go(vx: number, vz: number) { this.wx = vx; this.wz = vz; }
+  /** Walks towards a point, going around things in between. Returns the distance left. */
+  toward(x: number, z: number, speed: number, dt: number, stop = 0.4): number {
+    const p = this.p.p, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < stop) { this.stop(); return d; } const yaw = Math.atan2(dx, dz); this.sideT -= dt; if ((this.feelT -= dt) <= 0) {
+      this.feelT = 0.14 + this.g.rnd() * 0.06; const len = Math.min(d, 1.3 + speed * 0.42); let best = 0, bs = -1e9; for (const a of TRY) { const h = yaw + a, sx = Math.sin(h), sz = Math.cos(h), r = this.g.phys.ray(p.x, p.y + 0.55, p.z, sx, 0, sz, len, SOLID), clear = r && Math.abs(r.ny) < 0.6 ? r.t : len; let s = Math.cos(a) * 1.5 + (clear / len) * 2.2; if (this.sideT > 0 && a && Math.sign(a) === this.side) s += 0.8; if (clear < 0.45) s -= 4; if (s > bs) { bs = s; best = a; } if (a === 0 && clear >= len) break; } if (best) { this.side = Math.sign(best); this.sideT = 1.6; } this.head = best;
+    }
+    const h = yaw + this.head, s = Math.min(speed, 0.8 + d * 2.2); this.wx = Math.sin(h) * s; this.wz = Math.cos(h) * s; return d;
+  }
+  /** Runs away from a point. */
+  flee(x: number, z: number, speed: number, dt: number) { const p = this.p.p, a = Math.atan2(p.x - x, p.z - z); this.toward(p.x + Math.sin(a) * 9, p.z + Math.cos(a) * 9, speed, dt, 0); }
+  step(dt: number) {
+    const q = this.p, p = q.p, v = q.v, g = this.g; if (q.down || q.auto || q.riseT > 0.25) { v.x = v.z = 0; this.stuck = 0; return; } const a = Math.min(1, dt * 7); v.x += (this.wx - v.x) * a; v.z += (this.wz - v.z) * a; const sp = Math.hypot(v.x, v.z), near = q.dist < 45; if (sp < 0.02) { v.x = v.z = 0; }
+    if (sp > 0.25 && this.free) q.face(Math.atan2(v.x, v.z), dt, this.turn);
+    if (sp > 0.05) {
+      let mx = v.x * dt, mz = v.z * dt; const l = Math.hypot(mx, mz); if (near || sp > 2.5) { const r = g.phys.ray(p.x, p.y + 0.5, p.z, mx / l, 0, mz / l, l + 0.3, SOLID); if (r && Math.abs(r.ny) < 0.65) { const n = Math.hypot(r.nx, r.nz) || 1, nx = r.nx / n, nz = r.nz / n, k = mx * nx + mz * nz, gap = 0.3 - r.t; if (k < 0) { mx -= nx * k; mz -= nz * k; } if (gap > 0) { mx += nx * Math.min(gap, dt * 3); mz += nz * Math.min(gap, dt * 3); } } }
+      const nx = p.x + mx, nz = p.z + mz; let ok = true; if (near) { const f = g.phys.floor(nx, nz, p.y + 1.15); if (f > p.y + 0.62 || (f < p.y - 1.6 && !this.swim)) ok = false; else this.fy = f; } if (ok) { p.x = nx; p.z = nz; this.stuck = Math.max(0, this.stuck - dt); } else { this.stuck += dt; v.x *= 0.2; v.z *= 0.2; this.head = -this.head || 1.2; this.feelT = 0; }
+      if (sp > 0.6 && Math.hypot(mx, mz) < l * 0.25) this.stuck += dt;
+    }
+    this.floorT -= dt; if (this.floorT <= 0 && (sp > 0.05 || near)) { this.floorT = near ? 0.05 : 0.25; if (!near) this.fy = g.lay.ground(p.x, p.z); else if (sp <= 0.05) { const f = g.phys.floor(p.x, p.z, p.y + 0.9); if (f < p.y + 0.5) this.fy = f; } }
+    // water: swim at the surface
+    if (this.fy < -0.9 && g.sea.isWater(p.x, p.z)) { const h = g.sea.height(p.x, p.z); if (h - this.fy > 1.35) { this.swim = true; q.an.body = 'nado'; p.y += (h - 1.42 - p.y) * Math.min(1, dt * 5); this.vy = 0; return; } } if (this.swim) { this.swim = false; q.an.body = 'pe'; }
+    if (p.y > this.fy + 0.35) { this.vy -= 12 * dt; p.y = Math.max(this.fy, p.y + this.vy * dt); if (this.vy < -9) q.fall(v.x, this.vy, v.z, 1); } else { this.vy = 0; p.y = approach(p.y, this.fy, dt * (1.2 + sp * 1.4 + Math.abs(this.fy - p.y) * 9)); }
+  }
+}
+export const between = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
+export { clamp, wrapPi };

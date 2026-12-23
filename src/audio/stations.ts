@@ -1,0 +1,13 @@
+// Radio stations of São Telmo and their songs, one corner of Brazil at a time. Every tune was written for the game; see tools/audio.
+import type { Txt } from '../core/i18n.ts';
+export interface Song { file: string; title: string; by: string }
+export interface Station { id: string; name: string; tag: Txt; songs: Song[] }
+export const STATIONS: Station[] = [
+  { id: 'maresia', name: 'Rádio Maresia', tag: ['Bossa nova e choro do Rio, da cozinha da Dona Zefa', 'Bossa nova and choro from Rio, straight from Dona Zefa’s kitchen', 'Bossa nova y choro de Río, desde la cocina de Dona Zefa'], songs: [{ file: 'maresia1', title: 'Rede na Varanda', by: 'Trio Pé na Areia' }, { file: 'maresia2', title: 'Café das Seis', by: 'Nair do Cais' }] },
+  { id: 'batida', name: 'Batida FM', tag: ['Funk do Rio e tecnobrega de Belém', 'Funk from Rio and tecnobrega from Belém', 'Funk de Río y tecnobrega de Belém'], songs: [{ file: 'batida1', title: 'Luz de Poste', by: 'Zona Neutra' }, { file: 'batida2', title: 'Treme no Trapiche', by: 'Lívia 303' }] },
+  { id: 'sertao', name: 'Sertão 98', tag: ['Baião, forró e pífano do Nordeste', 'Baião, forró and fife bands from the Northeast', 'Baião, forró y pífanos del Nordeste'], songs: [{ file: 'sertao1', title: 'Poeira na Sanfona', by: 'Zé do Fole e os Compadres' }, { file: 'sertao2', title: 'Lampião de Feira', by: 'Banda de Pífanos do Umbuzeiro' }] },
+  { id: 'dub', name: 'Onda Dub', tag: ['Reggae de São Luís e mangue do Recife', 'Reggae from São Luís and mangue beat from Recife', 'Reggae de São Luís y mangue de Recife'], songs: [{ file: 'dub1', title: 'Maré Mansa', by: 'Radiola do Boqueirão' }, { file: 'dub2', title: 'Caranguejo Elétrico', by: 'Sistema Mangue' }] },
+  { id: 'folia', name: 'Folia 101', tag: ['Frevo, samba-reggae e guitarrada: festa o ano inteiro', 'Frevo, samba-reggae and guitarrada: a party all year round', 'Frevo, samba-reggae y guitarrada: fiesta todo el año'], songs: [{ file: 'festa1', title: 'Sombrinha no Ar', by: 'Orquestra Passo de Rua' }, { file: 'festa2', title: 'Ladeira do Tambor', by: 'Bloco Batuque da Ladeira' }, { file: 'festa3', title: 'Banho de Igarapé', by: 'Mestre Curió' }] },
+  { id: 'estrada', name: 'Estrada 95', tag: ['Viola caipira e vanerão, do Cerrado aos Pampas', 'Country viola and vanerão, from the Cerrado to the Pampas', 'Viola campesina y vanerão, del Cerrado a las Pampas'], songs: [{ file: 'estrada1', title: 'Porteira Aberta', by: 'Tião e Mineirinho' }, { file: 'estrada2', title: 'Galope na Coxilha', by: 'Os Guris do Vanerão' }] },
+];
+export const SCORE = ['abertura', 'acao', 'corrida', 'tensao', 'voo', 'chefe'] as const;

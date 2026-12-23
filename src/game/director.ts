@@ -1,0 +1,98 @@
+// Runs the story and everything around it: mission offers, the running script, failure and success, places to use, messages and saving.
+import { sat } from '../core/math.ts';
+import { fmt, money, tr, type Txt } from '../core/i18n.ts';
+import { fresh, storeGame, type Save, type SavedCar } from '../core/save.ts';
+import type { Auto } from '../actors/auto.ts';
+import type { Person } from '../actors/person.ts';
+import { SPEC, priceOf } from '../physics/specs.ts';
+import { CAST, OUTFITS } from '../story/cast.ts';
+import { MISSIONS } from '../story/missions.ts';
+import { Run, type Def, type Mark, type MarkKind } from '../story/run.ts';
+import { SIDES, Pipas } from './activities.ts';
+import type { Game } from './game.ts';
+import { places, type Place } from './shops.ts';
+import { Sabores } from './sabores.ts';
+
+const FEE = 0.08;
+export class Director {
+  g: Game; run: Run | null = null; save: Save = fresh(); places: Place[] = []; pipas: Pipas; sabores: Sabores; /** place or offer the player could use right now */ near: { name: Txt; use: () => void } | null = null; private t = 0; private deadT = 0; private left: { p?: Person; a?: Auto; t: number }[] = []; private savedT = 0; private prompting = false; ending: 'falhou' | null = null; free = true; /** where the free roam continues after a replay */ private back: { x: number; y: number; z: number; yaw: number; time: number } | null = null; quiet = false; onPass: ((d: Def) => void) | null = null; way: { x: number; z: number } | null = null;
+  constructor(g: Game) { this.g = g; this.places = places(g, this); this.pipas = new Pipas(g, this); this.sabores = new Sabores(g, this); if (g.police) g.police.onBusted = () => this.arrested(); }
+
+  /** Forgets the running session before another saved game is loaded. */
+  reset() { this.g.escadas.clear(); this.mine = null; for (const a of this.owned.values()) if (!a.gone) this.g.scrap(a); this.owned.clear(); this.g.garage.clear(); this.way = null; this.near = null; this.back = null; this.ending = null; this.deadT = 0; }
+
+  // ---- save game
+  /** Applies a stored game to the freshly built city. */
+  load(s: Save) {
+    const g = this.g, P = g.player; this.save = s; P.money = s.money; P.guns.clear(); for (const [k, v] of Object.entries(s.guns)) P.guns.set(k as 'punho', { ...v }); if (!P.guns.has('punho')) P.guns.set('punho', { mag: 0, ammo: 0 }); P.gun = P.guns.has(s.gun) ? s.gun : 'punho'; P.chute = s.chute; P.me.armor = s.armor; P.me.wear(OUTFITS[s.outfit]?.o ?? {}); Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); this.pipas.refresh(); this.sabores.reset();
+  }
+  store(silent = true) {
+    const g = this.g, P = g.player, s = this.save; if (this.run || this.quiet) { s.money = P.money; } else { s.money = P.money; s.guns = Object.fromEntries([...P.guns].map(([k, v]) => [k, { ...v }])); s.gun = P.gun; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather; if (!P.auto && !P.me.down && P.walker.mode === 'chao') { s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw; } else if (P.auto && P.auto.kind !== 'barco') { const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } } if (storeGame(s) && !silent) g.hud?.toast(['Jogo salvo', 'Game saved', 'Partida guardada'], '', 'salvo');
+  }
+
+  // ---- missions
+  get offers(): Def[] { const d = this.save.done; return MISSIONS.filter((m) => !d.includes(m.id) && m.need.every((n) => d.includes(n))); }
+  spotOf(d: Def): { x: number; y: number; z: number } { const g = this.g; if (typeof d.at === 'string') { const s = g.lay.spots[d.at]; return { x: s.x, y: s.y, z: s.z }; } return { x: d.at[0], y: g.lay.ground(d.at[0], d.at[1]), z: d.at[1] }; }
+  start(d: Def, replay = false, stage = 0) {
+    const g = this.g; if (this.run) return; if (replay) this.back = { x: g.player.x, y: g.player.y, z: g.player.z, yaw: g.player.me.yaw, time: g.env.time }; g.police?.clear(true); this.ending = null; this.near = null; g.hud?.prompt(null); this.way = null; if (!d.side) { g.hud?.banner(d.title, fmt(['Missão {n}', 'Mission {n}', 'Misión {n}'], { n: d.n }), 'missao'); g.audio?.ui('missao'); } g.audio?.dub.prepare(d.side ? 'atividades' : d.n < 5 ? 'ato1' : d.n < 8 ? 'ato2' : 'ato3'); const r = new Run(g, d); r.replay = replay; this.run = r; if (g.player.me.dead) g.player.revive(g.player.x, g.player.y, g.player.z, g.player.me.yaw); if (d.hour !== undefined) g.env.setTime(d.hour); if (d.weather) g.env.set(d.weather, true); if (!d.side && g.player.me.hp < 100) g.player.me.hp = 100; r.begin(stage);
+  }
+  private finish() {
+    const g = this.g, r = this.run!, d = r.def, s = this.save, P = g.player; d.onPass?.(r); const medal = r.retries ? 1 : r.t <= d.par ? 3 : 2, was = s.best[d.id], first = !s.done.includes(d.id); if (!d.side) { if (first) s.done.push(d.id); if (!was || medal > was.medal || (medal === was.medal && r.t < was.t)) s.best[d.id] = { t: r.t, medal }; } const pay = d.side ? d.reward + (r.bag.bonus ?? 0) : first ? d.reward : Math.round(d.reward * 0.35); P.money += pay; this.release(r); this.run = null; g.hud?.objective(null); g.hud?.result({ title: tr(d.title), n: d.n, side: !!d.side, pay, medal: d.side ? 0 : medal, t: r.t, par: d.par, gift: d.gift ? tr(d.gift) : '', first }); g.audio?.ui(d.side ? 'ganhou' : 'passou'); g.police?.clear(); if (this.back) { const b = this.back; this.back = null; void b; } if (!d.side && first) this.news(); this.store(); this.onPass?.(d);
+  }
+  /** Mission people and cars stay around until nobody looks. */
+  private release(r: Run) { const g = this.g; for (const a of r.cast.values()) this.left.push({ p: a.p, t: 25 }); for (const f of r.allies.values()) { this.left.push({ p: f.p, t: 25 }); } for (const f of r.foes) this.left.push({ p: f.p, t: 20 }); for (const a of r.cars.values()) if (a.tag !== 'meu') { a.keep = false; if (a !== g.player.auto) this.left.push({ a, t: 40 }); else a.tag = 'emprestado'; } for (const a of r.cast.values()) { a.goal = null; a.p.an.loop = a.loop || 'cintura'; } r.cast.clear(); r.allies.clear(); r.foes = []; r.cars.clear(); r.wipe(); }
+  retry() { if (!this.run || this.ending !== 'falhou') return; this.ending = null; this.deadT = 0; this.g.hud?.fail(null); this.g.speed = 1; this.run.retry(); }
+  skipStage() { if (!this.run || this.ending !== 'falhou') return; this.ending = null; this.deadT = 0; this.g.hud?.fail(null); this.g.speed = 1; this.run.jump(); }
+  quit() { const g = this.g, r = this.run; if (!r) return; const d = r.def, P = g.player; this.ending = null; this.deadT = 0; g.speed = 1; g.hud?.fail(null); const c = r.cp; r.wipe(); this.run = null; g.hud?.objective(null); g.police?.clear(true); g.hud?.fade(0, 0.8); const b = this.back, s = d.side && c ? c : this.spotOf(d); this.back = null; if (b) { P.revive(b.x, b.y, b.z, b.yaw); g.env.setTime(b.time); } else if (P.me.dead || !d.side) { const y = g.phys.floor(s.x + 3, s.z + 1, s.y + 1.6); P.revive(s.x + 3, y + 0.03, s.z + 1, 0); } }
+
+  // ---- messages
+  /** Somebody writes when there is something new to do. */
+  news() { for (const m of this.offers) { if (this.save.mail.some((q) => q.key === m.id)) continue; this.save.mail.push({ from: m.who, key: m.id, seen: false }); this.g.hud?.toast(CAST[m.who].name, m.brief, 'mensagem'); this.g.audio?.ui('mensagem'); } }
+
+  // ---- everyday
+  update(dt: number) {
+    const g = this.g, P = g.player; this.t += dt; this.save.played += dt; this.tidy(dt); this.pipas.update(dt); this.sabores.update(dt); if (P.me.dead && !this.ending) { this.deadT += dt; if (this.deadT === dt) { g.audio?.ui('morte'); } g.speed = 0.45; if (this.deadT > 1.5) { g.speed = 1; this.deadT = 0; if (this.run) this.lose(this.run.failed ?? ['Téo foi parar no hospital.', 'Téo ended up in hospital.', 'Téo acabó en el hospital.']); else this.hospital(); } return; }
+    if (this.ending) return; const r = this.run; if (r) { r.tick(dt); if (r.failed) this.lose(r.failed); else if (r.passed) this.finish(); else if (!r.film) this.ladder(); return; } if (this.quiet) return; this.roam(); if ((this.savedT += dt) > 45 && !g.police?.level && !P.me.down) { this.savedT = 0; this.store(); }
+  }
+  private lose(why: Txt) { const g = this.g, r = this.run!; if (this.ending) return; this.ending = 'falhou'; r.failed = why; g.player.control = false; g.hud?.cinema(false); g.hud?.line(null); g.hud?.prompt(null); g.audio?.ui('falhou'); g.hud?.fail({ title: tr(r.def.title), why: tr(why), retry: () => this.retry(), quit: () => this.quit(), skip: r.stageFails >= 2 && !r.def.side ? () => this.skipStage() : null }); }
+  /** What can be used within reach while roaming free. */
+  private roam() {
+    const g = this.g, P = g.player, p = P.pos, me = P.me; let best: { name: Txt; use: () => void } | null = null, bd = 1e9; if (!me.down && !g.cam.free && !(g.police && g.police.level > 0 && P.auto)) {
+      const sp = P.auto ? P.auto.v.speedAbs : 0; if (!g.police?.level && sp < 3) for (const d of [...this.offers, ...SIDES.filter((q) => q.need.every((n) => this.save.done.includes(n)))]) { const s = this.spotOf(d), l = Math.hypot(s.x - p.x, s.z - p.z); if (l < (P.auto ? 5.5 : 2.8) && l < bd && Math.abs(s.y - p.y) < 4) { bd = l; best = { name: d.side ? d.title : fmt(['Missão: {t}', 'Mission: {t}', 'Misión: {t}'], { t: d.title }), use: () => this.start(d) }; } }
+      for (const q of this.places) { if (q.car ? !P.auto || sp > 2.5 : !!P.auto) continue; const l = Math.hypot(q.x - p.x, q.z - p.z); if (l < q.r && l < bd && Math.abs(q.y - p.y) < 3.5 && (!q.when || q.when())) { bd = l; best = { name: typeof q.verb === 'function' ? q.verb() : q.verb, use: q.use }; } }
+    }
+    this.near = best; if (best) { g.hud?.prompt(best.name); this.prompting = true; if (g.input.hits('interagir') && P.control && !P.locked && !g.cam.free) { g.hud?.prompt(null); best.use(); } } else if (this.prompting) { this.prompting = false; g.hud?.prompt(null); } if (!best) this.ladder();
+  }
+  /** what the interface shows on behalf of the ladder */ private mine: object | null = null;
+  /** The ladder is used wherever nothing else claims the key: also in the middle of a mission. */
+  private ladder() {
+    const g = this.g, H = g.hud, I = g.input, o = H && H.ask !== this.mine && H.asking ? null : g.escadas.offer(); if (!o) { if (this.mine && H?.ask === this.mine) H.prompt(null); this.mine = null; return; } H?.prompt(o.name, false, o.alt?.name ?? null); this.mine = H?.ask ?? null;
+    const use = o.name && I.hits('interagir') ? o.use : o.alt && I.hits('recarregar') ? o.alt.use : null; if (use) { H?.prompt(null); this.mine = null; use(); }
+  }
+  /** Everything that deserves a symbol on the map or in the world. */
+  marks(): { x: number; y: number; z: number; kind: MarkKind; far: boolean; r: number; beam: boolean; name: Txt | null; m: Mark | null }[] {
+    const o: ReturnType<Director['marks']> = [], r = this.run; if (r) { for (const m of r.marks) { const p = m.at(); o.push({ x: p.x, y: p.y, z: p.z, kind: m.kind, far: true, r: m.r, beam: m.beam, name: null, m }); } return o; } if (this.quiet) return o; if (!this.g.police?.level) for (const d of this.offers) { const s = this.spotOf(d); o.push({ ...s, kind: 'missao', far: true, r: 1.6, beam: true, name: d.title, m: null }); } for (const d of SIDES) { if (!d.need.every((n) => this.save.done.includes(n))) continue; const s = this.spotOf(d); o.push({ ...s, kind: d.id.startsWith('entrega') ? 'entrega' : 'corrida', far: false, r: 1.4, beam: true, name: d.title, m: null }); } return o;
+  }
+  private tidy(dt: number) { const g = this.g; for (let i = this.left.length - 1; i >= 0; i--) { const l = this.left[i]; l.t -= dt; const q = l.p ? l.p.p : l.a!.v.b.p, gone = l.p ? l.p.gone : l.a!.gone; if (gone || (l.a && l.a === g.player.auto)) { this.left.splice(i, 1); continue; } const d = Math.hypot(q.x - g.player.x, q.z - g.player.z); if (l.t < 0 && (d > 90 || (d > 25 && !g.onScreen(q.x, q.y + 1, q.z, 2)))) { this.left.splice(i, 1); if (l.p) g.dismiss(l.p); else g.scrap(l.a); } } }
+
+  // ---- bad days
+  private hospital() { const g = this.g, P = g.player, s = g.lay.spots.hospital, fee = Math.min(600, Math.round(P.money * FEE)); g.hud?.fade(1, 0.01); P.money -= fee; g.police?.clear(true); P.revive(s.x, g.phys.floor(s.x, s.z, s.y + 1.6) + 0.03, s.z, s.r); g.env.setTime((g.env.time + 3) % 24); g.hud?.fade(0, 1.4); g.hud?.toast(['Alta do hospital', 'Discharged from hospital', 'Alta del hospital'], fmt(['Conta: {n}', 'Bill: {n}', 'Cuenta: {n}'], { n: money(fee) }), 'hospital'); this.store(); }
+  private arrested() {
+    const g = this.g, P = g.player; P.stats.prisoes++; P.control = false; P.me.an.loop = 'maos'; g.audio?.ui('preso'); g.hud?.banner(['Detida', 'Busted', 'Detenida'], '', 'preso'); g.combat.after(2.2, () => { g.police!.busted = false; P.me.an.loop = ''; if (this.run) { this.lose(['Téo foi detida.', 'Téo was arrested.', 'Téo fue detenida.']); return; } const s = g.lay.spots.delegacia, fee = Math.min(900, Math.round(P.money * FEE * 1.5)); g.hud?.fade(1, 0.01); P.money -= fee; g.police!.clear(true); P.revive(s.x, g.phys.floor(s.x, s.z, s.y + 1.6) + 0.03, s.z, s.r); P.control = true; g.env.setTime((g.env.time + 5) % 24); g.hud?.fade(0, 1.4); g.hud?.toast(['Fiança paga', 'Bail paid', 'Fianza pagada'], money(fee), 'preso'); this.store(); });
+  }
+
+  // ---- vehicles that belong to the player
+  buyCar(id: string, c1: number, c2: number, kit = ''): boolean { const P = this.g.player, m = priceOf(id, kit); if (P.money < m) return false; P.money -= m; const c: SavedCar = { id, c1, c2, kit, box: false }; this.save.garage.push(c); this.g.audio?.ui('caixa'); this.fetch(this.save.garage.length - 1); this.store(); return true; }
+  owned = new Map<number, Auto>();
+  /** Brings an owned vehicle: cars to the closest street, boats to the marina, aircraft to the airfield. */
+  fetch(i: number): { x: number; z: number; far: boolean } | null {
+    const g = this.g, c = this.save.garage[i]; if (!c) return null; const old = this.owned.get(i), P = g.player.pos, k = SPEC[c.id].kind; if (old && !old.gone) { if (old === g.player.auto) return { x: P.x, z: P.z, far: false }; if (!old.v.dead && Math.hypot(old.v.b.p.x - P.x, old.v.b.p.z - P.z) < 60) return { x: old.v.b.p.x, z: old.v.b.p.z, far: false }; g.scrap(old); } let x = 0, y = 0, z = 0, r = 0, far = false; if (k === 'aviao' || k === 'heli') { const s = g.lay.spots[c.id === 'carcara' ? 'jato' : k === 'heli' ? 'heli0' : 'aviao0']; x = s.x; y = s.y + 0.2; z = s.z; r = s.r; far = true; } else if (k === 'barco') { const s = g.lay.spots[c.id === 'espuma' ? 'jet0' : 'lancha0']; x = s.x; y = 0.2; z = s.z; r = s.r; far = true; } else { let best: { x: number; y: number; z: number; r: number } | null = null, bd = 1e9; g.traffic?.pts.near(P.x, P.z, 160, (q) => { const d = Math.hypot(q.x - P.x, q.z - P.z), hid = g.unseen(q.x, q.y + 0.5, q.z, 3); if (d < 16 || g.autos.some((a) => Math.hypot(a.v.b.p.x - q.x, a.v.b.p.z - q.z) < 7)) return; const w = d + (hid ? 0 : 60); if (w < bd) { const l = g.net.laneAt(q.lane, q.s), hw = 1.1; bd = w; best = { x: q.x - l[4] * hw, y: q.y, z: q.z + l[3] * hw, r: Math.atan2(l[3], l[4]) }; } }); const b = best as { x: number; y: number; z: number; r: number } | null; if (!b) return null; x = b.x; y = g.phys.floor(b.x, b.z, b.y + 1.5) + 0.15; z = b.z; r = b.r; }
+    for (const a of [...g.autos]) if (a !== g.player.auto && a.role !== 'missao' && Math.hypot(a.v.b.p.x - x, a.v.b.p.z - z) < 5) g.scrap(a); const a = g.auto(c.id, x, y, z, r, { c1: c.c1, c2: c.c2, kit: c.kit, box: c.box, role: 'parado', tag: 'meu' }); a.keep = true; g.garage.add(a); this.owned.set(i, a); return { x, z, far };
+  }
+  /** The vehicle being driven joins the garage (stolen ones need new plates, which the workshop sells). */
+  keep(a: Auto): boolean { for (const [i, o] of this.owned) if (o === a) { this.save.garage[i] = { id: a.id, c1: a.c1, c2: a.c2, kit: a.kit === 'patrol' ? '' : a.kit, box: a.box }; this.store(); return true; } this.save.garage.push({ id: a.id, c1: a.c1, c2: a.c2, kit: a.kit, box: a.box }); this.owned.set(this.save.garage.length - 1, a); a.tag = 'meu'; a.stolen = false; a.keep = true; this.g.garage.add(a); this.store(); return true; }
+
+  // ---- hooks called by the game
+  harmed(p: Person, d: number, by: Person | null) { const r = this.run; if (!r) return; if (p === this.g.player.me) r.hurt += d; else if (by === this.g.player.me) r.shots++; void sat; }
+  died(_p: Person, _by: Person | null, _how: string) {} noise(_x: number, _z: number, _r: number, _by: Person | null) {} crashed(_a: Auto, _o: Auto | null, _dv: number) {} wanted(_l: number) {}
+}

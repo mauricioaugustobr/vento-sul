@@ -1,0 +1,76 @@
+// Frame graph: near and far shadow maps, reflection probe, HDR scene, bloom and the final film pass.
+import { BufferAttribute, BufferGeometry, Camera, CubeCamera, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter, OrthographicCamera, PerspectiveCamera, RGBAFormat, RGFormat, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type Material, type ShaderMaterial } from 'three';
+import { AO_BLUR, AO_FRAG, DOWN_FRAG, FINAL_FRAG, UP_FRAG } from './glsl.ts';
+import { PASS, STATS } from './batch.ts';
+import { Q, U, applyQuality, fsMat } from './materials.ts';
+
+/** Meshes carry their substitutes for the special passes in userData. */
+export interface Passes { depth?: Material; env?: Material; far?: boolean }
+export interface Quality { scale: number; shadow: number; shq: 0 | 1 | 2; env: boolean; msaa: number; npl: number; nsl: number; bloom: number; sharp: boolean; /** samples of the ambient occlusion pass, 0 = off */ ao: number }
+const BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+
+export class Pipeline {
+  r: WebGLRenderer; scene = new Scene(); cam = new PerspectiveCamera(60, 1.6, 0.3, 7000); q: Quality; size = new Vector2(1, 1);
+  private items: { m: Mesh; main: Material; p: Passes }[] = []; private sh: { rt: WebGLRenderTarget; cam: OrthographicCamera; half: number; res: number }[] = []; private hdr!: WebGLRenderTarget; private down: WebGLRenderTarget[] = []; private up: WebGLRenderTarget[] = [];
+  private fs: Mesh; private fsScene = new Scene(); private fsCam = new Camera(); private mDown = fsMat(DOWN_FRAG, { tA: { value: null }, uP: { value: new Vector4() } }); private mUp = fsMat(UP_FRAG, { tA: { value: null }, tB: { value: null }, uP: { value: new Vector4() } });
+  final = fsMat(FINAL_FRAG, { tA: { value: null }, tB: { value: null }, uE: { value: new Vector4(1, 0.05, 0.28, 1.08) }, uG: { value: new Vector4(1.04, 0.012, 0, 0) }, uTint: { value: new Vector3(1, 1, 1) }, uTime: U.uTime, uRes: { value: new Vector2() }, tD: { value: null }, tO: { value: null }, uNF: { value: new Vector2(0.3, 7000) } });
+  private mAO = fsMat(AO_FRAG, { tD: { value: null }, uP: { value: new Vector4() }, uQ: { value: new Vector4(0.3, 7000, 1.15, 2.1) } }, { NS: 12 }); private mBlur = fsMat(AO_BLUR, { tA: { value: null }, uP: { value: new Vector4() } }); private ao: WebGLRenderTarget[] = []; /** Street lamp whose shadows are drawn at night, its reach and height. */ lamp: { x: number; y: number; z: number; r: number; h: number } | null = null; private lampCam = new PerspectiveCamera(120, 1, 0.5, 30);
+  private cube: WebGLCubeRenderTarget | null = null; private probe: CubeCamera | null = null; private face = 0; private frame = 0; private farPos = new Vector3(1e9, 0, 0); private farSun = new Vector3(); private w = 0; private h = 0; /** Point the shadows gather around. */ focus = new Vector3(); probePos = new Vector3();
+
+  constructor(canvas: HTMLCanvasElement, q: Quality) {
+    this.r = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.r.outputColorSpace = LinearSRGBColorSpace; this.r.autoClear = false; this.r.sortObjects = false; this.r.info.autoReset = false; this.scene.matrixWorldAutoUpdate = true;
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.fs = new Mesh(g, this.mDown); this.fs.frustumCulled = false; this.fsScene.add(this.fs); this.q = q; this.quality(q);
+  }
+  add(m: Mesh, p: Passes = {}, order = 0) { m.frustumCulled = m.frustumCulled && !(m as { isBatchedMesh?: boolean }).isBatchedMesh; m.renderOrder = order; this.items.push({ m, main: m.material as Material, p }); this.scene.add(m); }
+  remove(m: Mesh) { this.items = this.items.filter((i) => i.m !== m); this.scene.remove(m); }
+
+  quality(q: Quality) {
+    this.q = q; Q.SHQ = q.shq; Q.NPL = q.npl; Q.NSL = q.nsl; Q.env = q.env; applyQuality(); for (const s of this.sh) s.rt.dispose(); this.sh = [];
+    for (const half of [46, 230]) { const rt = new WebGLRenderTarget(q.shadow, q.shadow, { format: RGBAFormat, type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false }), d = new DepthTexture(q.shadow, q.shadow, UnsignedIntType); d.compareFunction = LessEqualCompare; d.minFilter = d.magFilter = LinearFilter; rt.depthTexture = d; const c = new OrthographicCamera(-half, half, half, -half, 1, 900); this.sh.push({ rt, cam: c, half, res: q.shadow }); }
+    U.uS0.value = this.sh[0].rt.depthTexture; U.uS1.value = this.sh[1].rt.depthTexture; U.uSh.value.set(1 / q.shadow, 1 / q.shadow, 1, 0); this.farPos.x = 1e9; this.cube?.dispose(); this.cube = null; U.uEnv.value = null;
+    if (q.env) { this.cube = new WebGLCubeRenderTarget(128, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.probe = new CubeCamera(0.5, 3000, this.cube); this.probe.coordinateSystem = this.r.coordinateSystem; this.probe.updateCoordinateSystem(); U.uEnv.value = this.cube.texture; this.frame = 0; }
+    if (this.w) this.resize(this.w, this.h, true);
+  }
+  resize(w: number, h: number, force = false) {
+    if (!force && w === this.w && h === this.h) return; this.w = w; this.h = h; const s = this.q.scale, W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * Math.max(1, s)), Math.round(h * Math.max(1, s)), false); this.size.set(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.hdr?.dispose(); for (const t of [...this.down, ...this.up]) t.dispose(); this.down = []; this.up = []; this.hdr = new WebGLRenderTarget(W, H, { type: HalfFloatType, samples: this.q.msaa, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); for (const t of this.ao) t.dispose(); this.ao = []; if (this.q.ao > 0) { const d = new DepthTexture(W, H, UnsignedIntType); d.minFilter = d.magFilter = NearestFilter; this.hdr.depthTexture = d; for (let i = 0; i < 2; i++) this.ao.push(new WebGLRenderTarget(W >> 1, H >> 1, { type: HalfFloatType, format: RGFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false, generateMipmaps: false })); this.mAO.defines.NS = this.q.ao; this.mAO.needsUpdate = true; this.final.defines.AO = 1; } else delete this.final.defines.AO; let a = W >> 1, b = H >> 1; for (let i = 0; i < 6 && a > 6 && b > 6; i++) { const o = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false } as const; this.down.push(new WebGLRenderTarget(a, b, o)); this.up.push(new WebGLRenderTarget(a, b, o)); a >>= 1; b >>= 1; }
+    (this.final.uniforms.uRes.value as Vector2).set(W, H); if (this.q.sharp) this.final.defines.SHARP = 1; else delete this.final.defines.SHARP; this.final.needsUpdate = true;
+  }
+
+  /** Near shadow map seen from a street lamp that looks straight down. */
+  private lampShadow() {
+    const l = this.lamp!, c = this.lampCam; c.fov = Math.min(140, (2 * Math.atan(l.r / l.h) * 180) / Math.PI); c.near = l.h > 5 ? 0.6 : 0.5; c.far = l.h + 9; c.updateProjectionMatrix(); c.up.set(0, 0, 1); c.position.set(l.x, l.y, l.z); c.lookAt(l.x, l.y - 1, l.z); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); U.uSM0.value.multiplyMatrices(BIAS, c.projectionMatrix).multiply(c.matrixWorldInverse); this.depths(0, c);
+  }
+  private depths(i: number, c: OrthographicCamera | PerspectiveCamera) {
+    PASS.id = i + 1; for (const it of this.items) { it.m.userData.v = it.m.visible; if (it.p.depth && (i === 0 || it.p.far !== false)) it.m.material = it.p.depth; else it.m.visible = false; } this.r.setRenderTarget(this.sh[i].rt); this.r.clear(true, true, false); this.r.render(this.scene, c); this.restore();
+  }
+  private shadow(i: number) {
+    if (i === 0 && this.lamp && U.uHL.value.w > 0) { this.lampShadow(); return; }
+    const s = this.sh[i], c = s.cam, L = U.uSun.value, tx = (s.half * 2) / s.res; c.up.set(0, 1, 0); if (Math.abs(L.y) > 0.985) c.up.set(0, 0, 1); c.position.set(0, 0, 0).addScaledVector(L, 1); c.lookAt(0, 0, 0); c.updateMatrixWorld();
+    // snap the centre to whole texels so that shadow edges do not crawl
+    const e = c.matrixWorld.elements, f = this.focus, fw = i ? 40 : 17, d = this.cam.getWorldDirection(new Vector3()); d.y = 0; d.normalize(); const p = new Vector3(f.x + d.x * fw, f.y, f.z + d.z * fw), a = Math.round((p.x * e[0] + p.y * e[1] + p.z * e[2]) / tx) * tx, b = Math.round((p.x * e[4] + p.y * e[5] + p.z * e[6]) / tx) * tx, z = p.x * e[8] + p.y * e[9] + p.z * e[10];
+    c.position.set(e[0] * a + e[4] * b + e[8] * (z + 560), e[1] * a + e[5] * b + e[9] * (z + 560), e[2] * a + e[6] * b + e[10] * (z + 560)); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); (i ? U.uSM1 : U.uSM0).value.multiplyMatrices(BIAS, c.projectionMatrix).multiply(c.matrixWorldInverse);
+    this.depths(i, c);
+  }
+  private restore() { for (const it of this.items) { it.m.material = it.main; it.m.visible = it.m.userData.v as boolean; } PASS.id = 0; }
+  private reflect() {
+    const c = this.probe!, all = this.frame < 6; c.position.copy(this.probePos); c.updateMatrixWorld(true); U.uCam.value.copy(this.probePos); PASS.id = 3; PASS.x = this.probePos.x; PASS.y = this.probePos.y; PASS.z = this.probePos.z; for (const it of this.items) { it.m.userData.v = it.m.visible; if (it.p.env) it.m.material = it.p.env; else it.m.visible = false; }
+    this.cube!.texture.generateMipmaps = true; for (let k = 0; k < (all ? 6 : 1); k++) { const f = this.face; this.face = (f + 1) % 6; this.r.setRenderTarget(this.cube, f); this.r.clear(true, true, false); this.r.render(this.scene, c.children[f] as PerspectiveCamera); } this.restore();
+  }
+  private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) { this.fs.material = m; this.r.setRenderTarget(to); this.r.render(this.fsScene, this.fsCam); }
+
+  render(exposure: number) {
+    const r = this.r, c = this.cam; r.info.reset(); STATS.tris = STATS.inst = 0; c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); const p = new Vector3().setFromMatrixPosition(c.matrixWorld); this.scene.updateMatrixWorld(); PASS.x = p.x; PASS.y = p.y; PASS.z = p.z; U.uCam.value.copy(p);
+    if (this.q.shq > 0) { this.shadow(0); const s = U.uSun.value; if (this.frame % 10 === 0 || this.farPos.distanceToSquared(this.focus) > 324 || this.farSun.distanceToSquared(s) > 1e-5) { this.shadow(1); this.farPos.copy(this.focus); this.farSun.copy(s); } }
+    if (this.q.env && this.cube) { this.reflect(); PASS.x = p.x; PASS.y = p.y; PASS.z = p.z; U.uCam.value.copy(p); }
+    r.setRenderTarget(this.hdr); r.clear(true, true, false); r.render(this.scene, c);
+    if (this.ao.length) {
+      const [A, B] = this.ao, u = this.mAO.uniforms, t = Math.tan((c.fov * Math.PI) / 360), D = this.hdr.depthTexture; u.tD.value = D; (u.uP.value as Vector4).set(1 / this.size.x, 1 / this.size.y, t * c.aspect, t); (u.uQ.value as Vector4).x = c.near; (u.uQ.value as Vector4).y = c.far; this.pass(this.mAO, A);
+      const b = this.mBlur.uniforms; b.tA.value = A.texture; (b.uP.value as Vector4).set(1 / A.width, 0, 0, 0); this.pass(this.mBlur, B); b.tA.value = B.texture; (b.uP.value as Vector4).set(0, 1 / A.height, 0, 0); this.pass(this.mBlur, A); this.final.uniforms.tO.value = A.texture; this.final.uniforms.tD.value = D; (this.final.uniforms.uNF.value as Vector2).set(c.near, c.far);
+    }
+    let src = this.hdr; const f = this.final.uniforms; if (this.q.bloom > 0) {
+      this.down.forEach((t, i) => { const u = this.mDown.uniforms; u.tA.value = src.texture; (u.uP.value as Vector4).set(1 / src.width, 1 / src.height, 0.85 / exposure, i === 0 ? 1 : 0); this.pass(this.mDown, t); src = t; });
+      for (let i = this.down.length - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.tA.value = src.texture; u.tB.value = this.down[i].texture; (u.uP.value as Vector4).set(1 / src.width, 1 / src.height, 0.85, 0); this.pass(this.mUp, this.up[i]); src = this.up[i]; } f.tB.value = src.texture; (f.uE.value as Vector4).y = this.q.bloom; } else { f.tB.value = this.hdr.texture; (f.uE.value as Vector4).y = 0; }
+    f.tA.value = this.hdr.texture; (f.uE.value as Vector4).x = exposure; this.pass(this.final, null); this.frame++;
+  }
+}

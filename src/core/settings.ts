@@ -1,0 +1,29 @@
+// Player preferences, kept in the browser.
+import type { Quality } from '../gfx/pipeline.ts';
+import { LANGS, firstLang, type Lang } from './i18n.ts';
+
+export type Preset = 'auto' | 'baixa' | 'media' | 'alta' | 'ultra';
+export type Level = 'historia' | 'normal' | 'dificil';
+export interface Settings {
+  lang: Lang; quality: Preset; level: Level; /** 0 none, 1 soft, 2 strong */ aimAssist: number; flightAssist: boolean; driveAssist: number; subtitles: boolean; bigText: boolean; invertY: boolean; sens: number; padSens: number; autoCam: boolean; fov: number; shake: number;
+  master: number; music: number; sfx: number; voice: number; /** how lines are spoken: recorded in Brazilian Portuguese, a voice of the device, the game's own murmur, or none */ speech: 'dublagem' | 'aparelho' | 'murmurio' | 'nenhuma'; minimap: 'gira' | 'norte'; units: 'kmh' | 'mph'; hints: boolean; colour: 'padrao' | 'alto'; touch: 'auto' | 'sim' | 'nao'; keys: Record<string, string[]>; toggleAim: boolean; toggleRun: boolean; fps: boolean;
+}
+export const DEFAULTS: Settings = { lang: 'pt', quality: 'auto', level: 'normal', aimAssist: 1, flightAssist: true, driveAssist: 1, subtitles: true, bigText: false, invertY: false, sens: 1, padSens: 1, autoCam: true, fov: 62, shake: 1, master: 0.85, music: 0.6, sfx: 0.9, voice: 0.8, speech: 'dublagem', minimap: 'gira', units: 'kmh', hints: true, colour: 'padrao', touch: 'auto', keys: {}, toggleAim: false, toggleRun: false, fps: false };
+const KEY = 'vento-sul.ajustes';
+
+export function loadSettings(): Settings { let s: Partial<Settings> = {}; try { s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>; } catch { /* private window: defaults */ } if (s.lang && !(s.lang in LANGS)) delete s.lang; return { ...DEFAULTS, lang: firstLang(), ...s, keys: { ...(s.keys ?? {}) } }; }
+export function saveSettings(s: Settings) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage is optional */ } }
+
+export interface Look { q: Quality; lod: number; plants: number; crowd: number; cars: number; hz: number; grass: boolean; draw: number }
+/** What each preset means. `auto` starts from a guess and then follows the measured frame time. */
+export const PRESETS: Record<Exclude<Preset, 'auto'>, Look> = {
+  baixa: { q: { scale: 0.62, shadow: 1024, shq: 0, env: false, msaa: 0, npl: 1, nsl: 1, bloom: 0, sharp: false, ao: 0 }, lod: 0.55, plants: 0.55, crowd: 16, cars: 16, hz: 60, grass: false, draw: 0.7 },
+  media: { q: { scale: 0.85, shadow: 1536, shq: 1, env: false, msaa: 0, npl: 3, nsl: 2, bloom: 0.045, sharp: true, ao: 0 }, lod: 0.75, plants: 0.75, crowd: 26, cars: 22, hz: 120, grass: true, draw: 0.85 },
+  alta: { q: { scale: 1, shadow: 2048, shq: 2, env: true, msaa: 4, npl: 6, nsl: 4, bloom: 0.05, sharp: true, ao: 11 }, lod: 1, plants: 1, crowd: 38, cars: 30, hz: 120, grass: true, draw: 1 },
+  ultra: { q: { scale: 1.5, shadow: 3072, shq: 2, env: true, msaa: 4, npl: 8, nsl: 6, bloom: 0.05, sharp: true, ao: 16 }, lod: 1.35, plants: 1.2, crowd: 48, cars: 36, hz: 120, grass: true, draw: 1.2 },
+};
+export const ORDER: Exclude<Preset, 'auto'>[] = ['baixa', 'media', 'alta', 'ultra'];
+/** First guess from the graphics card name and the kind of device. */
+export function guess(gpu: string, mobile: boolean, cores: number): Exclude<Preset, 'auto'> {
+  const g = gpu.toLowerCase(); if (/swiftshader|llvmpipe|software|basic render/.test(g)) return 'baixa'; if (mobile) return /apple|adreno \(tm\) 7|adreno \(tm\) 8|mali-g7[1-9]|immortalis|xclipse/.test(g) ? 'media' : 'baixa'; if (/rtx|radeon rx [67-9]\d{3}|rx [67-9]\d{3}|arc|m[1-9] (pro|max|ultra)/.test(g)) return 'alta'; if (/gtx 1[06]|gtx 9|radeon rx|apple|radeon pro|quadro/.test(g)) return 'alta'; if (/intel|uhd|iris|vega|radeon\(tm\) graphics|hd graphics/.test(g)) return /iris|xe|arc/.test(g) ? 'media' : cores >= 8 ? 'media' : 'baixa'; return 'media';
+}

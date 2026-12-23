@@ -1,0 +1,51 @@
+# Vento Sul: documento de design
+
+Jogo de ação em mundo aberto para navegador, original, de código aberto (MIT). Cidade, personagens, marcas, veículos, música e história próprios.
+
+## Mundo
+Cidade litorânea fictícia de **São Telmo** (Costa do Salitre). Eixos: x = leste, y = cima, z = sul, metros. Praia a leste, serra a oeste.
+
+| Distrito | Onde (x, z) | Caráter |
+|---|---|---|
+| Orla Dourada | x 620..860, z -350..420 | hotéis modernistas, calçadão, praia, quiosques |
+| Centro Novo | 180..560, -160..230 | torres de vidro, Torre Maré Nova, delegacia, hospital |
+| Cidade Velha | -20..330, 260..470 | sobrados coloridos, igreja, praça, Bar da Zefa |
+| Morro da Candeia | centro (-350,-100), r 330, h ~120 | comunidade na encosta, escadarias, caixas-d'água, campo |
+| Cais do Norte (porto) | -320..420, 500..640 | contêineres, guindastes, galpões, marina |
+| Campo dos Ventos | -200..720, -1010..-700 | aeroclube, pista de 900 m L-O, hangares |
+| Mangue Velho | (-520,470) | palafitas, passarelas |
+| Serra e Ponta do Farol | x < -700; farol (-926,904) | estrada de montanha, mirantes, farol |
+| Ilha do Forte | (640,930) r 150 | mansão do Valadares, heliponto, píer |
+| Vila das Dunas, Sertãozinho, Sopé, Marina | entre os distritos | casas, comércio, estradas de terra |
+| Ponte da Candeia | (-100,620) a (-600,900) | ponte estaiada |
+
+As ruas têm nomes de todos os estados e de datas nacionais (Av. São Paulo, Av. Bahia, Av. Goiás, Rua da Matriz, Beco das Rendeiras, BR-101...). Vinte e sete barracas, uma por unidade da federação, vendem um prato típico e contam uma curiosidade verdadeira. Tudo em `src/world/brasil.ts`.
+
+## Elenco
+- **Téo (Teodora) Amaral**, 31, ex-piloto de linha rural e mecânica. Jaqueta laranja. Protagonista.
+- **Binho Falcão**, 24, motoboy e corredor de rua.
+- **Dona Zefa Nogueira**, 67, dona do bar e voz da Rádio Maresia (pirata).
+- **Kenji Tanabe**, 45, pescador, dono da traineira Boa Hora.
+- **Capitã Iara Monteiro**, 39, meteorologista da Defesa Civil.
+- **Octávio Valadares**, 58, dono do Grupo Maré Nova. Terno de linho branco.
+- **Sargento Brito**, chefe da segurança privada Escudo.
+
+## Trama
+Téo volta para a cerimônia do pai, piloto morto num "acidente". A Maré Nova manipula as sirenes de tempestade para esvaziar bairros e comprar tudo barato. A turma junta provas. A maior tempestade da história chega e as sirenes estão mudas. Téo voa para dentro dela para religar a torre, resgata gente e impede a fuga de Valadares. A queda do pai foi sabotagem.
+
+## Missões
+1 Volta pra Casa · 2 Entrega Expressa · 3 Cobrança Indevida · 4 Quem Tem Pressa · 5 Maré de Contrabando · 6 Asa Quebrada · 7 Arquivo Morto · 8 Carga Pesada · 9 Olho da Tempestade · 10 Vento Sul · epílogo livre
+
+## Sistemas
+- **Polícia por testemunhas**: crime visto vira ligação; a patrulha busca a *descrição* (roupa, veículo). Trocar roupa ou carro, ou pintar, derruba a busca. 1 a 5 sirenes.
+- **Clima que importa**: vento, chuva e tempestade mudam aderência, voo e mar.
+- **Física**: passo fixo; carro com suspensão, pneus por escorregamento, câmbio e deformação; avião com superfícies aerodinâmicas; helicóptero com coletivo/cíclico; barco com flutuação em vários pontos; moto com equilíbrio; ragdoll.
+- **Atividades**: entregas, táxi, corridas de carro, barco e avião, resgate, salto, 30 pipas, 27 sabores, oficina, guarda-roupa, modo foto, repetir missão.
+- **A escada da firma** (`src/game/escada.ts`): o Hum Mil da ELEN fica estacionado em sete pontos da cidade e também aparece no trânsito. A escada de 9,60 m sai do teto, vai no ombro, estica de degrau em degrau (30 cm), encosta em qualquer parede ou poste ao alcance, leva a telhados, muros e sacadas, pode ser puxada para cima, recolhida, largada no chão ou derrubada por um carro. Com a escada no teto o carro puxa mais, como todo mundo sabe.
+- **Idiomas e vozes**: falas sempre em português do Brasil, menus e legendas em 11 idiomas.
+- **Para qualquer pessoa**: três dificuldades, assistência de mira e voo, legendas, texto grande, teclas remapeáveis, gamepad, toque, qualidade automática.
+
+## Convenções técnicas
+- Modelos em eixos do jogo: +X esquerda, +Y cima, +Z frente; origem no chão.
+- Vértice: `COLOR_0` = albedo sRGB com oclusão no alfa; `_PBR` = rugosidade, metal, tipo/255, extra.
+- Tipos (`KIND`): ver `tools/blender/vslib.py`.

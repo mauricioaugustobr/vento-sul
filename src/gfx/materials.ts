@@ -1,0 +1,40 @@
+// Shared uniforms and the material factory. Every material points at the same uniform objects, so one write reaches all shaders.
+import { AddEquation, CustomBlending, DoubleSide, FrontSide, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Texture, Vector2, Vector3, Vector4, ZeroFactor, type IUniform, type ShaderMaterialParameters } from 'three';
+import * as G from './glsl.ts';
+
+export const MAXPL = 8, MAXSL = 6;
+const v3 = (x = 0, y = 0, z = 0): IUniform<Vector3> => ({ value: new Vector3(x, y, z) }), v4 = (x = 0, y = 0, z = 0, w = 0): IUniform<Vector4> => ({ value: new Vector4(x, y, z, w) }), tex = (): IUniform<Texture | null> => ({ value: null });
+export const U = {
+  uSun: v3(0.4, 0.8, 0.3), uSunC: v3(3.4, 3.1, 2.6), uZen: v3(0.13, 0.33, 0.8), uHor: v3(0.58, 0.74, 0.92), uGlow: v3(1, 0.9, 0.7), uAmbT: v3(0.4, 0.55, 0.85), uAmbS: v3(0.4, 0.45, 0.5), uAmbB: v3(0.18, 0.17, 0.15), uCam: v3(),
+  uAtm: v4(0.0006, 0.01, 0, 0), uWind: v4(0.8, 0.6, 1, 0.5), uTime: { value: 0 } as IUniform<number>, uS0: tex(), uS1: tex(), uSM0: { value: new Matrix4() }, uSM1: { value: new Matrix4() }, uSh: v4(1 / 2048, 1 / 2048, 1, 0),
+  uLamp: tex(), uHL: v4(), uHC: v4(0, 0, 0, 1), uHH: { value: 1 } as IUniform<number>, uMap: v4(), uMapS: v4(), uDet: tex(), uBio: tex(), uLeaf: tex(), uDepth: tex(), uEnv: tex(), uAtlas: tex(), uBones: tex(), uDent: tex(), uTA: tex(), uTB: tex(),
+  uPL: { value: new Float32Array(MAXPL * 4) }, uPLC: { value: new Float32Array(MAXPL * 3) }, uSL: { value: new Float32Array(MAXSL * 4) }, uSLD: { value: new Float32Array(MAXSL * 4) }, uSLC: { value: new Float32Array(MAXSL * 3) },
+  uFlash: v4(), uC1: v3(1, 1, 1), uC2: v3(1, 1, 1), uState: { value: 0 }, uWv: { value: new Float32Array(24) }, uWp: { value: new Float32Array(24) }, uSeaAmp: { value: 0.6 }, uCloud: v4(0.35, 0.6, 1, 0), uMoon: v3(0, 1, 0), uIVP: { value: new Matrix4() }, uGr: v4(0.9, 60, 0.7, 1), uHalo: v4(0.001, 1, 1, 0), uAdd: { value: 0 }, uSee: v4(),
+};
+/** Quality-dependent defines, shared by all lit materials. */
+export const Q = { SHQ: 2, NPL: 6, NSL: 4, env: true };
+const lit = new Set<ShaderMaterial>();
+function defs(m: ShaderMaterial, own: string[]) { m.defines = { SHQ: Q.SHQ, NPL: Q.NPL, NSL: Q.NSL }; if (Q.env) m.defines.ENVMAP = 1; for (const d of own) m.defines[d] = 1; }
+export function applyQuality() { for (const m of lit) { defs(m, m.userData.own as string[]); m.needsUpdate = true; } }
+
+export function make(vs: string, fs: string, own: string[] = [], o: ShaderMaterialParameters = {}, extra: Record<string, IUniform> = {}): ShaderMaterial {
+  const m = new ShaderMaterial({ uniforms: { ...U, ...extra } as unknown as Record<string, IUniform>, vertexShader: vs, fragmentShader: fs, side: FrontSide, ...o }); m.userData.own = own; m.toneMapped = false; defs(m, own); lit.add(m); return m;
+}
+const premul = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as ShaderMaterialParameters;
+
+export const mats = {
+  world: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['BUILD', 'PROP', 'CLOTHW']),
+  dyn: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['CAR', 'PROP', 'DENT']),
+  glass: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['CAR', 'GLASS', 'DENT'], { transparent: true, depthWrite: false, side: DoubleSide }),
+  crowd: (a2c: boolean) => make(G.OBJ_VERT, G.OBJ_FRAG, ['SKIN'], { side: DoubleSide, alphaToCoverage: a2c }),
+  plain: (extra: Record<string, IUniform> = {}) => make(G.OBJ_VERT, G.OBJ_FRAG, ['PROP', 'CLOTHW'], {}, extra),
+  leaf: (a2c: boolean) => make(G.LEAF_VERT, G.LEAF_FRAG, [], { side: DoubleSide, alphaToCoverage: a2c }),
+  grass: (a2c: boolean) => make(G.GRASS_VERT, G.GRASS_FRAG, [], { side: DoubleSide, alphaToCoverage: a2c }),
+  terrain: () => make(G.TERRAIN_VERT, G.TERRAIN_FRAG), ground: () => make(G.GROUND_VERT, G.GROUND_FRAG),
+  water: () => make(G.WATER_VERT, G.WATER_FRAG, [], { transparent: true, depthWrite: true, side: DoubleSide }),
+  sky: () => make(G.SKY_VERT, G.SKY_FRAG, [], { depthWrite: false }), sign: () => make(G.SIGN_VERT, G.SIGN_FRAG, []),
+  smoke: () => make(G.SPR_VERT, G.SPR_FRAG, [], premul, { uAdd: { value: 0 } }), spark: () => make(G.SPR_VERT, G.SPR_FRAG, [], premul, { uAdd: { value: 1 } }), halo: (night: number, gain: number, pull = 0.6) => make(G.HALO_VERT, G.HALO_FRAG, [], premul, { uHalo: { value: new Vector4(0.001, gain, night, pull) } }),
+  depth: (...own: string[]) => make(G.DEPTH_VERT, G.DEPTH_FRAG, own, { side: own.includes('LEAF') || own.includes('SKIN') ? DoubleSide : FrontSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }),
+};
+export const fsMat = (fs: string, uniforms: Record<string, IUniform>, defines: Record<string, number> = {}) => new ShaderMaterial({ vertexShader: G.FS_VERT, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false });
+export { Vector2 };

@@ -1,0 +1,35 @@
+# Créditos e licenças de terceiros
+
+O que não está nesta lista foi criado para o Vento Sul e está sob a [licença MIT](LICENSE): cidade, prédios, veículos, objetos, roupas, texturas, animações, interface, ícones, história, músicas, efeitos sonoros e código.
+
+## Vai junto com o jogo
+
+| Componente | Uso | Licença |
+| --- | --- | --- |
+| [three.js](https://github.com/mrdoob/three.js) | desenho 3D | MIT |
+| [Rapier](https://github.com/dimforge/rapier.js) (`@dimforge/rapier3d-compat`) | física | Apache 2.0 |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) (decodificador incluído no three.js) | modelos compactos | MIT |
+| Righteous, Barlow, Barlow Condensed, Lobster, Alfa Slab One, Pacifico, Anton, Bungee, Archivo Black, Fira Sans, Fira Sans Condensed, Russo One | letras da interface e das placas | SIL Open Font License 1.1, via [Fontsource](https://fontsource.org) |
+| Malha base, proporções, algumas roupas, cabelos e texturas de pele do [MakeHuman](http://www.makehumancommunity.org) e do [MPFB2](https://github.com/makehumancommunity/mpfb2) | ponto de partida dos personagens | CC0 1.0 (domínio público) |
+
+### Sobre o material do MakeHuman
+
+Os corpos partem dos dados do MakeHuman e foram bastante modificados: proporções, esqueleto próprio, roupas, cabelos, pele e níveis de detalhe. Nenhum código do MakeHuman ou do MPFB foi copiado.
+
+Os arquivos vieram de dois lugares: o pacote `makehuman-data` 1.1.1 do repositório oficial do Ubuntu e o repositório do MPFB2 no GitHub (commit `30c159e4632ce72a6c0c6ec9650987cf432608cc`). O pacote do Ubuntu, mais antigo, ainda traz o cabeçalho da licença AGPLv3. A licença atual do projeto (`LICENSE.md`, seção C) declara que a malha base, os alvos, as texturas, as roupas, os esqueletos e os dados associados foram liberados em CC0 1.0, e é nela que este projeto se apoia. Os dados originais não ficam neste repositório.
+
+## Usado só para produzir
+
+| Ferramenta | Uso | Licença |
+| --- | --- | --- |
+| [Blender](https://www.blender.org) | modelagem | GPL (não se aplica ao que é criado com ele) |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | vozes | Apache 2.0 |
+| [eSpeak NG](https://github.com/espeak-ng/espeak-ng) | pronúncia das falas | GPL 3.0 |
+| [Whisper](https://github.com/openai/whisper) | conferência das falas | MIT |
+| [glTF-Transform](https://github.com/donmccurdy/glTF-Transform), [sharp](https://github.com/lovell/sharp), [Vite](https://vite.dev), [Vitest](https://vitest.dev), [TypeScript](https://www.typescriptlang.org) | preparação, montagem e testes | MIT e Apache 2.0 |
+
+## Aviso
+
+Vento Sul é um jogo original, sem vínculo com a Rockstar Games ou a Take-Two Interactive. GTA e Grand Theft Auto são marcas da Take-Two Interactive. Pessoas, marcas e lugares do jogo são fictícios, e semelhanças com produtos reais são paródia.
+
+As vozes são sintéticas e não imitam nenhuma pessoa real.

@@ -1,0 +1,27 @@
+// Builds the whole game without a screen, so that the tests can walk, drive, fly and play missions in Node.
+import { readFileSync } from 'node:fs';
+import { CARS, PEOPLE, type Assets } from '../src/core/assets.ts';
+import { Input } from '../src/core/input.ts';
+import { DEFAULTS, PRESETS, type Settings } from '../src/core/settings.ts';
+import { Game } from '../src/game/game.ts';
+import { parseGLB, type Geo } from '../src/gfx/glb.ts';
+import { Layout } from '../src/world/layout.ts';
+import { RoadNet } from '../src/world/roads.ts';
+import { Terrain } from '../src/world/terrain.ts';
+import { WorldView } from '../src/world/view.ts';
+import PREFABS from '../src/world/prefabs.json' with { type: 'json' };
+
+const ROOT = new URL('../public/assets/', import.meta.url).pathname;
+const glb = async (p: string): Promise<Geo[]> => { const b = readFileSync(ROOT + p); return parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); };
+let shared: Promise<Assets> | null = null;
+export function assets(): Promise<Assets> {
+  return (shared ??= (async () => {
+    const world = new Map<string, Geo>(), cars = new Map<string, Geo>(), people = new Map<string, Geo>(); for (const g of new Set(Object.values(PREFABS as Record<string, { g: string }>).map((m) => m.g))) for (const q of await glb(`b/${g}.glb`)) world.set(`${q.name}.${q.lod}`, q);
+    for (const v of [...CARS, 'wheels']) for (const q of await glb(`v/${v}.glb`)) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); for (const v of PEOPLE) for (const q of await glb(`p/${v}.glb`)) people.set(`${v}/${q.name}.${q.lod}`, q); return { world, cars, people };
+  })());
+}
+export async function newGame(o: Partial<Settings> = {}, hz = 60): Promise<Game> {
+  const net = new RoadNet(), ter = new Terrain(net), lay = new Layout(net, ter), view = new WorldView(net, ter, lay), set: Settings = { ...DEFAULTS, lang: 'pt', shake: 0, ...o }, input = new Input({} as HTMLElement, set); return Game.create({ net, ter, lay, view, assets: await assets() }, null, set, input, { ...PRESETS.media, hz });
+}
+/** Runs the game for some seconds; stops early when `until` turns true and says whether it did. */
+export function run(g: Game, seconds: number, until?: () => boolean, dt = 1 / 30): boolean { for (let t = 0; t < seconds; t += dt) { g.update(dt); if (until?.()) return true; } return !until; }

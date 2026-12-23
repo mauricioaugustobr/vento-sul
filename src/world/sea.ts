@@ -1,0 +1,26 @@
+// Sea surface: a trochoid-like sum of six waves, evaluated identically by the GPU and by the boats.
+import { BufferAttribute, BufferGeometry } from 'three';
+import { clamp, smooth } from '../core/math.ts';
+import type { Terrain } from './terrain.ts';
+
+const G = 9.81;
+/** direction (rad), wavelength (m), relative amplitude, phase */
+const W: [number, number, number, number][] = [[0.35, 38, 1, 0], [0.75, 23, 0.62, 1.7], [-0.15, 14.5, 0.4, 4.1], [1.25, 9.2, 0.24, 2.6], [-0.7, 6.1, 0.13, 5.3], [2.1, 4.3, 0.07, 0.9]];
+export class Sea {
+  /** x, z wave numbers; angular speed; amplitude. Uploaded to the shader as they are. */
+  wv = new Float32Array(24); wp = new Float32Array(24); amp = 0.6; time = 0; ter: Terrain;
+  constructor(ter: Terrain) { this.ter = ter; const base = Math.PI - 0.5; W.forEach(([a, l, h, p], i) => { const k = (Math.PI * 2) / l; this.wv.set([Math.cos(base + a) * k, Math.sin(base + a) * k, Math.sqrt(G * k), h], i * 4); this.wp[i * 4] = p; }); }
+  mask(x: number, z: number): number { return this.amp * (0.1 + 0.9 * smooth(1, 13, -this.ter.y(x, z))); }
+  /** Height of the surface; also writes the slope into `n`. */
+  height(x: number, z: number, n?: { x: number; z: number }): number {
+    const t = this.time, w = this.wv, m = this.mask(x, z); let h = 0, gx = 0, gz = 0; for (let i = 0; i < 24; i += 4) { const a = x * w[i] + z * w[i + 1] - w[i + 2] * t + this.wp[i], e = Math.exp(Math.sin(a) - 1), c = w[i + 3] * e * Math.cos(a); h += w[i + 3] * (e - 0.4658); gx += c * w[i]; gz += c * w[i + 1]; } if (n) { n.x = gx * m; n.z = gz * m; } return h * m;
+  }
+  isWater(x: number, z: number): boolean { return this.ter.y(x, z) < -0.05; }
+}
+/** Polar grid: dense near the camera, reaching the horizon. */
+export function seaGrid(rings = 110, seg = 128, far = 5200): BufferGeometry {
+  const p: number[] = [0, 0, 0], ix: number[] = []; for (let r = 1; r <= rings; r++) { const u = r / rings, R = 0.9 * r + far * Math.pow(u, 5.2); for (let s = 0; s < seg; s++) { const a = ((s + (r & 1) * 0.5) / seg) * Math.PI * 2; p.push(Math.cos(a) * R, 0, Math.sin(a) * R); } }
+  const v = (r: number, s: number) => (r === 0 ? 0 : 1 + (r - 1) * seg + (s % seg)); for (let s = 0; s < seg; s++) ix.push(0, v(1, s + 1), v(1, s)); for (let r = 1; r < rings; r++) for (let s = 0; s < seg; s++) { const o = r & 1; if (o) ix.push(v(r, s), v(r + 1, s + 1), v(r + 1, s), v(r, s), v(r, s + 1), v(r + 1, s + 1)); else ix.push(v(r, s), v(r, s + 1), v(r + 1, s), v(r, s + 1), v(r + 1, s + 1), v(r + 1, s)); }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix); return g;
+}
+export { clamp };

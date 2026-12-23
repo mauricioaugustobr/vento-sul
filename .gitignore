@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+__pycache__/
+*.pyc
+test-results/
+playwright-report/
+tools/people/data/
+tools/people/.cache/
+dist-artifact/
+assets-src/
