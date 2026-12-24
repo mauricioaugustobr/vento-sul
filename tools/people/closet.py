@@ -109,6 +109,13 @@ def vest(name, make, cut, dens=430, smooth=26):
     s = S('male_casualsuit04'); g = mh.refine(s); f = geo_parts(g)[1]; f = f[_trunk(comps(g['FT'], len(g['T']))[g['FT'][f, 0]])]; P = gear.smooth_open(pose.dqs(mh.fit(g, Vm), mh.carry(g, pose.SW), RM.rest), g['F'][f], smooth); D = gear.outline(P, RM.J, cut); q = wear(name, s, [1], dens, make, ACC, rough=.82, fine=True, islands=_trunk, trim=lambda P, V: (D, None), hide=False); q.trunk = f; q.trim = None
 vest('colete_placa', K.fabric('male_casualsuit04', seam=0, hem=None, paint=K.molle), 'placa')
 vest('colete_ref', K.fabric('male_casualsuit04', seam=.4, hem=(.010,), paint=K.hivis()), 'pano')
+vest('colete_liso', K.fabric('male_casualsuit04', seam=.5, hem=(.010, .016)), 'placa', 380); A.p['colete_liso'].late = 1
+_bR = gear._bota(RM, 'L', 'texana')[0]; _bF, _bFT, _bT = gear._bota_uv(); A.add(Piece('texana', _bF, _bFT, _bT, _bR.reshape(-1, 3), 805, K.western, 1024)); A.p['texana'].late = 1
+def cavado(base, V, ref, sex_top=0.):
+    """A tank top out of a T-shirt: armholes and a round neck, drawn once on the average body and carried by the vertices."""
+    g = PARTS[base].g; f = PARTS[base].f; P = pose.dqs(mh.fit(g, V), mh.carry(g, pose.SW), ref.rest); D = gear.outline(P, ref.J, 'regata'); arm = mh.carry(g, pose.W0)[:, gear.ARMS].sum(1); D = np.where((arm > .62) & (np.abs(P[:, 0]) > .13), -.05, D); up = np.where((np.abs(P[:, 0]) > .100)[:, None], np.c_[-np.sign(P[:, 0]), np.zeros(len(P)), np.zeros(len(P))], [[0, -1., 0]]); return lambda P_, V_: (D, up) if len(P_) == len(D) else (np.ones(len(P_)), np.broadcast_to([0, 1., 0], P_.shape))
+wear('regata_m', S('male_casualsuit06'), [0], 0, None, TOP, rough=.86, piece='tee', hide=False); PARTS['regata_m'].trim = cavado('regata_m', Vm, RM)
+wear('regata_f', S('female_casualsuit01'), [0], 0, None, TOP, V=Vf, rough=.82, fine=True, piece='baby', hide=False); PARTS['regata_f'].trim = cavado('regata_f', Vf, RF)
 RM.hat = gear.Hat(RM); _cap = gear._cap_mesh(RM.hat)
 A.add(Piece('cap_liso', _cap[1], _cap[2], _cap[3], _cap[0], 620, K.capcloth(), 1024))
 _h = gear._helmet(RM); A.add(Piece('capacete', _h[1], _h[2], _h[3], _h[0], 620, K.helmetpaint, 1024))

@@ -29,6 +29,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **Um arsenal com sotaque**: 26 armas inventadas e modeladas peça por peça, da pistola Garça à Sanfona de cento e vinte notas, do Rojão de São João ao chinelo da mãe, que voa e volta para a mão. Seis tipos de munição (a de borracha derruba sem matar), três coletes, granada, fumaça que esconde, bombinhas que distraem e pintura por conta da casa.
 - **Pipa no céu do morro**: 30 pipas de papel de seda escondidas pela cidade, cada uma com desenho e nome. Ache, suba numa laje do Morro da Candeia e solte: dê linha, recolha, faça pirueta e cruze com as pipas da vizinhança. Quem puxa melhor corta, sempre com linha limpa, sem cerol. Se a sua voar, corra atrás.
 - **Camisa de torcida para todo mundo**: 45 camisas, uma para cada clube das Séries A e B, nas cores e listras que você conhece e com torcidas inventadas: Urubu na Laje, Bolo de Rolo, Baião de Três, Maria Fumaça. Sem escudo, nome de clube nem patrocínio. Vista o Téo, vista o Nando, ou os dois com camisas rivais.
+- **Guarda-roupa de verdade**: 23 modelos de blusa, calça e calçado, da regata ao paletó e da galocha ao chinelo de dedo, cada um em várias cores e trocados peça por peça, para ela e para ele. A calça comprida cobre o cano da bota, e o colete aparece no corpo.
 - **Mochila de feira**: `Tab` abre, setas escolhem, `Enter` confirma. Armas, munição, coletes, pão de queijo, água de coco, guaraná em pó, roupas, pipas e uma lanterna para o próximo apagão.
 - **Polícia que depende de testemunhas**: ela procura a roupa e o carro que alguém viu. Troque de roupa ou de carro e despiste.
 - **Muito Brasil**: ruas com nomes de todos os estados, 27 barracas com um prato típico de cada estado e do Distrito Federal, seis rádios com 19 músicas próprias.
@@ -48,6 +49,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 | ![A mesma rua antes e depois do apagão](docs/imagens/apagao.webp) | ![Cleiton conserta o transformador, Seu Valdir segura a escada](docs/imagens/elen-poste.webp) |
 | ![Asa-delta sobre o Morro da Candeia](docs/imagens/asa-delta.webp) | ![O Hum Mil da firma desce de paraquedas na praia](docs/imagens/carro-paraquedas.webp) |
 | ![Soltando pipa no campinho do Morro da Candeia](docs/imagens/pipas.webp) | ![Téo de Torcida Fogoró e Nando de Urubu na Laje](docs/imagens/torcidas.webp) |
+| ![Provando uma camisa xadrez na loja de roupas](docs/imagens/loja-roupas.webp) | ![O guarda-roupa na mochila, uma arara para cada camada](docs/imagens/guarda-roupa.webp) |
 | ![A câmera ao volante](docs/imagens/camera-volante.webp) | ![A câmera do mapa vivo](docs/imagens/camera-mapa.webp) |
 | ![As 45 camisas de torcida na mochila](docs/imagens/torcidas-mochila.webp) | ![As trinta pipas na mochila](docs/imagens/pipas-mochila.webp) |
 | ![A mochila com a estampa de sacola de feira](docs/imagens/mochila.webp) | ![Experimentando uma arma pintada de dourado na loja](docs/imagens/loja-armas.webp) |
@@ -130,6 +132,16 @@ TypeScript, [three.js](https://threejs.org) para desenhar e [Rapier](https://rap
 ## Contribuir
 
 Correções, traduções, missões, veículos e ideias são bem-vindos. Comece por [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Para a próxima versão
+
+- Shopping de dois andares, com lojas de roupa, calçado e equipamento, praça de alimentação e escada rolante
+- Vira-lata caramelo que anda, abana o rabo e faz amizade
+- UPA 24 horas, com fila para o médico e o raio X quebrado
+- Abertura e diário que deixem a história mais clara
+- Mais leveza em computadores e celulares simples
+- Navio de cruzeiro inteiro por dentro
+- Dez cidades no mapa
 
 ## Licença e créditos
 

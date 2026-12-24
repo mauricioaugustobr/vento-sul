@@ -55,14 +55,13 @@ G = gear
 
 # ---------------------------------------------------------------- the crew
 who('teo', body('F', 31, .66, .47, 1.70, (.25, .1, .65), .8, .42, .75),
-    head('h_teo', S('young', 'light', 'F', 2), hair='ponytail01', dens=.95, bag=.12), ['boots', 'jeans_f', 'undershirt', 'jacket', 'ponytail01'], (0xbd8c6d, 0x2e1c13, 0xd8622a, 0x3a4a63, 0x6b4028, 0xe9e4da, 0x5a3a1e), 'jaqueta',
-    snug={'jacket': .45, 'undershirt': .5}, over={'jeans_f': {'boots': .003}, 'undershirt': {'jeans_f': .004}, 'jacket': {'undershirt': .004, 'jeans_f': .007}}, extra=[lambda c: G.earrings(c), lambda c: G.watch(c)])
+    head('h_teo', S('young', 'light', 'F', 2), hair='ponytail01', dens=.95, bag=.12), ['ponytail01'], (0xbd8c6d, 0x2e1c13, 0xd8622a, 0x3a4a63, 0x6b4028, 0xe9e4da, 0x5a3a1e), 'jaqueta', extra=[lambda c: G.earrings(c), lambda c: G.watch(c)])
 who('binho', body('M', 24, .58, .42, 1.76, (.85, 0, .15), .75),
     head('h_binho', S('young', 'dark', 'M'), 'M', 'afro01', [K.buzz(.95), K.beard('queixo', .8)], .76), ['tenis', 'jeans', 'corta', 'afro01'], (0x70503c, 0x241a15, 0x1f7f86, 0x23272f, 0xe9e6df, 0xf2c14e), 'jaqueta', brow=12,
     over={'jeans': {'tenis': .003}, 'corta': {'jeans': .008}}, shape={'afro01': closet.grown(.004, .002, .006)}, extra=[lambda c: G.curls(c, thick=.009), lambda c: G.collar(c, 'corta'), lambda c: G.sling(c, 'corta')])
 who('nando', body('M', 33, .7, .46, 1.81, (.38, .07, .55), .8),
-    head('h_nando', S('young', 'light', 'M', 3), 'M', 'short01', [K.buzz(.9, amount=.9), K.stubble(.5), K.beard('cheia', .75, .95, long=.0045)], .95, bag=.18, shade=.7), ['tenis', 'jeans', 'undershirt', 'jacket', 'short01'], (0xa87a5c, 0x1d1410, 0x1f6f78, 0x2b303a, 0xf0eee9, 0xe9e4da, 0x3d2817), 'jaqueta', brow=12, kinds={'undershirt': W.PROP}, tints={'undershirt': (.86, .85, .82)},
-    snug={'jacket': .3, 'short01': closet.fade(.55, .06)}, over={'jeans': {'tenis': .003}, 'undershirt': {'jeans': .004}, 'jacket': {'undershirt': .004, 'jeans': .007}}, extra=[lambda c: G.watch(c, tint=0x2a2c30), lambda c: G.necklace(c, 0, .012, tint=0xc9a24a)])
+    head('h_nando', S('young', 'light', 'M', 3), 'M', 'short01', [K.buzz(.9, amount=.9), K.stubble(.5), K.beard('cheia', .75, .95, long=.0045)], .95, bag=.18, shade=.7), ['short01'], (0xa87a5c, 0x1d1410, 0x1f6f78, 0x2b303a, 0xf0eee9, 0xe9e4da, 0x3d2817), 'jaqueta', brow=12, snug={'short01': closet.fade(.55, .06)},
+    extra=[lambda c: G.watch(c, tint=0x2a2c30), lambda c: G.necklace(c, 0, .012, tint=0xc9a24a)])
 who('zefa', body('F', 67, .4, .66, 1.58, (.7, .1, .2), .6, .72, .25),
     head('h_zefa', S('old', 'dark', 'F'), 'F', 'coque', None, .76), ['mocassim', 'saia_longa', 'blusa_flor', 'coque'], (0x74523f, 0xb9b6b0, 0xc8443c, 0x2f4a5c, 0x4a3428, 0xf3d9a0), 'blusa', brow=6,
     over={'blusa_flor': {'saia_longa': .004}}, extra=[lambda c: G.bun(c), lambda c: G.glasses(c, tint=0x5a2f1f, h=.020), lambda c: G.earrings(c, 0, .0055, 0xf0e6d2), lambda c: G.necklace(c, -.004, .010, tint=0xe8dcc0, front=1.0, on=('blusa_flor',))])
@@ -107,13 +106,39 @@ who('p_tee', body('M', 22, .5, .44, 1.75, (.5, .05, .45), .75), head('h_tee', S(
 who('p_worker', body('M', 39, .78, .58, 1.76, (.5, 0, .5), .65), head('h_worker', S('middleage', 'dark', 'M'), 'M', None, [K.buzz(.9), K.stubble(.8)]), ['boots', 'jeans', 'tee'], (0x855f49, 0x1c1512, 0x3c5f8c, 0x33302e, 0x6b4a2c, 0xf5b52e), 'obra', brow=12, hat=dict(front=.064, side=.054, back=.044, ease=.015, top=.036, p=(.66, .92)), over={'jeans': {'boots': .003}, 'tee': {'jeans': .006}}, extra=[lambda c: G.safety(c, 'tee'), lambda c: G.hardhat(c)])
 
 # ---------------------------------------------------------------- the wardrobe of the two heroes
-TRONCO = dict(teo=['undershirt', 'jacket'], nando=['undershirt', 'jacket']) # what a new top replaces
-ROUPA = {}
-def roupa(name, wear=None, **k): ROUPA[name] = dict(wear=wear, **k)
-def veste(id, name):
-    """The recipe of a hero with another garment on."""
-    R, r = CAST[id], ROUPA[name]
-    if not r['wear']: return R
-    i = R['wear'].index(TRONCO[id][0]); w = [n for n in R['wear'] if n not in TRONCO[id]]; legs = next(n for n in w if n.startswith('jeans')); return {**R, 'wear': w[:i] + r['wear'] + w[i:], 'snug': {**R.get('snug', {}), **r.get('snug', {}).get(id, {})}, 'over': {**R.get('over', {}), r['wear'][-1]: {legs: r.get('gap', .005)}}}
-roupa('jaqueta')
-roupa('camisa', ['tee'], molde='tee', snug=dict(teo={'tee': .45}, nando={'tee': .2})) # the pattern is painted by the game (src/gfx/camisas.ts)
+# Four layers: shoes, trousers, top, vest. Every garment is a file of its own (`teo.xadrez`) with the skin that only it leaves in sight, and is built outside everything that may lie under it.
+HEROIS = ('teo', 'nando'); CAMADAS = ('pe', 'calca', 'blusa', 'colete')
+PADRAO = dict(teo=dict(pe='botina', calca='jeans', blusa='jaqueta'), nando=dict(pe='tenis', calca='jeans', blusa='jaqueta'))
+GUARDA = {}
+def ombro(base, k=.72):
+    """Slack taken in: `base` everywhere, more on the shoulders, where a sleeve cut for raised arms would stand off like a pad."""
+    return lambda P, J: base + (k - base) * step(.105, .165, np.abs(P[:, 0])) * step(J['armL'][1] - .20, J['armL'][1] - .08, P[:, 1])
+def roupa(camada, name, wear, quem='teo nando', **k):
+    """`wear`: garments of closet.py; anything may differ between the two: dict(teo=..., nando=...)."""
+    for h in quem.split(): GUARDA[h, name] = dict(camada=camada, **{a: b[h] if isinstance(b, dict) and h in b else b for a, b in dict(k, wear=wear).items()})
+f = lambda fn, *a, **k: [lambda c: fn(c, *a, **k)]
+# shoes. `cano`: a tall boot also comes with a short shaft, for under long trousers
+roupa('pe', 'botina', ['boots']); roupa('pe', 'tenis', ['tenis', 'meia']); roupa('pe', 'botina_c', ['boots'], corta=.118); roupa('pe', 'tenis_c', ['tenis', 'meia'], corta=.128); # _c: what long trousers leave to be seen, so that nothing comes through them
+roupa('pe', 'sapato', dict(teo=['mocassim'], nando=['sapato']), pele=True); roupa('pe', 'chinelo', [], extra=f(G.sandals), descalco=.012, pele=True)
+for n in ('texana', 'galocha'): roupa('pe', n, [], extra=f(G.bota, n)); roupa('pe', n + '_c', [], extra=f(G.bota, n, curto=True))
+# trousers. `justa`: goes into the boot instead of over it
+roupa('calca', 'jeans', dict(teo=['jeans_f'], nando=['jeans'])); roupa('calca', 'cargo', ['cargo'], extra=f(G.cargo, ('cargo',))); roupa('calca', 'legging', ['legging'], 'teo', justa=True); roupa('calca', 'short', ['short_jeans'], 'teo', curta=True)
+roupa('calca', 'bermuda', ['bermuda'], curta=True); roupa('calca', 'praia', ['bermuda_flor'], 'nando', curta=True, snug={'bermuda_flor': .35}); roupa('calca', 'social', ['calca_social'])
+# tops
+roupa('blusa', 'jaqueta', ['undershirt', 'jacket'], grossa=True, snug=dict(teo={'jacket': .45, 'undershirt': .5}, nando={'jacket': .3}), kinds=dict(teo={}, nando={'undershirt': W.PROP}), tints=dict(teo={}, nando={'undershirt': (.86, .85, .82)}), gap={'undershirt': .004, 'jacket': .007}, sobre={'jacket': {'undershirt': .004}})
+roupa('blusa', 'camisa', ['tee'], molde='tee', snug=dict(teo={'tee': ombro(.45)}, nando={'tee': ombro(.2, .6)})) # the pattern is painted by the game (src/gfx/camisas.ts)
+roupa('blusa', 'xadrez', ['xadrez'], snug=dict(teo={'xadrez': ombro(.42)}, nando={'xadrez': ombro(.12, .5)})); roupa('blusa', 'florida', ['florida'], snug=dict(teo={'florida': ombro(.38)}, nando={'florida': ombro(.05, .5)}))
+roupa('blusa', 'corta', ['corta'], grossa=True, snug=dict(teo={'corta': ombro(.35, .6)}, nando={'corta': ombro(0., .4)}), gap={'corta': .008}, extra=f(G.collar, 'corta')); roupa('blusa', 'regata', dict(teo=['regata_f'], nando=['regata_m']), snug=dict(teo={'regata_f': .45}, nando={'regata_m': .4}))
+roupa('blusa', 'baby', ['baby'], 'teo', snug={'baby': ombro(.4)}); roupa('blusa', 'top', ['top'], 'teo', snug={'top': ombro(.35)}); roupa('blusa', 'listrada', ['camisa'], 'nando', snug={'camisa': ombro(.05, .5)}); roupa('blusa', 'terno', ['paleto'], grossa=True, snug=dict(teo={'paleto': .4}, nando={}))
+# vests, cut to fit over a shirt or over a jacket
+for n in ('leve', 'tatico', 'pesado'): roupa('colete', n, [], extra=f(G.colete, n)); roupa('colete', n + '_g', [], extra=f(G.colete, n, grosso=True))
+def veste(id, name=None):
+    """What to build for a hero: the recipe, the garments that belong to the file, those that only give shape to what lies over them, and those that throw no shade on it."""
+    R = CAST[id]; r = GUARDA[id, name] if name else None; cam = r['camada'] if r else None; mine = lambda k: [q for (h, _), q in GUARDA.items() if h == id and q['camada'] == k]; own = list(r['wear']) if r else []; over = {n: dict(v) for n, v in (r or {}).get('sobre', {}).items()}; ghosts = []; std = {k: GUARDA[id, n] for k, n in PADRAO[id].items() if k != cam}
+    if cam == 'pe': ghosts = ['legging'] if id == 'teo' and not r.get('corta') else []; over.update({n: {g: .0016 for g in ghosts} for n in own if n in ('boots',)})
+    if cam == 'calca' and r.get('justa'): ghosts = ['meia']; over.update({n: {'meia': .0044} for n in own})
+    elif cam == 'calca': ghosts = [n for q in mine('pe') for n in q['wear']] + ['texana_c', 'galocha_c']; over.update({n: {g: .0085 if g == 'boots' else .0035 for g in ghosts} for n in own})
+    if cam == 'blusa': ghosts = [n for q in mine('calca') for n in q['wear']]; over.update({n: {**{g: r.get('gap', {}).get(n, .005) for g in ghosts}, **over.get(n, {})} for n in own})
+    if cam == 'colete': ghosts = [n for q in mine('blusa') if name.endswith('_g') or not q.get('grossa') for n in q['wear']]
+    wear = [n for k in CAMADAS for n in (own if k == cam else [w for w in std[k]['wear']] if k in std else [])]; wear = [g for g in ghosts if g not in wear] + wear; join = lambda key: {a: b for q in [*std.values(), *([r] if r else [])] for a, b in q.get(key, {}).items()}; sob = {'jacket': {'undershirt': .004, 'jeans_f': .007, 'jeans': .007}, 'undershirt': {'jeans_f': .004, 'jeans': .004}} if cam != 'blusa' else {}; base = R['wear']; i = next((i for i, n in enumerate(base) if n in W.PARTS and W.PARTS[n].group == 'hair' and not n.startswith('brow')), len(base))
+    return {**R, 'wear': [n for n in base if n not in wear], 'veste': wear, 'snug': {**R.get('snug', {}), **join('snug')}, 'kinds': {**R.get('kinds', {}), **join('kinds')}, 'tints': {**R.get('tints', {}), **join('tints')}, 'over': {**R.get('over', {}), **{k: v for k, v in sob.items()}, **over}, 'extra': (r or {}).get('extra', []) if r else R.get('extra', [])}, dict(camada=cam, own=set(own), fantasmas=set(ghosts), claras={'pe': {'calca', 'blusa'}, 'calca': {'blusa', 'pe'}, 'colete': {'blusa'}}.get(cam, set()), std={n: k for k, q in std.items() for n in q['wear']}, r=r or {})

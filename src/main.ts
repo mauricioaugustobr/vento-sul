@@ -6,6 +6,7 @@ import '@fontsource/fira-sans/cyrillic-400.css'; import '@fontsource/fira-sans/c
 import './ui/style.css';
 import { Loader, url } from './core/assets.ts';
 import { Audio } from './core/audio.ts';
+import { PADRAO, pecas } from './game/roupas.ts';
 import { firstLang, setLang, tr, type Txt } from './core/i18n.ts';
 import { Input } from './core/input.ts';
 import { fresh, loadGame, storeGame, type Save } from './core/save.ts';
@@ -44,7 +45,8 @@ async function start() {
     pipe = new Pipeline(canvas, preset.q); if (import.meta.env.DEV) pipe.r.debug.onShaderError = (g, prog, vs, fs) => { const S = (s: WebGLShader) => { const l = g.getShaderInfoLog(s) ?? ''; if (!l.trim()) return ''; const m = /ERROR: \d+:(\d+)/.exec(l), src = g.getShaderSource(s)!.split('\n'); return l.slice(0, 700) + (m ? '\n>> ' + src[+m[1] - 1].slice(0, 900) : ''); }; console.error('SHADER ' + g.getProgramInfoLog(prog) + S(vs) + S(fs)); };
     U.uDet.value = await detailTexture(url('detail.webp'), 8, false); progress(0.67); U.uLeaf.value = await leafTexture(url('leaves.webp'), 8); progress(0.7); await peopleTextures(pipe.r, name === 'alta' || name === 'ultra' ? 1024 : 512, 4); progress(0.78); await breathe(); await view.build(pipe, assets.world, preset.q.msaa > 0, name === 'baixa'); progress(0.9); await breathe(); const fit = () => pipe!.resize(innerWidth, innerHeight); fit(); addEventListener('resize', fit); if (!preset.grass && view.grass) view.grass.visible = false;
   }
-  const input = new Input(canvas, set), g = await Game.create({ net, ter, lay, view, assets }, pipe, set, input, preset), z = lay.spots.zefa; g.spawnPlayer('teo', z.x, z.y, z.z, z.r); g.env.setTime(8.5); g.audio = new Audio(g); const dir = (g.dir = new Director(g)); progress(0.95); await breathe(); const hud = (g.hud = new Hud(g, ui)); progress(1);
+  const input = new Input(canvas, set), g = await Game.create({ net, ter, lay, view, assets }, pipe, set, input, preset), z = lay.spots.zefa; g.spawnPlayer('teo', z.x, z.y, z.z, z.r); g.env.setTime(8.5); g.audio = new Audio(g); const dir = (g.dir = new Director(g)); progress(0.95); await breathe(); const hud = (g.hud = new Hud(g, ui));
+  { /* what the two of them will be wearing: nobody is shown before their clothes are here */ const s = loadGame(), L = [...pecas('teo', PADRAO.teo), ...pecas('nando', PADRAO.nando)]; if (s) for (const p of ['teo', 'nando'] as const) L.push(...pecas(p, s.veste[p], s.camisas[p], p === s.hero ? s.colete : '')); for (const id of new Set(L)) g.guarda.traz(id); await Promise.race([g.guarda.pronto(), new Promise((r) => setTimeout(r, 9000))]); } progress(1);
 
   // ---- title: the camera visits the city while the menu waits
   const V = (x: number, y: number, z0: number) => ({ x, y, z: z0 }); const VIEWS: { s: Shot; at: [number, number]; hour: number; sky: Weather }[] = [

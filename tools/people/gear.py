@@ -201,12 +201,12 @@ def smooth_open(P, F, it, k=.5):
 def outline(P, J, cut):
     """Distance (metres, positive inside) to the edge of a sleeveless garment, drawn on the average body in the pose of the game: a plate carrier or a cloth vest."""
     x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; sh, nk, hip = J['armL'], J['neck'][1], J['hips'][1]; top = P[(x > .07) & (x < .13)]; ridge = top[np.argsort(-top[:, 1])[:12], 2].mean(); fr = z > ridge
-    xs, ya, r, w, hem = (.128, sh[1] - .150, .075, .080, hip + .088) if cut == 'placa' else (.152, sh[1] - .165, .085, .086, hip - .035)
+    xs, ya, r, w, hem = (.128, sh[1] - .150, .075, .080, hip + .088) if cut == 'placa' else (.128, sh[1] - .125, .070, .088, -9.) if cut == 'regata' else (.152, sh[1] - .165, .085, .086, hip - .035)
     a, b = y - ya, x - xs; d = np.hypot(np.maximum(r - a, 0), np.maximum(r - b, 0)) - np.maximum(r, np.minimum(a, b)) # armhole with a round corner
     def slot(yn, e): # neck hole with an elliptic lower end
         yc = yn + e; u, v = x / w, np.minimum(y - yc, 0) / e; f = np.hypot(u, v); g = np.hypot(u / w, v / e) / np.maximum(f, 1e-6); return np.where(y > yc, x - w, (f - 1) / np.maximum(g, 1e-6))
-    back = slot(nk - .088, .030) if cut == 'placa' else slot(nk - .075, .022)
-    if cut == 'placa': front = slot(nk - .118, .052)
+    back = slot(nk - .088, .030) if cut == 'placa' else slot(nk - .080, .030) if cut == 'regata' else slot(nk - .075, .022)
+    if cut in ('placa', 'regata'): front = slot(nk - (.118 if cut == 'placa' else .105), .052)
     else: yb, yt = nk - .245, nk - .062; s = w / (yt - yb); front = np.where(y > yt, x - w, (x - s * np.maximum(y - yb, 0)) / np.hypot(1, s)); front = np.where(y < yb, np.hypot(x, y - yb), front)
     return np.minimum(np.minimum(d, np.where(fr, front, back)), y - hem)
 def _loops(e):
@@ -217,15 +217,16 @@ def _loops(e):
         while x in left: L.append(x); left.discard(x); x = nx[x]
         if len(L) > 10: out.append(L)
     return out
-def shell(c, name, under, gap=.006, thick=.015, bevel=.028, smooth=26, edge=.0036, kind=ACC, rough=.82, trim=0x17191c, weight=.18):
-    """Sleeveless garment over a shirt: the trunk of a T-shirt, smoothed, pushed outside the shirt, cut along the outline and padded towards a bound edge."""
+def shell(c, name, under, gap=.006, thick=.015, bevel=.028, smooth=26, edge=.0036, kind=ACC, rough=.82, trim=0x17191c, weight=.18, tint=(1, 1, 1)):
+    """Sleeveless garment over a shirt, or over every shirt of a list: the trunk of a T-shirt, smoothed, pushed outside the shirt, cut along the outline and padded towards a bound edge."""
     import build
-    p = W.PARTS[name]; g = p.g; F0 = g['F'][p.trunk]; P = pose.dqs(mh.fit(g, c.V), mh.carry(g, pose.SW), c.rest); w = mh.carry(g, pose.W0); q, f = c.worn[under]; f = f[(c.ww[under][:, ARMS].sum(1)[f] < .4).all(1)]; inner = (q, f)
-    P = smooth_open(P, F0, smooth); P = build.over(P, F0, inner, gap, .08); P = smooth_open(P, F0, 5); P = build.over(P, F0, inner, gap * .85, .08); P = smooth_open(P, F0, 1)
+    p = W.PARTS[name]; g = p.g; F0 = g['F'][p.trunk]; P = pose.dqs(mh.fit(g, c.V), mh.carry(g, pose.SW), c.rest); w = mh.carry(g, pose.W0); inner = []
+    for u in [under] if isinstance(under, str) else under: q, f = c.worn[u]; inner.append((q, f[(c.ww[u][:, ARMS].sum(1)[f] < .4).all(1)]))
+    fora = lambda P, g: [P := build.over(P, F0, i, g, .08) for i in inner if len(i[1])][-1]; P = fora(smooth_open(P, F0, smooth), gap); P = fora(smooth_open(P, F0, 5), gap * .85); P = smooth_open(P, F0, 1)
     a = w[:, ARMS].sum(1); w = w.copy(); w[:, ARMS] *= weight; w[:, BI['chest']] += a * (1 - weight); F, FT = g['F'][p.f], g['FT'][p.f]; uv, lay = A.p[p.piece].map(FT, p.T); d = A.p[p.piece].cutd; P, F, FT, uv, lay, (w, d), on = build.clip(P, F, FT, uv, lay, (w, d[:, None]), d); d = np.where(on[:, None], 0., d)
     for lv in (bevel * .16, bevel * .46, bevel) if thick > .004 else (bevel * .3,): P, F, FT, uv, lay, (w, d), _ = build.clip(P, F, FT, uv, lay, (w, d), d[:, 0] - lv, eps=.0006, both=True) # rows of vertices along the edge carry the padding
-    d = d[:, 0]; N = build.normals(P, F); t = np.clip(d / bevel, 0, 1); P = P + N * (thick * np.sqrt(1 - (1 - t) ** 2))[:, None]; N = build.normals(P, F); e, et = build.rim(F, FT, d < 1e-7); c.used[p.piece] = 1; c.m.add(P, F, FT, uv, lay, w, kind, rough, 'cloth'); c.worn[name] = (P, F); c.ww[name] = w
-    v = np.unique(e); k = np.full(len(P), -1); k[v] = np.arange(len(v)); Q = np.concatenate([P[v], P[v] - N[v] * (gap + .010)]); n = len(v); a, b = k[e[:, 0]], k[e[:, 1]]; c.m.add(Q, np.stack([b, a, a + n, b + n], 1), np.stack([et[:, 1], et[:, 0], et[:, 0], et[:, 1]], 1), uv, lay, w[np.r_[v, v]], kind, rough, 'cloth', blocks=False)
+    d = d[:, 0]; N = build.normals(P, F); t = np.clip(d / bevel, 0, 1); P = P + N * (thick * np.sqrt(1 - (1 - t) ** 2))[:, None]; N = build.normals(P, F); e, et = build.rim(F, FT, d < 1e-7); c.used[p.piece] = 1; c.m.add(P, F, FT, uv, lay, w, kind, rough, 'cloth', 0., tint); c.worn[name] = (P, F); c.ww[name] = w
+    v = np.unique(e); k = np.full(len(P), -1); k[v] = np.arange(len(v)); Q = np.concatenate([P[v], P[v] - N[v] * (gap + .010)]); n = len(v); a, b = k[e[:, 0]], k[e[:, 1]]; c.m.add(Q, np.stack([b, a, a + n, b + n], 1), np.stack([et[:, 1], et[:, 0], et[:, 0], et[:, 1]], 1), uv, lay, w[np.r_[v, v]], kind, rough, 'cloth', 0., tint, blocks=False)
     for L in _loops(e):
         q = P[L]; s1 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.concatenate([q, q[:1]]), axis=0), axis=1))]; m = max(20, int(s1[-1] / .012)); u = np.arange(m) / m * s1[-1]; C = np.stack([np.interp(u, s1, np.r_[q[:, i], q[0, i]]) for i in range(3)], 1); C = .5 * C + .25 * (np.roll(C, 1, 0) + np.roll(C, -1, 0)); ww = np.stack([np.interp(u, s1, np.r_[w[L][:, i], w[L][0, i]]) for i in range(NB)], 1); T1, F1 = tube(C, edge, 6, True); c.put(T1, F1, np.repeat(ww, 6, 0), trim, .8, group='cloth')
     return P
@@ -312,8 +313,9 @@ def skirt(c, piece, length=.50, flare=.09, pleats=9, amp=.011, kind=BOTTOM, roug
 def _sole(P):
     from scipy.spatial import ConvexHull
     h = P[ConvexHull(P[:, [0, 2]]).vertices][:, [0, 2]]; return h
-def sandals(c, tint=0x1c1d1f, strap=0xffffff, kind=SHOES, thick=.017, straps='dedo'):
+def sandals(c, tint=0x1c1d1f, strap=0xffffff, kind=SHOES, thick=None, straps='dedo'):
     """Flip-flops: a sole with the outline of the foot and two straps from between the toes."""
+    thick = thick or getattr(c, 'grosso', None) or .017
     foot = np.unique(FB[BODYF['foot']])
     for s in 'LR':
         sg = 1 if s == 'L' else -1; P = c.PV[foot]; P = P[P[:, 0] * sg > 0]; y = P[:, 1].min(); low = P[P[:, 1] < y + .028]; H = _sole(low); cen = H.mean(0); n = 44; a = np.arange(n) / n * 2 * np.pi; d = np.stack([np.sin(a), np.cos(a)], 1); r = np.array([max((H - cen) @ (e / 1)) for e in d]); rad = np.array([min(r[k] / max(np.cos(a[k] - a[i]), 1e-3) for k in range(n) if np.cos(a[k] - a[i]) > .3) for i in range(n)]) + .005; out = cen + d * rad[:, None]; toe = np.clip((out[:, 1] - cen[1]) / .12, 0, 1) ** 3 * .004; ring = lambda f, h: np.stack([cen[0] + (out[:, 0] - cen[0]) * f, y + h + toe, cen[1] + (out[:, 1] - cen[1]) * f], 1)
@@ -384,3 +386,104 @@ def gloves(c, tint, rough=.55, thick=.0014):
     """Hands in tight leather gloves with a cuff."""
     import build
     f = BODYF['hand']; F = FB[f]; N = build.normals(c.PV[:mh.NBODY], FB); P = c.PV[:mh.NBODY] + N * thick; c.put(P, F, pose.W0[:mh.NBODY], tint, rough); return P
+
+# ---------------------------------------------------------------- boots with a tall shaft, lofted around the leg
+BOTAS = dict(
+    texana=dict(cano=.300, folga=.013, salto=.034, sola=.009, bico=.026, ponta=(1.9, .80), ponta_h=.40, onda=.030, taco=.90, recuo=.010),
+    galocha=dict(cano=.320, folga=.017, salto=.024, sola=.015, bico=.012, ponta=(2.8, .46), ponta_h=.62, onda=0., taco=1., recuo=0.))
+NS, NF, NT, NA = 15, 9, 13, 44 # rings: shaft, bend, toe; points in a ring
+def _bez(p0, p1, p2, p3, t): t = np.asarray(t, float)[:, None]; return (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3
+def _anda(P, s): # points at even steps s (0..1) along a polyline
+    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; return np.stack([np.interp(np.asarray(s) * d[-1], d, P[:, k]) for k in range(P.shape[1])], 1)
+def _bota(c, s, estilo):
+    """Built on a last, as a bootmaker would: the shaft follows the leg; below it two curves, one over the instep to the toe and one round the heel and along the sole, are joined by rings that turn from lying to standing.
+    The angle in a ring starts at the back (or the sole) and goes round over the left side."""
+    E = BOTAS[estilo]; B = c.PV[:mh.NBODY]; w = pose.W0[:mh.NBODY][:, [BI[b + s] for b in ('shin', 'foot', 'toe')]].sum(1); F = tris(FB[np.concatenate([BODYF['foot'], BODYF['body']])]); F = F[(w[F] > .5).all(1)]; J = c.J; an, toe = J['foot' + s], J['toe' + s]; y0 = c.y0
+    f = unit((toe - an) * [1, 0, 1]); side = np.cross(UP, f); a = np.arange(NA) / NA * 2 * np.pi; D = np.stack([np.sin(a), np.cos(a)], 1); foot = B[np.unique(FB[BODYF['foot']])]; foot = foot[(foot[:, 0] > 0) == (an[0] > 0)]
+    def cut(p, n):
+        d = (B - p) @ n; o = []
+        for i, j in ((0, 1), (1, 2), (2, 0)): u, v = F[:, i], F[:, j]; k = d[u] * d[v] < 0; t = d[u][k] / (d[u][k] - d[v][k]); o.append(B[u[k]] + (B[v[k]] - B[u[k]]) * t[:, None])
+        return np.concatenate(o)
+    def volta(y): # an oval round the leg at a height: centre (forwards, sideways) and half axes
+        q = cut(np.array([0, y, 0]), UP) - an; u, v = q @ f, q @ side; return np.array([(u.min() + u.max()) / 2, (v.min() + v.max()) / 2, (u.max() - u.min()) / 2, (v.max() - v.min()) / 2])
+    yb = an[1] + .050; yt = y0 + E['cano']; ys = np.linspace(yt, yb, NS); V = np.array([volta(y) for y in ys]); V[1:-1] = .5 * V[1:-1] + .25 * (V[:-2] + V[2:]); t = (ys - yb) / (yt - yb); gap = .0070 + E['folga'] * step(0, .8, t)
+    P3 = lambda x, z, y: an * [1, 0, 1] + f * np.reshape(x, (-1, 1)) + side * np.reshape(z, (-1, 1)) + UP * np.reshape(y, (-1, 1)); R = [P3(v[0] - np.cos(a) * (v[2] + g), v[1] + np.sin(a) * (v[3] + g), np.full(NA, y)) for v, g, y in zip(V, gap, ys)]
+    # the foot in numbers: heights over the ground, halves of the width, the line down its middle
+    X, U, Y = (foot - an) @ f, (foot - an) @ side, foot[:, 1]; h0, xt, xb = X.min(), X.max(), (toe - an) @ f + .008; fim = xt + E['bico']; hf = h0 + .058; sg = 1 if s == 'L' else -1; p, q = E['ponta']
+    G = np.linspace(h0 + .012, xb, 24); near = lambda v, g: v[np.abs(X - g) < .008]; lo, hi = [np.array([h(near(U, g)) for g in G]) for h in (np.min, np.max)]; hw = ndi.gaussian_filter1d((hi - lo) / 2, 2.2, mode='nearest') + .0055; mz = ndi.gaussian_filter1d((hi + lo) / 2, 2.2, mode='nearest'); hc = h0 + .034; hwh = float(np.interp(hc, G, hw))
+    bico = lambda x: np.clip((x - xb) / (fim - xb), 0, 1); sola = lambda x: y0 + E['sola'] + (E['salto'] - E['sola']) * step(xb - .020, hf - .006, x) + .0065 * bico(x) ** 1.6
+    def larg(x): x = np.asarray(x, float); return np.where(x < hc, hwh * np.sqrt(np.clip(1 - ((hc - x) / (hc - h0 + .006)) ** 2, 0, 1)), np.interp(x, G, hw) * np.where(x > xb, np.clip(1 - bico(x) ** p, 0, 1) ** q, 1))
+    meio = lambda x: np.interp(np.asarray(x, float), G, mz) - sg * .006 * bico(x) ** 1.5
+    # the two profiles
+    x0 = V[-1][0] + V[-1][2] + gap[-1]; b0 = V[-1][0] - V[-1][2] - gap[-1]; tb = near(Y, xb).max() + .0075; A0, A3 = np.array([x0, yb]), np.array([xb, tb]); topo = lambda g: near(Y, g).max()
+    for k in np.linspace(.8, 2.2, 15): # over the instep: one smooth curve that nowhere presses on the foot
+        Cf = _bez(A0, A0 + np.array([.10, -1]) * .034 * k, A3 + np.array([-1, .40]) * .050 * k, A3, np.linspace(0, 1, 60)); gs = np.linspace(x0 + .022, xb - .004, 12)
+        if (np.interp(gs, Cf[:, 0], Cf[:, 1]) > np.array([topo(g) for g in gs]) + .004).all(): break
+    sh = sola(h0); H = np.array([h0 - .0075, sh + .034]); Cb = np.concatenate([_bez(np.array([b0, yb]), np.array([b0, yb - .018]), H + [0, .022], H, np.linspace(0, 1, 20)), _bez(H, H - [0, .020], np.array([h0 - .0062, sh + .001]), np.array([h0 + .0035, sh]), np.linspace(0, 1, 20))[1:]]); xv = x0 + .034; xs = np.linspace(h0 + .0035, xv - .016, 14)[1:]; Cb = np.concatenate([Cb, np.stack([xs, sola(xs)], 1)])
+    def anel(Fr, Bk, w_, z_, m, nt, nb): # ring between a front (or top) and a back (or bottom) point; m = where it is widest, nt and nb = how square its two halves are
+        e = Fr - Bk; co, si = np.cos(a), np.sin(a); bk = co > 0; n = np.where(bk, nb, nt); v = np.where(bk, m * (1 - np.abs(co) ** (2 / nb)), m + (1 - m) * np.abs(co) ** (2 / nt)); return P3(Bk[0] + e[0] * v, z_ + np.sign(si) * np.abs(si) ** (2 / n) * w_, Bk[1] + e[1] * v)
+    u = np.arange(1, NF + 1) / NF; Pb = _anda(Cb, u); iv = int(np.argmin(np.abs(Cf[:, 0] - xv))); Pf = _anda(Cf[:iv + 1], u); w0, z0 = V[-1][3] + gap[-1], V[-1][1]
+    for k in range(NF): t = u[k]; wh = hwh * .99; w_ = w0 + (wh - w0) * step(0, .55, t) if t < .55 else wh + (float(larg(xv)) - wh) * step(.55, 1, t); z_ = z0 + (float(meio(xv)) - z0) * step(0, 1, t); R.append(anel(Pf[k], Pb[k], w_, z_, .5 - .12 * step(.3, 1, t), 2 + .15 * t, 2 + 2.6 * step(.30, .75, t)))
+    no = 5; n = NT - no; gx = np.linspace(xv, xb, no + 1)[1:]; gb = np.linspace(xv - .016, xb, no + 1)[1:]
+    for x, xl in zip(gx, gb): R.append(anel(np.array([x, np.interp(x, Cf[:, 0], Cf[:, 1])]), np.array([xl, float(sola(xl))]), float(larg((x + xl) / 2)), float(meio((x + xl) / 2)), .38, 2.15, 4.4))
+    dy = (Cf[-1, 1] - Cf[-3, 1]) / (Cf[-1, 0] - Cf[-3, 0])
+    for i in range(1, n + 1): # the toe box: it goes on at the slope of the instep, flattens and closes in a round nose
+        t = np.sin(i / n * np.pi / 2) if i < n else .9985; x = xb + (fim - xb) * t; h = tb - float(sola(xb)); hh = h * (1 - (1 - E['ponta_h']) * (1 - (1 - t) ** 1.7)) * np.sqrt(max(1 - max(0, (t - .70) / .302) ** 2.4, 0)); hh = max(hh, .0025); R.append(anel(np.array([x, float(sola(x)) + hh]), np.array([x, float(sola(x))]), max(float(larg(x)), .0012), float(meio(x)), .40, 2.1, 3.6))
+    R = np.array(R); R[NS - 2:NS + 2] = .5 * R[NS - 2:NS + 2] + .25 * (R[NS - 3:NS + 1] + R[NS - 1:NS + 3])
+    if E['onda']: k = np.linspace(1, 0, NS)[:, None] ** 1.6; R[:NS, :, 1] -= E['onda'] * k * np.abs(np.cos(a))[None] ** 2.6
+    return R, dict(f=f, side=side, an=an, x=lambda P: (P - an) @ f, sole=sola, heel=(h0, hf), ball=xb, y0=y0, E=E, larg=larg, meio=meio, fim=fim, P3=P3)
+def _bota_uv(m=NS + NF + NT, n=NA): T = np.stack(np.meshgrid(np.arange(n + 1) / n, 1 - np.linspace(0, 1, m), indexing='xy'), -1).reshape(-1, 2) * [.62, 1.]; F = grid(m, n, False, True); i, j = np.divmod(F, n); FT = i * (n + 1) + j; k = FT % (n + 1); wrap = k.max(1) - k.min(1) > n / 2; FT[wrap] += np.where(k[wrap] == 0, n, 0); return F, FT, T
+def bota(c, estilo, curto=False, fantasma=False):
+    """A pair of tall boots. `curto`: only the part that fits under trousers. `fantasma`: only its shape, for the cloth that goes over it."""
+    tag = estilo + ('_c' if curto else ''); PP, FF, W_, o = [], [], [], 0
+    for s in 'LR':
+        R, I = _bota(c, s, estilo); k0 = 0
+        if curto: k0 = int(np.argmax(R[:NS, :, 1].max(1) < I['y0'] + .150))
+        m = len(R) - k0; Q = R[k0:].reshape(-1, 3); F, FT, T = _bota_uv(); keep = F.min(1) >= k0 * NA; F, FT = F[keep] - k0 * NA, FT[keep]; G = outward(Q, F, Q.mean(0)); FT = FT if G is F else FT[:, ::-1]; F = G; w = c.near(Q); PP.append(Q); FF.append(F + o); W_.append(w); o += len(Q)
+        if fantasma: continue
+        tex = estilo == 'texana'
+        if tex: c.skinned('texana', Q, F, FT, T, w, SHOES, .42, 'cloth')
+        else: c.put(Q, F, w, 0xffffff, .24, kind=SHOES, group='cloth')
+        if not curto: # rolled edge and lining
+            top = R[0]; ins = R[1].mean(0) * [1, 0, 1]; d = (top - ins) * [1, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True); L = np.stack([top, top + UP * .0022 - d * .0012, top - d * .0040, top - d * .0050 - UP * .030]); q, g = loft(L); g = g if ((lambda z: np.cross(z[:, 2] - z[:, 0], z[:, 3] - z[:, 1]))(q[g]) @ UP).sum() > 0 else g[:, ::-1]; c.put(q, g, np.tile(w[:NA], (4, 1)), 0xffffff if not tex else 0x8a6a4a, .5, kind=SHOES if not tex else PROP, group='cloth', blocks=False)
+        # the sole: a welt that runs round the outline of the last, thick under the ball, thin in the waist, and the heel below it
+        y0, E, P3 = I['y0'], I['E'], I['P3']; n = 60; th = np.arange(n) / n * 2 * np.pi; xa, xz = I['heel'][0] - .0058, I['fim'] - .0004; x = (xa + xz) / 2 + (xz - xa) / 2 * np.cos(th); O = np.stack([x, I['meio'](x) + np.sign(np.sin(th)) * I['larg'](x) * .985], 1); g_ = np.roll(O, -1, 0) - np.roll(O, 1, 0); N = np.stack([g_[:, 1], -g_[:, 0]], 1); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); N *= np.sign(((O - O.mean(0)) * N).sum()); G = lambda e: O + N * e
+        yt = I['sole'](O[:, 0]); mola = .0055 * np.clip((O[:, 0] - I['ball']) / (I['fim'] - I['ball']), 0, 1) ** 1.6; front = step(I['ball'] - .045, I['ball'] - .005, O[:, 0]); yb = (yt - .0068) * (1 - front) + (y0 + mola) * front; mid = yt - np.maximum(.0045, (yt - yb) * .62); v = .0046 if tex else .0030; q3 = lambda e, y: P3(G(e)[:, 0], G(e)[:, 1], y)
+        rim = .0072 if not tex else .0030; q, g = loft(np.stack([q3(-.0030, yt + rim + .0012), q3(.0016, yt + rim), q3(.0022, yt + .0024), q3(v, yt + .0012), q3(v * 1.02, yt - .0006), q3(v * .96, mid), q3(v * .35, yb)]), False, True); c.put(q, g, c.near(q), 0x5b3c22 if tex else 0xb8b8b8, .55, kind=PROP if tex else SHOES) # bends where the boot bends
+        xh = I['heel'][1]; m_ = O[:, 0] < xh; cc = np.array([(xa + xh) / 2, float(I['meio'](xa + .03))]); T_ = th; hx = (xh - xa) / 2; O2 = np.stack([cc[0] + hx * np.sign(np.cos(T_)) * np.abs(np.cos(T_)) ** np.where(np.cos(T_) > 0, .45, 1.), cc[1] + np.sign(np.sin(T_)) * np.abs(np.sin(T_)) ** .8 * float(I['larg'](I['heel'][0] + .034)) * 1.02], 1); yh = float(I['sole'](I['heel'][0] + .01)) - .0055; ST = []
+        for t in np.linspace(0, 1, 6): k = 1 - (1 - E['taco']) * t ** .8; q2 = cc + (O2 - cc) * k; q2[:, 0] += E['recuo'] * t * np.clip((xh - .010 - O2[:, 0]) / .03, 0, 1); ST.append(P3(q2[:, 0], q2[:, 1], np.full(n, yh + (y0 - yh) * t)))
+        q, g = loft(np.stack(ST), True, True); c.put(q, g, c.rigid(len(q), 'foot' + s), np.where((np.arange(len(q)) // n % 2 == 0)[:, None], hexc(0x4a2f1a), hexc(0x6b4628)) if tex else 0xa8a8a8, .5, kind=PROP if tex else SHOES)
+    c.worn[tag] = (np.concatenate(PP), np.concatenate(FF)); c.ww[tag] = np.concatenate(W_)
+
+# ---------------------------------------------------------------- the three vests of the game
+COLETES = dict(leve=dict(cor=0x2a2d33, detalhe=0x191b1f, gap=.0045, thick=.0075, bevel=.013), tatico=dict(cor=0x6d6a48, detalhe=0x4b4a33, gap=.006, thick=.015, bevel=.028), pesado=dict(cor=0x3b3f45, detalhe=0x24272c, gap=.007, thick=.022, bevel=.034))
+def colete(c, estilo, grosso=False):
+    """Vest over the clothes: light and plain, tactical with pouches, or heavy with plates, collar and shoulders."""
+    E = COLETES[estilo]; sob = [n for n in c.R['veste'] if n in c.worn and W.PARTS[n].kind in (TOP, ACC, PROP) and W.PARTS[n].group == 'cloth' and n != 'meia']; cor, det = E['cor'], E['detalhe']; vest = 'colete_liso' if estilo == 'leve' else 'colete_placa'
+    shell(c, vest, sob, gap=E['gap'], thick=E['thick'], bevel=E['bevel'], kind=PROP, rough=.80, trim=det, tint=tuple(hexc(cor))); on = (*sob, vest); c.on = (vest,); t = c.tree(on); J = c.J; H = J['neck'][1] - J['hips'][1]; at = lambda x, y: chestspot(c, on, x, y); bk = lambda x, y: backspot(c, on, x, y)
+    for s in (-1, 1): # shoulder straps with their buckles, side straps with velcro
+        a = at(s * .092, H - .070); pad(c, t, a, (.021, .030), .0055, tint=det, rough=.7, e=.003); pad(c, t, a, (.023, .0045), .0085, tint=0x8f9296 if estilo == 'pesado' else 0x141518, rough=.45, e=.0015, off=(0, -.012), metal=.6 if estilo == 'pesado' else 0.)
+        for y in ((.150, .215) if estilo != 'leve' else (.185,)): q = spot(c, on, s * 78, y); pad(c, t, q, (.042, .017), .0055, tint=det, rough=.86, e=.003)
+    if estilo == 'leve': a = at(-.074, H - .170); pad(c, t, a, (.030, .009), .0032, tint=0xd8d5cc, rough=.7, e=.0012); pad(c, t, at(0, H - .245), (.0022, .085), .0028, tint=det, rough=.5, e=.0008)
+    if estilo == 'tatico':
+        for i in (-1, 0, 1): x = i * .076; a = at(x, .150); pad(c, t, a, (.033, .050), .021, tint=cor, rough=.86, e=.006); pad(c, t, a, (.0345, .021), .0255, tint=det, rough=.86, e=.004, off=(0, .034)); pad(c, t, a, (.007, .030), .0275, tint=0x1c1c14, rough=.7, e=.002, off=(0, .012))
+        radio(c, at(.090, H - .235)); a = at(-.078, H - .215); pad(c, t, a, (.036, .030), .017, tint=det, rough=.86, e=.006); pad(c, t, a, (.0105, .0032), .0195, tint=0xb3261e, rough=.6, e=.001); pad(c, t, a, (.0032, .0105), .0197, tint=0xb3261e, rough=.6, e=.001)
+        a = bk(0, H - .300); pad(c, t, a, (.085, .070), .024, tint=cor, rough=.86, e=.012, sag=.12); pad(c, t, a, (.088, .020), .028, tint=det, rough=.86, e=.005, off=(0, .050))
+    if estilo == 'pesado':
+        for a, h in ((at(0, H - .215), (.104, .100)), (bk(0, H - .225), (.112, .120))): pad(c, t, a, h, .016, tint=0x4a4f57, rough=.42, e=.014, metal=.25, cell=.010); pad(c, t, a, (h[0] * .74, .0035), .0190, tint=0x2a2d32, rough=.5, e=.001, off=(0, h[1] * .45)); pad(c, t, a, (h[0] * .74, .0035), .0190, tint=0x2a2d32, rough=.5, e=.001, off=(0, -h[1] * .45))
+        for i in (-1, 1): a = at(i * .062, .118); pad(c, t, a, (.046, .036), .022, tint=cor, rough=.84, e=.008); pad(c, t, a, (.048, .014), .0265, tint=det, rough=.84, e=.004, off=(0, .026))
+        def casca(pt, w, tint, rough, metal, th=.013, e=2): # plate over a grid of points on the clothes (i along, j across): even radius, thickness, closed edges
+            q = pt; n, m = q.shape[:2]; N = np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)); N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9); N *= np.sign((N * (q - q.mean((0, 1)))).sum()) or 1; d = np.minimum(np.minimum(np.arange(n), np.arange(n)[::-1])[:, None], np.minimum(np.arange(m), np.arange(m)[::-1])[None]); k = np.sqrt(1 - (1 - np.clip(d / e, 0, 1)) ** 2)[..., None]; P = np.concatenate([q + N * (.002 + th * k), q - N * .004]).reshape(-1, 3); F = grid(n, m); o = n * m; r = np.r_[np.arange(m), np.arange(1, n) * m + m - 1, (n - 1) * m + np.arange(m - 2, -1, -1), np.arange(n - 2, 0, -1) * m]; F = np.concatenate([F, F[:, ::-1] + o, np.stack([r, np.roll(r, -1), np.roll(r, -1) + o, r + o], 1)]); c.put(P, outward(P, F, q.mean((0, 1)) - N.mean((0, 1)) * .06), np.tile(w, (2, 1)), tint, rough, metal, group='cloth')
+        for s, g in (('L', 1), ('R', -1)): # shoulder shells: they wrap the outside of the upper arm in two overlapping lames
+            A0, B0 = J['arm' + s], J['fore' + s]; y = unit(A0 - B0); out = np.array([g, .15, .10]); out = unit(out - y * (out @ y)); r = np.cross(y, out)
+            for u0, u1, lift, tint, met in ((.24, .60, .004, 0x4a4f57, .22), (-.10, .36, .012, cor, 0.)):
+                U = np.linspace(u0, u1, 9); V_ = np.radians(np.linspace(-78, 78, 13)); R_ = np.zeros((9, 13)); D = np.cos(V_)[:, None] * out + np.sin(V_)[:, None] * r
+                for i, u in enumerate(U):
+                    for j in range(13): p, _ = outer(t, A0 + (B0 - A0) * u, D[j], .16, .05); R_[i, j] = np.linalg.norm(p - (A0 + (B0 - A0) * u)) if p is not None else np.nan
+                R_ = np.where(np.isfinite(R_), R_, np.nanmedian(R_)); R_ = np.maximum(ndi.gaussian_filter(np.minimum(R_, np.nanmedian(R_) * 1.28), 1.6, mode='nearest'), 0) + .010 + lift; pt = (A0 + (B0 - A0) * U[:, None])[:, None] + D[None] * R_[..., None]; w = np.zeros((9 * 13, NB)); k = np.repeat(np.clip((U + .1) / .35, 0, 1), 13); w[:, BI['arm' + s]] = .35 + .65 * k; w[:, BI['clav' + s]] = .65 * (1 - k); casca(pt, w, tint, .46 if met else .8, met)
+        X_, Y_ = np.linspace(-.085, .085, 11), np.linspace(J['hips'][1] + .105, J['hips'][1] - .105, 11); Z_ = np.zeros((11, 11)) # flap that hangs from the vest over the belly
+        for i, y in enumerate(Y_):
+            for j, x in enumerate(X_): p, _ = cast(t, [x * (1 - .28 * i / 10), y, 1.], [0, 0, -1]); Z_[i, j] = p[2] if p is not None else np.nan
+        Z_ = np.where(np.isfinite(Z_), Z_, np.nanmin(Z_)); Z_ = np.maximum.accumulate(ndi.gaussian_filter(np.minimum(Z_, np.percentile(Z_, 90)), 1.4, mode='nearest')[::-1], 0)[::-1] + .010; pt = np.stack([X_[None] * (1 - .28 * np.arange(11) / 10)[:, None], np.repeat(Y_[:, None], 11, 1), Z_], 2); w = np.zeros((121, NB)); w[:, BI['hips']] = 1; casca(pt, w, cor, .82, 0., .012); casca(pt[3:9, 2:9] + [0, 0, .013], w[:42], 0x4a4f57, .42, .25, .007)
+        a = np.radians(np.linspace(38, 322, 40)); bk_ = (1 - np.cos(a)) / 2; o = J['neck'] + [0, -.012, -.004]; base = o + np.stack([np.sin(a) * .088, .016 * bk_ - .030 * (1 - bk_), np.cos(a) * .092], 1); hi = .026 + .030 * bk_; d = np.stack([np.sin(a), 0 * a, np.cos(a)], 1); lay_ = lambda e, h: base + d * (e + .20 * h)[:, None] + UP * h[:, None]; end = np.clip(np.minimum(np.arange(40), np.arange(40)[::-1]) / 3, 0, 1); hi = hi * (.45 + .55 * np.sqrt(end)); th = .014 * (.35 + .65 * np.sqrt(end)); z = np.zeros(40); R = np.stack([lay_(z, z - .012), lay_(th, z - .010), lay_(th, hi * .85), lay_(th * .72, hi), lay_(th * .28, hi), lay_(z, hi * .85)], 1); q, g = loft(R, True, True); w = np.zeros((len(q), NB)); w[:, BI['neck']] = .35; w[:, BI['chest']] = .65; c.put(q, g, w, cor, .82, group='cloth') # collar
+    c.on = None

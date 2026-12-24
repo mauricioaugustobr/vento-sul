@@ -38,7 +38,7 @@ export class Player {
   carrega(gun: Gun, t: Muni) { const o = this.guns.get(gun), G = GUNS[gun]; if (!o || !G.munis.includes(t) || (o.tipo ?? 'comum') === t) return; gasta(o, -o.mag); o.mag = 0; o.tipo = t; if (gun === this.gun && reserva(o) > 0) this.reload(); this.g.hud?.weapon(true); }
   private outraMuni() { const o = this.guns.get(this.gun)!, G = GUNS[this.gun], L = G.munis.filter((t) => t === 'comum' || (o.extra?.[t] ?? 0) > 0 || o.tipo === t); if (L.length < 2) { this.g.audio?.ui('seco'); return; } this.carrega(this.gun, L[(L.indexOf(o.tipo ?? 'comum') + 1) % L.length]); }
   /** Puts a vest on (or none). Each vest keeps what is left of it. */
-  veste(c: Colete | '') { if (this.colete) this.coletes[this.colete] = this.me.armor; this.colete = c && this.coletes[c] !== undefined ? c : ''; this.me.armor = this.colete ? this.coletes[this.colete]! : 0; this.me.blinda = !!this.colete && COLETES[this.colete].todo; }
+  veste(c: Colete | '') { if (this.colete) this.coletes[this.colete] = this.me.armor; this.colete = c && this.coletes[c] !== undefined ? c : ''; this.me.armor = this.colete ? this.coletes[this.colete]! : 0; this.me.blinda = !!this.colete && COLETES[this.colete].todo; this.g.dir?.arruma(); }
   /** A new vest, or an old one repaired, and on it goes. */
   ganhaColete(c: Colete) { if (this.colete === c) this.me.armor = COLETES[c].max; this.coletes[c] = COLETES[c].max; this.veste(c); this.me.armor = COLETES[c].max; }
   /** Everything carried, as plain data, and back again. */

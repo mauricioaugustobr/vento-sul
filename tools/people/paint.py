@@ -252,6 +252,22 @@ def leather(suit, tint=True, gain=1.):
         S = p.src; I = p.ids(); m = I >= 0; a = lin(load(f'clothes/{suit}/{suit}_diffuse.png', S)); L = lum(a); c = np.clip(L / max(np.median(L[m]), 1e-4), .08, 2.6) ** .8 * .5 * gain; r = dict(rgb=np.repeat(c[..., None], 3, -1).astype(np.float32), mask=np.ones((S, S), np.float32), acc=np.zeros((S, S), np.float32)); maps(p, suit, r); X = p.pos()[1]; y0 = X[m][:, 1].min(); so = step(.014, .012, X[..., 1] - y0); r['rgb'] = enc(np.clip(r['rgb'] * (1 - so[..., None]) + .035 * so[..., None], 0, 1.3)); r['mask'] = (1 - so).astype(np.float32); return r
     return make
 
+def western(p):
+    """Cowboy boot on its own unwrapping (across = round the leg from the heel, down = from the top of the shaft to the toe): grained leather, side piping and rows of stitches."""
+    S = p.src; y, x = np.mgrid[0:S, 0:S]; u = (x + .5) / S / .62; v = 1 - (1 - (y + .5) / S); r = dict(rgb=np.repeat((.5 * mottle((S, S), .11, 5, 1.6))[..., None], 3, -1).astype(np.float32), mask=np.ones((S, S), np.float32), acc=np.zeros((S, S), np.float32)); a = u * 2 * np.pi; H = np.zeros((S, S), np.float32); W_, L_ = .37, .62 # metres across and down
+    grain = ndi.gaussian_filter(rnd(9).random((S, S)).astype(np.float32), 2.2); grain = (grain - grain.mean()) / grain.std(); H += .00022 * grain; sh = lambda k: np.clip(1 - np.abs(((v - .41) * L_ + .010 * np.sin(a + k) * (1 if k else -1)) / .0045), 0, 1) * step(-.2, .5, np.cos(a - np.pi)); cre = np.clip(sh(0) + .8 * np.roll(sh(1), int(S * .022), 0) + .7 * np.roll(sh(2), -int(S * .02), 0), 0, 1); r['rgb'] *= (1 - .16 * cre)[..., None]; H -= .0010 * cre
+    def fio(d, w=.0011, dash_=.0075, s=None): # a row of stitches along d = 0 (metres)
+        m = step(w, w * .45, np.abs(d)); q = .62 + .38 * (np.sin((s if s is not None else (u * W_ + v * L_)) * 2 * np.pi / dash_) > -.55); return m * q
+    st = np.zeros((S, S), np.float32); side = np.abs(np.abs(((u - .25) % .5) - .25) - 0.25); t = v / .40 # t: 0 at the top edge, 1 where the shaft meets the ankle
+    for k in range(4): # flames on both faces of the shaft
+        c = np.cos(2 * a); f = .30 + .17 * k + (.20 - .025 * k) * np.sign(c) * np.abs(c) ** .75 * np.cos(4 * a) ** 2 + .05 * np.cos(6 * a); g = np.abs(np.gradient(f, axis=1)) * S * .62 * .40 * L_ / W_; st = np.maximum(st, fio((t - f) * .40 * L_ / np.sqrt(1 + g ** 2)) * (t < .97) * (t > .05))
+    for d in (.006, .0095): st = np.maximum(st, fio(v * L_ - d - .0))
+    pipe = step(.0030, .0018, np.abs(side) * W_) * (v < .52); H += .0016 * pipe; r['rgb'] *= (1 - .25 * step(.0050, .0030, np.abs(np.abs(side) * W_ - .0044)) * (v < .52))[..., None]
+    b = v - .56 - .035 * np.cos(a - np.pi) * (np.cos(a - np.pi) > 0); st = np.maximum(st, fio(b * L_)); st = np.maximum(st, fio(b * L_ - .004)); H += .0009 * step(-.001, .001, b * L_) # vamp seam
+    q = (a - np.pi + np.pi) % (2 * np.pi) - np.pi; X = q * W_ / (2 * np.pi); Y = (v - .80) * L_
+    for k, z in enumerate((.013, .020, .027)): st = np.maximum(st, fio(np.hypot(X * (1 + .5 * np.sign(Y)), Y) - z) * (np.abs(X) < .036) * (Y > -.028))
+    st = np.maximum(st, fio(X, s=v * L_) * (np.abs(Y) < .034)); r['rgb'] = r['rgb'] * (1 - st[..., None]) + lin(hexc(0xe6d6b0)) * st[..., None]; r['mask'] = (1 - st).astype(np.float32); H += .0006 * st; r['n'] = bump(blur(H, .8) * p.den, 1.); r['rgb'] = enc(np.clip(r['rgb'], 0, 1.3)); return r
+
 # ---------------------------------------------------------------- hats
 def capcloth(emblem=None, mesh=False, peak=None):
     """Six panels with seams, eyelets, a stitched peak and the badge at the front."""

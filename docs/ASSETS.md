@@ -111,6 +111,18 @@ Cada personagem tem uma receita de rosto em `LOOK`, dentro de `tools/people/cast
 O cabelo guarda na textura a direção de cada mecha, e o brilho corre por ela (`gT` em `src/gfx/glsl.ts`).
 
 ## O Juvenal
+### Roupas do casal
+
+Téo e Nando trocam cada peça sozinha: blusa, calça, calçado e colete são arquivos separados (`public/assets/p/teo.xadrez.glb`), feitos no corpo de cada um. A lista está no fim de `tools/people/cast.py`: uma linha `roupa(camada, nome, partes)` por peça. Os sufixos querem dizer: `_c`, o calçado que vai debaixo da calça comprida, sem o cano que furaria o pano; `_g`, o colete cortado para passar por cima de uma jaqueta. As botas de cano alto e os coletes são modelados por fórmulas em `tools/people/gear.py`.
+
+```
+python tools/people/build.py --notex teo.xadrez nando.xadrez   # só a forma
+node tools/people/lod.mjs teo.xadrez nando.xadrez               # níveis de detalhe
+node tools/roupas.mjs teo xadrez                                # retratos para a loja e a mochila (com o vite aberto)
+```
+
+Nomes, cores, preços e o que combina com o quê ficam em `src/game/roupas.ts`. O jogo só baixa a peça quando alguém a veste.
+
 O cavalo é esculpido por fórmulas (campos de distância) em `tools/people/cavalo.py`, em cima do mesmo esqueleto das pessoas. Por isso ele senta, pedala, cai e levanta como todo mundo. Para refazer só ele: `python tools/people/build.py cavalo`.
 
 ## As companhias aéreas

@@ -6,7 +6,9 @@ import { fresh, storeGame, type Save, type SavedCar } from '../core/save.ts';
 import type { Auto } from '../actors/auto.ts';
 import type { Person } from '../actors/person.ts';
 import { SPEC, priceOf } from '../physics/specs.ts';
-import { CAST, vestir } from '../story/cast.ts';
+import { CAST } from '../story/cast.ts';
+import { vestir } from './roupas.ts';
+import type { Colete } from './weapons.ts';
 import { MISSIONS } from '../story/missions.ts';
 import { Run, type Def, type Mark, type MarkKind } from '../story/run.ts';
 import { SIDES, Pipas } from './activities.ts';
@@ -26,12 +28,16 @@ export class Director {
   // ---- save game
   /** Applies a stored game to the freshly built city. */
   load(s: Save) {
-    const g = this.g, P = g.player; this.save = s; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else vestir(P.me, s.looks?.[P.me.id as Hero] ?? s.outfit ?? 0, s.camisas?.[P.me.id as Hero]); this.pipas.refresh(); this.sabores.reset();
+    const g = this.g, P = g.player; this.save = s; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset();
   }
+  /** Dresses one of the couple in what the saved game says. Whoever is being played also shows the vest, or the one being tried on. */
+  arruma(p: Person = this.g.player.me, colete: Colete | '' = p === this.g.player.me ? this.g.player.colete : '') { const q = p.id as Hero, s = this.save; if (s.veste[q]) vestir(p, s.veste[q], s.camisas[q], colete); }
+  /** New garments for the wardrobe. */
+  ganha(ids: string[]) { for (const id of ids) if (!this.save.armario.includes(id)) this.save.armario.push(id); }
   /** Brings the couple of a saved game into the city: one to be played, the other one at their side. */
   couple(hero: Hero) {
-    const g = this.g, P = g.player, look = (p: Person) => vestir(p, this.save.looks[p.id as Hero] ?? 0, this.save.camisas[p.id as Hero]), at = { x: P.x, y: P.y, z: P.z, yaw: P.me.yaw }; if (P.me.id !== hero) { if (g.par?.id === hero) { const a = g.par; g.par = null; const old = P.me; P.adopt(a.p); a.drop(); g.dismiss(old); } else { const old = P.me, p = g.person(hero, P.x, P.y, P.z, old.yaw); P.adopt(p); g.dismiss(old); } P.warp(at.x, at.y, at.z, at.yaw); P.me.show(!P.me.hidden); }
-    const id = other(hero); if (!g.par || g.par.id !== id || g.par.p.gone) { g.par?.remove(); g.par = new Par(g, id, P.x, P.y, P.z, P.me.yaw); } look(P.me); look(g.par.p); g.par.stay = false; g.par.join(); this.save.hero = hero; g.hud?.duo();
+    const g = this.g, P = g.player, at = { x: P.x, y: P.y, z: P.z, yaw: P.me.yaw }; if (P.me.id !== hero) { if (g.par?.id === hero) { const a = g.par; g.par = null; const old = P.me; P.adopt(a.p); a.drop(); g.dismiss(old); } else { const old = P.me, p = g.person(hero, P.x, P.y, P.z, old.yaw); P.adopt(p); g.dismiss(old); } P.warp(at.x, at.y, at.z, at.yaw); P.me.show(!P.me.hidden); }
+    const id = other(hero); if (!g.par || g.par.id !== id || g.par.p.gone) { g.par?.remove(); g.par = new Par(g, id, P.x, P.y, P.z, P.me.yaw); } this.save.hero = hero; this.arruma(P.me); this.arruma(g.par.p); g.par.stay = false; g.par.join(); g.hud?.duo();
   }
   store(silent = true) {
     const g = this.g, P = g.player, s = this.save; if (g.par) s.hero = P.me.id as Hero; if (this.run || this.quiet) { s.money = P.money; } else { s.money = P.money; const c = P.carga(); s.guns = Object.fromEntries(c.guns); s.gun = c.gun; s.coletes = c.coletes; s.colete = c.colete; s.coisas = c.coisas; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather; if (!P.auto && !P.me.down && P.walker.mode === 'chao') { s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw; } else if (P.auto && P.auto.kind !== 'barco') { const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } } if (storeGame(s) && !silent) g.hud?.toast(['Jogo salvo', 'Game saved', 'Partida guardada'], '', 'salvo');
