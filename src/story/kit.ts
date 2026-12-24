@@ -80,7 +80,7 @@ export function tips(m: Run, l: [after: number, text: Txt, secs?: number][]) { l
 /** Hands something over to somebody who waits on the pavement. */
 export function* deliver(m: Run, key: string, id: string, at: Kerb, car: Auto | null, secs: number, text: Txt, why: Txt): Flow {
   const c = m.actor(key, at.x, at.z, at.r, { id, y: at.y, loop: 'acena' }); if (secs) m.timer(secs, ['Tempo', 'Time', 'Tiempo'], why); yield* m.reach(V(at.x, at.y, at.z), 9, text, { car: car ?? undefined, slow: true, kind: 'entrega' }); m.clock = null; if (m.g.player.auto) { m.hint(['Desça com {veiculo} e entregue a pé.', 'Get off with {veiculo} and hand it over on foot.', 'Baja con {veiculo} y entrégalo a pie.'], 6); }
-  c.eyes = m.me; yield* m.press(() => c.p.p, 2.4, ['Entregue a encomenda', 'Hand over the order', 'Entrega el pedido'], ['Entregar', 'Hand over', 'Entregar'], 'pessoa'); m.face('teo', key); m.me.an.play('pega'); c.loop = ''; c.p.an.play('pega'); m.g.audio?.ui('caixa'); yield 0.7;
+  c.eyes = m.me; yield* m.press(() => c.p.p, 2.4, ['Entregue a encomenda', 'Hand over the order', 'Entrega el pedido'], ['Entregar', 'Hand over', 'Entregar'], 'pessoa'); m.face('teo', key); m.me.an.play('entrega'); c.loop = ''; c.p.an.play('entrega'); m.g.audio?.ui('caixa'); yield 0.7;
 }
 
 /** Waits until somebody has walked where they were sent. */

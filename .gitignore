@@ -10,3 +10,4 @@ tools/people/data/
 tools/people/.cache/
 dist-artifact/
 assets-src/
+tools/mocap/.cache/

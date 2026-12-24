@@ -1,5 +1,6 @@
 // Builds the whole game without a screen, so that the tests can walk, drive, fly and play missions in Node.
 import { readFileSync } from 'node:fs';
+import { readMoves } from '../src/actors/clips.ts';
 import { CARS, PEOPLE, type Assets } from '../src/core/assets.ts';
 import { Input } from '../src/core/input.ts';
 import { DEFAULTS, PRESETS, type Settings } from '../src/core/settings.ts';
@@ -17,7 +18,7 @@ let shared: Promise<Assets> | null = null;
 export function assets(): Promise<Assets> {
   return (shared ??= (async () => {
     const world = new Map<string, Geo>(), cars = new Map<string, Geo>(), people = new Map<string, Geo>(); for (const g of new Set(Object.values(PREFABS as Record<string, { g: string }>).map((m) => m.g))) for (const q of await glb(`b/${g}.glb`)) world.set(`${q.name}.${q.lod}`, q);
-    for (const v of [...CARS, 'wheels']) for (const q of await glb(`v/${v}.glb`)) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); for (const v of PEOPLE) for (const q of await glb(`p/${v}.glb`)) people.set(`${v}/${q.name}.${q.lod}`, q); return { world, cars, people };
+    for (const v of [...CARS, 'wheels']) for (const q of await glb(`v/${v}.glb`)) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); for (const v of PEOPLE) for (const q of await glb(`p/${v}.glb`)) people.set(`${v}/${q.name}.${q.lod}`, q); { const b = readFileSync(ROOT + 'mov.bin'); await readMoves(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); } return { world, cars, people };
   })());
 }
 export async function newGame(o: Partial<Settings> = {}, hz = 60): Promise<Game> {

@@ -1,5 +1,6 @@
 // Asset loading with progress. Paths are relative so that the game also works from a sub-folder (GitHub Pages) or offline.
 import { parseGLB, type Geo } from '../gfx/glb.ts';
+import { loadMoves } from '../actors/clips.ts';
 import PREFABS from '../world/prefabs.json' with { type: 'json' };
 
 export const BASE = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
@@ -14,6 +15,6 @@ export class Loader {
   async all(): Promise<Assets> {
     const world = new Map<string, Geo>(), cars = new Map<string, Geo>(), people = new Map<string, Geo>(), groups = [...new Set(Object.values(PREFABS as Record<string, { g: string }>).map((m) => m.g))]; const J: Promise<void>[] = [];
     for (const g of groups) J.push(this.track(this.glb(`b/${g}.glb`)).then((l) => { for (const q of l) world.set(`${q.name}.${q.lod}`, q); })); for (const v of [...CARS, 'wheels']) J.push(this.track(this.glb(`v/${v}.glb`)).then((l) => { for (const q of l) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); })); for (const v of PEOPLE) J.push(this.track(this.glb(`p/${v}.glb`)).then((l) => { for (const q of l) people.set(`${v}/${q.name}.${q.lod}`, q); }));
-    await Promise.all(J); return { world, cars, people };
+    J.push(this.track(loadMoves())); await Promise.all(J); return { world, cars, people };
   }
 }

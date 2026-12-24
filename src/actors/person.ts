@@ -4,10 +4,11 @@ import { approach, clamp, damp, sat, wrapPi } from '../core/math.ts';
 import type { Game } from '../game/game.ts';
 import type { Outfit } from '../gfx/crowd.ts';
 import { PARTS, Ragdoll } from '../physics/ragdoll.ts';
-import type { Vec } from '../physics/world.ts';
+import { LAYER, mask, type Vec } from '../physics/world.ts';
 import type { Auto } from './auto.ts';
 import { ITEM, heldMatrix } from './held.ts';
-import { Anim, type Hold } from './motion.ts';
+import { REF, clip } from './clips.ts';
+import { Anim, actTime, type Hold } from './motion.ts';
 import { B, NB, qMul, qRot, type RigDef } from './rig.ts';
 
 const HM = new Matrix4(), pos = new Float32Array(NB * 3), rot = new Float32Array(NB * 4), t3 = [0, 0, 0], t4 = [0, 0, 0, 1], u4 = [0, 0, 0, 1], bodyOf = new Int8Array(NB).fill(-1); PARTS.forEach((p, i) => { bodyOf[p[0]] = i; });
@@ -15,12 +16,12 @@ const inv = (o: number[], q: ArrayLike<number>, i: number) => { o[0] = -q[i]; o[
 let serial = 0;
 
 export class Person {
-  n = ++serial; g: Game; id: string; def: RigDef; an: Anim; slot: number; p: Vec = { x: 0, y: 0, z: 0 }; v: Vec = { x: 0, y: 0, z: 0 }; yaw = 0; private pyaw = 0; hp = 100; max = 100; armor = 0; dead = false; rag: Ragdoll | null = null; /** lies where the ragdoll stopped, no longer simulated */ frozen = false; downT = 0; riseT = 0; auto: Auto | null = null; seat = 0; hidden = false; gone = false; tag = ''; name = ''; outfit: Outfit = {}; talkT = 0; talkSeed = 0; age = 0; dist = 0; private skip = 0; private acc = 0; private prop = -1; private propId = ''; /** model of the thing in the hand; empty = whatever suits the pose */ item = ''; itemTint = 0x9a6b3f; onHurt: ((dmg: number, by: Person | null) => void) | null = null; tone = 1; invincible = false; stun = 0; armed = ''; female: boolean; fell = 0;
+  n = ++serial; g: Game; id: string; def: RigDef; an: Anim; slot: number; p: Vec = { x: 0, y: 0, z: 0 }; v: Vec = { x: 0, y: 0, z: 0 }; yaw = 0; private pyaw = 0; hp = 100; max = 100; armor = 0; dead = false; rag: Ragdoll | null = null; /** lies where the ragdoll stopped, no longer simulated */ frozen = false; downT = 0; riseT = 0; auto: Auto | null = null; seat = 0; hidden = false; gone = false; tag = ''; name = ''; outfit: Outfit = {}; talkT = 0; talkSeed = 0; age = 0; dist = 0; private skip = 0; private acc = 0; private lx = 0; private lz = 0; /** speed of the ground they stand on (a moving lorry) */ carried = { x: 0, z: 0 }; private prop = -1; private propId = ''; /** model of the thing in the hand; empty = whatever suits the pose */ item = ''; itemTint = 0x9a6b3f; onHurt: ((dmg: number, by: Person | null) => void) | null = null; tone = 1; invincible = false; stun = 0; armed = ''; female: boolean; fell = 0;
   constructor(g: Game, id: string, x: number, y: number, z: number, yaw = 0, outfit: Outfit = {}) {
     this.g = g; this.id = id; this.def = g.crowd.defs.get(id)!; this.female = this.def.female; this.an = new Anim(this.def); this.slot = g.crowd.alloc(id); this.place(x, y, z, yaw); this.wear(outfit); this.an.steps = (s, k) => g.step?.(this, s, k); this.age = g.rnd() * 10;
   }
   wear(o: Outfit) { this.outfit = o; if (this.slot >= 0) this.g.crowd.dress(this.slot, this.def, o); }
-  place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); this.yaw = this.pyaw = yaw; this.v.x = this.v.y = this.v.z = 0; this.an.r.setRoot(x, y, z, yaw); }
+  place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); this.yaw = this.pyaw = yaw; this.lx = x; this.lz = z; this.v.x = this.v.y = this.v.z = 0; this.an.r.setRoot(x, y, z, yaw); }
   get down() { return !!this.rag || this.frozen; }
   /** Chest height point, for aiming and for cameras. */
   chest(o: Vec = { x: 0, y: 0, z: 0 }): Vec { const r = this.an.r.point(B.chest, 0, 0.05, 0.02, t3); o.x = r[0]; o.y = r[1]; o.z = r[2]; return o; }
@@ -32,9 +33,9 @@ export class Person {
   /** Advances the animation and hands the skeleton to the renderer. */
   tick(dt: number) {
     const an = this.an, r = an.r, g = this.g; this.age += dt; if (this.frozen || this.slot < 0) { this.held(); return; } const c = g.eye, d = (this.dist = Math.hypot(this.p.x - c.x, this.p.y - c.y, this.p.z - c.z)); this.talkT = Math.max(0, this.talkT - dt); an.talk = this.talkT > 0 ? 0.6 + 0.4 * Math.sin(this.age * 11 + this.n) : 0; this.stun = Math.max(0, this.stun - dt);
-    if (this.rag) { this.fromRag(dt); g.crowd.put(this.slot, r); this.held(); return; } if (this.riseT > 0) { this.riseT -= dt; an.crouch = this.riseT > 0.55 ? 1 : 0; }
+    if (this.rag) { this.fromRag(dt); g.crowd.put(this.slot, r); this.held(); return; } if (this.riseT > 0) this.riseT -= dt; an.far = d > 70;
     // people far away are animated less often
-    this.acc += dt; const every = d > 90 ? 4 : d > 45 ? 2 : 1; if (++this.skip % every === 0) { const h = this.acc; this.acc = 0; if (this.auto) this.sit(h); else { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), yr = wrapPi(this.yaw - this.pyaw) / Math.max(h, 1e-3); this.pyaw = this.yaw; an.update(h, this.v.x * k - this.v.z * s, this.v.x * s + this.v.z * k, clamp(yr, -6, 6)); } }
+    this.acc += dt; const every = d > 90 ? 4 : d > 45 ? 2 : 1; if (++this.skip % every === 0) { const h = this.acc; this.acc = 0; if (this.auto) this.sit(h); else { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), turn = wrapPi(this.yaw - this.pyaw), yr = turn / Math.max(h, 1e-3), S = Math.sin(this.pyaw), C = Math.cos(this.pyaw), mx = this.p.x - this.lx, mz = this.p.z - this.lz; this.pyaw = this.yaw; this.lx = this.p.x; this.lz = this.p.z; const G = this.carried; an.moved = [(mx - G.x * h) * C - (mz - G.z * h) * S, (mx - G.x * h) * S + (mz - G.z * h) * C, turn]; an.limp = this.hp < this.max * 0.28 && !this.dead; an.update(h, this.v.x * k - this.v.z * s, this.v.x * s + this.v.z * k, clamp(yr, -6, 6)); } }
     if (this.auto) this.auto.seatRoot(this.seat, r); else r.setRoot(this.p.x, this.p.y, this.p.z, this.yaw); if (this.auto) { this.p.x = r.root.x; this.p.y = r.root.y; this.p.z = r.root.z; } g.crowd.put(this.slot, r); this.held();
   }
   private sit(h: number) { const a = this.auto!, m = a.v.model, an = this.an, R = an.ride, s = a.seats[this.seat]; an.body = s.body; R.seat = s.p; R.steer = this.seat === 0 ? m.steer ?? m.wheelpos ?? s.wheel : undefined; R.bars = m.bars; R.pegs = m.pegs; R.floor = m.floor; R.helm = m.helm; R.hands = m.hands; R.grip = m.grip; R.turn = a.steer; R.lean = a.leanG; R.tilt = a.tiltG; an.update(h, 0, 0, 0); }
@@ -60,9 +61,11 @@ export class Person {
   freeze() { if (!this.rag) return; this.fromRag(0); this.g.crowd.put(this.slot, this.an.r); this.rag.remove(); this.rag = null; this.frozen = true; }
   /** Stands up from wherever the body came to rest. */
   rise() {
-    const R = this.rag; if (!R) { if (this.frozen) { this.frozen = false; this.an.ease(0.8); } return; } const r = this.an.r, b = R.parts[0], ch = R.parts[1], back = b.f.y + ch.f.y > 0; let hx = ch.p.x - b.p.x, hz = ch.p.z - b.p.z; if (Math.hypot(hx, hz) < 0.05) { hx = Math.sin(this.yaw); hz = Math.cos(this.yaw); } const yaw = back ? Math.atan2(-hx, -hz) : Math.atan2(hx, hz), floor = this.g.phys.floor(b.p.x, b.p.z, b.p.y + 0.7);
-    this.fromRag(0); const gx = b.p.x, gy = b.p.y, gz = b.p.z, W = r.W, q = r.q, par = this.def.par; r.setRoot(gx, floor, gz, yaw); inv(u4, r.rq, 0); qRot(t3, 0, u4, 0, 0, gy - floor, 0); r.hip[0] = t3[0]; r.hip[1] = t3[1] - this.def.off[1]; r.hip[2] = t3[2]; for (let i = NB - 1; i > 0; i--) { inv(t4, W, par[i] * 4); qMul(q, i * 4, t4, 0, W, i * 4); } qMul(q, 0, u4, 0, W, 0);
-    R.remove(); this.rag = null; this.place(gx, floor, gz, yaw); this.an.body = 'pe'; this.an.crouch = 1; this.an.ease(1.05); this.riseT = 1.05; this.v.x = this.v.z = 0;
+    const R = this.rag; if (!R) { if (this.frozen) { this.frozen = false; this.an.ease(0.8); } return; } const g = this.g, r = this.an.r, b = R.parts[0], ch = R.parts[1], back = b.f.y + ch.f.y > 0, act = back ? 'levanta_c' : 'levanta_f', c = clip(act), kk = this.def.hipY / REF.hip; let hx = ch.p.x - b.p.x, hz = ch.p.z - b.p.z; if (Math.hypot(hx, hz) < 0.05) { hx = Math.sin(this.yaw) * (back ? -1 : 1); hz = Math.cos(this.yaw) * (back ? -1 : 1); }
+    // the recording ends on the spot where the person stands; its first frame has to lie where the body lies now
+    qRot(t3, 0, c.q, 0, 0, 1, 0); const yaw = wrapPi(Math.atan2(hx, hz) - Math.atan2(t3[0], t3[2])), sy = Math.sin(yaw), cy = Math.cos(yaw), ox = c.h[0] * kk, oz = c.h[2] * kk; let wx = -(ox * cy + oz * sy), wz = -(oz * cy - ox * sy); const l = Math.hypot(wx, wz); if (l > 0.05 && g.phys.ray(b.p.x, b.p.y + 0.5, b.p.z, wx / l, 0, wz / l, l + 0.3, mask(0xffff, LAYER.world | LAYER.car), R.parts[0].b)) wx = wz = 0;
+    this.fromRag(0); const gx = b.p.x + wx, gz = b.p.z + wz, gy = b.p.y, floor = g.phys.floor(gx, gz, gy + 0.7), W = r.W, q = r.q, par = this.def.par; r.setRoot(gx, floor, gz, yaw); inv(u4, r.rq, 0); qRot(t3, 0, u4, 0, -wx, gy - floor, -wz); r.hip[0] = t3[0]; r.hip[1] = t3[1] - this.def.off[1]; r.hip[2] = t3[2]; for (let i = NB - 1; i > 0; i--) { inv(t4, W, par[i] * 4); qMul(q, i * 4, t4, 0, W, i * 4); } qMul(q, 0, u4, 0, W, 0);
+    R.remove(); this.rag = null; this.place(gx, floor, gz, yaw); this.an.body = 'pe'; this.an.crouch = 0; this.an.loop = ''; this.an.play(act); this.an.ease(0.55); this.riseT = actTime(act); this.v.x = this.v.z = 0;
   }
 
   /** Takes damage. Returns true when it was fatal. */
