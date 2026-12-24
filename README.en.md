@@ -4,7 +4,7 @@
 
 ### [▶ Play now](https://mauricioaugustobr.github.io/vento-sul/)
 
-Developed by **Souzaia Aplicações**. · [Versão em português](README.md)
+Made by [x.com/mauriciouser](https://x.com/mauriciouser). · [Versão em português](README.md)
 
 ![Téo drives along the São Telmo seafront in the late afternoon](docs/imagens/capa.webp)
 

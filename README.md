@@ -4,7 +4,7 @@
 
 ### [▶ Jogar agora](https://mauricioaugustobr.github.io/vento-sul/)
 
-Desenvolvido pela **Souzaia Aplicações**. · [English version](README.en.md)
+Feito por [x.com/mauriciouser](https://x.com/mauriciouser). · [English version](README.en.md)
 
 ![Téo dirige pela orla de São Telmo no fim da tarde](docs/imagens/capa.webp)
 

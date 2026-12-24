@@ -1,6 +1,6 @@
 # Créditos e licenças de terceiros
 
-**Vento Sul** é desenvolvido pela **Souzaia Aplicações**.
+**Vento Sul** é feito por [x.com/mauriciouser](https://x.com/mauriciouser).
 
 O que não está nesta lista foi criado para o Vento Sul e está sob a [licença MIT](LICENSE): cidade, prédios, veículos, objetos, roupas, texturas, animações, interface, ícones, história, letras das músicas, efeitos sonoros e código. As gravações das vozes e das músicas são a exceção: veja a tabela "Usado só para produzir".
 

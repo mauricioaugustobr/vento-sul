@@ -19,7 +19,7 @@ import { detailTexture, leafTexture, peopleTextures } from './gfx/textures.ts';
 import { MISSIONS } from './story/missions.ts';
 import { button, h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
-import { ESTUDIO, logo, choicePage, titlePage } from './ui/menu.ts';
+import { AUTOR, logo, choicePage, titlePage } from './ui/menu.ts';
 import type { Hero } from './game/par.ts';
 import type { Weather } from './world/env.ts';
 import { Layout } from './world/layout.ts';
@@ -32,7 +32,7 @@ const q = new URLSearchParams(location.search), canvas = document.getElementById
 
 // ---- loading screen
 const TIPS: Txt[] = [T('A biruta no minimapa mostra o vento de verdade. Ele empurra barcos, aviões e paraquedas.', 'The windsock on the minimap shows the real wind. It pushes boats, planes and parachutes.', 'La manga de viento del minimapa muestra el viento real. Empuja barcos, aviones y paracaídas.'), T('A polícia procura pelo que as testemunhas viram. Troque de roupa ou de carro e some do mapa.', 'The police look for what witnesses saw. Change clothes or car and you vanish.', 'La policía busca lo que vieron los testigos. Cambia de ropa o de coche y desapareces.'), T('Toda missão pode ser jogada de novo pela pausa ou pelo celular.', 'Every mission can be played again from the pause menu or the phone.', 'Todas las misiones se pueden repetir desde la pausa o el celular.'), T('Há 30 pipas presas em telhados, píeres e montanhas.', 'There are 30 kites stuck on roofs, piers and mountains.', 'Hay 30 cometas atascadas en tejados, muelles y montañas.'), T('São Telmo tem uma barraca de comida para cada estado do Brasil e para o Distrito Federal. Prove as 27.', 'São Telmo has a food stall for every state of Brazil and for the Federal District. Try all 27.', 'São Telmo tiene un puesto de comida para cada estado de Brasil y para el Distrito Federal. Prueba los 27.'), T('As ruas têm nomes de estados. Se estiver perdida na Av. Goiás, siga reto até a Av. Brasil.', 'Streets are named after Brazilian states. If you get lost on Av. Goiás, go straight until Av. Brasil.', 'Las calles llevan nombres de estados. Si te pierdes en la Av. Goiás, sigue derecho hasta la Av. Brasil.'), T('Todo mundo fala português do Brasil. O idioma da legenda e dos menus se troca em Ajustes.', 'Everyone speaks Brazilian Portuguese. Change the language of subtitles and menus in Settings.', 'Todos hablan portugués de Brasil. El idioma de los subtítulos y menús se cambia en Ajustes.')];
-const bar = h('i'), word = h('p', '', tr(TIPS[Math.floor(Math.random() * TIPS.length)])), load = h('div', 'load', logo(), h('p', 'casa', tr(ESTUDIO)), h('div', 'sockbar', bar), word); ui.append(load); const progress = (k: number) => bar.style.setProperty('--p', k.toFixed(3)), breathe = () => new Promise<void>((r) => setTimeout(r, 12));
+const bar = h('i'), word = h('p', '', tr(TIPS[Math.floor(Math.random() * TIPS.length)])), load = h('div', 'load', logo(), h('p', 'casa', tr(AUTOR)), h('div', 'sockbar', bar), word); ui.append(load); const progress = (k: number) => bar.style.setProperty('--p', k.toFixed(3)), breathe = () => new Promise<void>((r) => setTimeout(r, 12));
 const stop = (t: Txt, retry = true) => { word.textContent = tr(t); load.querySelector('.sockbar')?.remove(); if (retry) load.append(h('div', 'btns', button(tr(T('Tentar de novo', 'Try again', 'Intentar de nuevo')), () => location.reload(), 'btn main'))); };
 
 async function start() {
