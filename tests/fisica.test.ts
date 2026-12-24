@@ -33,6 +33,17 @@ describe('motorbike', () => {
   });
 });
 
+describe('bicycle', () => {
+  it('is pedalled: gentle start, honest top speed, sprint, freewheel, slalom, and it stands when parked', async () => {
+    const P = await Phys.flat(), H = P.h, b = new Bike(P, 'magrela', 0, 0.05, 0, 0); b.occupied = true; b.engineOn = true; b.fine = true; const go = (s: number, f?: (t: number) => void) => { for (let t = 0; t < s; t += H) { f?.(t); P.one(); } };
+    let t15 = 0, top = 0, turns = 0, was = 0; b.ctl.gas = 1; go(24, (t) => { const v = b.speed * KMH; top = Math.max(top, v); if (!t15 && v > 15) t15 = t; if (b.crank < was - 3) turns++; was = b.crank; }); expect(b.fallen).toBe(false); expect(t15).toBeGreaterThan(1.2); expect(t15).toBeLessThan(6); expect(top).toBeGreaterThan(26); expect(top).toBeLessThan(44); expect(turns).toBeGreaterThan(14);
+    b.ctl.pitch = 1; go(10); expect(b.speed * KMH).toBeGreaterThan(top + 2); expect(b.speed * KMH).toBeLessThan(56); b.ctl.pitch = 0; b.ctl.gas = 0; go(2.5); expect(b.cadence).toBe(0); expect(Math.abs(Math.cos(b.crank))).toBeLessThan(0.1); expect(b.speed * KMH).toBeGreaterThan(20);
+    const F = b.pedals([[0, 0, 0], [0, 0, 0]]); expect(Math.hypot(F[0][1] - F[1][1], F[0][2] - F[1][2])).toBeCloseTo(0.34, 2);
+    b.place(0, 0, 0, 0); b.b.b.setLinvel({ x: 0, y: 0, z: 6 }, true); for (const w of b.wheels) w.om = 6 / w.d.r; b.b.read(); go(6, (t) => { b.ctl.gas = b.speed < 6 ? 1 : 0; b.ctl.steer = Math.sin(t * 2.6) > 0 ? 1 : -1; }); expect(b.fallen).toBe(false);
+    b.place(0, 0, 0, 0); b.occupied = false; go(4); expect(b.fallen).toBe(false);
+  });
+});
+
 describe('aircraft', () => {
   it.each(ids('aviao'))('%s takes off, flies level by itself, turns and answers the stick', async (id) => {
     const P = await Phys.flat(), H = P.h, a = new Plane(P, id, 0, 0.05, 0, 0); a.occupied = true; a.engineOn = true; const go = (s: number, f?: () => void) => { for (let t = 0; t < s; t += H) { P.one(); f?.(); } };

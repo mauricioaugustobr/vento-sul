@@ -11,6 +11,7 @@ interface Aero { S: number; x: number; y: number; z: number; /** zero-lift offse
 const AERO: Record<string, Aero> = {
   andorinha: { S: 15.4, x: 2.9, y: 2.25, z: 0.2, a0: 0.055, slope: 4.7, stall: 0.27, cd0: 0.026, k: 0.055, tS: 2.9, tz: -4.45, ty: 1.35, fS: 1.7, fz: -4.5, fy: 1.95, body: 0.42, T0: 5200, P: 158000, wake: 0.5, vs: 22.5, roll: 1.5, pitchMax: 1.1, nMax: 4 },
   carcara: { S: 15, x: 2.2, y: 1.1, z: -0.55, a0: 0.035, slope: 3.9, stall: 0.33, cd0: 0.02, k: 0.1, tS: 4.2, tz: -3.9, ty: 1.35, fS: 3, fz: -3.6, fy: 2.2, body: 0.32, T0: 21000, P: 1e12, wake: 0, vs: 36, roll: 3.2, pitchMax: 1.6, nMax: 7 },
+  tuiuiu: { S: 72, x: 5.6, y: 2.3, z: 0.1, a0: 0.055, slope: 4.9, stall: 0.28, cd0: 0.022, k: 0.045, tS: 15, tz: -12.6, ty: 4.2, fS: 11, fz: -11.9, fy: 6.4, body: 2.2, T0: 98000, P: 1e12, wake: 0, vs: 47, roll: 0.9, pitchMax: 0.5, nMax: 2.4 },
 };
 /** Lift coefficient: linear up to the stall, then blends into a flat plate. */
 const cl = (a: number, A: Aero, flap: number) => { const lin = A.slope * (a + A.a0) + 0.75 * flap, over = smooth(A.stall, A.stall + 0.14, Math.abs(a)); return lerp(lin, 0.95 * Math.sin(2 * a), over); };
@@ -27,7 +28,7 @@ export class Plane extends Vehicle {
   get climb() { return Math.asin(clamp(this.b.f.y, -1, 1)); }
 
   drive(h: number) {
-    const { b, spec: s, ctl: c, A, model: m } = this, { l, u, f, w, v: V } = b, on = this.engineOn && !this.broken, W = this.P.wind, jet = this.id === 'carcara';
+    const { b, spec: s, ctl: c, A, model: m } = this, { l, u, f, w, v: V } = b, on = this.engineOn && !this.broken, W = this.P.wind, jet = !!m.jet;
     if (this.occupied) this.throttle = clamp(this.throttle + (c.gas - c.rev) * h * 0.55, 0, 1); else this.throttle = 0; const thr = on ? this.throttle : 0; const goal = on ? s.idle + (s.red - s.idle) * thr : 0; this.rpm += (goal - this.rpm) * Math.min(1, h * (jet ? 0.7 : 2.2)); this.load = thr; const power = sat((this.rpm - s.idle * 0.8) / (s.red - s.idle * 0.8));
     const ax = V.x - W.x, ay = V.y - W.y, az = V.z - W.z, vf = ax * f.x + ay * f.y + az * f.z, vu = ax * u.x + ay * u.y + az * u.z, sp = Math.sqrt(ax * ax + ay * ay + az * az); this.airspeed = sp; const qb = 0.5 * RHO * sp * sp; this.aoa = sp > 3 ? Math.atan2(-vu, Math.max(vf, 0.5)) : 0;
     const pr = -(w.x * l.x + w.y * l.y + w.z * l.z), br = -(w.x * f.x + w.y * f.y + w.z * f.z), yr = w.x * u.x + w.y * u.y + w.z * u.z; this.ground = 0; for (const x of this.wheels) { if (this.gearOut > 0.6) x.probe(this.P, b, false); else x.touch = false; if (x.touch) this.ground++; }

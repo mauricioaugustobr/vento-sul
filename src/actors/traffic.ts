@@ -5,7 +5,7 @@ import type { Car } from '../physics/car.ts';
 import { MODEL } from '../physics/specs.ts';
 import { district } from '../world/map.ts';
 import type { Auto } from './auto.ts';
-import { Driver, Junctions } from './driver.ts';
+import { Driver, Junctions, cyclist } from './driver.ts';
 import { FIRM, model, outfit, paint, someone, zoneOf } from './looks.ts';
 import type { Person } from './person.ts';
 
@@ -38,13 +38,13 @@ export class Traffic {
   }
   /** Places a moving car on a lane. */
   put(id: string, kit: string, lane: number, s: number, speed = 0.7): Auto {
-    const g = this.g, o = g.net.laneAt(lane, s), [c1, c2] = kit === 'taxi' ? [0xf1c232, 0x1d3f72] : kit === 'escada' ? FIRM : paint(id, g.rnd), a = g.auto(id, o[0], o[1] + 0.12, o[2], Math.atan2(o[3], o[4]), { c1, c2, role: 'transito', kit, tag: 'transito' }); const D = new Driver(g, a, this.J); D.lane = lane; D.s = s; if (kit === 'escada') { D.pace = 1.34; D.lat = 4.6; D.acc = 3.1; } a.brain = D; a.v.occupied = true; a.v.engineOn = true; let sp = g.net.lanes[lane].speed * speed; for (const q of g.autos) { if (q === a || q.gone) continue; const dx = q.v.b.p.x - o[0], dz = q.v.b.p.z - o[2], d = Math.hypot(dx, dz); if (d < 60 && (dx * o[3] + dz * o[4]) / (d || 1) > 0.94) sp = Math.min(sp, Math.max(0, q.v.b.v.x * o[3] + q.v.b.v.z * o[4]) + Math.sqrt(5 * Math.max(0, d - 11))); } a.v.b.b.setLinvel({ x: o[3] * sp, y: 0, z: o[4] * sp }, true); if (a.kind === 'carro' || a.kind === 'moto') for (const w of (a.v as Car).wheels) w.om = sp / w.d.r; a.dirt = g.rnd() * 0.5; this.cars.push(a); return a;
+    const g = this.g, o = g.net.laneAt(lane, s), [c1, c2] = kit === 'taxi' ? [0xf1c232, 0x1d3f72] : kit === 'escada' ? FIRM : paint(id, g.rnd), a = g.auto(id, o[0], o[1] + 0.12, o[2], Math.atan2(o[3], o[4]), { c1, c2, role: 'transito', kit, tag: 'transito' }); const D = new Driver(g, a, this.J); D.lane = lane; D.s = s; if (kit === 'escada') { D.pace = 1.34; D.lat = 4.6; D.acc = 3.1; } const legs = !!a.v.model.crank; if (legs) { cyclist(D, a, 4.2 + g.rnd() * 2); a.v.place(o[0] + o[4] * D.side, o[1] + 0.05, o[2] - o[3] * D.side, Math.atan2(o[3], o[4])); } a.brain = D; a.v.occupied = true; a.v.engineOn = true; let sp = legs ? D.top * 0.9 : g.net.lanes[lane].speed * speed; for (const q of g.autos) { if (q === a || q.gone) continue; const dx = q.v.b.p.x - o[0], dz = q.v.b.p.z - o[2], d = Math.hypot(dx, dz); if (d < 60 && (dx * o[3] + dz * o[4]) / (d || 1) > 0.94) sp = Math.min(sp, Math.max(0, q.v.b.v.x * o[3] + q.v.b.v.z * o[4]) + Math.sqrt(5 * Math.max(0, d - 11))); } a.v.b.b.setLinvel({ x: o[3] * sp, y: 0, z: o[4] * sp }, true); if (a.kind === 'carro' || a.kind === 'moto') for (const w of (a.v as Car).wheels) w.om = sp / w.d.r; a.dirt = g.rnd() * 0.5; this.cars.push(a); return a;
   }
   /** Drivers become real people only where they can be seen. */
   private crew() {
     const g = this.g, e = g.eye; for (const a of g.autos) { if (a.gone || a.v.dead || !(a.brain instanceof Driver) || (a.role !== 'transito' && a.role !== 'corrida')) continue; const p = a.v.b.p, d = Math.hypot(p.x - e.x, p.y - e.y, p.z - e.z), lim = a.kind === 'moto' ? 105 : 46; const q = a.driver; if (!q && d < lim && g.crowd.left > 6) this.driver(a); else if (q && d > lim + 14 && q.tag === 'civil') { a.who[0] = null; q.auto = null; g.dismiss(q); a.v.occupied = true; a.v.engineOn = true; } }
   }
-  driver(a: Auto): Person { const g = this.g, zone = zoneOf(district(a.v.b.p.x, a.v.b.p.z)); let id = a.kind === 'moto' ? 'p_moto' : a.id === 'circular' || a.id === 'estradeiro' || a.id === 'carreto' || a.kit === 'escada' ? 'p_worker' : a.kit === 'taxi' ? 'p_florida' : someone(zone === 'orla' ? 'vila' : zone, g.rnd); if (id === 'p_beach') id = 'p_tee'; const q = g.person(id, a.v.b.p.x, a.v.b.p.y, a.v.b.p.z, 0, outfit(id, g.rnd)); const on = a.brain; a.board(q, 0); a.brain = on; q.an.ease(0); return q; }
+  driver(a: Auto): Person { const g = this.g, zone = zoneOf(district(a.v.b.p.x, a.v.b.p.z)); let id = a.kind === 'moto' && !a.v.model.crank ? 'p_moto' : a.id === 'circular' || a.id === 'estradeiro' || a.id === 'carreto' || a.kit === 'escada' ? 'p_worker' : a.kit === 'taxi' ? 'p_florida' : someone(zone === 'orla' ? 'vila' : zone, g.rnd); if (id === 'p_beach') id = 'p_tee'; const q = g.person(id, a.v.b.p.x, a.v.b.p.y, a.v.b.p.z, 0, outfit(id, g.rnd)); const on = a.brain; a.board(q, 0); a.brain = on; q.an.ease(0); return q; }
 
   private park(P: { x: number; z: number }, high: boolean) {
     const g = this.g, cap = Math.round((g.preset.cars * 0.9 + 4) * this.parking), R = high ? 60 : 92; for (const [i, a] of this.stood) { const p = g.lay.parked[i], b = a.v.b.p; if (a.gone) { this.stood.delete(i); continue; } if (a.role !== 'parado' || Math.hypot(b.x - p.x, b.z - p.z) > 2.5) { this.stood.delete(i); this.used.set(i, g.time + 240); if (a.role === 'parado') this.loose.add(a); continue; } if (Math.hypot(p.x - P.x, p.z - P.z) > R + 28) { this.stood.delete(i); g.scrap(a); } }

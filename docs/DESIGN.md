@@ -39,6 +39,10 @@ Téo e Nando chegam para a cerimônia do pai dela, piloto morto num "acidente". 
 
 ## Sistemas
 - **Casal** (`src/game/par.ts`): o jogador escolhe Téo ou Nando ao começar e troca quando quiser (tecla X). Quem não está sendo jogado anda junto, entra pela outra porta, atira de volta, espera quando pedem (tecla Z) e reaparece depois de um voo ou de uma queda. As cenas são as mesmas para os dois: `Run.put` coloca a Téo na marca e o Nando ao lado, fora da linha da câmera.
+- **Aeroporto** (`src/game/frota.ts`, `voos.ts`): `Frota` cuida de tudo o que mora em um lugar (aeronaves no pátio, bicicletas nos bicicletários): aparece ao chegar perto, pode ser levado e volta depois de um tempo; missões limpam a vaga de que precisam. `Voos` desenha os trajetos de pouso, táxi, recuo e decolagem, e o avião segue o trilho parando se alguém entrar na frente.
+- **Juvenal** (`src/game/juvenal.ts`): o cavalo ciclista surge a cada poucos minutos numa rua perto do jogador, anda rente ao meio-fio, respeita o sinal, toca a campainha, relincha, e quem está na calçada para, olha e filma. Se cair, levanta e volta para a bicicleta. Quem pedala ao lado dele ganha a amizade.
+- **Ciclistas**: a bicicleta tem pedal, roda livre e equilíbrio próprios (`src/physics/bike.ts`); os carros abrem espaço para ultrapassar.
+- **Conversas soltas** (`src/game/papo.ts`): falas fora das missões, como os comentários do casal e os avisos do aeroporto.
 - **Polícia por testemunhas**: crime visto vira ligação; a patrulha busca a *descrição* (roupa, veículo). Trocar roupa ou carro, ou pintar, derruba a busca. 1 a 5 sirenes.
 - **Clima que importa**: vento, chuva e tempestade mudam aderência, voo e mar.
 - **Física**: passo fixo; carro com suspensão, pneus por escorregamento, câmbio e deformação; avião com superfícies aerodinâmicas; helicóptero com coletivo/cíclico; barco com flutuação em vários pontos; moto com equilíbrio; ragdoll.

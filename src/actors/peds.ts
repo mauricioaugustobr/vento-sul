@@ -15,7 +15,7 @@ type State = 'anda' | 'parado' | 'foge' | 'medo' | 'olha' | 'briga' | 'espera' |
 type Pt = { e: number; k: number; x: number; z: number };
 type Stand = { x: number; y: number; z: number; r: number; loop: Loop; zone: string; id?: string; hold?: 'celular' | '' ; day?: boolean };
 class Ped {
-  p: Person; legs: Legs; st: State = 'anda'; e: WalkEdge | null = null; dir = 1; k = 0; seg = 0; lat = 0; pace = 1.35; t = 0; brave: number; tx = 0; tz = 0; loop: Loop = ''; home: Stand | null = null; cool = 0; from: Person | null = null; hitT = 0; sayT = 0; fleeT = 0; owner: Auto | null = null; aimed = 0; stay = false;
+  p: Person; legs: Legs; st: State = 'anda'; e: WalkEdge | null = null; dir = 1; k = 0; seg = 0; lat = 0; pace = 1.35; t = 0; brave: number; tx = 0; tz = 0; loop: Loop = ''; home: Stand | null = null; cool = 0; from: Person | null = null; hitT = 0; sayT = 0; fleeT = 0; owner: Auto | null = null; aimed = 0; stay = false; /** somebody worth staring at, whether it gets filmed, and who has already been stared at */ eye: Person | null = null; film = true; saw = 0;
   constructor(g: Game, p: Person) { this.p = p; this.legs = new Legs(g, p); this.brave = g.rnd(); }
 }
 export class Peds {
@@ -31,6 +31,9 @@ export class Peds {
       if (i.n === 'kiosk' || i.n === 'banca') { const f = i.n === 'kiosk' ? 3.6 : 1.7; for (const a of i.n === 'kiosk' ? [-1.8, 0.2, 2.3] : [0.3]) { const [x, z] = at(a, f + rnd() * 0.5); add(x, z, i.r + Math.PI + (rnd() - 0.5), rnd() < 0.5 ? 'conversa' : 'cintura', zone); } }
       if (i.n === 'ponto') for (const a of [-1.3, 0.6]) if (rnd() < 0.7) { const [x, z] = at(a, 0.75); add(x, z, i.r + (rnd() - 0.5) * 0.7, rnd() < 0.5 ? 'bracos' : 'cintura', zone, { hold: rnd() < 0.5 ? 'celular' : '' }); }
       if ((i.n === 'loj_a' || i.n === 'loj_c' || i.n === 'loj_b') && rnd() < 0.3) { const [x, z] = at((rnd() - 0.5) * 4, PF[i.n] / 2 + 0.6); add(x, z, i.r + (rnd() - 0.5), rnd() < 0.5 ? 'encostado' : 'bracos', zone, { hold: rnd() < 0.3 ? 'celular' : '' }); }
+      if (i.n === 'bagagem') for (const [a, b, l] of [[1.7, 2.2, 'trabalha'], [-1.8, -1.6, 'cintura']] as const) { const [x, z] = at(a, b); add(x, z, i.r + (a > 0 ? -1.6 : 1.6), l, 'porto', { y: i.y, id: 'p_worker' }); }
+      if (i.n === 'tanque_av' || i.n === 'rebocador') { const [x, z] = at(1.9, i.n === 'tanque_av' ? 1.2 : -0.5); add(x, z, i.r - 1.5, i.n === 'tanque_av' ? 'trabalha' : 'bracos', 'porto', { y: i.y, id: 'p_worker' }); }
+      if (i.n === 'saguao') for (const [a, b, l, h] of [[-11, 12.6, 'conversa', 0], [-9.9, 12.6, 'conversa', Math.PI], [-3, 11.9, 'cintura', 0.3], [6.6, 12.3, 'bracos', -0.4], [12.4, 13.4, 'conversa', 1.2], [13.4, 13.8, 'conversa', 1.2 + Math.PI]] as const) if (rnd() < 0.72) { const [x, z] = at(a, b); add(x, z, i.r + h + (l === 'conversa' ? Math.PI / 2 : 0), l, 'centro', { y: i.y, hold: l === 'conversa' || rnd() < 0.4 ? '' : 'celular' }); }
       if (i.n === 'guindaste' || i.n === 'caixa_g' || i.n === 'gerador') { const [x, z] = at(3, 3); add(x, z, i.r, 'trabalha', 'porto', { id: 'p_worker' }); }
     }
     // couples and groups chatting on the pavements
@@ -54,19 +57,19 @@ export class Peds {
   private onto(d: Ped, q: Pt) { const g = this.g; d.st = 'anda'; d.e = g.net.walks[q.e]; d.dir = g.rnd() < 0.5 ? 1 : -1; d.k = q.k; d.lat = (g.rnd() - 0.5) * 1.3; d.pace = d.p.id === 'p_run' && g.rnd() < 0.7 ? 3.1 + g.rnd() * 0.5 : d.p.id === 'p_old' || d.p.id === 'p_lady' ? 0.95 + g.rnd() * 0.25 : 1.2 + g.rnd() * 0.45; const i = clamp(Math.floor(q.k), 0, d.e.p.length - 2); d.seg = d.dir > 0 ? i + 1 : i; const t = d.e.p[d.seg]; d.p.yaw = Math.atan2(t[0] - q.x, t[1] - q.z); d.p.place(d.p.p.x, d.p.p.y, d.p.p.z, d.p.yaw); if (d.pace < 2 && g.rnd() < 0.16) d.p.an.hold = 'celular'; else if (g.rnd() < 0.1 && d.pace < 2) { d.p.an.hold = 'sacola'; d.p.itemTint = 0xcaa56a; } }
   /** Steps back onto the closest pavement. */
   private rejoin(d: Ped) { let b: Pt | null = null, bd = 1e9; const p = d.p.p; for (const r of [20, 60, 120]) { this.pts.near(p.x, p.z, r, (q) => { const l = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (l < bd) { bd = l; b = q; } }); if (b) break; } if (b) { const yaw = d.p.yaw; this.onto(d, b); d.p.yaw = yaw; d.p.an.hold = ''; } else { d.st = 'parado'; d.t = 20; d.loop = 'cintura'; } }
-  private calm(d: Ped) { d.p.an.loop = ''; d.p.an.hold = ''; d.from = null; if (d.home) { this.usedStand.delete(d.home); d.home = null; } this.rejoin(d); }
+  private calm(d: Ped) { d.p.an.loop = ''; d.p.an.hold = ''; d.from = null; if (d.eye) { d.eye = null; d.p.watch(null); } if (d.home) { this.usedStand.delete(d.home); d.home = null; } this.rejoin(d); }
 
   private think(p: Person, d: Ped, dt: number) {
     const g = this.g, L = d.legs, me = g.player.me, an = p.an; d.t -= dt; d.cool -= dt; d.hitT -= dt; if (p.dead) return; if (p.down) { if (p.rag && p.rag.still > 0.8 && p.downT > 1.6 + d.brave * 1.6) { p.rise(); if (d.st !== 'briga') { d.st = 'foge'; d.t = 8 + d.brave * 6; if (!d.from) { d.tx = me.p.x; d.tz = me.p.z; } } } else if (p.frozen && p.downT > 6) p.rise(); p.downT += p.frozen ? dt : 0; return; } if (p.riseT > 0.3) return;
     const scared = d.st === 'foge' || d.st === 'medo' || d.st === 'briga'; p.mood(scared ? -0.8 : d.st === 'olha' ? -0.2 : 0.15, dt); if (d.st !== 'briga' && d.st !== 'desvia') this.dodge(p, d);
     switch (d.st) {
       case 'anda': this.stroll(p, d, dt); break;
-      case 'parado': L.stop(); an.loop = d.loop; if (d.t < 0 && d.loop !== 'deitado' && d.loop !== 'sentado' && !d.stay) this.calm(d); if (p.dist < 7 && !g.player.auto && d.loop !== 'deitado') p.watch(me.headPos(VT)); else if (p.an.look) p.watch(null); break;
+      case 'parado': L.stop(); an.loop = d.loop; if (d.eye) { if (d.eye.gone || between(d.eye.p, p.p) > 26) { d.eye = null; p.watch(null); } else { p.watch(d.eye.headPos(VT)); break; } } if (d.t < 0 && d.loop !== 'deitado' && d.loop !== 'sentado' && !d.stay) this.calm(d); if (p.dist < 7 && !g.player.auto && d.loop !== 'deitado') p.watch(me.headPos(VT)); else if (p.an.look) p.watch(null); break;
       case 'espera': L.stop(); if (!an.loop) an.loop = d.brave > 0.5 ? 'cintura' : 'bracos'; this.stroll(p, d, dt); break;
       case 'desvia': if (d.t < 0) { d.st = d.fleeT > 0 ? 'foge' : 'anda'; d.t = d.fleeT; if (d.st === 'anda') this.rejoin(d); } else L.go(d.tx, d.tz); break;
       case 'foge': { an.loop = ''; an.hold = ''; const s = d.from && !d.from.gone ? d.from.p : { x: d.tx, z: d.tz }; const l = Math.hypot(p.p.x - s.x, p.p.z - s.z); L.flee(s.x, s.z, (p.id === 'p_old' || p.id === 'p_lady' ? 3.6 : 5.2) + d.brave, dt); if ((d.t < 0 && l > 24) || l > 85 || d.t < -14) this.calm(d); break; }
       case 'medo': L.stop(); an.loop = d.aimed > 0 ? 'maos' : 'medo'; d.aimed -= dt; p.face(Math.atan2(me.p.x - p.p.x, me.p.z - p.p.z), dt, 4); if (d.t < 0) { d.st = 'foge'; d.t = 7; d.from = me; } break;
-      case 'olha': { L.stop(); an.loop = ''; an.hold = 'filmar'; p.face(Math.atan2(d.tx - p.p.x, d.tz - p.p.z), dt, 4); if (d.t < 0) this.calm(d); break; }
+      case 'olha': { L.stop(); if (d.eye && !d.eye.gone) { d.tx = d.eye.p.x; d.tz = d.eye.p.z; p.watch(d.eye.headPos(VT)); } an.loop = d.eye && !d.film ? (d.brave > 0.5 ? 'cintura' : 'bracos') : ''; an.hold = d.eye && !d.film ? '' : 'filmar'; p.face(Math.atan2(d.tx - p.p.x, d.tz - p.p.z), dt, 4); if (d.t < 0) this.calm(d); break; }
       case 'liga': L.stop(); an.loop = ''; an.hold = 'ligar'; if (d.t < 0) this.calm(d); break;
       case 'briga': this.fight(p, d, dt); break;
       case 'volta': { const a = d.owner; if (!a || a.gone || a.v.dead || a.driver || a.role !== 'parado') { d.owner = null; this.calm(d); break; } const q = a.door(0, VT); if (L.toward(q.x, q.z, 2, dt, 0.5) < 0.8 || d.t < -8) { d.owner = null; an.hold = ''; an.loop = ''; this.map.delete(p); g.traffic?.resume(a, p); } break; }
@@ -98,6 +101,10 @@ export class Peds {
   private greet() { const g = this.g, P = g.player; if (P.auto || P.me.down || g.time - this.sayAt < 9 || g.police!?.level > 0) return; for (const [p, d] of this.map) if (p.dist < 9 && between(p.p, P.pos) < 2.6 && (d.st === 'parado' || d.st === 'anda') && d.loop !== 'deitado' && !P.aiming) { if (g.rnd() < 0.02) this.speak(p, g.env.weather === 'temporal' || g.env.weather === 'chuva' ? 'chuva' : 'oi'); } }
   noise(x: number, z: number, r: number, by: Person | null) {
     const g = this.g; for (const [p, d] of this.map) { if (p.auto || p.down || d.st === 'briga') continue; const l = Math.hypot(p.p.x - x, p.p.z - z); if (l > r) continue; if (d.st === 'foge' || d.st === 'medo') { d.t = Math.max(d.t, 6); continue; } const u = g.rnd(); d.tx = x; d.tz = z; d.from = by; if (l > 22 && u < 0.22) { d.st = 'olha'; d.t = 5 + g.rnd() * 6; this.speak(p, 'filma', 0.5); } else if (l < 14 && u > 0.76) { d.st = 'medo'; d.t = 4 + g.rnd() * 5; } else { d.st = 'foge'; d.t = 7 + g.rnd() * 9; this.speak(p, 'foge', 0.5); if (l < 20) g.audio?.voice(p, 'grito'); } if (d.home) { this.usedStand.delete(d.home); d.home = null; } } g.traffic?.panic(x, z, r * 0.55);
+  }
+  /** Something nobody expects goes by: heads turn, phones come out, somebody has to say something. */
+  gawk(who: Person, r: number, line: string) {
+    const g = this.g; for (const [p, d] of this.map) { if (d.saw === who.n || p.auto || p.down || (d.st !== 'anda' && d.st !== 'parado')) continue; const l = between(p.p, who.p); if (l > r || !g.sees(p.p, who.p)) continue; d.saw = who.n; if (g.rnd() < 0.12) continue; d.eye = who; if (d.loop !== 'sentado' && d.loop !== 'deitado' && !d.stay) { if (d.home) { this.usedStand.delete(d.home); d.home = null; } d.st = 'olha'; d.film = g.rnd() < 0.5; d.t = 4 + g.rnd() * 5; } this.speak(p, line, 0.85); }
   }
   hurt(p: Person, by: Person | null, how: string) { const d = this.map.get(p); if (!d || p.dead || !by) return; const fist = how === 'soco'; d.from = by; if (d.home) { this.usedStand.delete(d.home); d.home = null; } if (fist && d.brave > 0.55 && p.hp > 35) { if (d.st !== 'briga') { d.st = 'briga'; d.t = 26; this.speak(p, 'briga'); } } else { d.st = 'foge'; d.t = 12; } for (const [q, e] of this.map) if (q !== p && (e.st === 'anda' || e.st === 'parado') && between(q.p, p.p) < 13 && !q.auto) { const u = this.g.rnd(); e.tx = p.p.x; e.tz = p.p.z; e.from = by; if (u < 0.3) { e.st = 'olha'; e.t = 7; this.speak(q, 'filma', 0.4); } else if (u < 0.75) { e.st = 'foge'; e.t = 8; } else { e.st = 'liga'; e.t = 6; } } }
   died(p: Person, by: Person | null) { const d = this.map.get(p); if (d?.home) { this.usedStand.delete(d.home); d.home = null; } this.noise(p.p.x, p.p.z, 18, by); }

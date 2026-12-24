@@ -16,7 +16,7 @@ export abstract class Vehicle implements Sim {
   hp = 1000; fuse = -1; dead = false; dents: number[][] = []; dentVer = 0; engineOn = false; rpm = 0; load = 0; under = 0; flood = 0; occupied = false; assist = 1; onCrash: ((c: Crash) => void) | null = null; age = 0; ground = 0;
   constructor(P: Phys, id: string, x: number, y: number, z: number, yaw: number, sea: SeaLike | null, com: Vec, asleep = false) {
     this.P = P; this.id = id; this.spec = SPEC[id]; this.model = MODEL[id]; this.kind = this.spec.kind; this.sea = sea; const s = this.spec, m = this.model, L = m.L, W = Math.min(m.W, 3.4), H = Math.min(m.H, 2.4), k = s.m / 12; this.I = { x: k * (L * L + H * H) * 0.86, y: k * (L * L + W * W) * 0.9, z: k * (W * W + H * H) * 1.05 };
-    if (this.kind === 'aviao') { this.I.z = s.m * 1.5; this.I.x = s.m * 2.4; this.I.y = s.m * 3.3; } const d = RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation(yawQ(yaw)).setAdditionalMassProperties(s.m, com, this.I, { x: 0, y: 0, z: 0, w: 1 }).setSoftCcdPrediction(0.4); if (asleep) d.setSleeping(true); const b = P.w.createRigidBody(d);
+    if (this.kind === 'aviao') { const big = L > 14 ? (L / 8.3) ** 2 : 1; this.I.z = s.m * 1.5 * big; this.I.x = s.m * 2.4 * big; this.I.y = s.m * 3.3 * big; } const d = RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation(yawQ(yaw)).setAdditionalMassProperties(s.m, com, this.I, { x: 0, y: 0, z: 0, w: 1 }).setSoftCcdPrediction(0.4); if (asleep) d.setSleeping(true); const b = P.w.createRigidBody(d);
     for (const h of HULL[id]) { const c = (RAPIER.ColliderDesc.convexHull(new Float32Array(h)) ?? RAPIER.ColliderDesc.cuboid(W / 2, H / 3, L / 2).setTranslation(0, H / 2, 0)).setDensity(0).setFriction(0.32).setRestitution(0.12).setCollisionGroups(mask(LAYER.car, 0xffff & ~LAYER.loose)).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(s.m * 9); this.cols.push(P.w.createCollider(c, b)); }
     this.b = new Body(b); P.add(this, this.cols);
   }
@@ -24,8 +24,9 @@ export abstract class Vehicle implements Sim {
   get speedAbs() { const { v } = this.b; return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
   get broken() { return this.dead || this.hp <= 0 || this.flood > 0.55; }
   abstract drive(h: number): void;
+  /** set while the vehicle follows a drawn path instead of the laws of motion */ rail: ((h: number) => void) | null = null;
   pre(h: number) {
-    const b = this.b; b.keep(); if (b.b.isSleeping()) { if (!this.occupied) return; b.b.wakeUp(); } this.age += h; if (this.sea) this.water(h); this.drive(h); b.flush(h, this.occupied); if (this.fuse > 0 && (this.fuse -= h) <= 0) this.fuse = 0;
+    const b = this.b; b.keep(); if (this.rail) { this.rail(h); return; } if (b.b.isSleeping()) { if (!this.occupied) return; b.b.wakeUp(); } this.age += h; if (this.sea) this.water(h); this.drive(h); b.flush(h, this.occupied); if (this.fuse > 0 && (this.fuse -= h) <= 0) this.fuse = 0;
   }
   post(_h: number) { if (!this.b.b.isSleeping()) this.b.read(); }
   remove() { this.P.drop(this, this.b.b); }

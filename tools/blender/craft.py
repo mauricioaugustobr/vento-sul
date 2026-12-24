@@ -195,7 +195,7 @@ def guard(b, yc, zc, r, t0, t1, half, mat, n=26, m=9, drop=.03, th=.004, tip=.35
     b.merge(q)
 
 
-MODELS = dict(ferrao='bike', duna='heavy', circular='heavy', estradeiro='heavy', arraia='boats', traineira='boats', espuma='boats', andorinha='wings', carcara='wings', beijaflor='wings')
+MODELS = dict(ferrao='bike', magrela='bike', duna='heavy', circular='heavy', estradeiro='heavy', arraia='boats', traineira='boats', espuma='boats', andorinha='wings', carcara='wings', beijaflor='wings', tuiuiu='wings')
 
 
 def model(nm):

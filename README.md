@@ -18,7 +18,9 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **Uma história completa**: 10 missões dubladas em português do Brasil, com perseguições, voos, barcos e uma tempestade no final.
 - **Gente com cara de gente**: cada personagem tem um rosto próprio, e todos se mexem com movimentos gravados de pessoas reais.
 - **Cidade aberta**: orla, centro, cidade velha, morro, porto, mangue, serra, ilha e aeroclube, com dia, tarde, noite, chuva e temporal.
-- **20 veículos com física própria**: carros, moto, van, ônibus, caminhão, buggy, lancha, jet ski, traineira, avião, jato e helicóptero.
+- **22 veículos com física própria**: carros, moto, bicicleta, van, ônibus, caminhão, buggy, lancha, jet ski, traineira, avião, jato, avião de passageiros e helicóptero.
+- **Aeroporto que funciona**: jatos de três companhias pousam, taxiam até o portão, são empurrados de volta e decolam. Aviões e helicópteros ficam no pátio, prontos para você pilotar.
+- **O Juvenal**: de vez em quando passa um cavalo pedalando uma bicicleta. Ninguém sabe explicar.
 - **O carrinho da firma com escada no teto**: pegue a escada extensível, estique, encoste num muro ou poste e suba nos telhados.
 - **Polícia que depende de testemunhas**: ela procura a roupa e o carro que alguém viu. Troque de roupa ou de carro e despiste.
 - **Muito Brasil**: ruas com nomes de todos os estados, 27 barracas com um prato típico de cada estado e do Distrito Federal, 30 pipas escondidas, seis rádios com 19 músicas próprias.
@@ -31,6 +33,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 | --- | --- |
 | ![O carrinho da firma com a escada no teto](docs/imagens/carrinho.webp) | ![Em cima do telhado, com a cidade velha ao fundo](docs/imagens/telhado.webp) |
 | ![O elenco na praça da igreja](docs/imagens/elenco.webp) | ![Dirigindo na chuva, à noite](docs/imagens/noite.webp) |
+| ![Juvenal, o cavalo ciclista, no calçadão da orla](docs/imagens/juvenal.webp) | ![Jatos no pátio do aeroporto no fim da tarde](docs/imagens/aeroporto.webp) |
 | ![Helicóptero sobre a cidade](docs/imagens/helicoptero.webp) | ![Avião sobre a ponte estaiada](docs/imagens/aviao.webp) |
 
 ## Idiomas

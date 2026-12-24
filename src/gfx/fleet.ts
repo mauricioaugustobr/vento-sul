@@ -8,7 +8,7 @@ import type { Pipeline } from './pipeline.ts';
 
 export const LIGHTS = { head: 1, brake: 2, left: 4, right: 8, rev: 16, siren: 32, dirt: 64 };
 /** Angles that move parts: all in radians, `rotor` in turns of the shaft. */
-export interface Pose { steer: number; spin: number | number[]; hubs: number[] | null; bars: number; rotor: number; ctl?: { elev?: number; ail?: number; rud?: number; flap?: number }; gear?: boolean; /** how far the left and the right front door are open, radians */ doors?: number[] }
+export interface Pose { steer: number; spin: number | number[]; hubs: number[] | null; bars: number; /** cranks of a bicycle */ crank?: number; rotor: number; ctl?: { elev?: number; ail?: number; rud?: number; flap?: number }; gear?: boolean; /** how far the left and the right front door are open, radians */ doors?: number[] }
 interface Part { i: number; b: DynBatch; role: string; piv: Vector3; axis: Vector3; n: string }
 interface WheelLook { i: number; x: number; y: number; z: number; r: number; w: number; front: boolean; right: boolean }
 const M = new Matrix4(), A = new Matrix4(), T = new Matrix4(), Qn = new Quaternion(), S1 = new Vector3(1, 1, 1), Y = new Vector3(0, 1, 0), ROWS = 48;
@@ -41,12 +41,12 @@ export class Look {
   pose(m: Matrix4, p: Pose) {
     this.lamps(); const b = this.f.body, dr = this.row + 1; for (const q of this.parts) {
       if (q.role === 'body') M.copy(m); else {
-        let a = 0; const c = p.ctl; switch (q.role) { case 'prop': a = p.rotor * 6.2832; break; case 'rotor': a = p.rotor * 6.2832; break; case 'tailrotor': a = p.rotor * 31; break; case 'steer': q.axis.set(0, 0.971, -0.238); a = p.bars; break; case 'elev': a = c?.elev ?? 0; break; case 'rudder': a = c?.rud ?? 0; break; case 'ailL': a = c?.ail ?? 0; break; case 'ailR': a = -(c?.ail ?? 0); break; case 'flapL': case 'flapR': a = c?.flap ?? 0; break; case 'doorL': a = -(p.doors?.[0] ?? 0); break; case 'doorR': a = p.doors?.[1] ?? 0; }
+        let a = 0; const c = p.ctl; switch (q.role) { case 'prop': a = p.rotor * 6.2832; break; case 'rotor': a = p.rotor * 6.2832; break; case 'tailrotor': a = p.rotor * 31; break; case 'steer': q.axis.set(0, 0.971, -0.238); a = p.bars; break; case 'crank': a = p.crank ?? 0; break; case 'elev': a = c?.elev ?? 0; break; case 'rudder': a = c?.rud ?? 0; break; case 'ailL': a = c?.ail ?? 0; break; case 'ailR': a = -(c?.ail ?? 0); break; case 'flapL': case 'flapR': a = c?.flap ?? 0; break; case 'doorL': a = -(p.doors?.[0] ?? 0); break; case 'doorR': a = p.doors?.[1] ?? 0; }
         M.multiplyMatrices(m, A.compose(q.piv, Qn.setFromAxisAngle(q.axis, a), S1));
       } q.b.place(q.i, M); q.b.mat[q.i * 16 + 7] = dr;
     }
     for (let k = 0; k < this.wheels.length; k++) {
-      const w = this.wheels[k], y = p.hubs ? p.hubs[k] : w.y, ang = typeof p.spin === 'number' ? p.spin : p.spin[k], st = w.front ? p.steer : 0; if (this.id === 'ferrao' && k === 0) { M.makeTranslation(0, 0.86, 0.42); T.makeRotationAxis(Y.set(0, 0.971, -0.238), p.bars); M.multiply(T); T.makeTranslation(0, y - 0.86, w.z - 0.42); M.multiply(T).multiply(T.makeRotationX(ang)); Y.set(0, 1, 0); } else { M.makeRotationY(st + (w.right ? Math.PI : 0)); M.setPosition(w.x, y, w.z); M.multiply(T.makeRotationX(w.right ? -ang : ang)); }
+      const w = this.wheels[k], y = p.hubs ? p.hubs[k] : w.y, ang = typeof p.spin === 'number' ? p.spin : p.spin[k], st = w.front ? p.steer : 0; if (k === 0 && MODEL[this.id].rake) { M.makeTranslation(0, 0.86, 0.42); T.makeRotationAxis(Y.set(0, 0.971, -0.238), p.bars); M.multiply(T); T.makeTranslation(0, y - 0.86, w.z - 0.42); M.multiply(T).multiply(T.makeRotationX(ang)); Y.set(0, 1, 0); } else { M.makeRotationY(st + (w.right ? Math.PI : 0)); M.setPosition(w.x, y, w.z); M.multiply(T.makeRotationX(w.right ? -ang : ang)); }
       M.multiply(T.makeScale(w.w, w.r, w.r)); M.premultiply(m); b.place(w.i, M); if (p.gear === false) b.vis[w.i] = 0; else if (this.visible) b.vis[w.i] = 1;
     }
   }

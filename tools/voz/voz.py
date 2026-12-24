@@ -53,7 +53,7 @@ CAST = {
     'binho': ({'pm_alex': .55, 'am_puck': .45}, 1.14, 'c', .4), 'kenji': ({'pm_alex': .5, 'jm_kumo': .5}, .97, '', -1.2), 'valadares': ({'pm_santa': .5, 'im_nicola': .5}, .98, '', -1.4), 'brito': ({'pm_santa': .55, 'am_onyx': .45}, 1.03, 'r', -2.0),
     'guarda': ({'pm_alex': .45, 'am_fenrir': .55}, 1.08, '', -.8), 'piloto': ({'pf_dora': .5, 'af_bella': .5}, 1.08, '', .3), 'povo': ({'pm_alex': .6, 'am_michael': .4}, 1.08, 'c', .4), 'pai': ({'pm_santa': .5, 'bm_george': .5}, .96, '', -.6), 'contador': ({'pm_alex': .55, 'bm_daniel': .45}, 1.1, '', 1.0),
     'cobrador': ({'pm_santa': .5, 'am_fenrir': .5}, 1.04, 'c', -1.0), 'nico': ({'pm_alex': .5, 'am_eric': .5}, 1.06, 'r', .8), 'cliente': ({'pf_dora': .5, 'if_sara': .5}, 1.1, 'c', .6), 'torre': ({'pm_alex': .5, 'bm_lewis': .5}, 1.1, '', 0),
-    'passageira': ({'pf_dora': .5, 'ff_siwis': .5}, 1.1, '', .4), 'passageiro': ({'pm_santa': .5, 'im_nicola': .5}, 1.08, 'c', -.4),
+    'aeroporto': ({'pf_dora': .6, 'af_sarah': .4}, .99, '', .6), 'passageira': ({'pf_dora': .5, 'ff_siwis': .5}, 1.1, '', .4), 'passageiro': ({'pm_santa': .5, 'im_nicola': .5}, 1.08, 'c', -.4),
 }
 F = ['af_heart', 'bf_emma', 'ef_dora', 'if_sara', 'af_bella', 'ff_siwis', 'af_kore', 'bf_isabella', 'af_nova', 'hf_alpha']; M = ['am_puck', 'am_fenrir', 'am_michael', 'im_nicola', 'em_alex', 'bm_george', 'bm_fable', 'am_eric', 'hm_omega', 'am_onyx', 'jm_kumo']
 LAND = {**{k: 'n' for k in 'MA PI CE RN PB PE AL SE BA ba pe'.split()}, **{k: 'c' for k in 'RJ PA AM AP SC rj pa'.split()}, **{k: 'r' for k in 'MG GO MT MS TO PR RO mg go'.split()}}

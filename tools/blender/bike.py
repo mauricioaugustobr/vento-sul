@@ -229,3 +229,68 @@ def bike_wheel(lod=0):
         for i in range(5): b.box((x + .05, .19 * math.cos(TAU * i / 5), .19 * math.sin(TAU * i / 5)), (.10, .055, .14), GUN, .012 if lod == 0 else 0, 1, rot=Rx(TAU * i / 5 - math.pi / 2)); 
         if lod == 0: [b.revolve([(.0125, x + s * .0225), (0, x + s * .0235)], BLK, 6, 'x', (0, r * math.cos(t), r * math.sin(t))) for i in range(30) for r, t in (((.285, .33, .375)[i % 3], i * TAU / 30),) for s in (1, -1)]
     return b
+
+
+# ------------------------------------------------------------------ bicycle
+def spoke_wheel(lod=0):
+    """Thin bicycle wheel: black tyre, bright rim, 32 crossed spokes, hub. Unit radius and unit width."""
+    b, n = Builder(), (64, 30, 14)[lod]; half = [(.900, .20), (.915, .33), (.935, .42), (.960, .44), (.982, .34), (.996, .16), (1., 0)] if lod == 0 else [(.90, .26), (.955, .42), (1, 0)]
+    b.revolve(half + [(r, -x) for r, x in half[-2::-1]], RUB, n, 'x'); b.revolve([(.900, .22), (.912, .30), (.905, .34), (.872, .28), (.862, .10), (.862, -.10), (.872, -.28), (.905, -.34), (.912, -.30), (.900, -.22)] if lod == 0 else [(.905, .32), (.862, .12), (.862, -.12), (.905, -.32)], CHROME, n, 'x')
+    b.revolve([(0, 1.35), (.018, 1.35), (.022, 1.10), (.050, 1.02), (.058, .96), (.058, .86), (.030, .80), (.030, -.80), (.058, -.86), (.058, -.96), (.050, -1.02), (.022, -1.10), (.018, -1.35), (0, -1.35)] if lod < 2 else [(0, 1.1), (.05, .9), (.05, -.9), (0, -1.1)], CHROME, (20, 10, 6)[lod], 'x')
+    m = (32, 20, 12)[lod]
+    for i in range(m):
+        t = TAU * i / m; s = 1 if i % 2 else -1; h = t + (.62 if i % 4 < 2 else -.62) * (lod < 2); b.tube([(s * .92, .052 * math.cos(h), .052 * math.sin(h)), (0, .868 * math.cos(t), .868 * math.sin(t))], (.0042, .006, .010)[lod], INOX_, (5, 4, 3)[lod], caps=False)
+    if lod == 0: b.tube([(0, .868, 0), (0, .832, .0)], .010, BLK, 7)
+    return b
+
+
+INOX_ = Mat('c9ced2', .22, .95); TAN = Mat('6d4427', .6); WICK = Mat('a9793f', .8)
+
+
+def magrela(lod=0):
+    """Magrela: the workhorse of every Brazilian town, with a ring in the frame, a wicker basket full of flowers and a bell."""
+    c = Craft(lod, 1.78, .62, crease_angle=44, budget={1: 9000, 2: 2200, 'steer': {1: 5000, 2: 1100}, 'crank': {1: 1500, 2: 420}}, soft=(.12, .0006, .003, 50., .03, 90)); D, n, f0 = c.D, c.pick, lod == 0; k = n(16, 9, 5); st = Builder(); cr = Builder()
+    HB, HT = np.array([0, -.449, .742]), np.array([0, -.402, .934]); BB = np.array([0, .02, .290]); SE = np.array([0, .150, .800]); RA = np.array([0, .480, .340]); FA = np.array([0, -.585, .340]); ax = (HT - HB) / np.linalg.norm(HT - HB)
+    # frame: head tube, top tube, down tube, seat tube, the ring between them, stays
+    D.tube([HB - ax * .012, HT + ax * .012], .0225, PAINT, n(22, 12, 7)); [D.tube([p - ax * .006, p + ax * .012], .0265, CHROME, n(22, 12, 7)) for p in (HB - ax * .012, HT)]
+    top0, top1 = HT - ax * .035, SE - [0, 0, .045]; dn0 = HB + ax * .040; D.tube([top0, top1], .0155, PAINT, k); D.tube([dn0, BB], .0185, PAINT, k); D.tube([BB, SE], .0165, PAINT, k); D.tube([(-.045, *BB[1:]), (.045, *BB[1:])], .0250, PAINT, n(20, 11, 7))
+    ce = (top0 + top1 + BB + dn0) / 4 + [0, -.012, .03]; r = .148; t = np.linspace(0, TAU, n(49, 25, 13)); D.tube(np.c_[np.zeros(len(t)), ce[1] + r * np.cos(t), ce[2] + r * np.sin(t)], .0125, PAINT2, k, caps=False)
+    for s in (1, -1):
+        pipe(D, [(s * .020, BB[1] + .02, BB[2]), (s * .048, BB[1] + .16, BB[2] + .012), (s * .062, RA[1], RA[2])], [.0105, .0100, .0085], PAINT, n(12, 7, 4), n(5, 3, 1)); D.tube([(s * .014, SE[1] + .008, SE[2] - .055), (s * .062, *RA[1:])], .0078, PAINT, n(12, 7, 4)); D.box((s * .062, *RA[1:]), (.008, .040, .042), INOX_, .003 if f0 else 0, 1); lod < 2 and nut(D, (s * .068, *RA[1:]), (s, 0, 0), .012, .012, INOX_)
+        guardt = np.radians(np.linspace(8, 176, n(26, 14, 7)))
+    # mudguard and carrier over the rear wheel
+    guard(D, RA[1], RA[2], .362, 4, 172, .036, PAINT, n(30, 15, 7), n(7, 5, 3), .012, .003, .25); lod < 2 and [D.tube([(s * .036, RA[1] + .10, RA[2] + .345), (s * .062, *RA[1:])], .0035, INOX_, 5) for s in (1, -1)]
+    for x in (-.062, -.021, .021, .062): D.tube([(x, .235, .735), (x, .665, .735)], .0055, INOX_, n(8, 5, 4))
+    [D.tube([(-.066, y, .735), (.066, y, .735)], .0055, INOX_, n(8, 5, 4)) for y in (.235, .45, .665)]; [D.tube([(s * .062, .62, .732), (s * .068, RA[1] + .01, RA[2] + .015)], .0050, INOX_, n(8, 5, 4)) for s in (1, -1)]; lens(D, (0, .700, .640), (0, 1, 0), .026, Mat('c01818', .2, 0, 'tail'), CHROME, n(20, 10, 6), .3, .02)
+    # sprung saddle on its post
+    D.tube([SE - [0, 0, .06], SE + [0, .028, .105]], .0125, CHROME, k); D.tube([SE - [0, 0, .012], SE + [0, 0, .010]], .0200, CHROME, n(18, 10, 6)); o = SE + [0, .035, .118]
+    q = Builder(); R = []
+    for y, w, z, h in ((-.150, .012, .004, .012), (-.140, .024, .008, .020), (-.095, .030, .010, .026), (-.040, .040, .008, .030), (.015, .072, .006, .036), (.065, .098, .010, .042), (.105, .100, .018, .040), (.128, .078, .020, .030), (.136, .040, .016, .014)): O = oval(n(26, 14, 8), 2.4); R.append(np.c_[O[:, 0] * w, np.full(len(O), y), np.where(O[:, 1] > 0, O[:, 1] * h * .55, O[:, 1] * h) + z - .010 * np.exp(-(O[:, 0] / .28) ** 2) * (O[:, 1] > 0) * (y > -.05)])
+    loft(q, np.array(R), TAN); D.merge(q, M4(None, o + [0, 0, .035])); [coil(D, o + [s * .062, .092, -.052], o + [s * .062, .096, .014], .014, .0032, 5, INOX_, n(9, 5), n(5, 4)) for s in (1, -1)] if lod < 2 else None; pipe(D, [o + [.062, .092, -.050], o + [.020, .0, -.030], o + [0, -.120, .012], o + [-.020, .0, -.030], o + [-.062, .092, -.050]], .0048, INOX_, n(8, 5, 4), n(5, 3, 1))
+    # chain and its guard on the right
+    C0, C1 = np.array([-.052, BB[1], BB[2]]), np.array([-.052, RA[1], RA[2]]); a = math.atan2(C1[2] - C0[2], C1[1] - C0[1]); P = [C0 + [0, -math.sin(a) * .090, math.cos(a) * .090], C1 + [0, -math.sin(a) * .034, math.cos(a) * .034]]; Q_ = [C1 + [0, math.sin(a) * .034, -math.cos(a) * .034], C0 + [0, math.sin(a) * .090, -math.cos(a) * .090]]
+    [D.tube(p, .0050, GUN, n(6, 4, 3)) for p in (P, Q_)]; D.revolve([(.034, -.004), (.036, 0), (.034, .004), (.018, .005), (.018, -.005), (.034, -.004)], GUN, n(24, 12, 7), 'x', tuple(C1)); O = [C0 + [-.014, .105 * math.cos(t), .105 * math.sin(t)] for t in np.linspace(math.radians(20), math.radians(200), n(16, 8, 5))]; slab(D, [(p[1], p[2]) for p in O] + [(C0[1] + .10, C0[2] - .03), (C1[1] - .02, C1[2] - .012), (C1[1] - .02, C1[2] + .046)], -.0705, -.0655, PAINT, .002 if f0 else 0)
+    # crank: chainring, two arms, two pedals; left arm up at rest
+    cr.tube([(-.075, 0, 0), (.075, 0, 0)], .010, INOX_, n(12, 7, 5)); cr.revolve([(.086, -.0555), (.092, -.052), (.086, -.0485), (.070, -.050), (.070, -.054), (.086, -.0555)], INOX_, n(44, 22, 10), 'x'); [cr.box((-.052, .040 * math.cos(t), .040 * math.sin(t)), (.004, .072, .011), INOX_, 0, 1, rot=Rx(t)) for t in np.arange(5) * TAU / 5]
+    for s, d in ((1, 1), (-1, -1)):
+        beam(cr, [((s * .074, 0, 0), .0075, .015), ((s * .080, 0, d * .085), .0065, .011), ((s * .086, 0, d * .170), .0065, .013)], INOX_, n(12, 7, 4), 3.0, up=(1, 0, 0)); cr.tube([(s * .086, 0, d * .170), (s * .190, 0, d * .170)], .006, INOX_, n(8, 5, 4)); [cr.box((s * .143, y, d * .170), (.088, .018, .024), RUBB, .004 if f0 else 0, 1) for y in (-.026, .026)]; [cr.box((s * x, 0, d * .170), (.006, .078, .016), INOX_, 0, 1) for x in (.098, .188)]
+    q = Builder(); q.merge(cr, M4(None, BB)); c.parts['crank'] = (q, BB, np.array([1., 0, 0]))
+    # fork, front mudguard, handlebar, basket with flowers, lamp, bell
+    st.tube([HB - ax * .03, HT + ax * .05], .0135, CHROME, n(16, 9, 6)); st.box(HB - ax * .036, (.105, .030, .022), PAINT, .008 if f0 else 0, 2)
+    for s in (1, -1): pipe(st, [HB - ax * .036 + [s * .046, 0, 0], HB * .45 + FA * .55 + [s * .052, .030, .0], FA + [s * .058, 0, 0]], [.0120, .0110, .0085], PAINT, n(14, 8, 5), n(6, 4, 2)); st.box(FA + [s * .058, 0, 0], (.007, .030, .034), INOX_, .003 if f0 else 0, 1); lod < 2 and nut(st, FA + [s * .062, 0, 0], (s, 0, 0), .012, .012, INOX_)
+    guard(st, FA[1], FA[2], .362, 22, 150, .034, PAINT, n(26, 13, 6), n(7, 5, 3), .012, .003, .25); S0 = HT + ax * .05; st.tube([S0, S0 + ax * .055, S0 + ax * .075 + [0, -.030, .006]], .0135, CHROME, n(14, 8, 5)); H0 = S0 + ax * .078 + [0, -.038, .008]
+    for s in (1, -1): pipe(st, [H0, H0 + [s * .10, -.006, .006], H0 + [s * .185, .030, .045], H0 + [s * .235, .110, .048], H0 + [s * .262, .225, .012]], .0110, CHROME, n(14, 8, 5), n(6, 4, 2)); st.tube([H0 + [s * .250, .135, .044], H0 + [s * .264, .250, .004]], .0165, TAN, n(14, 8, 5)); lod < 2 and pipe(st, [H0 + [s * .215, .040, .040], H0 + [s * .245, .070, .010], H0 + [s * .262, .175, -.012]], .0045, INOX_, n(7, 4), n(5, 3))
+    if lod < 2: q = Builder(); q.revolve([(0, .020), (.016, .018), (.026, .008), (.028, 0), (.024, -.002), (0, -.003)], CHROME, n(24, 12), 'z'); st.merge(q, M4(None, H0 + [.115, .004, .020])); st.tube([H0 + [.115, .004, .008], H0 + [.115, .004, .022]], .006, GUN, 7)
+    B0 = H0 + [0, -.165, -.115]
+    for i, (z, w, d) in enumerate(((-.10, .115, .080), (-.05, .128, .092), (.0, .140, .104), (.05, .150, .114), (.082, .158, .122))): O = oval(n(40, 20, 10), 4.) * [w, d]; st.tube(np.r_[np.c_[O, np.full(len(O), z)], [[*O[0], z]]] + B0, .0065 if i < 4 else .0095, WICK, n(7, 5, 3), caps=False)
+    m = n(34, 18, 0)
+    for i in range(m): u = oval(m, 4.)[i]; st.tube([B0 + [u[0] * .115, u[1] * .080, -.10], B0 + [u[0] * .140, u[1] * .104, 0], B0 + [u[0] * .158, u[1] * .122, .082]], .0038, WICK, n(5, 4), caps=False)
+    q = Builder(); q.poly(np.c_[oval(n(24, 12, 8), 4.) * [.113, .078], np.full(n(24, 12, 8), -.098)], WICK); st.merge(q, M4(None, B0)); rg = np.random.default_rng(5)
+    for i in range(n(26, 14, 7)):
+        u = rg.uniform(-1, 1, 2) * [.115, .080]; h = rg.uniform(.075, .150); st.tube([B0 + [u[0] * .5, u[1] * .5, -.04], B0 + [u[0], u[1], h]], .003, Mat('4d7a35', .8), n(5, 3, 3)); cl = Mat(('f2c230', 'e4572e', 'f4f1ea', 'd94a7c', 'f28c28')[i % 5], .7); q = Builder(); [q.sphere((.017 * math.cos(t), .017 * math.sin(t), 0), (.0135, .0135, .006), cl, n(5, 3, 3), n(8, 5, 4)) for t in np.arange(6) * TAU / 6]; q.sphere((0, 0, .004), (.0095, .0095, .007), Mat('6a4218', .8), n(5, 3, 3), n(8, 5, 4)); st.merge(q, M4(Rx(rg.uniform(-.6, .3)) @ Ry(rg.uniform(-.5, .5)), B0 + [u[0], u[1], h + .004])); lod == 0 and st.sphere(B0 + [u[0] * 1.05, u[1] * 1.05, h - .035], (.016, .024, .004), Mat('5d8f3c', .8), 4, 8)
+    lens(st, HB + [0, -.060, .075], (0, -1, -.05), .034, HEAD, CHROME, n(26, 12, 6), .3, .045); lod < 2 and st.tube([HB + [0, -.02, .075], HB + [0, -.056, .075]], .007, CHROME, 7)
+    c.parts['steer'] = (st, np.array([0, -.42, .86]), None)
+    if f0:                                                                         # the name on the chain guard, and in two halves on the top tube
+        ink = Mat('f4f1ea', .5); q = Builder(); text(q, 'MAGRELA', .030, ink, None, 'righteous-latin-400', 2); D.merge(q, facing((-.0716, .185, .300), (-1, 0, 0), (0, -.108, .994)))
+        for s in (1, -1): m_ = top0 * .5 + top1 * .5; q = Builder(); text(q, 'BARRA CIRCULAR', .013, ink, None, 'barlow-condensed-latin-700', 2); D.merge(q, facing((s * .0158, *m_[1:]), (s, 0, 0), (0, .155, .988)))
+    c.B.merge(kit.solid_pos((lambda b_: (b_.tube([BB + [0, .004, .06], SE - [0, .004, .06]], .0172, PAINT, n(12, 8, 5)), b_)[1])(Builder()))); hb = H0 + np.array([.257, .195, .024]); c.x.update(H=1.12, wr=.34, ww=.042, wheels=[[0, FA[1], .34], [0, RA[1], .34]], wheel='bici', seat=[0, .20, .965], pillion=[0, .50, .79], rake=.24, bars=[[hb[0], hb[1], hb[2]], [-hb[0], hb[1], hb[2]]], pegs=[[.143, BB[1], BB[2] + .17], [-.143, BB[1], BB[2] - .17]], crank=[0, BB[1], BB[2]], mass=16); return c

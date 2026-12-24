@@ -188,7 +188,7 @@ void main(){
   if(md>0.) pos*=smoothstep(md,md*.9,distance(uCam,M[3].xyz)*.98);
   #endif
   #ifdef USE_BATCHING_COLOR
-  vec4 bc=getBatchingColor(bi); vC1=bc.rgb; float pk=floor(bc.a+.5), lo=mod(pk,65536.); st=floor(pk/65536.); vC2=toLin(vec3(floor(lo/2048.)/31.,mod(floor(lo/32.),64.)/63.,mod(lo,32.)/31.));
+  vec4 bc=getBatchingColor(bi); vC1=bc.rgb; float pk=floor(bc.a+.25), /* not .5: above 2^23 a float has no halves and pure white became black */ lo=mod(pk,65536.); st=floor(pk/65536.); vC2=toLin(vec3(floor(lo/2048.)/31.,mod(floor(lo/32.),64.)/63.,mod(lo,32.)/31.));
   #endif
 #endif
   vK=floor(_pbr.z*255.+.5); vB=_pbr; vC=vec4(vK>19.5&&vK<20.5?acol.rgb:toLin(acol.rgb),acol.a); vS=st;

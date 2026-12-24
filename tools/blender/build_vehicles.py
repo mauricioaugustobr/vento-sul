@@ -136,7 +136,7 @@ KITS = dict(marujo=kits, jangada=kits, hum=firm)
 
 def export_craft(nm):
     """Everything that is not a car: one skin, details, and nodes that move (steering, rotors, control surfaces)."""
-    g = Glb(); vec = ('seat', 'pillion', 'prop', 'rotor', 'engine', 'jet', 'wheelpos'); lists = ('wheels', 'motors', 'bars', 'pegs', 'skids', 'hands')
+    g = Glb(); vec = ('seat', 'pillion', 'crank', 'prop', 'rotor', 'engine', 'jet', 'wheelpos'); lists = ('wheels', 'motors', 'bars', 'pegs', 'skids', 'hands')
     for lod in (0, 1, 2):
         reset(); c = craft.model(nm)(lod); body, glass = c.final(rays=28); far = lod == 2 and glass.tris; ex = None
         if lod == 0: ex = {k: game(v) if k in vec else [game(w) for w in v] if k in lists else v for k, v in c.x.items()}; ex.setdefault('H', float(body.pos[:, 2].max())); ex['lamps'] = lamp_points(body); 'seat' in c.x and 'pegs' not in c.x and not c.x.get('stand') and ex.setdefault('floor', under(c, c.x['seat']))
@@ -165,7 +165,7 @@ def export_wheels():
         for lod in (0, 1, 2):
             reset(); g.mesh(f'{st}.{lod}', bake_wheel(st, lod))
     for lod in (0, 1, 2):
-        reset(); ob = bike_wheel(lod).to_obj('w', weld=1e-5, orient=True); g.mesh(f'bike.{lod}', bake(ob, angle=44, rays=16, dist=.5, fan=lod == 0))
+        reset(); ob = bike_wheel(lod).to_obj('w', weld=1e-5, orient=True); g.mesh(f'bike.{lod}', bake(ob, angle=44, rays=16, dist=.5, fan=lod == 0)); reset(); from bike import spoke_wheel; ob = spoke_wheel(lod).to_obj('w', weld=1e-5, orient=True); g.mesh(f'bici.{lod}', bake(ob, angle=44, rays=16, dist=.5, fan=lod == 0))
     g.save(f'{OUT}/wheels.glb')
 
 

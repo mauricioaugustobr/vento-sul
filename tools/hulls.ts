@@ -8,8 +8,9 @@ const car = (belt: number, low = 0.2): Rule[] => [(_x, y) => y >= low && y <= be
 const RULES: Record<string, Rule[]> = {
   marujo: car(0.95), pipoca: car(0.98), hum: car(0.94, 0.2), jangada: car(1.08, 0.28), boiadeiro: [(_x, y) => y > 0.36 && y < 1.15, (_x, y, z) => y >= 1.1 && z > -0.75], vendaval: car(0.86, 0.16), relampago: car(0.78, 0.14), trovao: car(0.92, 0.19), joaninha: car(0.9), carreto: car(1.25, 0.24),
   circular: [(_x, y) => y > 0.34], estradeiro: [(_x, y, z) => y > 0.42 && z > 1.3, (_x, y, z) => y > 0.55 && z <= 1.3], duna: [(_x, y) => y > 0.26 && y < 1, (_x, y, z) => y >= 0.8 && z < 0.9],
-  ferrao: [(x, y) => y > 0.22 && Math.abs(x) < 0.24], arraia: [() => true], espuma: [() => true], traineira: [(_x, y) => y < 1.5, (_x, y, z) => y >= 1.2 && y < 3.2 && z > 0.2],
+  ferrao: [(x, y) => y > 0.22 && Math.abs(x) < 0.24], magrela: [(x, y) => y > 0.30 && Math.abs(x) < 0.2], arraia: [() => true], espuma: [() => true], traineira: [(_x, y) => y < 1.5, (_x, y, z) => y >= 1.2 && y < 3.2 && z > 0.2],
   andorinha: [(x, y, z) => Math.abs(x) < 0.75 && y > 0.45 && z > -1.4, (x, y, z) => Math.abs(x) < 0.5 && y > 0.6 && z <= -1.2, (x, y, z) => Math.abs(x) > 0.9 && y > 1.6 && z > -2, (_x, y, z) => z < -2.6 && y > 1],
+  tuiuiu: [(x, y, z) => Math.abs(x) < 1.7 && y > 1.5 && y < 4.9 && z > -6, (x, y, z) => Math.abs(x) < 1.7 && y > 1.9 && y < 5.2 && z <= -5.4, (x, y, z) => Math.abs(x) >= 1.4 && y > 0.8 && Math.abs(z) < 7.5, (x, y, z) => Math.abs(x) < 0.5 && y > 4.6 && z < -7, (x, y, z) => Math.abs(x) >= 1 && y > 3 && z < -9],
   carcara: [(x, y) => Math.abs(x) < 1 && y > 0.6, (x, _y, z) => Math.abs(x) >= 0.9 && z > -3.2],
   beijaflor: [(_x, y, z) => z > -1.1 && y > 0.42 && y < 2.4, (x, _y, z) => z <= -1 && Math.abs(x) < 0.7, (x, y) => y <= 0.2 && Math.abs(x) > 0.6],
 };

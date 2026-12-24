@@ -29,6 +29,7 @@ Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`
 | `craft.py`, `wings.py`, `boats.py`, `heavy.py`, `bike.py` | aeronaves, barcos, ônibus, caminhão, moto |
 | `build_vehicles.py` | exporta um veículo com os três níveis de detalhe |
 | `builds.py`, `arch.py` | prédios |
+| `aero.py` | aeroporto: saguão, pontes de embarque, escada, caminhão-tanque, bagagem |
 | `props.py`, `feira.py`, `escada.py` | objetos de rua, barracas de comida, a escada |
 | `flora.py`, `leaves.py` | plantas |
 | `detail.py` | texturas de detalhe do chão e das paredes |
@@ -86,7 +87,7 @@ node tools/people/lod.mjs
 
 ## Sons e música
 
-- Efeitos e motores são calculados pelo próprio jogo, em `src/audio`.
+- Efeitos novos são calculados em Python, com `tools/audio/sons.py` (a oficina de física do som está em `som.py`), e vão para `public/sons`. O que ainda não tem gravação é calculado pelo próprio jogo, em `src/audio`.
 - As 19 músicas são compostas em `tools/audio/musicas.py`, com os instrumentos de `tools/audio/orquestra.py`. O script `tools/audio/exportar.sh` gera os MP3.
 
 ## Movimentos
@@ -105,3 +106,9 @@ Precisa só de Python com NumPy. No jogo, `src/actors/clips.ts` lê o pacote e `
 Cada personagem tem uma receita de rosto em `LOOK`, dentro de `tools/people/cast.py`: uma lista de traços e a força de cada um (`nose-hump .5`, `chin-cleft .3`). `tools/people/face.py` transforma a receita em malha, acrescenta a pequena assimetria que todo rosto tem, dobra a malha da cabeça e pinta o que é fino demais para ela: linhas dos lábios, margem e dobra das pálpebras, rugas conforme a idade, pintas, sobrancelha e raiz do cabelo fio a fio. A frente do rosto tem uma textura própria, mais nítida que a da nuca. Os poros vêm de uma camada calculada ao abrir o jogo (`pores` em `src/gfx/textures.ts`).
 
 O cabelo guarda na textura a direção de cada mecha, e o brilho corre por ela (`gT` em `src/gfx/glsl.ts`).
+
+## O Juvenal
+O cavalo é esculpido por fórmulas (campos de distância) em `tools/people/cavalo.py`, em cima do mesmo esqueleto das pessoas. Por isso ele senta, pedala, cai e levanta como todo mundo. Para refazer só ele: `python tools/people/build.py cavalo`.
+
+## As companhias aéreas
+O Tuiuiú 72 (`tools/blender/wings.py`) sai em três pinturas: JACI, ARARA e BOITATÁ. O nome, o prefixo e o desenho da cauda de cada uma são peças `kit_…` do mesmo modelo; as cores ficam em `LINHAS`, no arquivo `src/game/frota.ts`.

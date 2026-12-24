@@ -155,6 +155,96 @@ def carcara(lod=0):
     c.x.update(H=2.95, wr=.28, ww=.20, wheel='steel', wheels=[[0, -3.25, .24], [.98, .80, .29], [-.98, .80, .29]], wheelr=[.24, .29, .29], seat=[0, -2.07, g - .06], hands=[[.21, -2.332, g + .070], [0, -2.372, g + .035]], grip='palanca', mass=2300, engine=[0, 3.9, g], span=7.8, jet=[0, 4.35, g + .06]); return c
 
 
+# ------------------------------------------------------------------ regional airliner
+def tuiuiu(lod=0):
+    """Tuiuiu 72: low-wing regional airliner with two turbofans, in the colours of JACI Linhas Aereas."""
+    zc = 3.05; line = lambda ax, *p, s=1, sm=False: dict(axis=ax, pts=list(p), n=30, sgn=s, smooth=sm); m = (30, 16, 9)[min(lod, 2)]; W = lambda pts, ax='x', sg=1, r=.07, both=True, cv=2: Pocket(pts, sg, r, .014, both, SEAM, m, ax, .985, None, GLASS, cv)
+    win = dict(f=W([(-12.74, 3.10), (-12.09, 3.25), (-12.09, 3.63), (-12.46, 3.40)], r=.04), s=W([(-12.02, 3.27), (-11.47, 3.36), (-11.47, 3.79), (-12.02, 3.66)], r=.04), t=W([(-11.40, 3.37), (-10.93, 3.45), (-11.01, 3.81), (-11.40, 3.80)]))
+    door = lambda y0, y1, z0, z1: line('x', (y0 + .10, z0), (y1 - .10, z0), (y1, z0 + .10), (y1, z1 - .16), (y1 - .16, z1), (y0 + .16, z1), (y0, z1 - .16), (y0, z0 + .10), (y0 + .10, z0))
+    c = Craft(lod, 27.4, 26., crease_angle=34, budget={1: 15000, 2: 3400}, soft=(.12, .001, .010, 50., .06, 100), windows=win, gaps=[door(-9.85, -8.95, 2.12, 4.02), door(7.05, 7.85, 2.20, 3.96), line('x', (-1.0, 2.75), (-1.0, 3.72), (-.45, 3.72), (-.45, 2.75), (-1.0, 2.75)), line('x', (-5.6, 1.78), (-4.2, 1.78), (-4.2, 2.42), (-5.6, 2.42), (-5.6, 1.78)), line('x', (4.6, 1.80), (5.8, 1.86), (5.8, 2.46), (4.6, 2.42), (4.6, 1.80))]); D, n, f0 = c.D, c.pick, lod == 0
+    st = [(-13.30, 2.70, .05, .05, .05, 2), (-13.22, 2.70, .20, .19, .19, 2), (-13.0, 2.72, .42, .39, .40, 2), (-12.6, 2.76, .68, .66, .66, 2), (-12.0, 2.84, .95, .98, .93, 2.05), (-11.2, 2.93, 1.18, 1.27, 1.22, 2.1), (-10.2, 3.0, 1.36, 1.47, 1.42, 2.1), (-9.0, zc, 1.45, 1.55, 1.52, 2.12), (-6, zc, 1.46, 1.56, 1.53, 2.12), (5.2, zc, 1.46, 1.56, 1.53, 2.12), (7.6, 3.13, 1.39, 1.48, 1.37, 2.1), (9.8, 3.38, 1.13, 1.23, 1.06, 2.1), (11.8, 3.70, .74, .86, .72, 2.05), (13.2, 3.95, .37, .46, .38, 2), (13.9, 4.05, .13, .17, .15, 2)]
+    GREY = Mat('b9bec3', .4); SUN = Mat('f2b63c', .4); DKW = Mat('0d141a', .06, .1); FRAME = Mat('d9dcde', .35, .4); FAN = Mat('4a4f55', .3, .85)
+
+    def mf(y, a):
+        s = a if 90 <= a <= 270 else (180 - a) % 360                                         # 180 = middle of the flank, 270 = belly
+        if y > 7.95: return PAINT2
+        if y > 7.30: return SUN
+        return GREY if s > 222 else PAINT2 if s > 216 else PAINT
+    def slant(P): P = P.copy(); w = np.clip((P[..., 1] - 4.8) / 2.0, 0, 1) * np.clip((11.5 - P[..., 1]) / 2.5, 0, 1); P[..., 1] += w * .62 * (P[..., 2] - 3.1); return P                 # rings lean back, so that the stripes do too
+    fus(c.B, st, PAINT, n(76, 38, 18), matfn=mf, dens=n(.16, .45, 1.0), warp=slant); kit.solid_pos(c.B); c.skin()
+    # cabin windows, doors with their little panes, handles
+    ys = [-8.45 + i * .60 for i in range(26)]
+    for sd in (1, -1):
+        for y in ys:
+            if -.80 < y < -.62 and lod == 0: pass
+            o = rr(.25, .36, .11, n(4, 2, 1), y, 3.50); lod < 2 and c.patch('x', o * 1. + (o - [y, 3.50]) * .22, FRAME, off=.001, thick=.006, sgn=sd, nu=n(4, 2), nv=n(5, 2)); c.patch('x', o, DKW, off=.007, thick=.002, sgn=sd, nu=n(4, 2, 1), nv=n(5, 2, 1))
+        if lod < 2: [c.patch('x', rr(.16, .24, .06, 3, y, 3.52), DKW, off=.004, thick=.003, sgn=sd, nu=3, nv=3) for y in (-9.40, 7.45)]; [kit.handle(c, y, 3.02, .16, GUN) for y in (-9.12, 7.22) if sd > 0]
+        lod < 2 and kit.lettering(c, 'TUIUIÚ 72', -10.75, 2.55, sd, .15, INK, .003, axis='x', wrap=True)
+    # wings: flaps and ailerons are nodes of their own
+    k = n(18, 9, 6); T, C = .125, .02
+    for sd, nm in ((1, 'L'), (-1, 'R')):
+        S = [(0, -2.55, 1.98, 4.9, 2), (1.40 * sd, -2.35, 2.02, 4.55, 2), (4.2 * sd, -1.00, 2.20, 3.10, 1.4), (8.4 * sd, .62, 2.52, 2.15, .4), (11.6 * sd, 1.86, 2.78, 1.45, -.4), (12.2 * sd, 2.12, 2.85, 1.24, -.5)]
+        wing(D, S, PAINT, 0, .74, T, C, k, matfn=lambda i: GREY); wing(D, S[:2], GREY, .745, 1, T, C, n(9, 6, 4)); wing(D, S[4:], GREY, .745, 1, T, C, n(9, 6, 4)); wing(D, [(S[-1][2] - .02, 2.10, 12.2 * sd, 1.26, 0), (3.5, 2.62, 12.55 * sd, .86, 0), (4.25, 3.20, 12.78 * sd, .48, 0)], PAINT2, 0, 1, .08, 0, n(12, 7, 4), vert=True, sub=n(3, 1, 1), matfn=lambda i: SUN if i == 0 else PAINT2)
+        for key, a, e in (('flap', 1, 3), ('ail', 3, 4)):
+            q = Builder(); y = lambda j: S[j][1] + .745 * S[j][3]; org = np.array([S[a][0], y(a), S[a][2] + .02]); sec = [S[j] for j in range(a, e + 1)]; sec[0] = (sec[0][0] + .03 * sd, *sec[0][1:]); sec[-1] = (sec[-1][0] - .03 * sd, *sec[-1][1:]); wing(q, sec, GREY, .752, 1, T, C, n(10, 6, 4)); ax = np.array([S[e][0] - S[a][0], y(e) - y(a), S[e][2] - S[a][2]]); c.parts[key + nm] = (q, org, ax / np.linalg.norm(ax) * sd)
+        if f0: ribs(D, S, [sd * v for v in (2.2, 3.2, 4.2, 5.6, 7.0, 8.4, 9.8, 11.0)], T, C, .004, .735, r=.0045)
+        if lod < 2: [beam(D, [((sd * x, y, z - .18), .05, .05), ((sd * x, y + .6, z - .24), .09, .10), ((sd * x, y + 1.45, z - .16), .05, .06), ((sd * x, y + 1.9, z - .06), .02, .02)], GREY, n(10, 6)) for x, y, z in ((3.1, .55, 2.12), (5.9, .85, 2.32), (7.6, 1.15, 2.45))]
+        # turbofan under the wing: cowl, intake, fan, cone, pylon
+        X, Z, Y = 4.35 * sd, 1.50, -3.55; nn = n(48, 24, 12); P_ = [(.60, .62), (.595, .10), (.625, .00), (.68, -.035), (.745, .02), (.80, .22), (.835, .70), (.83, 1.35), (.76, 2.05), (.66, 2.62), (.63, 2.64), (.60, 2.40)]; D.revolve([(r, y_) for r, y_ in P_], PAINT, nn, 'y', (X, Y, Z)); D.revolve([(.60, .62), (0, .60)], Mat('121417', .7), nn, 'y', (X, Y, Z)); D.revolve([(.832, .72), (.840, .73), (.840, .92), (.832, .93)], PAINT2, nn, 'y', (X, Y, Z)); D.revolve([(.60, 2.38), (.46, 2.36), (.44, 2.95), (.36, 3.25), (.33, 3.25), (.30, 2.9)], TITAN, nn, 'y', (X, Y, Z)); D.revolve([(.30, 2.75), (.20, 3.20), (.04, 3.62), (0, 3.64)], TITAN, n(28, 14, 8), 'y', (X, Y, Z)); D.revolve([(.735, .0), (.695, -.034), (.64, -.012), (.615, .05)], INOX, nn, 'y', (X, Y, Z + .0005))
+        D.revolve([(0, .16), (.05, .20), (.13, .36), (.17, .52), (.17, .60)], Mat('1b1d20', .35), n(28, 14, 8), 'y', (X, Y, Z))
+        if lod < 2:
+            for i in range(n(20, 10)): t = TAU * i / n(20, 10); e = Builder(); e.grid(np.array([[(r * math.cos(a0) - s_ * math.sin(a0), .50 + .10 * s_ / .10 * math.cos(tw), r * math.sin(a0) + s_ * math.cos(a0)) for s_ in (-.075 - .05 * r, .075 + .05 * r)] for r, tw, a0 in ((.16, .4, t), (.38, .7, t + .06), (.590, .95, t + .10))]), FAN); D.merge(e, M4(None, (X, Y, Z))); q = Builder()
+        slab_ = [(Y + .55, Z + .80), (Y + 2.2, Z + .66), (Y + 3.3, 2.05), (Y + 3.4, 2.22), (Y + 1.6, 2.28)]; slab(D, slab_, X - .10, X + .10, GREY, .02 if f0 else 0)
+        D.sphere((12.24 * sd, 2.30, 2.87), (.04, .16, .05), RED if sd > 0 else GRN, n(8, 5, 4), n(12, 7, 5)); lens(D, (sd * 1.62, -1.98, 2.06), (0, -1, -.05), .13, HEAD, INOX, n(24, 10, 6), .2, .05, 0)
+        # main gear: leg, brace, two wheels' axle, doors
+        oleo(D, (sd * 2.35, 1.05, 2.0), (sd * 2.35, 1.15, .52), .12, n(16, 8, 5), lod); D.tube([(sd * 2.02, 1.15, .50), (sd * 2.68, 1.15, .50)], .07, INOX, n(10, 6, 4)); beam(D, [((sd * 1.45, 1.05, 1.95), .05, .05), ((sd * 2.28, 1.1, 1.05), .04, .04)], GUN, n(8, 5, 4)); D.box((sd * 2.52, .98, 1.45), (.03, .62, .95), PAINT, .012 if f0 else 0, 2)
+        D.revolve([(.48, -.10), (.50, -.05), (.50, .05), (.48, .10), (.30, .11), (.28, .05), (.28, -.05), (.30, -.11), (.48, -.10)], RUB, n(30, 16, 9), 'x', (sd * 2.62, 1.15, .50)); D.revolve([(.29, -.05), (.12, -.07), (.10, -.10), (0, -.10)], SPAR, n(24, 12, 7), 'x', (sd * 2.62 + (.0 if sd < 0 else 0), 1.15, .50)); D.revolve([(0, .10), (.10, .10), (.12, .07), (.29, .05)], SPAR, n(24, 12, 7), 'x', (sd * 2.62, 1.15, .50))
+        # stabiliser
+        H = [(.0, 11.05, 4.10, 2.35, -1), (.55 * sd, 11.25, 4.13, 2.12, -1), (3.6 * sd, 12.55, 4.42, 1.18, -1), (4.5 * sd, 13.0, 4.50, .86, -1)]; wing(D, H, PAINT, 0, .66, .10, 0, n(14, 8, 5), sub=n(2, 1, 1), matfn=lambda i: PAINT2)
+    q = Builder(); org = np.array([0, 11.05 + .68 * 2.35, 4.13])
+    for sd in (1, -1): wing(q, [(.45 * sd, 11.22, 4.13, 2.14, -1), (3.6 * sd, 12.55, 4.42, 1.18, -1), (4.45 * sd, 12.98, 4.50, .88, -1)], PAINT2, .675, 1, .10, 0, n(9, 6, 4))
+    c.parts['elev'] = (q, org, np.array([1., 0, 0]))
+    V = [(4.35, 8.65, 0, 4.7, 0), (5.1, 9.75, 0, 3.75, 0), (7.6, 11.65, 0, 2.55, 0), (8.75, 12.55, 0, 1.95, 0), (8.95, 12.85, 0, 1.55, 0)]; wing(D, V, PAINT2, 0, .68, .10, 0, n(18, 9, 5), vert=True, sub=n(3, 2, 1)); D.merge((lambda b_: (wing(b_, [(4.45, 6.2, 0, 3.4, 0), (4.95, 8.0, 0, 2.4, 0), (5.6, 9.7, 0, .7, 0)], PAINT2, 0, 1, .04, 0, n(10, 6, 4), vert=True, sub=n(3, 1, 1)), b_)[1])(Builder()))
+    q = Builder(); org = np.array([0, 8.65 + .70 * 4.7, 4.5]); wing(q, [(4.45, 8.80, 0, 4.58, 0)] + V[1:], PAINT2, .695, 1, .10, 0, n(9, 6, 4), vert=True, sub=n(3, 2, 1)); ax = np.array([0, (V[3][1] + .7 * V[3][3]) - org[1], V[3][0] - org[2]]); c.parts['rudder'] = (q, org, ax / np.linalg.norm(ax))
+    # three airlines: name, registration and the emblem on the tail are parts of their own
+    def sheet(q, P, m, sd, k=0): P = np.array(P, float) * [-sd, 1]; P = np.c_[P, np.zeros(len(P))]; M = facing((sd * (.158 + .004 * k), 12.35, 6.75), (sd, 0, 0)); a = Builder(); a.poly(P, m); q.merge(a, M); a = Builder(); a.poly(P[::-1] - [0, 0, .001], m); q.merge(a, M)
+    disc = lambda x, y, rx, ry=None, k=n(26, 14, 8): [(x + rx * math.cos(t), y + (ry or rx) * math.sin(t)) for t in np.arange(k) * TAU / k]
+
+    def moon(q, sd):
+        a = np.linspace(.55, TAU - .55, n(26, 14, 8)); o = np.c_[np.cos(a), np.sin(a)] * .82; e = np.c_[np.cos(a), np.sin(a)] * .64 + [.27, 0]
+        for u, v, w_, z in zip(o, o[1:], e[1:], e): sheet(q, [u, v, w_, z], SUN, -sd)
+
+    def macaw(q, sd):
+        R_, Y_, B_, K_, W_ = Mat('c8281c', .4), SUN, Mat('2f8fd0', .4), Mat('141416', .4), Mat('f6f4ee', .5)
+        for P, m, k in (([(-.30, .42), (-.62, .10), (-1.02, -.62), (-.86, -.74), (-.30, -.10)], Y_, 0), ([(-.34, .02), (-.86, -.76), (-.66, -.92), (-.12, -.30)], B_, 1), ([(-.20, -.18), (-.64, -.94), (-.34, -1.02), (.12, -.36)], R_, 2), (disc(0, .14, .56), R_, 3), (disc(.24, .15, .25, .33), W_, 4), (disc(.20, .27, .070), K_, 5), (chaikin([(.38, .46), (.70, .40), (.86, .12), (.78, -.22), (.66, -.04), (.44, -.08)], n(1, 0)), K_, 5), ([(.42, -.10), (.60, -.08), (.56, -.26), (.38, -.24)], K_, 5)): sheet(q, P, m, sd, k)
+
+    def serpent(q, sd):
+        O_, Y_, K_ = Mat('f07a1e', .4), Mat('ffd24a', .4), Mat('141416', .4); L_ = catmull([(-.85, -.92, 0), (-.30, -.86, 0), (.34, -.62, 0), (.20, -.22, 0), (-.36, .02, 0), (-.30, .46, 0), (.22, .66, 0), (.66, .50, 0)], n(6, 3, 2))[:, :2]; T_ = np.gradient(L_, axis=0); T_ /= np.linalg.norm(T_, axis=1)[:, None]; N_ = np.c_[-T_[:, 1], T_[:, 0]]; u = np.linspace(0, 1, len(L_)); w_ = np.interp(u, [0, .25, .6, .85, .93, 1], [.02, .13, .16, .12, .17, .05])
+        for a in range(len(L_) - 1): sheet(q, [L_[a] - N_[a] * w_[a], L_[a + 1] - N_[a + 1] * w_[a + 1], L_[a + 1] + N_[a + 1] * w_[a + 1], L_[a] + N_[a] * w_[a]], O_, sd, 1); sheet(q, [L_[a] - N_[a] * w_[a] * .45, L_[a + 1] - N_[a + 1] * w_[a + 1] * .45, L_[a + 1] + N_[a + 1] * w_[a + 1] * .45, L_[a] + N_[a] * w_[a] * .45], Y_, sd, 2)
+        for a in range(2, len(L_) - 5, n(4, 3, 3)): e = L_[a] + N_[a] * w_[a]; sheet(q, [e - T_[a] * .13, e + T_[a] * .13, e + N_[a] * .26 - T_[a] * .10], Y_, sd, 0)
+        sheet(q, disc(*(L_[-3] + N_[-3] * .05), .035), K_, sd, 3)
+
+    for key, name, sub, reg, ink, emblem in (('jaci', 'JACI', 'LINHAS AÉREAS', 'PR-JCI', '1d6b46', moon), ('arara', 'ARARA', 'VOA BRASIL', 'PR-ARR', '1d3f8a', macaw), ('boitata', 'BOITATÁ', 'CARGO', 'PR-BTT', 'b8321c', serpent)):
+        body, q = c.D, Builder(); c.D = q; big = len(name) > 5; x2 = -6.9 + (1.95 if big else 1.55 if len(name) > 4 else 1.25)
+        c.lod = 0                                                                      # the name is read from far away: simpler letters instead of none
+        for sd in (1, -1): kit.lettering(c, name, -6.9 + (.55 if big else .15), 3.99, sd, .44, Mat(ink, .4), .004, 'righteous-latin-400', axis='x', wrap=True, res=n(3, 2, 1)); lod < 2 and [kit.lettering(c, sub, x2 + (1.05 if big else 1.0), 3.99, sd, .19, INK, .003, axis='x', wrap=True, res=n(2, 1)), kit.lettering(c, reg, 3.6, 3.97, sd, .22, INK, .003, axis='x', wrap=True, res=n(2, 1))]; emblem(q, sd)
+        c.lod = lod; c.D = body; c.parts['kit_' + key] = (q, np.zeros(3), None)
+    # nose gear with two wheels, beacons, aerials, belly fairing
+    oleo(D, (0, -10.4, 1.62), (0, -10.5, .36), .085, n(14, 8, 5), lod, -1); D.tube([(-.24, -10.5, .34), (.24, -10.5, .34)], .045, INOX, n(8, 5, 4)); lens(D, (0, -10.62, .95), (0, -1, 0), .09, HEAD, GUN, n(20, 9, 6)); [D.box((sd * .42, -10.4, 1.50), (.02, 1.1, .42), PAINT, .01 if f0 else 0, 2, rot=Ry(sd * .15)) for sd in (1, -1)]
+    fus(D, [(-3.4, 1.75, .3, .2, .1, 2.6), (-2.6, 1.68, 1.05, .4, .22, 2.8), (0, 1.66, 1.30, .5, .32, 3), (2.2, 1.68, 1.15, .45, .25, 2.8), (3.6, 1.80, .4, .2, .1, 2.4)], GREY, n(40, 20, 10), dens=n(.3, .8, 1.6)); [wing(D, [(z, y, 0, .34, 0), (z + s_ * .34, y + .16, 0, .20, 0)], PAINT, 0, 1, .10, 0, n(8, 5, 4), vert=True) for z, y, s_ in ((4.58, -5.2, 1), (4.58, 2.4, 1), (1.55, -6.4, -1))]
+    for z, y in ((4.63, -1.2), (1.30, -.4)): q = Builder(); q.revolve([(.075, 0), (.07, .05), (.04, .09), (0, .10)], RED, n(16, 8, 5), 'z'); D.merge(q, M4(None if z > 3 else Rx(math.pi), (0, y, z)))
+    D.sphere((0, 13.92, 4.06), (.05, .08, .05), STROBE, n(7, 5, 3), n(10, 6, 4))
+    # flight deck
+    if lod < 2:
+        I = Builder(); fus(I, shrink(st, .06, -12.45, -10.35), LIN, n(44, 22), dens=n(.16, .4), matfn=lambda y, a: PANEL if a > 200 and a < 340 or y < -11.95 else LIN); IN = lining(I, win.values(), c, LIN); frames(c, IN, win.values(), SEAM); IN.poly(np.array([(-.80, -12.1, 2.26), (.80, -12.1, 2.26), (1.10, -10.4, 2.26), (-1.10, -10.4, 2.26)]), CARPET); c.lining = IN; [p.rim(c, .010, SEAM) for p in win.values()]
+        slab(D, chaikin([(-12.35, 3.10), (-12.30, 3.36), (-12.05, 3.46), (-11.88, 3.42), (-11.92, 3.34), (-11.98, 2.70), (-12.1, 2.62)], n(1, 0)), -.72, .72, PANEL, .012 if f0 else 0); stack(D, [(2.30, .16, -11.9, -10.9, .04, .04), (2.86, .16, -11.8, -10.95, .04, .04)], PANEL, n(4, 2))
+        for sd in (1, -1):
+            q = Builder(); kit.seat_shape(q, 0, 0, 0, .50, 10., Mat('2f3b4a', .8), Mat('46586e', .75), lod=lod, tall=.66); D.merge(q, M4(None, (sd * .46, -11.10, 2.42))); D.tube([(sd * .46, -11.62, 2.42), (sd * .46, -11.58, 2.98)], .022, BLK, n(8, 5)); pipe(D, [(sd * .46 - .15, -11.52, 3.10), (sd * .46 - .14, -11.56, 2.99), (sd * .46, -11.57, 2.97), (sd * .46 + .14, -11.56, 2.99), (sd * .46 + .15, -11.52, 3.10)], .016, BLK, n(9, 5), 3)
+            if f0: [(D.box((sd * .46 + dx, -11.952, 3.12), (.21, .012, .19), BLK, .008, 1), D.box((sd * .46 + dx, -11.945, 3.12), (.18, .004, .16), Mat(m_, .3, 0, 'lamp'))) for dx, m_ in ((-.13, '2f8fa3'), (.13, '2f6fa3'))]
+        f0 and [D.box((x, -11.45 + .02 * j, 2.90), (.035, .10, .10), Mat('d8d9d4', .5), .006, 1) for j, x in enumerate((-.05, .05))]
+    c.x.update(H=8.95, wr=.34, ww=.22, wheel='steel', wheels=[[0, -10.5, .34], [2.18, 1.15, .50], [-2.18, 1.15, .50]], wheelr=[.34, .50, .50], seat=[.46, -11.10, 2.42], hands=[[.61, -11.54, 3.07], [.31, -11.54, 3.07]], grip='manche', mass=24000, engine=[4.35, -1.0, 1.5], span=25.6, jet=[0, -.3, 1.5]); return c
+
+
 # ------------------------------------------------------------------ helicopter
 def beijaflor(lod=0):
     """Beija-flor: light helicopter with a glass nose and four seats."""

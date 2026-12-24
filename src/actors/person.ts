@@ -5,6 +5,7 @@ import type { Game } from '../game/game.ts';
 import type { Outfit } from '../gfx/crowd.ts';
 import { PARTS, Ragdoll } from '../physics/ragdoll.ts';
 import { LAYER, mask, type Vec } from '../physics/world.ts';
+import type { Bike } from '../physics/bike.ts';
 import type { Auto } from './auto.ts';
 import type { Boarding } from './embarque.ts';
 import { ITEM, heldMatrix } from './held.ts';
@@ -39,8 +40,9 @@ export class Person {
     this.acc += dt; const every = d > 90 ? 4 : d > 45 ? 2 : 1; if (++this.skip % every === 0) { const h = this.acc; this.acc = 0; if (this.boarding) this.climbIn(h); else if (this.auto) this.sit(h); else { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), turn = wrapPi(this.yaw - this.pyaw), yr = turn / Math.max(h, 1e-3), S = Math.sin(this.pyaw), C = Math.cos(this.pyaw), mx = this.p.x - this.lx, mz = this.p.z - this.lz; this.pyaw = this.yaw; this.lx = this.p.x; this.lz = this.p.z; const G = this.carried; an.moved = [(mx - G.x * h) * C - (mz - G.z * h) * S, (mx - G.x * h) * S + (mz - G.z * h) * C, turn]; an.limp = this.hp < this.max * 0.28 && !this.dead; an.update(h, this.v.x * k - this.v.z * s, this.v.x * s + this.v.z * k, clamp(yr, -6, 6)); } }
     if (this.boarding) { const b = this.boarding; b.a.seatRoot(b.seat, r); r.point(0, 0, 0, 0, t3); this.p.x = t3[0]; this.p.z = t3[2]; this.p.y = Math.max(this.p.y - dt * 3, b.a.p.y + b.into.gy * (b.into.t < 1 ? 1 : 0)); g.crowd.put(this.slot, r); this.held(); return; } if (this.auto) this.auto.seatRoot(this.seat, r); else r.setRoot(this.p.x, this.p.y, this.p.z, this.yaw); if (this.auto) { this.p.x = r.root.x; this.p.y = r.root.y; this.p.z = r.root.z; } g.crowd.put(this.slot, r); this.held();
   }
-  private climbIn(h: number) { const b = this.boarding!, a = b.a, m = a.v.model, an = this.an, R = an.ride, s = a.seats[b.seat]; an.body = 'entra'; an.into = b.into; R.seat = s.p; R.steer = b.seat === 0 ? m.steer : undefined; R.bars = m.bars; R.pegs = m.pegs; R.floor = m.floor; R.helm = m.helm; R.hands = undefined; R.turn = R.lean = R.tilt = 0; an.update(h, 0, 0, 0); this.lx = this.p.x; this.lz = this.p.z; }
-  private sit(h: number) { const a = this.auto!, m = a.v.model, an = this.an, R = an.ride, s = a.seats[this.seat]; an.body = s.body; R.seat = s.p; R.steer = this.seat === 0 ? m.steer ?? m.wheelpos ?? s.wheel : undefined; R.bars = m.bars; R.pegs = m.pegs; R.floor = m.floor; R.helm = m.helm; R.hands = m.hands; R.grip = m.grip; R.turn = a.steer; R.lean = a.leanG; R.tilt = a.tiltG; an.update(h, 0, 0, 0); }
+  private feet = [[0, 0, 0], [0, 0, 0]];
+  private climbIn(h: number) { const b = this.boarding!, a = b.a, m = a.v.model, an = this.an, R = an.ride, s = a.seats[b.seat]; an.body = 'entra'; an.into = b.into; R.seat = s.p; R.steer = b.seat === 0 ? m.steer : undefined; R.bars = m.bars; R.pegs = m.pegs; R.crank = undefined; R.floor = m.floor; R.helm = m.helm; R.hands = undefined; R.turn = R.lean = R.tilt = 0; an.update(h, 0, 0, 0); this.lx = this.p.x; this.lz = this.p.z; }
+  private sit(h: number) { const a = this.auto!, m = a.v.model, an = this.an, R = an.ride, s = a.seats[this.seat]; an.body = s.body; R.seat = s.p; R.steer = this.seat === 0 ? m.steer ?? m.wheelpos ?? s.wheel : undefined; R.bars = m.bars; if (m.crank && this.seat === 0) { const k = a.v as Bike; R.pegs = k.pedals(this.feet); R.crank = k.crank; R.push = k.ctl.pitch > 0.2 && k.effort > 0.1 ? 1 : 0; R.foot = k.speedAbs < 0.6 && k.effort < 0.05 ? 1 : 0; } else { R.pegs = m.pegs; R.crank = undefined; } R.floor = m.floor; R.helm = m.helm; R.hands = m.hands; R.grip = m.grip; R.turn = a.steer; R.lean = a.leanG; R.tilt = a.tiltG; an.update(h, 0, 0, 0); }
 
   /** Draws whatever is in the hand. */
   private held() {

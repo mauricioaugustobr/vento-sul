@@ -7,7 +7,7 @@ import type { Person } from './person.ts';
 
 const t: Vec = { x: 0, y: 0, z: 0 }, SOLID = mask(0xffff, LAYER.world | LAYER.car);
 /** Which movement suits a seat; null = none (buses, boats, aircraft). */
-export function wayIn(a: Auto, seat: number): Into['kind'] | null { const m = a.v.model; return a.id === 'ferrao' ? (seat === 0 ? 'moto' : null) : a.kind === 'carro' && seat < 2 ? (m.door ? 'porta' : a.id === 'duna' ? 'aberto' : null) : null; }
+export function wayIn(a: Auto, seat: number): Into['kind'] | null { const m = a.v.model; return a.kind === 'moto' ? (seat === 0 ? 'moto' : null) : a.kind === 'carro' && seat < 2 ? (m.door ? 'porta' : a.id === 'duna' ? 'aberto' : null) : null; }
 /** Where one stands before it starts, in car coordinates, and the heading there relative to the car. */
 export function standAt(a: Auto, seat: number): { x: number; z: number; yaw: number } { const m = a.v.model, S = a.seats[seat].p, k = wayIn(a, seat), D = m.door, sd = S[0] < 0 ? -1 : 1, w = Math.min(m.W, 2.6) / 2; return k === 'porta' && D ? { x: sd * (Math.abs(D.pivot[0]) + 0.36), z: D.pivot[2] - D.length - 0.07, yaw: -1.18 * sd } : k === 'moto' ? { x: Math.abs(S[0]) + 0.46, z: S[2] + 0.06, yaw: -0.5 } : { x: sd * (w - 0.08 + 0.36), z: S[2] + 0.72 - 0.9 - 0.07, yaw: -0.75 * sd }; }
 /** Free space beside the car at the height of the door: metres, up to 1.3. */

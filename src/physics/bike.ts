@@ -1,4 +1,4 @@
-// Motorbike: two real wheels; the rider's balance is a controller that leans the bike into the corner and steers to match.
+// Motorbike and bicycle: two real wheels; the rider's balance is a controller that leans the bike into the corner and steers to match.
 import { approach, clamp, lerp, sat, smooth } from '../core/math.ts';
 import { Gearbox } from './engine.ts';
 import { MODEL, SPEC } from './specs.ts';
@@ -7,12 +7,12 @@ import { Wheel } from './wheel.ts';
 import type { Phys, Sim, Vec } from './world.ts';
 
 export class Bike extends Vehicle {
-  wheels: Wheel[] = []; wb: number; box: Gearbox; st = 0; delta = 0; lean = 0; fine = false; tcs = 1; braking = 0; slip = 0; air = 0; fallen = false; wheelie = 0;
+  wheels: Wheel[] = []; wb: number; box: Gearbox; st = 0; delta = 0; lean = 0; fine = false; tcs = 1; braking = 0; slip = 0; air = 0; fallen = false; wheelie = 0; /** bicycle: angle of the cranks in radians (0 = left pedal up), whether the legs push, and how fast the pedals turn */ crank = 0; pedal: boolean; cadence = 0; effort = 0;
   /** Called when the rider is thrown off. */
   onThrow: ((dv: number) => void) | null = null; private prevDown = 0;
   constructor(P: Phys, id: string, x: number, y: number, z: number, yaw: number, sea: SeaLike | null = null, asleep = false) {
-    super(P, id, x, y, z, yaw, sea, { x: 0, y: SPEC[id].h, z: 0 }, asleep); const s = this.spec, w = MODEL[id].wheels!; this.wb = w[0][2] - w[1][2]; for (const c of this.cols) c.setFriction(0.45);
-    for (const q of w) this.wheels.push(new Wheel({ x: 0, y: q[1], z: q[2], r: q[1], w: 0.12, load: s.m / 2, freq: s.freq, zeta: s.zeta, up: s.travel, mu: s.mu, off: s.off, inertia: 0.55 })); this.box = new Gearbox(s, w[1][1]);
+    super(P, id, x, y, z, yaw, sea, { x: 0, y: SPEC[id].h, z: 0 }, asleep); const s = this.spec, w = MODEL[id].wheels!, legs = !!MODEL[id].crank; this.pedal = legs; this.wb = w[0][2] - w[1][2]; for (const c of this.cols) c.setFriction(0.45);
+    for (const q of w) this.wheels.push(new Wheel({ x: 0, y: q[1], z: q[2], r: q[1], w: legs ? 0.045 : 0.12, load: s.m / 2, freq: s.freq, zeta: s.zeta, up: s.travel, mu: s.mu, off: s.off, inertia: legs ? 0.14 : 0.55 })); this.box = new Gearbox(s, w[1][1]);
   }
   override contact(force: number, other: Sim | null, p: Vec, dir: Vec) {
     const dv = (force * this.P.h) / this.spec.m; super.contact(force, other, p, dir); if (this.occupied && !this.fallen && dv > 7.5) this.crash(dv);
@@ -28,10 +28,10 @@ export class Bike extends Vehicle {
     const pitch = Math.asin(clamp(f.y, -1, 1)), lean = -Math.asin(clamp(l.y, -1, 1)), upside = u.y < 0.25, slope = F.touch && R.touch ? 0 : 0; this.lean = lean; this.ground = 0;
 
     // lean angle asked for, and the handlebar angle that balances it
-    const grip = Math.atan(s.mu * 0.8), tight = Math.atan((v * v) / (9.81 * (this.wb / Math.tan(0.56)))), max = Math.min(0.9, grip, tight), park = !this.occupied && !this.fallen, goal = park ? 0.13 : this.st * max, mix = lerp(goal, lean, 0.55), fast = smooth(1.6, 4.5, av); this.delta = clamp(lerp(this.st * 0.56, Math.atan((this.wb * 9.81 * Math.tan(clamp(mix, -1, 1))) / Math.max(v * v, 6)), fast), -0.62, 0.62); F.steer = v < -0.5 ? this.st * 0.4 : this.delta;
+    const grip = Math.atan(s.mu * 0.8), tight = Math.atan((v * v) / (9.81 * (this.wb / Math.tan(0.56)))), max = Math.min(0.9, grip, tight), park = !this.occupied && !this.fallen, /* a cyclist who has stopped puts the left foot down */ foot = this.pedal && this.occupied && !gas && !rev && av < 0.6, goal = park ? 0.13 : foot ? 0.1 : this.st * max, mix = lerp(goal, lean, 0.55), fast = smooth(1.6, 4.5, av); this.delta = clamp(lerp(this.st * 0.56, Math.atan((this.wb * 9.81 * Math.tan(clamp(mix, -1, 1))) / Math.max(v * v, 6)), fast), -0.62, 0.62); F.steer = v < -0.5 ? this.st * 0.4 : this.delta;
 
-    const up = Math.max(0, pitch - slope), lim = c.pitch > 0.2 ? 0.75 : 0.2, over = F.touch ? 1 : sat(1 - (up - lim) * 5); let T = this.box.step(h, { om: R.om, v, r: R.d.r, gas: gas * over, rev, on, burn, grounded: R.touch, weak: this.hp < 300 ? 0.6 : 1 }); this.rpm = this.box.rpm; this.load = this.box.load; if (this.tcs && gas > 0 && !burn && R.slip > 0.2) T /= 1 + (R.slip - 0.2) * 1.6 * this.tcs; if (c.pitch > 0.2 && gas > 0.3 && av > 3 && F.touch) { const k = this.I.x * 7 * c.pitch; b.torque(-l.x * k, -l.y * k, -l.z * k); }
-    const BT = s.m * 9.81 * 1.25 * R.d.r * s.mu * brake, stoppie = R.touch ? 1 : sat(1 + (pitch + 0.12) * 6), stop = (!this.occupied && !this.fallen) || (this.occupied && !gas && !rev && av < 0.5); F.drive = 0; F.brake = BT * 0.62 * stoppie; R.brake = BT * 0.38; F.lock = stop || burn; R.lock = stop || c.hand; R.drive = T; R.extraI = this.box.inertia; R.grip = c.hand ? 0.85 : 1; let slip = 0;
+    const up = Math.max(0, pitch - slope), lim = c.pitch > 0.2 ? 0.75 : 0.2, over = F.touch ? 1 : sat(1 - (up - lim) * 5); let T = this.pedal ? this.legs(h, gas * over, rev, R) : this.box.step(h, { om: R.om, v, r: R.d.r, gas: gas * over, rev, on, burn, grounded: R.touch, weak: this.hp < 300 ? 0.6 : 1 }); this.rpm = this.pedal ? this.cadence * 9.55 : this.box.rpm; this.load = this.pedal ? this.effort : this.box.load; if (this.tcs && gas > 0 && !burn && R.slip > 0.2) T /= 1 + (R.slip - 0.2) * 1.6 * this.tcs; if (!this.pedal && c.pitch > 0.2 && gas > 0.3 && av > 3 && F.touch) { const k = this.I.x * 7 * c.pitch; b.torque(-l.x * k, -l.y * k, -l.z * k); }
+    const BT = s.m * 9.81 * 1.25 * R.d.r * s.mu * brake, stoppie = R.touch ? 1 : sat(1 + (pitch + 0.12) * 6), stop = (!this.occupied && !this.fallen) || (this.occupied && !gas && !rev && av < 0.5); F.drive = 0; F.brake = BT * 0.62 * stoppie; R.brake = BT * 0.38; F.lock = stop || burn; R.lock = stop || c.hand; R.drive = T; R.extraI = this.pedal ? 0 : this.box.inertia; R.grip = c.hand ? 0.85 : 1; let slip = 0;
     for (const q of W) { q.abs = this.assist > 0; if (this.fallen && Math.abs(lean) > 0.7) q.touch = false; else q.probe(this.P, b, this.fine); if (!q.touch) q.fz = 0; else { this.ground++; q.load(b, 0); } q.roll(this.P, b, h, 0); slip = Math.max(slip, q.slip); } this.slip = slip;
     const V = b.v, dq = -0.6125 * s.cda * this.speedAbs; b.force(V.x * dq, V.y * dq, V.z * dq);
 
@@ -44,6 +44,14 @@ export class Bike extends Vehicle {
       this.wheelie = !F.touch && R.touch && av > 4 ? this.wheelie + h : 0; const down = b.v.y; if (this.ground && this.prevDown < -11) this.occupied && this.crash(-this.prevDown); this.prevDown = this.ground ? 0 : down; if (this.ground && Math.abs(lean) > 1.12) this.occupied ? this.crash(3) : (this.fallen = true);
     } else { if (this.occupied && !this.fallen) this.crash(4); b.torque(-w.x * this.I.x * 0.8, -w.y * this.I.y * 0.8, -w.z * this.I.z * 0.8); }
   }
+  /** Legs on the pedals: strong when starting, limited by power later, twice as strong for a sprint out of the saddle. Returns the torque at the rear wheel. */
+  private legs(h: number, gas: number, rev: number, R: Wheel): number {
+    const sprint = this.ctl.pitch > 0.2 ? 1 : 0, w = Math.max(0, R.om), v = Math.max(w * R.d.r, 1.2), P = 470 + sprint * 520, F = Math.min(185 + sprint * 95, P / v), turn = w / 2.35; this.effort = approach(this.effort, gas * (0.6 + 0.4 * sprint), h * 4);
+    if (gas > 0.02) { this.cadence = Math.max(turn, 0.9 * gas); this.crank += this.cadence * h; } else { /* rolling freely: the pedals settle level, or left one up when it stands */ const rest = Math.abs(this.speed) > 1 ? Math.PI / 2 : 0, full = Math.PI * (rest ? 1 : 2), d = (((rest - this.crank) % full) + full) % full; this.cadence = 0; this.crank += Math.min(d, h * 5) * (d > 0.01 ? 1 : 0); }
+    if (this.crank > 6.2832) this.crank -= 6.2832; return gas > 0 ? gas * F * R.d.r * (0.72 + 0.56 * Math.sin(this.crank) ** 2) : rev > 0 ? -rev * 90 * R.d.r * (this.speed > -1.2 ? 1 : 0) : 0;
+  }
+  /** Both pedals in bicycle coordinates, left first. */
+  pedals(o: number[][]) { const m = this.model, k = m.crank!, p = m.pegs![0], r = p[1] - k[1], c = Math.cos(this.crank) * r, s = Math.sin(this.crank) * r; o[0][0] = p[0]; o[0][1] = k[1] + c; o[0][2] = k[2] + s; o[1][0] = -p[0]; o[1][1] = k[1] - c; o[1][2] = k[2] - s; return o; }
   hub(i: number) { const w = this.wheels[i]; return w.d.y + w.hub; }
   override place(x: number, y: number, z: number, yaw: number) { super.place(x, y, z, yaw); for (const w of this.wheels) w.reset(); this.box.reset(); this.st = 0; this.fallen = false; this.prevDown = 0; }
 }

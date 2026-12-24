@@ -164,10 +164,14 @@ def person(id):
 
 A = W.A
 def _t(q): return A.patches(*q, PATCH)
-def _p(id): t = time.time(); r = person(id); return r + (round(time.time() - t, 1),)
+def _p(id):
+    t = time.time()
+    if id == 'cavalo': import cavalo; r = cavalo.build(A, RAW, occlusion)
+    else: r = person(id)
+    return r + (round(time.time() - t, 1),)
 if __name__ == '__main__':
-    ids = [a for a in sys.argv[1:] if a in CAST] or list(CAST); full = len(ids) == len(CAST); t = time.time()
-    need = {'mouth', 'socket', 'sw_white', 'sw_mid', 'sw_hair', *closet.EXTRA}; who = ids if '--fit' in sys.argv else list(CAST) # only pieces that somebody wears
+    ids = [a for a in sys.argv[1:] if a in CAST or a == 'cavalo'] or [*CAST, 'cavalo']; full = len(ids) > len(CAST); t = time.time()
+    need = {'mouth', 'socket', 'sw_white', 'sw_mid', 'sw_hair', *closet.EXTRA}; who = [i for i in ids if i in CAST] if '--fit' in sys.argv else list(CAST) # only pieces that somebody wears
     for i in who: X = 'F' if CAST[i]['body']['gender'] < .5 else 'M'; need |= {CAST[i]['skin'], CAST[i]['skin'] + '_b', 'body' + X, 'hand' + X, 'foot' + X} | {PARTS[n].piece if n in PARTS else closet.SKIRTS[n]['piece'] for n in CAST[i]['wear']}
     A.p = {k: v for k, v in A.p.items() if k in need}
     print('layers', *A.pack())
