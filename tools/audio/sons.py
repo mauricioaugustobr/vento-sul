@@ -329,8 +329,108 @@ def velame():
     T = 5.; n = sec(T); t = tt(T); f = np.interp(t, np.linspace(0, T, 11), [11, 13, 10, 12, 14, 11, 9, 12, 13, 10, 11]); ph = 2 * np.pi * np.cumsum(f) / SR; k = np.round(ph[-1] / (2 * np.pi)); ph *= k * 2 * np.pi / ph[-1]; am = (.35 + .65 * np.abs(np.sin(ph / 2)) ** 3) * (.6 + .4 * np.sin(2 * np.pi * 3 / T * t + 1)); a = loop(bp(pink(T + .4), 520, .6) + .5 * bp(white(T + .4), 1500, .7))[:n] * am; w = loop(bp(white(T + .4), 2350, 14) + .6 * bp(white(T + .4), 3120, 18))[:n] * (.5 + .5 * np.sin(2 * np.pi * 2 / T * t)); return even(a * 1.4 + w * .9, .5)
 
 
+# ------------------------------------------------------------------ weapons
+def _corta(x, db=-50): """Drops the end nobody can hear."""; e = np.convolve(np.abs(x), np.ones(480) / 480, 'same'); i = np.nonzero(e > e.max() * 10 ** (db / 20))[0]; return fade(x[:min(len(x), i[-1] + sec(.05))], .0005, .08)
+def _tiro(T, onda, ar, estalo=0., grave=62., peso=1., brilho=9000, rua=.34, ferro=.05, em=.055, eco=(.105, .19)):
+    """A gunshot: the crack of the bullet, the pressure wave with its reflection from the ground, burning gas, the thump in the chest, the action of the gun and the street that answers."""
+    t = tt(T); x = np.zeros(len(t)); k = tt(onda * 7 / 1000); w = (1 - k / (onda / 1000)) * np.exp(-1.7 * k / (onda / 1000)); base = .0011 if estalo else 0.
+    if estalo: c = tt(.0009); put(x, (1 - 2 * c / .0009) * np.hanning(len(c) * 2)[len(c) // 2:len(c) // 2 + len(c)], 0, estalo * 1.3); put(x, env(hp(white(.02), 3800), .00005, .0016), 0, estalo * 1.5)
+    put(x, w, base, 1.6 * peso); put(x, lp(w, 3200), base + rr(.0045, .0075), .8 * peso); g = white(.5); put(x, env(lp(g, brilho), .0002, ar * .35), base, 1.7); put(x, env(bp(g, 1500, .5), .0004, ar), base, 1.9); put(x, env(lp(brown(.6), 420), .0008, ar * 2.4), base, 1.3 * peso)
+    put(x, sweep(.4, grave * 2.6, grave, 38, .055 * peso), base, .95 * peso)
+    if ferro: put(x, modes(.12, [(rr(2300, 2500), 1, .012), (3870, .7, .009), (6120, .5, .006), (1180, .5, .016)], .0003), em, ferro * 3); put(x, env(hp(white(.03), 2600), .0004, .005), em + rr(.018, .03), ferro * 2.4)
+    y = sat(x, 2.6); s = np.zeros(len(y)); [put(s, lp(y, 2400 - 500 * i), at * rr(.95, 1.05), .17 * .62 ** i) for i, at in enumerate(eco)]; z = y + s; return _corta(fin(wet(z, room(1.15, .07, 3400, 11, 90), rua), .95, 1.35, .25, 34))
+@one('armas', 96)
+def pistola(): return [_tiro(1.25, .62, .021, grave=74, brilho=9800, peso=.85) for _ in range(4)]
+@one('armas', 96)
+def revolver(): return [_tiro(1.45, .95, .034, .35, 58, 1.15, 8200, .38, .02, .12) for _ in range(3)]
+@one('armas', 96)
+def smg(): return [_tiro(.85, .5, .015, grave=88, brilho=8800, peso=.7, rua=.24, ferro=.09, em=.038, eco=(.09,)) for _ in range(5)]
+@one('armas', 96)
+def fuzil(): return [_tiro(1.4, .85, .028, .95, 66, 1.05, 11500, .4, .06, .05) for _ in range(4)]
+@one('armas', 96)
+def longa(): return [_tiro(2.3, 1.25, .046, 1.25, 48, 1.4, 12500, .55, .03, .3, (.14, .27, .46)) for _ in range(2)]
+@one('armas', 96)
+def escopeta(): return [_tiro(1.6, 1.5, .06, 0, 44, 1.5, 6200, .42, .02, .1) for _ in range(3)]
+def _click(f=2200, d=.008, n=.6): x = np.zeros(sec(.09)); put(x, modes(.08, [(f * rr(.97, 1.03), 1, d), (f * 1.73, .6, d * .7), (f * 2.61, .35, d * .5), (f * .46, .4, d * 1.6)], .0002)); put(x, env(hp(white(.03), 2200), .0002, .004), 0, n); return x
+@one('armas')
+def recarga():
+    """Magazine out, magazine in with the heel of the hand, slide back and home."""
+    o = []
+    for v in range(3): x = np.zeros(sec(1.35)); put(x, _click(1700), 0, .6); put(x, env(bp(white(.16), 2300, 1.1), .03, .04), .03, .45); put(x, env(bp(white(.13), 1700, 1), .04, .02), .43, .4); put(x, _click(1150, .014, 1.2), .55 + .02 * v, 1.1); put(x, env(lp(white(.05), 700), .0005, .012), .55 + .02 * v, 1.3); put(x, env(bp(white(.1), 2900, 1.3), .03, .02), .84, .55); put(x, _click(2500, .009), .9, .7); put(x, _click(1900, .013, 1.4), 1.0 + .015 * v, 1.25); o.append(fin(wet(x, room(.28, .011, 6000), .1), .75, .8, .1, 110))
+    return o
+@one('armas')
+def recarga12():
+    """Three shells pushed into the tube and the pump."""
+    o = []
+    for v in range(2):
+        x = np.zeros(sec(1.9))
+        for i in range(3): a = .02 + i * .36 + rr(-.02, .02); put(x, env(bp(white(.1), 1500, .9), .03, .02), a, .5); put(x, _click(1350, .011, 1.), a + .09, .85); put(x, env(lp(white(.04), 900), .0005, .009), a + .09, .7)
+        for a, f in ((1.24, 900), (1.42, 1250)): put(x, env(bp(white(.09), 1200, .7), .02, .03), a - .05, .8); put(x, _click(f, .018, 1.6), a, 1.3); put(x, env(lp(white(.06), 520), .0006, .016), a, 1.4)
+        o.append(fin(wet(x, room(.3, .012, 5600), .12), .8, 1., .1, 80))
+    return o
+@one('armas')
+def tambor():
+    """Revolver: the cylinder swings out, brass falls, six rounds, a spin and the latch."""
+    x = np.zeros(sec(2.2)); put(x, _click(1500, .012), 0, .8)
+    for i in range(6): put(x, modes(.35, [(rr(3300, 5200), 1, .07), (rr(6000, 8200), .7, .05), (rr(9000, 11500), .4, .03)], .0002), .22 + i * .035 + rr(0, .02), .3); put(x, _click(2100, .006, .5), .72 + i * .12 + rr(-.015, .015), .45)
+    for i in range(13): put(x, _click(2900, .004, .3), 1.55 + .30 * (i / 13) ** 1.35, .3)
+    put(x, _click(1250, .016, 1.3), 1.98, 1.2); return [fin(wet(x, room(.3, .012, 6000), .1), .75, .8, .1, 110)]
+@one('armas')
+def quica():
+    """A small heavy thing hits the ground."""
+    o = []
+    for v in range(4): x = np.zeros(sec(.4)); f = rr(1350, 1700); put(x, modes(.3, [(f, 1, .035), (f * 1.58, .7, .026), (f * 2.44, .5, .017), (f * 3.7, .3, .01), (240, .8, .012)], .0005)); put(x, env(bp(white(.06), 900, .6), .0004, .008), 0, 1.3); put(x, env(lp(white(.05), 380), .0008, .012), 0, 1.5); o.append(fin(wet(x, room(.25, .01, 5000), .12), .7, .7, .06, 90))
+    return o
+@one('armas')
+def pino():
+    """The ring, the pin and the spring lever."""
+    x = np.zeros(sec(.75)); put(x, modes(.2, [(4300, 1, .03), (6900, .6, .02), (9800, .3, .012)], .0002), 0, .5); put(x, env(bp(white(.09), 5200, 1.4), .03, .015), .04, .6); put(x, _click(3400, .02, .7), .12, .9); put(x, modes(.5, [(2650, 1, .11), (2690, .8, .1), (5300, .5, .06), (7950, .25, .03)], .0003), .30, .8); put(x, env(hp(white(.05), 3000), .0004, .008), .30, .7); return [fin(wet(x, room(.25, .01, 7000), .08), .6, .3, .08, 300)]
+@one('armas', 96)
+def foguete():
+    """A June rocket leaves the tube: a cough of powder, then a hiss that climbs and goes away."""
+    o = []
+    for v in range(2): T = 1.9; t = tt(T); u = t / T; n = white(T); f = np.interp(u, [0, .08, .35, 1], [900, 2600, 3900, 2200]); h = moving(n, [(f, 1.4, 1.), (f * 1.9, 2.2, .5)]); h = h / np.abs(h).max() * np.interp(u, [0, .03, .2, .55, 1], [0, 1, .8, .28, 0]); w = np.sin(2 * np.pi * np.cumsum(np.interp(u, [0, .5, 1], [1150, 2050, 1500]) * (1 + .03 * drift(T, 30, -1, 1))) / SR) * np.interp(u, [0, .1, .4, 1], [0, .5, .22, 0]); x = h * .9 + w * .22 + env(lp(brown(T), 300), .002, .12) * 1.5; put(x, _tiro(1.2, 1.1, .05, 0, 52, 1.1, 5200, .2, 0), 0, .75); o.append(fin(wet(x, room(1., .06, 3600, 9, 90), .25), .9, 1.2, .3, 40))
+    return o
+@one('armas', 96)
+def lancador():
+    """The hollow cough of a grenade launcher and the drum that turns."""
+    o = []
+    for v in range(3): x = np.zeros(sec(1.)); put(x, modes(.45, [(128, 1, .075), (263, .6, .05), (396, .35, .035), (670, .18, .02)], .0016), 0, 1.5); put(x, env(lp(white(.2), 900), .001, .022), 0, 1.6); put(x, env(bp(white(.25), 1500, .5), .003, .03), .002, .7); put(x, _click(1050, .015, 1.), .24, .5); put(x, _click(1600, .01, .7), .31, .4); o.append(fin(wet(x, room(.8, .05, 3000), .28), .9, 1.5, .15, 40))
+    return o
+@one('armas', 96)
+def bombinha():
+    """One firecracker: all crack, hardly any body."""
+    o = []
+    for v in range(5): x = _tiro(.8, rr(.28, .4), .008, .9, 160, .4, 13000, .3, 0, .05, (.075, .15)); o.append(fin(hp(x, 260), .9, .6, .15, 200))
+    return o
+@one('armas')
+def fumaca():
+    """Fuse pop and the smoke that hisses out."""
+    T = 4.6; t = tt(T); u = t / T; n = pink(T) * .4 + white(T); h = moving(n, [(np.interp(u, [0, .1, 1], [5200, 3600, 2500]), .9, 1.), (np.full(len(t), 7400.), 1.6, .4)]); h = h / np.abs(h).max() * np.interp(u, [0, .015, .08, .5, 1], [0, 1, .8, .5, 0]) * (1 + .22 * drift(T, 14, -1, 1)); put(h, _tiro(.6, .5, .012, 0, 120, .5, 7000, .1, 0), 0, .55); return [fin(wet(h, room(.4, .03, 5000), .12), .7, .4, .5, 200)]
+@one('armas')
+def lamina():
+    """A blade meets cloth."""
+    o = []
+    for v in range(3): x = np.zeros(sec(.55)); put(x, env(bp(white(.1), 5200, .8), .012, .018), 0, .7); put(x, modes(.5, [(3150, .5, .09), (5480, .4, .07), (7900, .25, .04)], .0004), .012, .22); put(x, env(lp(white(.12), 1300), .001, .02), .018, 1.5); put(x, env(lp(white(.09), 300), .001, .018), .018, 1.6); o.append(fin(wet(x, room(.25, .01, 6000), .08), .8, 1., .08, 70))
+    return o
+@one('armas')
+def panela():
+    """Cast iron on a head. Rings longer than it should."""
+    o = []
+    for v in range(3): f = 415 * rr(.97, 1.03); x = modes(1.7, [(f, 1, .5), (f * 1.012, .8, .47), (f * 2.13, .85, .36), (f * 3.51, .6, .22), (f * 5.2, .5, .14), (f * 7.4, .3, .08), (f * 10.1, .2, .05)], .0006); put(x, env(lp(white(.08), 700), .0006, .012), 0, 1.6); put(x, env(bp(white(.05), 2600, .7), .0003, .005), 0, 1.2); o.append(fin(wet(x, room(.4, .02, 6000), .14), .85, 1.1, .3, 80))
+    return o
+@one('armas')
+def chinelada():
+    """Rubber sole, flat hand speed. Every Brazilian child knows it."""
+    o = []
+    for v in range(4): x = np.zeros(sec(.42)); put(x, env(bp(white(.05), 1750 * rr(.92, 1.08), .55), .0002, .0055), 0, 2.4); put(x, env(hp(white(.03), 3600), .0001, .0024), 0, 1.3); put(x, modes(.2, [(310, 1, .022), (560, .7, .015), (905, .4, .01)], .0006), 0, .7); put(x, env(bp(white(.05), 1300, .6), .0004, .008), .021, .55); o.append(fin(wet(x, room(.35, .014, 6500), .2), .95, 1.7, .08, 120))
+    return o
+@one('armas')
+def pegachinelo(): x = np.zeros(sec(.3)); put(x, env(bp(white(.05), 900, .6), .0005, .01), 0, 1.4); put(x, modes(.15, [(260, 1, .018), (520, .5, .012)], .0008), 0, .8); return [fin(x, .6, .4, .06, 100)]
+
+
 def _render(job):
-    kind, name = job; S.seed(sum(ord(c) * (i + 1) for i, c in enumerate(name))); f, pack, br = (ONE if kind == 'one' else LOOP)[name]; r = f(); L = r if kind == 'one' else [r]; d = os.path.join(CACHE, name); os.makedirs(d, exist_ok=True); [os.remove(os.path.join(d, q)) for q in os.listdir(d)]; secs = []
+    kind, name = job; S.seed(sum(ord(c) * (i + 1) for i, c in enumerate(name))); f, pack, br = (ONE if kind == 'one' else LOOP)[name]; r = f(); L = r if kind == 'one' else [r]; L = [_corta(x) for x in L] if pack == 'armas' else L; d = os.path.join(CACHE, name); os.makedirs(d, exist_ok=True); [os.remove(os.path.join(d, q)) for q in os.listdir(d)]; secs = []
     for i, x in enumerate(L):
         assert np.isfinite(x).all(), name; secs.append(len(x) / SR)
         if kind == 'loop': e = sec(.12); x = np.concatenate([x[-e:], x, x[:e]])

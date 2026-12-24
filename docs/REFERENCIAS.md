@@ -13,7 +13,7 @@ Um aviso honesto sobre o método: a pesquisa foi feita por buscas na web e se ba
 | Mais neblina e tempestades | Parte do público queria clima mais presente | O clima é o tema da história: neblina, chuva e temporal mudam a direção, o voo e o mar |
 | Clima que afeta barcos e aviões | Ondas e vento mudam a pilotagem | O vento empurra aviões, helicópteros e paraquedas; o mar cresce com a tempestade e balança os barcos |
 | Atividades fora da história | Entregas, corridas, esportes e colecionáveis eram as mais citadas | Nove atividades (entregas, táxi, corridas, regata, voo por anéis, resgate, salto) e colecionáveis brasileiros |
-| Combate e roda de armas | Críticas a comandos pesados | Mira assistida opcional, roda de armas que desacelera o tempo e troca rápida por números |
+| Combate e roda de armas | Críticas a comandos pesados | Mira assistida opcional, mochila (Tab) que desacelera o tempo e só troca com Enter, estantes por número e volta à arma anterior com uma tecla |
 | Desempenho | Discussão sobre qualidade gráfica e quedas de quadros | Quatro níveis de qualidade, resolução automática e detalhes que diminuem com a distância |
 
 ## Fontes consultadas

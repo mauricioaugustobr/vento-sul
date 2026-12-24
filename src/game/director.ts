@@ -1,4 +1,5 @@
 // Runs the story and everything around it: mission offers, the running script, failure and success, places to use, messages and saving.
+import type { Gun, Own } from './weapons.ts';
 import { sat } from '../core/math.ts';
 import { fmt, money, tr, type Txt } from '../core/i18n.ts';
 import { fresh, storeGame, type Save, type SavedCar } from '../core/save.ts';
@@ -25,7 +26,7 @@ export class Director {
   // ---- save game
   /** Applies a stored game to the freshly built city. */
   load(s: Save) {
-    const g = this.g, P = g.player; this.save = s; P.money = s.money; P.guns.clear(); for (const [k, v] of Object.entries(s.guns)) P.guns.set(k as 'punho', { ...v }); if (!P.guns.has('punho')) P.guns.set('punho', { mag: 0, ammo: 0 }); P.gun = P.guns.has(s.gun) ? s.gun : 'punho'; P.chute = s.chute; P.me.armor = s.armor;  Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else P.me.wear(OUTFITS[s.looks?.teo ?? s.outfit]?.o ?? {}); this.pipas.refresh(); this.sabores.reset();
+    const g = this.g, P = g.player; this.save = s; P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else P.me.wear(OUTFITS[s.looks?.teo ?? s.outfit]?.o ?? {}); this.pipas.refresh(); this.sabores.reset();
   }
   /** Brings the couple of a saved game into the city: one to be played, the other one at their side. */
   couple(hero: Hero) {
@@ -33,7 +34,7 @@ export class Director {
     const id = other(hero); if (!g.par || g.par.id !== id || g.par.p.gone) { g.par?.remove(); g.par = new Par(g, id, P.x, P.y, P.z, P.me.yaw); } look(P.me); look(g.par.p); g.par.stay = false; g.par.join(); this.save.hero = hero; g.hud?.duo();
   }
   store(silent = true) {
-    const g = this.g, P = g.player, s = this.save; if (g.par) s.hero = P.me.id as Hero; if (this.run || this.quiet) { s.money = P.money; } else { s.money = P.money; s.guns = Object.fromEntries([...P.guns].map(([k, v]) => [k, { ...v }])); s.gun = P.gun; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather; if (!P.auto && !P.me.down && P.walker.mode === 'chao') { s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw; } else if (P.auto && P.auto.kind !== 'barco') { const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } } if (storeGame(s) && !silent) g.hud?.toast(['Jogo salvo', 'Game saved', 'Partida guardada'], '', 'salvo');
+    const g = this.g, P = g.player, s = this.save; if (g.par) s.hero = P.me.id as Hero; if (this.run || this.quiet) { s.money = P.money; } else { s.money = P.money; const c = P.carga(); s.guns = Object.fromEntries(c.guns); s.gun = c.gun; s.coletes = c.coletes; s.colete = c.colete; s.coisas = c.coisas; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather; if (!P.auto && !P.me.down && P.walker.mode === 'chao') { s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw; } else if (P.auto && P.auto.kind !== 'barco') { const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } } if (storeGame(s) && !silent) g.hud?.toast(['Jogo salvo', 'Game saved', 'Partida guardada'], '', 'salvo');
   }
 
   // ---- missions
@@ -72,7 +73,7 @@ export class Director {
   /** what the interface shows on behalf of the ladder */ private mine: object | null = null;
   /** The ladder is used wherever nothing else claims the key: also in the middle of a mission. */
   private ladder() {
-    const g = this.g, H = g.hud, I = g.input, o = H && H.ask !== this.mine && H.asking ? null : g.predios.offer() ?? g.voo.offer() ?? g.entregas.offer() ?? g.escadas.offer(); if (!o) { if (this.mine && H?.ask === this.mine) H.prompt(null); this.mine = null; return; } H?.prompt(o.name, false, o.alt?.name ?? null); this.mine = H?.ask ?? null;
+    const g = this.g, H = g.hud, I = g.input, o = H && H.ask !== this.mine && H.asking ? null : g.predios.offer() ?? g.arsenal.offer() ?? g.voo.offer() ?? g.entregas.offer() ?? g.escadas.offer(); if (!o) { if (this.mine && H?.ask === this.mine) H.prompt(null); this.mine = null; return; } H?.prompt(o.name, false, o.alt?.name ?? null); this.mine = H?.ask ?? null;
     const use = o.name && I.hits('interagir') ? o.use : o.alt && I.hits('recarregar') ? o.alt.use : null; if (use) { H?.prompt(null); this.mine = null; use(); }
   }
   /** Everything that deserves a symbol on the map or in the world. */

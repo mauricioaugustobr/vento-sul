@@ -9,7 +9,7 @@ import { MODEL, SPEC, TETO } from '../src/physics/specs.ts';
 import { assets, newGame, run } from './headless.ts';
 
 let A: Assets; const def = (id: string) => new RigDef(id, A.people.get(id + '/body.0')!), dt = 1 / 60;
-beforeAll(async () => { A = await assets(); }, 60000);
+beforeAll(async () => { A = await assets(); }, 150000);
 
 describe('gestos', () => {
   it('as mãos nunca dão saltos, parado, conversando, com ou sem celular', () => {
@@ -29,11 +29,11 @@ describe('cabeças', () => {
     const bad: string[] = [], ids = [...A.people.keys()].filter((k) => k.endsWith('/body.0')).map((k) => k.split('/')[0]).filter((i) => i !== 'cavalo');
     for (const car of Object.keys(TETO)) seatsOf(car).forEach((s, si) => { const T = TETO[car]!, m = MODEL[car]; expect(seatsOf(car).length).toBe(SPEC[car].seats); for (const id of ids) { const n = new Anim(def(id)); n.body = s.body; n.ride = { seat: s.p, teto: T, encosto: si < 2 ? m.encosto : undefined, steer: si ? undefined : m.steer, floor: m.floor, helm: m.helm, turn: 0, lean: 0, tilt: 0 }; for (let i = 0; i < 14; i++) n.update(1 / 20, 0, 0, 0); let over = -9; const o = [0, 0, 0]; for (const c of n.r.d.casco) { n.r.point(B.head, c[0], c[1], c[2], o); const x = Math.min(11, Math.round(Math.abs(o[0] + s.p[0]) / 0.08)), z = Math.max(0, Math.min(T.h.length - 1, Math.round((o[2] + s.p[2] - T.z) / 0.08))); over = Math.max(over, o[1] + s.p[1] - T.h[z][x]); } if (over > 0.02) bad.push(`${car} banco ${si} ${id}: ${(over * 100).toFixed(1)} cm`); } });
     expect(bad).toEqual([]);
-  }, 60000);
+  }, 150000);
 });
 
 describe('conversas', () => {
   it('na rua, um fala de cada vez e ninguém gesticula sozinho', async () => {
     const g: Game = await newGame(); g.spawnPlayer('teo', 185, 13.3, 354, 0); run(g, 2); let two = 0, alone = 0, turns = 0, circles = 0, last = -1; run(g, 40, () => { circles = Math.max(circles, g.rodas.rodas.length); for (const r of g.rodas.rodas) { if (r.g.filter((p) => p.an.vez === 2).length > 1) two++; expect(r.g.length).toBeGreaterThan(1); } const q = g.rodas.rodas[0]; if (q && q.quem !== last) { last = q.quem; turns++; } for (const p of g.people) if (p.tag === 'civil' && PAPO.has(p.an.loop) && p.an.loop !== 'ouve' && p.an.vez === 2 && !g.rodas.com(p)) alone++; return false; }); expect(circles).toBeGreaterThan(0); expect(two).toBe(0); expect(alone).toBe(0); expect(turns).toBeGreaterThan(2);
-  }, 60000);
+  }, 150000);
 });

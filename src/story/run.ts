@@ -9,6 +9,7 @@ import type { Loop } from '../actors/motion.ts';
 import type { Person } from '../actors/person.ts';
 import type { Shot } from '../game/camera.ts';
 import type { Game } from '../game/game.ts';
+import type { Carga } from '../actors/player.ts';
 import { GUNS, type Gun } from '../game/weapons.ts';
 import type { Outfit } from '../gfx/crowd.ts';
 import type { Heli, Plane } from '../physics/air.ts';
@@ -25,7 +26,7 @@ export type Line = readonly [who: string, pt: string, en: string, es: string];
 export type MarkKind = 'lugar' | 'carro' | 'pessoa' | 'inimigo' | 'item' | 'foto' | 'anel' | 'ajuda' | 'missao' | 'loja' | 'corrida' | 'entrega';
 export interface Mark { at: () => Vec; kind: MarkKind; r: number; beam: boolean; yaw?: number; tilt?: number; /** the gate after the current one */ next?: boolean }
 export interface Def { id: string; n: number; title: Txt; who: string; /** story spot or coordinates of the starting point */ at: string | readonly [number, number]; brief: Txt; reward: number; need: string[]; hour?: number; weather?: Weather; stages: ((m: Run) => Flow)[]; /** seconds for the gold medal */ par: number; side?: boolean; /** what the player gets besides money */ gift?: Txt; onPass?: (m: Run) => void }
-interface Snap { x: number; y: number; z: number; yaw: number; car: { key: string; id: string; c1: number; c2: number; kit: string; box: boolean; x: number; y: number; z: number; yaw: number; v: number; air: boolean; hp: number } | null; guns: [Gun, { mag: number; ammo: number }][]; gun: Gun; armor: number; time: number; weather: Weather; bag: Record<string, number>; t: number }
+interface Snap { x: number; y: number; z: number; yaw: number; car: { key: string; id: string; c1: number; c2: number; kit: string; box: boolean; x: number; y: number; z: number; yaw: number; v: number; air: boolean; hp: number } | null; carga: Carga; armor: number; time: number; weather: Weather; bag: Record<string, number>; t: number }
 
 export interface Board { pos: number; of: number; gate: number; gates: number; lap: number; laps: number; t: number; names: string[] }
 
@@ -66,9 +67,9 @@ export class Run {
   retry() { const c = this.cp!; this.retries++; this.stageFails++; this.wipe(); this.failed = null; this.film = this.skipping = false; this.restore(c); this.endStage(); this.gen = this.def.stages[this.stage](this); this.wait = 0; }
   /** Jumps over a stage that proved too hard. */
   jump() { this.retries++; this.wipe(); this.failed = null; this.film = this.skipping = false; this.restore(this.cp!); this.stage++; this.endStage(); if (this.stage >= this.def.stages.length) { this.passed = true; return; } this.gen = this.def.stages[this.stage](this); this.wait = 0; this.cp = this.snap(); }
-  private snap(): Snap { const g = this.g, P = g.player, a = P.auto, b = a?.v.b; let key = ''; if (a) for (const [k, c] of this.cars) if (c === a) key = k; return { x: P.x, y: P.y, z: P.z, yaw: P.me.yaw, car: a && b ? { key, id: a.id, c1: a.c1, c2: a.c2, kit: a.kit, box: a.box, x: b.p.x, y: b.p.y, z: b.p.z, yaw: b.yaw(), v: a.v.speed, air: b.p.y - g.phys.floor(b.p.x, b.p.z, b.p.y) > 4, hp: a.v.hp } : null, guns: [...P.guns].map(([k, v]) => [k, { ...v }]), gun: P.gun, armor: P.me.armor, time: g.env.time, weather: g.env.weather, bag: { ...this.bag }, t: this.t }; }
+  private snap(): Snap { const g = this.g, P = g.player, a = P.auto, b = a?.v.b; let key = ''; if (a) for (const [k, c] of this.cars) if (c === a) key = k; return { x: P.x, y: P.y, z: P.z, yaw: P.me.yaw, car: a && b ? { key, id: a.id, c1: a.c1, c2: a.c2, kit: a.kit, box: a.box, x: b.p.x, y: b.p.y, z: b.p.z, yaw: b.yaw(), v: a.v.speed, air: b.p.y - g.phys.floor(b.p.x, b.p.z, b.p.y) > 4, hp: a.v.hp } : null, carga: P.carga(), armor: P.me.armor, time: g.env.time, weather: g.env.weather, bag: { ...this.bag }, t: this.t }; }
   private restore(c: Snap) {
-    const g = this.g, P = g.player; g.police?.clear(true); P.guns = new Map(c.guns.map(([k, v]) => [k, { ...v, ammo: Math.max(v.ammo, GUNS[k].mag * 2) }])); P.gun = P.guns.has(c.gun) ? c.gun : 'punho'; this.bag = { ...c.bag }; g.env.setTime(c.time); g.env.set(c.weather, true); P.revive(c.x, c.y, c.z, c.yaw); P.me.armor = Math.max(c.armor, this.stageFails > 1 ? 60 : 0); P.control = true; g.cam.play(null);
+    const g = this.g, P = g.player; g.police?.clear(true); g.arsenal.clear(); this.bag = { ...c.bag }; g.env.setTime(c.time); g.env.set(c.weather, true); P.revive(c.x, c.y, c.z, c.yaw); P.poe(c.carga); for (const [k, v] of P.guns) if (GUNS[k].modo !== 'joga') v.ammo = Math.max(v.ammo, GUNS[k].mag * 2); if (this.stageFails > 1 && P.me.armor < 60) { P.ganhaColete('tatico'); P.me.armor = 60; } g.hud?.weapon(); P.control = true; g.cam.play(null);
     if (c.car) { const q = c.car, a = g.auto(q.id, q.x, q.y + 0.1, q.z, q.yaw, { c1: q.c1, c2: q.c2, kit: q.kit, box: q.box, role: 'missao', tag: 'missao' }); a.keep = true; if (q.key) this.cars.set(q.key, a); if (q.air && 'launch' in a.v) (a.v as Plane).launch(q.x, q.y, q.z, q.yaw, Math.max(34, q.v)); else if (q.air) (a.v as Heli).rotor = 1; P.sitIn(a, 0); if (!q.air && a.kind !== 'barco') a.v.b.b.setLinvel({ x: Math.sin(q.yaw) * Math.min(q.v, 12), y: 0, z: Math.cos(q.yaw) * Math.min(q.v, 12) }, true); g.cam.snap(q.yaw); } if (g.par) { g.par.stay = false; const a = P.auto, s = a ? g.par.seat(a) : -1; g.par.join(); if (a && s > 0) { a.board(g.par.p, s); g.par.p.an.ease(0); } else if (a) g.par.hide(); } g.hud?.weapon(); g.hud?.fade(0, 0.8);
   }
   /** Removes everything the mission put into the city. */

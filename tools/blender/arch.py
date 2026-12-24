@@ -214,7 +214,7 @@ SUNK = ('pal_a', 'pal_b', 'pal_c', 'mor_a')
 
 def bake_prefab(REG, nm, L, rays=20):
     ROUND['tol'] = 0.; q = REG[nm](L); big = q.h > 30; small = q.h < 6 and max(q.w, q.d) < 8
-    if L == 0: ROUND['tol'] = .0011 if max(q.w, q.d, q.h) < 3.2 else .0024 if small or max(q.w, q.d) < 8 else .007; P = REG[nm](L); ROUND['tol'] = 0.
+    if L == 0: ROUND['tol'] = q.x.get('tol') or (.0011 if max(q.w, q.d, q.h) < 3.2 else .0024 if small or max(q.w, q.d) < 8 else .007); P = REG[nm](L); ROUND['tol'] = 0.
     else: P = q
     if P.b.F:
         ob = P.b.to_obj(f'{nm}{L}', orient=True)
@@ -251,7 +251,7 @@ def run(REG):
             reset(); P, b = bake_prefab(REG, nm, L)
             if b is None: continue
             tr.append(b.tris)
-            ex = dict(w=round(P.w, 2), d=round(P.d, 2), h=round(P.h, 2), col=P.col, signs=P.signs, lights=P.lights, **{k: v for k, v in P.x.items() if k not in ('seed', 'air')}) if L == 0 else None
+            ex = dict(w=round(P.w, 2), d=round(P.d, 2), h=round(P.h, 2), col=P.col, signs=P.signs, lights=P.lights, **{k: v for k, v in P.x.items() if k not in ('seed', 'air', 'tol')}) if L == 0 else None
             g.mesh(f'{nm}.{L}', b, extras=ex)
         print(nm, tr, '%.1fs' % (time.time() - t), flush=True)
     g.save(out); print('saved', out, os.path.getsize(out) // 1024, 'KB')

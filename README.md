@@ -26,6 +26,8 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **Paraquedas para tudo**: a Escola Cai-Cai leva você de avião a 1.200 m, de helicóptero sobre a praia ou direto ao topo de torres, guindaste e pedra. Dá cambalhota e parafuso, abre o macacão com asas, solta fumaça colorida e mira no alvo. O casal salta junto. Há velames com bandeira, calçadão, São João, onça e frevo, asa-delta na rampa do morro (siga os urubus), caixas que caem do céu e paraquedas até para o carro.
 - **O Juvenal**: de vez em quando passa um cavalo pedalando uma bicicleta. Ninguém sabe explicar.
 - **O carrinho da firma com escada no teto**: pegue a escada extensível, estique, encoste num muro ou poste e suba nos telhados.
+- **Um arsenal com sotaque**: 26 armas inventadas e modeladas peça por peça, da pistola Garça à Sanfona de cento e vinte notas, do Rojão de São João ao chinelo da mãe, que voa e volta para a mão. Seis tipos de munição (a de borracha derruba sem matar), três coletes, granada, fumaça que esconde, bombinhas que distraem e pintura por conta da casa.
+- **Mochila de feira**: `Tab` abre, setas escolhem, `Enter` confirma. Armas, munição, coletes, pão de queijo, água de coco, guaraná em pó e uma lanterna para o próximo apagão.
 - **Polícia que depende de testemunhas**: ela procura a roupa e o carro que alguém viu. Troque de roupa ou de carro e despiste.
 - **Muito Brasil**: ruas com nomes de todos os estados, 27 barracas com um prato típico de cada estado e do Distrito Federal, 30 pipas escondidas, seis rádios com 19 músicas próprias.
 - **Nove atividades** fora da história: entregas, táxi, corridas, regata, voo por anéis, resgate e salto de paraquedas.
@@ -43,6 +45,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 | ![O caminhão do Mercado Liso, com a porta que nem fecha](docs/imagens/mercado-liso.webp) | ![Entregador da Xepee fotografa a entrega que acabou de arremessar](docs/imagens/entregador.webp) |
 | ![A mesma rua antes e depois do apagão](docs/imagens/apagao.webp) | ![Cleiton conserta o transformador, Seu Valdir segura a escada](docs/imagens/elen-poste.webp) |
 | ![Asa-delta sobre o Morro da Candeia](docs/imagens/asa-delta.webp) | ![O Hum Mil da firma desce de paraquedas na praia](docs/imagens/carro-paraquedas.webp) |
+| ![A mochila com a estampa de sacola de feira](docs/imagens/mochila.webp) | ![Experimentando uma arma pintada de dourado na loja](docs/imagens/loja-armas.webp) |
 | ![Helicóptero sobre a cidade](docs/imagens/helicoptero.webp) | ![Avião sobre a ponte estaiada](docs/imagens/aviao.webp) |
 
 ## Idiomas
@@ -55,13 +58,15 @@ As falas são sempre em português do Brasil. Menus e legendas aparecem em **11 
 | --- | --- | --- |
 | Andar, dirigir | `W` `A` `S` `D` | analógico esquerdo, gatilhos |
 | Olhar | mouse | analógico direito |
-| Correr | `Shift` | `B` |
+| Correr (sem apertar, anda) | `Shift` | `B` |
 | Pular, escalar, freio de mão | `Espaço` | `A` |
 | Falar, usar, pegar a escada | `E` | `X` |
 | Entrar e sair de veículo | `F` | `Y` |
 | Atacar, mirar | botões do mouse | `RT`, `LT` |
 | Recarregar, recolher a escada, trocar de rádio | `R` | `B` ou direcional |
-| Esticar a escada, trocar de arma | roda do mouse | `LB`, `RB` |
+| Abrir a mochila, confirmar | `Tab`, `Enter` | `▶`, `A` |
+| Tipo de arma, arma anterior, munição | `1` a `8`, `Q`, `G` | |
+| Esticar a escada, trocar de arma, aproximar a luneta | roda do mouse | `LB`, `RB` |
 | Trocar entre Téo e Nando, pedir para esperar | `X`, `Z` | |
 | Celular, mapa, pausa | `T`, `M`, `Esc` | direcional, `Back`, `Start` |
 | Helicóptero sobe e desce | `Espaço`, `Ctrl` | `RB`, `LB` |

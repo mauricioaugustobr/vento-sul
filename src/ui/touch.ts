@@ -1,7 +1,7 @@
 // On-screen controls: a stick wherever the left thumb lands, looking around with the right one, and buttons that follow what the player is doing.
 import { clamp } from '../core/math.ts';
 import { tr, type Txt } from '../core/i18n.ts';
-import { GUNS } from '../game/weapons.ts';
+import { GUNS, atira, leve } from '../game/weapons.ts';
 import { h, icon, show } from './dom.ts';
 import type { Hud } from './hud.ts';
 
@@ -32,8 +32,8 @@ export class Touch {
       e.addEventListener('pointerdown', (q) => { q.preventDefault(); I.device = 'toque'; e.setPointerCapture(q.pointerId); if (act === 'atacar' || act === 'mirar') this.look.set(q.pointerId, { x: q.clientX, y: q.clientY }); press(true); }); const up = () => press(false); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); this.b.set(act, e); return e; }));
   }
   update() {
-    if (!this.on) return; const g = this.H.g, P = g.player, I = g.input, a = P.auto, w = P.walker.mode, k = a ? (a.kind === 'moto' ? 'carro' : a.kind) : w === 'agua' ? 'agua' : w === 'escada' ? 'escada' : w === 'queda' || w === 'paraquedas' ? 'queda' : 'pe'; if (k !== this.set) this.build(k); const G = GUNS[P.gun], vis = (n: string, on: boolean) => { const e = this.b.get(n); if (e) show(e, on); }; const car = k === 'carro' || k === 'barco', gunny = G.mag > 0, side = P.gun === 'pistola' || P.gun === 'smg' || P.gun === 'sinal';
-    if (k === 'pe') { vis('mirar', gunny); vis('recarregar', gunny && !P.load); vis('atacar', !P.load); vis('pular', !P.load); vis('abaixar', !P.load); vis('correr', true); this.b.get('correr')?.classList.toggle('lit', P.correndo); if (P.load) vis('mirar', false); vis('veiculo', !!P.near); } if (k === 'agua') vis('veiculo', !!P.near); if (k === 'queda') { vis('pular', w === 'queda' ? P.chute : false); vis('mirar', w === 'queda'); vis('correr', w === 'queda' && g.voo.temAsas); } if (car) { vis('mirar', side); vis('atacar', side && this.aim); } if (k === 'carro' && a) vis('freio', true);
+    if (!this.on) return; const g = this.H.g, P = g.player, I = g.input, a = P.auto, w = P.walker.mode, k = a ? (a.kind === 'moto' ? 'carro' : a.kind) : w === 'agua' ? 'agua' : w === 'escada' ? 'escada' : w === 'queda' || w === 'paraquedas' ? 'queda' : 'pe'; if (k !== this.set) this.build(k); const G = GUNS[P.gun], vis = (n: string, on: boolean) => { const e = this.b.get(n); if (e) show(e, on); }; const car = k === 'carro' || k === 'barco', gunny = atira(P.gun) || G.modo === 'joga' || P.gun === 'chinelo', side = leve(P.gun) || [...P.guns.keys()].some(leve);
+    if (k === 'pe') { vis('mirar', gunny); vis('recarregar', atira(P.gun) && !P.load); vis('atacar', !P.load); vis('pular', !P.load); vis('abaixar', !P.load); vis('correr', true); this.b.get('correr')?.classList.toggle('lit', P.correndo); if (P.load) vis('mirar', false); vis('veiculo', !!P.near); } if (k === 'agua') vis('veiculo', !!P.near); if (k === 'queda') { vis('pular', w === 'queda' ? P.chute : false); vis('mirar', w === 'queda'); vis('correr', w === 'queda' && g.voo.temAsas); } if (car) { vis('mirar', side); vis('atacar', side && this.aim); } if (k === 'carro' && a) vis('freio', true);
     I.touch.mx = car ? clamp(this.x * 1.15, -1, 1) : this.x; I.touch.my = car ? this.gas - this.rev : this.y; if (!P.control) { I.touch.mx = I.touch.my = 0; }
   }
 }
