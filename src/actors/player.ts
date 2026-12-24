@@ -8,7 +8,7 @@ import { Bike } from '../physics/bike.ts';
 import { LAYER, mask, type Vec } from '../physics/world.ts';
 import { VELAMES, RUN, Walker } from '../physics/walker.ts';
 import type { Auto } from './auto.ts';
-import { Boarding, room, standAt, wayIn } from './embarque.ts';
+import { Boarding, ladoDe, room, standAt, wayIn } from './embarque.ts';
 import { Person } from './person.ts';
 import type { Outfit } from '../gfx/crowd.ts';
 
@@ -45,7 +45,7 @@ export class Player {
   /** Starts getting into a vehicle: first to the door, around the car if need be. */
   board(a: Auto, seat = 0) { if (this.enter || this.auto) return; if (a.kind === 'moto') this.lado(a); this.enter = { a, seat, t: 0, stage: 0, end: 0, quick: !wayIn(a, seat) || room(a, seat) < 0.5 }; this.aiming = false; }
   /** Which side of a motorbike to get on from: where one stands, unless something is in the way there. */
-  private lado(a: Auto) { const b = a.v.b, k = a.v as Bike; if (k.fallen || b.u.y < 0.8) k.raise(); const s = (this.walker.p.x - b.p.x) * b.l.x + (this.walker.p.z - b.p.z) * b.l.z >= 0 ? 1 : -1; a.lado = room(a, 0, s) > 0.5 || room(a, 0, -s) <= 0.5 ? s : -s; }
+  private lado(a: Auto) { const b = a.v.b, k = a.v as Bike; if (k.fallen || b.u.y < 0.8) k.raise(); ladoDe(a, this.walker.p); }
   private entering(dt: number) {
     const e = this.enter!, w = this.walker, a = e.a, m = this.me, b = a.v.b; e.t += dt; if (e.stage === 2) { this.climbingOut(dt); return; } if (a.gone || a.v.dead || m.down) { if (m.boarding) this.letGo(); this.enter = null; w.face = null; return; } if (this.stick > 0.4 && e.stage === 0 && e.t > 0.25) { this.enter = null; w.face = null; return; }
     if (e.stage === 0) {
@@ -63,7 +63,7 @@ export class Player {
   /** Stands on the own feet again where the body is now. */
   private letGo() { const m = this.me, w = this.walker, e = m.boarding!.end(), h = e.yaw / 2; m.an.r.rebase(e.x, e.y + 0.02, e.z, [0, Math.sin(h), 0, Math.cos(h)]); w.enable(true); w.place(e.x, e.y + 0.02, e.z, e.yaw); m.place(e.x, e.y + 0.02, e.z, e.yaw); m.an.body = 'pe'; m.an.ease(0.3); }
   sitIn(a: Auto, seat = 0, gentle = false) {
-    const m = this.me, g = this.g; if (this.auto) this.leave(true); if (m.rag) { m.rag.remove(); m.rag = null; } if (a.kind === 'moto' && ((a.v as Bike).fallen || a.v.b.u.y < 0.6)) (a.v as Bike).raise(); this.walker.enable(false); m.an.loop = ''; m.an.crouch = 0; this.crouched = false; m.an.aiming = false; m.an.ease(gentle ? 0.25 : 0.42); a.board(m, seat); this.auto = a; this.lastAuto = a; a.setHero(true); if (a.role === 'parado' || a.role === 'transito') { a.stolen = !g.owned(a); a.role = 'jogador'; } a.brain = null; a.keep = true; if ('fine' in a.v) (a.v as { fine: boolean }).fine = true; a.v.assist = this.assist(a); if (a.kind === 'moto') (a.v as Bike).onThrow = (dv) => { if (this.auto === a) { const v = a.v.b.v, u = a.v.b.f; this.tumble(v.x + u.x * 1.5, v.y + 2.4, v.z + u.z * 1.5, 5); if (dv > 9) m.hurt((dv - 8) * 3, null, 'queda'); } }; if (!gentle) g.audio?.at('portafecha', a.v.b.p.x, a.v.b.p.y, a.v.b.p.z, 0.7); g.entered?.(a); if (a.kind === 'aviao') { g.cam.pitch = 0.02; g.cam.yaw = a.v.b.yaw(); }
+    const m = this.me, g = this.g; if (this.auto) this.leave(true); if (m.rag) { m.rag.remove(); m.rag = null; } if (a.kind === 'moto' && ((a.v as Bike).fallen || a.v.b.u.y < 0.6)) (a.v as Bike).raise(); this.walker.enable(false); m.an.loop = ''; m.an.crouch = 0; this.crouched = false; m.an.aiming = false; m.an.ease(gentle ? 0.25 : a.kind === 'carro' ? 0.08 : 0.42); /* nobody stands up through the roof */ a.board(m, seat); this.auto = a; this.lastAuto = a; a.setHero(true); if (a.role === 'parado' || a.role === 'transito') { a.stolen = !g.owned(a); a.role = 'jogador'; } a.brain = null; a.keep = true; if ('fine' in a.v) (a.v as { fine: boolean }).fine = true; a.v.assist = this.assist(a); if (a.kind === 'moto') (a.v as Bike).onThrow = (dv) => { if (this.auto === a) { const v = a.v.b.v, u = a.v.b.f; this.tumble(v.x + u.x * 1.5, v.y + 2.4, v.z + u.z * 1.5, 5); if (dv > 9) m.hurt((dv - 8) * 3, null, 'queda'); } }; if (!gentle) g.audio?.at('portafecha', a.v.b.p.x, a.v.b.p.y, a.v.b.p.z, 0.7); g.entered?.(a); if (a.kind === 'aviao') { g.cam.pitch = 0.02; g.cam.yaw = a.v.b.yaw(); }
   }
   assist(a: Auto) { const s = this.g.set; return a.kind === 'aviao' || a.kind === 'heli' ? (s.flightAssist ? 1 : 0) : s.driveAssist; }
   leave(quiet = false) {

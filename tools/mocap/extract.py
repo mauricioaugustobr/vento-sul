@@ -77,11 +77,31 @@ def shot(path, t0, t1, fps=30, yaw0=None, keep=1.0, mir=False, flat=True, still=
     return dict(q=q, h=r, c=c, fps=fps)
 
 
-def loop(path, t0, t1, fps=20, blend=.5, search=1.2, log=print, **k):
+def bones(q, h):
+    """World rotations and joints of local rotations and hip offsets."""
+    L = mat(q); W = np.zeros_like(L); P = np.zeros(q.shape[:2] + (3,)); W[:, 0] = L[:, 0]; P[:, 0] = J['hips'] + h
+    for b in BONES[1:]: p = I[PAR[b]]; W[:, I[b]] = W[:, p] @ L[:, I[b]]; P[:, I[b]] = P[:, p] + np.einsum('nij,j->ni', W[:, p], J[b] - J[PAR[b]])
+    return W, P
+
+
+def plumb(q, h, hip=.012, head=.035):
+    """Stands people upright: the markers of the recordings make everybody lean forward from the ankles. The legs turn about the middle of the feet, the back follows, and soles, gaze and hanging arms keep their own directions."""
+    W, P = bones(q, h); foot = lambda P: ((P[:, I['footL']] + P[:, I['footR']]) / 2).mean(0) + [0, 0, .05]; rx = lambda a: np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); C = foot(P); C[1] = J['footL'][1]
+    a = -np.arctan2(P[:, 0, 2].mean() - C[2] - hip, P[:, 0, 1].mean() - C[1]); R = rx(a); V = W.copy(); V[:, 0] = R @ W[:, 0]; h2 = C + (P[:, 0] - C) @ R.T - J['hips']
+    for b in ('thighL', 'shinL', 'thighR', 'shinR', 'spine', 'chest', 'clavL', 'clavR', 'neck'): V[:, I[b]] = R @ W[:, I[b]]
+    def local(V): return np.stack([V[:, 0]] + [np.swapaxes(V[:, I[PAR[b]]], -1, -2) @ V[:, I[b]] for b in BONES[1:]], 1)
+    H = bones(quat(local(V)), h2)[1]; f = -(H[:, I['head'], 2].mean() - C[2] - head) / (H[:, I['head'], 1].mean() - H[:, I['spine'], 1].mean())
+    for b, k in (('spine', .5), ('chest', 1), ('clavL', 1), ('clavR', 1), ('neck', .5)): V[:, I[b]] = rx(f * k) @ V[:, I[b]]
+    return align(quat(local(V))), h2, np.degrees([a, f])
+
+
+def loop(path, t0, t1, fps=20, blend=.5, search=1.2, log=print, prumo=False, **k):
     """Stretch whose end is melted into its beginning; the best end is looked for around t1."""
     c = shot(path, t0, t1 + search, fps, still=not k.get('swim'), **k); q, h = c['q'], c['h']; B = max(2, int(blend * fps)); n1 = int((t1 - t0) * fps); best = None
     for n in range(max(B + 2, n1 - int(search * fps)), len(q) - B):
         d = 1 - np.abs((q[n:n + B] * q[:B]).sum(-1)); e = d.mean() * 900 + np.linalg.norm(h[n:n + B] - h[:B], axis=1).mean() * 6
         if best is None or e < best[0]: best = (e, n)
     n = best[1]; w = (np.arange(B) + .5) / B; w = w * w * (3 - 2 * w); Q, H = q[:n].copy(), h[:n].copy(); s = np.where((q[n:n + B] * Q[:B]).sum(-1, keepdims=True) < 0, -1, 1); Q[:B] = norm(q[n:n + B] * s * (1 - w)[:, None, None] + Q[:B] * w[:, None, None]); H[:B] = h[n:n + B] * (1 - w)[:, None] + H[:B] * w[:, None]
-    log(f'   loop of {n / fps:.2f} s, seam {best[0]:.2f}'); return dict(q=Q, h=H, c=c['c'][:, :n], fps=fps, loop=True)
+    log(f'   loop of {n / fps:.2f} s, seam {best[0]:.2f}')
+    if prumo: Q, H, g = plumb(Q, H); log(f'upright by {g[0]:.1f} and {g[1]:.1f} degrees')
+    return dict(q=Q, h=H, c=c['c'][:, :n], fps=fps, loop=True)

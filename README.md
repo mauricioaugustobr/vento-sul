@@ -16,7 +16,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 
 - **Jogue com ela ou com ele**: Téo e Nando vivem a mesma história, juntos. Escolha um ao começar e troque quando quiser; o outro anda junto, entra no carro e briga do seu lado.
 - **Uma história completa**: 10 missões dubladas em português do Brasil, com perseguições, voos, barcos e uma tempestade no final.
-- **Gente com cara de gente**: cada personagem tem um rosto próprio, e todos se mexem com movimentos gravados de pessoas reais.
+- **Gente com cara de gente**: cada personagem tem um rosto próprio, e todos se mexem com movimentos gravados de pessoas reais. Na calçada, um fala enquanto o outro escuta; no carro, cada um se ajeita no banco conforme o teto.
 - **Cidade aberta**: orla, centro, cidade velha, morro, porto, mangue, serra, ilha e aeroclube, com dia, tarde, noite, chuva e temporal.
 - **23 veículos com física própria**: carros, moto, bicicleta, van, ônibus, caminhão, buggy, lancha, jet ski, traineira, avião, jato, avião de passageiros e helicóptero. A moto deita 45° na curva, empina, aguenta salto e leva garupa: o par sobe pelo outro lado e a moto espera.
 - **Aeroporto que funciona**: jatos de três companhias pousam, taxiam até o portão, são empurrados de volta e decolam. Aviões e helicópteros ficam no pátio, prontos para você pilotar.

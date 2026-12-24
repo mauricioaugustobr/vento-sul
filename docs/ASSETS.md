@@ -94,7 +94,7 @@ node tools/people/lod.mjs
 - As 19 músicas são compostas em `tools/audio/musicas.py`, com os instrumentos de `tools/audio/orquestra.py`. O script `tools/audio/exportar.sh` gera os MP3.
 
 ## Movimentos
-`tools/mocap` baixa as gravações, passa cada uma para o esqueleto do jogo e grava tudo em `public/assets/mov.bin` (menos de meio megabyte). A lista do que é usado, com arquivo, início e fim, está em `tools/mocap/build.py`.
+`tools/mocap` baixa as gravações, passa cada uma para o esqueleto do jogo e grava tudo em `public/assets/mov.bin` (menos de meio megabyte). A lista do que é usado, com arquivo, início e fim, está em `tools/mocap/build.py`. As conversas são de duas pessoas gravadas juntas (18_08 e 19_08): quem fala usa os trechos `fala1` a `fala3`, quem escuta usa `ouve`. As poses paradas são colocadas no prumo (`plumb`), porque as marcas das gravações deixam todo mundo inclinado para a frente. `node tools/tetos.ts` mede a altura do teto de cada carro.
 
 ```bash
 python tools/mocap/build.py

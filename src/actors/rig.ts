@@ -8,10 +8,14 @@ export const NB = 45, COLS = 90, ROOT = 97, ROW = 98;
 export type Arr = Float32Array | number[];
 
 export class RigDef {
-  id: string; h: number; female: boolean; J: number[][]; par: number[]; off = new Float32Array(NB * 3); rest = new Float32Array(NB * 3); slots: number[][] = []; top: string; /** leg and arm segment lengths, ankle height */ L1: number; L2: number; A1: number; A2: number; ank: number; hipY: number; thighY: number; /** displacement of a smile, a raised lip and a raised brow, metres */ smile: number[][];
+  id: string; h: number; female: boolean; J: number[][]; par: number[]; off = new Float32Array(NB * 3); rest = new Float32Array(NB * 3); slots: number[][] = []; top: string; /** leg and arm segment lengths, ankle height */ L1: number; L2: number; A1: number; A2: number; ank: number; hipY: number; thighY: number; /** displacement of a smile, a raised lip and a raised brow, metres */ smile: number[][]; /** outermost points of the head with hair and hat, seen from the head joint: what must fit under the roof of a car */ casco: number[][];
   constructor(id: string, g: Geo) {
     const e = g.ex; this.id = id; this.h = e.h; this.female = !!e.f; this.J = (e.bones as string[]).map((n) => e.joints[n]); this.par = e.parent; this.top = e.top; const h = this.h; for (let i = 0; i < NB; i++) for (let k = 0; k < 3; k++) { this.rest[i * 3 + k] = this.J[i][k] * h; this.off[i * 3 + k] = (this.J[i][k] - (i ? this.J[this.par[i]][k] : 0)) * h; }
-    const len = (a: number) => Math.hypot(this.off[a * 3], this.off[a * 3 + 1], this.off[a * 3 + 2]); this.L1 = len(B.shinL); this.L2 = len(B.footL); this.A1 = len(B.foreL); this.A2 = len(B.handL); this.ank = this.rest[B.footL * 3 + 1]; this.hipY = this.rest[1]; this.thighY = this.rest[B.thighL * 3 + 1]; for (let s = 10; s < 17; s++) this.slots.push(e.slots[s] ?? [0.5, 0.5, 0.5]); this.smile = (e.smile as number[][]).map((v) => v.map((q) => q / 1000));
+    const len = (a: number) => Math.hypot(this.off[a * 3], this.off[a * 3 + 1], this.off[a * 3 + 2]); this.L1 = len(B.shinL); this.L2 = len(B.footL); this.A1 = len(B.foreL); this.A2 = len(B.handL); this.ank = this.rest[B.footL * 3 + 1]; this.hipY = this.rest[1]; this.thighY = this.rest[B.thighL * 3 + 1]; for (let s = 10; s < 17; s++) this.slots.push(e.slots[s] ?? [0.5, 0.5, 0.5]); this.smile = (e.smile as number[][]).map((v) => v.map((q) => q / 1000)); this.casco = this.outer(g);
+  }
+  private outer(g: Geo): number[][] {
+    const p = g.pos as ArrayLike<number>, J = g.joints, W = g.weights, h = this.h, o = this.rest, out: number[][] = []; if (!J || !W) return out; const V: number[] = []; for (let i = 0; i < p.length / 3; i++) { let w = 0; for (let k = 0; k < 4; k++) if (J[i * 4 + k] === B.head) w += W[i * 4 + k]; if (w > 180) V.push(p[i * 3] * h - o[12], p[i * 3 + 1] * h - o[13], p[i * 3 + 2] * h - o[14]); }
+    const seen = new Set<number>(); for (const y of [0.35, 1, 2.4]) for (let a = 0; a < 8; a++) { const x = Math.sin(a * 0.785), z = Math.cos(a * 0.785); let m = -1e9, b = 0; for (let i = 0; i < V.length; i += 3) { const v = V[i] * x + V[i + 1] * y + V[i + 2] * z; if (v > m) { m = v; b = i; } } if (V.length && !seen.has(b)) { seen.add(b); out.push([V[b], V[b + 1], V[b + 2]]); } } return out;
   }
 }
 

@@ -1,7 +1,7 @@
 // Juvenal, the horse who rides a bicycle. He turns up now and then, keeps to the right, stops at red lights and rings his bell. Nobody knows why.
 import type { Auto } from '../actors/auto.ts';
 import { Driver, cyclist } from '../actors/driver.ts';
-import { Boarding } from '../actors/embarque.ts';
+import { Boarding, ladoDe } from '../actors/embarque.ts';
 import { Legs, between } from '../actors/legs.ts';
 import type { Person } from '../actors/person.ts';
 import type { Bike } from '../physics/bike.ts';
@@ -55,7 +55,7 @@ export class Juvenal {
     if (this.state === 'sobe') { const B = this.B!; B.tick(dt); if (!B.done) return; B.end(); this.B = null; a.board(p, 0); p.an.ease(0.25); a.locked = true; const D = (this.D = new Driver(g, a, g.traffic!.J)); D.set('fugir'); D.scareT = 9; cyclist(D, a, 11); a.brain = D; if (!D.locate(60)) { this.leave(); return; } this.state = 'pedala'; this.ring(); return; }
     const taken = !!a.driver || a.v.dead || g.sea.isWater(a.v.b.p.x, a.v.b.p.z); if (taken || this.state === 'caido') { if (this.state === 'caido') { this.state = 'volta'; if (taken) this.call(0.2); } }
     if (taken) { /* the bicycle is gone: he trots off, offended */ L.flee(g.player.x, g.player.z, 4.4, dt); L.step(dt); if (d > 45 && g.unseen(p.p.x, p.p.y + 1, p.p.z, 2)) this.leave(); return; }
-    const v = a.v as Bike; if (v.fallen && a.v.speedAbs < 1 && between(p.p, v.b.p) < 2.2) v.raise(); const q = a.door(0, A), r = L.toward(q.x, q.z, 3.6, dt, 0.35); L.step(dt); if (!v.fallen && r < 0.7 && v.speedAbs < 0.6) { L.stop(); this.state = 'sobe'; this.B = new Boarding(p, a, 0, false, 1.1); }
+    const v = a.v as Bike; if (v.fallen && a.v.speedAbs < 1 && between(p.p, v.b.p) < 2.2) { v.raise(); ladoDe(a, p.p); } const q = a.door(0, A), r = L.toward(q.x, q.z, 3.6, dt, 0.35); L.step(dt); if (!v.fallen && r < 0.7 && v.speedAbs < 0.6) { L.stop(); this.state = 'sobe'; this.B = new Boarding(p, a, 0, false, 1.1); }
   }
 
   /** Looks for a street nearby, out of sight, from which he will ride towards the player. */

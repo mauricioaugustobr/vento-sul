@@ -50,7 +50,7 @@ export class Par {
     const r = L.toward(x, z, d > 3.5 ? 5.2 : 3, dt, 0.16); L.step(dt); a.door(s, T); if (Math.hypot(p.p.x - x, p.p.z - z) > 0.6 && r > 0.45 && d > 1) return; const near = Math.hypot(T.x - p.p.x, T.z - p.p.z); if (near > (a.kind === 'barco' || a.kind === 'aviao' ? 2.4 : 1.25)) return;
     if (gentle && !a.who[s] && a.kind === 'moto' && !a.who[0]) { L.stop(); L.step(dt); p.face(a.v.b.yaw(), dt, 6); } else if (gentle && !a.who[s]) { L.stop(); this.B = new Boarding(p, a, s, false, a.kind === 'moto' ? 1.5 : 1.12); } else if (slow || a.kind !== 'carro') { p.an.play('porta'); g.audio?.at('porta', p.p.x, p.p.y + 1, p.p.z, 0.5); this.sit(a, s); }
   }
-  private sit(a: Auto, s: number) { const p = this.p; if (this.away) { this.away = false; p.show(true); } a.board(p, s); p.an.ease(0.3); p.watch(null); this.t = 0; this.outT = 0; }
+  private sit(a: Auto, s: number) { const p = this.p; if (this.away) { this.away = false; p.show(true); } a.board(p, s); p.an.ease(a.kind === 'carro' ? 0 : 0.3); p.watch(null); this.t = 0; this.outT = 0; }
   private climb(dt: number) {
     const B = this.B!, p = this.p, a = B.a; if (p.down || a.gone || p.boarding !== B) { this.B = null; if (!p.down) { p.boarding = null; p.an.into = null; p.an.body = 'pe'; } return; } B.tick(dt); if (!B.done && !(B.clear && between(p.p, this.g.player.pos) > 5)) return; this.B = null;
     if (!B.out) { B.end(); a.board(p, B.seat); p.an.ease(0.25); return; } const e = B.end(), h = e.yaw / 2; p.an.r.rebase(e.x, e.y + 0.02, e.z, [0, Math.sin(h), 0, Math.cos(h)]); p.place(e.x, e.y + 0.02, e.z, e.yaw); p.an.body = 'pe'; p.an.ease(0.3);

@@ -1,10 +1,15 @@
 // Handling data of every vehicle. Geometry comes from the models themselves (models.json, hulls.json).
 import MODELS from './models.json' with { type: 'json' };
 import HULLS from './hulls.json' with { type: 'json' };
+import TETOS from './tetos.json' with { type: 'json' };
 
-export interface Model { /** nozzle of a jet; no propeller then */ jet?: number[]; /** bottom bracket of a bicycle; `pegs` are its pedals with the left one up */ crank?: number[]; L: number; W: number; H: number; wr?: number; ww?: number; track?: number; wheel?: string; axles?: number[]; wheels?: number[][]; wheelr?: number[]; /** front doors that swing (tools/blender/doors.py) */ door?: { pivot: number[]; handle: number[]; pull: number[]; length: number; top: number; sill: number; rear: number }; seat?: number[]; pillion?: number[]; steer?: number[]; bars?: number[][]; pegs?: number[][]; rake?: number; lamps: Record<string, number[]>; mass?: number; waterline?: number; motors?: number[][]; prop?: number[]; propr?: number; rotor?: number[]; rotorr?: number; skids?: number[][]; engine?: number[]; span?: number; wheelpos?: number[]; /** radius of the steering wheel, slope from the vertical */ helm?: number[]; /** floor under the driver's feet */ floor?: number; /** what the left and right hand hold in a cockpit, and how */ hands?: number[][]; grip?: string; intake?: number[]; nozzle?: number[]; parts: string[] }
+export interface Model { /** how far the front backrests lean back, degrees */ encosto?: number; /** nozzle of a jet; no propeller then */ jet?: number[]; /** bottom bracket of a bicycle; `pegs` are its pedals with the left one up */ crank?: number[]; L: number; W: number; H: number; wr?: number; ww?: number; track?: number; wheel?: string; axles?: number[]; wheels?: number[][]; wheelr?: number[]; /** front doors that swing (tools/blender/doors.py) */ door?: { pivot: number[]; handle: number[]; pull: number[]; length: number; top: number; sill: number; rear: number }; seat?: number[]; pillion?: number[]; steer?: number[]; bars?: number[][]; pegs?: number[][]; rake?: number; lamps: Record<string, number[]>; mass?: number; waterline?: number; motors?: number[][]; prop?: number[]; propr?: number; rotor?: number[]; rotorr?: number; skids?: number[][]; engine?: number[]; span?: number; wheelpos?: number[]; /** radius of the steering wheel, slope from the vertical */ helm?: number[]; /** floor under the driver's feet */ floor?: number; /** what the left and right hand hold in a cockpit, and how */ hands?: number[][]; grip?: string; intake?: number[]; nozzle?: number[]; parts: string[] }
 export const MODEL = MODELS as unknown as Record<string, Model>;
 export const HULL = HULLS as unknown as Record<string, number[][]>;
+/** Height under the roof of a car, measured by tools/tetos.ts: rows 8 cm apart from z forwards, columns 8 cm apart from the middle outwards. */
+export interface Teto { z: number; h: number[][] }
+export const TETO = TETOS as unknown as Record<string, Teto | undefined>;
+for (const [k, v] of [['vendaval', 24], ['relampago', 28], ['trovao', 20]] as const) MODEL[k].encosto = v;
 
 export type Kind = 'carro' | 'moto' | 'barco' | 'aviao' | 'heli';
 export interface Spec {
@@ -24,7 +29,7 @@ export const SPEC: Record<string, Spec> = {
   boiadeiro: car('Boiadeiro', 1960, 225, 188, 44, 6, 'a', 0.55, 0.97, 0.72, { price: 62000, cda: 0.98, off: 0.55, cyl: 6, tone: 0.75, red: 5000, travel: 0.24, freq: 1.35, seats: 4, tough: 1.35 }),
   vendaval: car('Vendaval', 1360, 355, 272, 76, 6, 'r', 0.5, 1.17, 0.43, { price: 148000, cda: 0.6, df: 0.6, freq: 1.95, zeta: 0.4, cyl: 6, tone: 1.25, red: 7600, seats: 2, travel: 0.13 }),
   relampago: car('Relâmpago', 1420, 640, 335, 96, 7, 'a', 0.43, 1.3, 0.37, { price: 420000, cda: 0.62, df: 1.15, freq: 2.2, zeta: 0.45, cyl: 10, tone: 1.45, red: 8600, seats: 2, travel: 0.1 }),
-  trovao: car('Trovão', 1580, 385, 246, 74, 5, 'r', 0.54, 1.04, 0.5, { price: 74000, cda: 0.72, df: 0.2, freq: 1.6, cyl: 8, tone: 0.7, red: 6000 }),
+  trovao: car('Trovão', 1580, 385, 246, 74, 5, 'r', 0.54, 1.04, 0.5, { seats: 2, price: 74000, cda: 0.72, df: 0.2, freq: 1.6, cyl: 8, tone: 0.7, red: 6000 }),
   joaninha: car('Joaninha', 800, 58, 138, 40, 4, 'r', 0.42, 0.93, 0.5, { price: 9000, cda: 0.7, red: 5000, tone: 0.85, freq: 1.5 }),
   carreto: car('Carreto', 1750, 130, 158, 40, 5, 'r', 0.52, 0.95, 0.72, { price: 28000, cda: 1.05, red: 4700, tone: 0.65, seats: 2, freq: 1.5 }),
   circular: car('Circular', 10500, 285, 98, 20, 5, 'r', 0.4, 0.86, 0.98, { price: 120000, cda: 4.6, red: 2600, idle: 560, cyl: 6, tone: 0.35, seats: 2, freq: 1.25, zeta: 0.42, lock: 44, tough: 3.5 }),

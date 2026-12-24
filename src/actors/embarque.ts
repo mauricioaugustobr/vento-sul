@@ -13,6 +13,9 @@ export function standAt(a: Auto, seat: number, lado = a.kind === 'moto' ? (seat 
 /** Free space beside the car at the height of the door: metres, up to 1.3. */
 export function room(a: Auto, seat: number, lado = a.kind === 'moto' ? (seat ? -a.lado : a.lado) : 1): number { const m = a.v.model, sd = a.kind === 'moto' ? lado : a.seats[seat].p[0] < 0 ? -1 : 1, D = m.door, b = a.v.b, g = a.g; let free = 1.3; for (const z of D ? [D.pivot[2] - 0.25, D.pivot[2] - D.length + 0.1] : [a.seats[seat].p[2]]) { const w = Math.min(m.W, 2.6) / 2; a.at(sd * (w - 0.12), (D?.sill ?? 0.3) + 0.45, z, t); const h = g.phys.ray(t.x, t.y, t.z, b.l.x * sd, 0, b.l.z * sd, 1.4, SOLID, b.b); if (h) free = Math.min(free, h.t - 0.12); } return free; }
 
+/** Which side of a motorbike or bicycle to get on from: where one stands, unless something is in the way there. */
+export function ladoDe(a: Auto, p: Vec) { if (a.kind !== 'moto') return; const b = a.v.b, s = (p.x - b.p.x) * b.l.x + (p.z - b.p.z) * b.l.z >= 0 ? 1 : -1; a.lado = room(a, 0, s) > 0.5 || room(a, 0, -s) <= 0.5 ? s : -s; }
+
 export class Boarding {
   p: Person; a: Auto; seat: number; out: boolean; into: Into; rate: number; done = false; private side: number; private jacked = false;
   constructor(p: Person, a: Auto, seat: number, out: boolean, rate = 1) {
