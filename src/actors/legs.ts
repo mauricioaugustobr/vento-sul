@@ -28,7 +28,7 @@ export class Legs {
       const nx = p.x + mx, nz = p.z + mz; let ok = true; if (near) { const f = g.phys.floor(nx, nz, p.y + 1.15); if (f > p.y + 0.62 || (f < p.y - 1.6 && !this.swim)) ok = false; else this.fy = f; } if (ok) { p.x = nx; p.z = nz; this.stuck = Math.max(0, this.stuck - dt); } else { this.stuck += dt; v.x *= 0.2; v.z *= 0.2; this.head = -this.head || 1.2; this.feelT = 0; }
       if (sp > 0.6 && Math.hypot(mx, mz) < l * 0.25) this.stuck += dt;
     }
-    this.floorT -= dt; if (this.floorT <= 0 && (sp > 0.05 || near)) { this.floorT = near ? 0.05 : 0.25; if (!near) this.fy = g.lay.ground(p.x, p.z); else if (sp <= 0.05) { const f = g.phys.floor(p.x, p.z, p.y + 0.9); if (f < p.y + 0.5) this.fy = f; } }
+    this.floorT -= dt; if (this.floorT <= 0 && (sp > 0.05 || near)) { this.floorT = near ? 0.05 : 0.25; if (!near) this.fy = q.andar ?? g.lay.ground(p.x, p.z); else if (sp <= 0.05) { const f = g.phys.floor(p.x, p.z, p.y + 0.9); if (f < p.y + 0.5) this.fy = f; } }
     // water: swim at the surface
     if (this.fy < -0.9 && g.sea.isWater(p.x, p.z)) { const h = g.sea.height(p.x, p.z); if (h - this.fy > 1.35) { this.swim = true; q.an.body = 'nado'; p.y += (h - 1.42 - p.y) * Math.min(1, dt * 5); this.vy = 0; this.ly = p.y; return; } } if (this.swim) { this.swim = false; q.an.body = 'pe'; }
     if (p.y > this.fy + 0.35) { this.vy -= 12 * dt; p.y = Math.max(this.fy, p.y + this.vy * dt); if (this.vy < -9) q.fall(v.x, this.vy, v.z, 1); } else { this.vy = 0; p.y = approach(p.y, this.fy, dt * (1.2 + sp * 1.4 + Math.abs(this.fy - p.y) * 9)); } this.ly = p.y;

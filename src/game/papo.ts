@@ -8,6 +8,9 @@ import type { Game } from './game.ts';
 export class Papo {
   g: Game; private queue: Line[] = []; private t = 0; private on = false; private who: Record<string, Person | null> = {};
   constructor(g: Game) { this.g = g; }
+  private dito = new Map<string, number>();
+  /** Whether something of this kind was already said in the last seconds; if not, it counts from now on. */
+  falou(k: string, s = 150): boolean { const t = this.g.time; if (t - (this.dito.get(k) ?? -1e9) < s) return true; this.dito.set(k, t); return false; }
   get talking() { return this.on || this.queue.length > 0; }
   /** Speaks the lines in order; `who` names the people of the conversation who are not the couple (null = a voice without a body). */
   say(l: Line[], who: Record<string, Person | null> = {}) { if (this.g.dir?.run) return; this.queue.push(...l); Object.assign(this.who, who); }

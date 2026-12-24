@@ -21,10 +21,16 @@ export class Crowd extends BatchBase {
   /** Colours of skin, hair, top, bottom, shoes, accessories and eyes (kinds 10..16); `o` overrides the model's own as 0xRRGGBB. */
   dress(i: number, d: RigDef, o: Outfit = {}) { for (let s = 0; s < 7; s++) { const c = o[s + 10], k = (i * ROW + COLS + s) * 4, v = c === undefined ? d.slots[s] : [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]; for (let j = 0; j < 3; j++) this.data[k + j] = lin(v[j]); this.data[k + 3] = 1; } }
   put(i: number, r: Rig) { if (i < 0) return; r.write(this.data, i * ROW * 4); this.pos[i * 3] = r.root.x; this.pos[i * 3 + 1] = r.root.y + r.P[1]; this.pos[i * 3 + 2] = r.root.z; }
+  private esp: number[] = [];
+  /** People seen in a mirror: copies of their rows that the shader turns around on the plane U.uEsp. */
+  espelha(src: number[]) {
+    const E = this.esp; while (E.length < src.length) { const i = this.free.pop(); if (i === undefined) break; E.push(i); this.top = Math.max(this.top, i + 1); } while (E.length > src.length) { const i = E.pop()!; this.lods[i] = null; this.vis[i] = 0; this.free.push(i); }
+    const e = U.uEsp.value; E.forEach((i, n) => { const s = src[n], k = (i * ROW + 97) * 4 + 3; this.lods[i] = this.lods[s]; this.vis[i] = 1; this.data.copyWithin(i * ROW * 4, s * ROW * 4, (s + 1) * ROW * 4); this.data[k] = -Math.abs(this.data[k]); const x = this.pos[s * 3], y = this.pos[s * 3 + 1], z = this.pos[s * 3 + 2], d = 2 * (x * e.x + y * e.y + z * e.z - e.w); this.pos[i * 3] = x - d * e.x; this.pos[i * 3 + 1] = y - d * e.y; this.pos[i * 3 + 2] = z - d * e.z; });
+  }
   touch() { this.tex.needsUpdate = true; }
   protected override cull(cam: Camera) {
     const F = planes(cam), pass = PASS.id, S = this._multiDrawStarts, C = this._multiDrawCounts, gs = this.pool.start, gc = this.pool.count, q = LOD.scale; let n = 0, tris = 0;
-    for (let i = 0; i < this.top; i++) { const L = this.lods[i]; if (!L || !this.vis[i]) continue; const x = this.pos[i * 3], y = this.pos[i * 3 + 1], z = this.pos[i * 3 + 2], d = Math.hypot(x - PASS.x, y - PASS.y, z - PASS.z), r = 1.6; if (d > (pass === 1 ? 45 : pass === 2 ? 0 : 170 * q)) continue; let out = false; for (let f = 0; f < 24; f += 4) if (F[f] * x + F[f + 1] * y + F[f + 2] * z + F[f + 3] < -r) { out = true; break; } if (out) continue; let l = d < (i === this.hero ? 10 : 6.5) * q ? 0 : d < 19 * q ? 1 : 2; if (pass === 1) l = Math.max(l, d < 9 ? 1 : 2); if (l >= L.length) l = L.length - 1; const g = L[l]; S[n] = gs[g]; C[n] = gc[g]; tris += gc[g]; this.ind[n++] = i; }
+    for (let i = 0; i < this.top; i++) { const L = this.lods[i]; if (!L || !this.vis[i] || (pass && this.data[(i * ROW + 97) * 4 + 3] < 0)) continue; const x = this.pos[i * 3], y = this.pos[i * 3 + 1], z = this.pos[i * 3 + 2], d = Math.hypot(x - PASS.x, y - PASS.y, z - PASS.z), r = 1.6; if (pass === 0 && i !== this.hero && d < 1.4 && Math.hypot(x - PASS.x, z - PASS.z) < 0.5) continue; /* nobody wants to see the inside of a head */ if (d > (pass === 1 ? 45 : pass === 2 ? 0 : 170 * q)) continue; let out = false; for (let f = 0; f < 24; f += 4) if (F[f] * x + F[f + 1] * y + F[f + 2] * z + F[f + 3] < -r) { out = true; break; } if (out) continue; let l = d < (i === this.hero ? 10 : 6.5) * q ? 0 : d < 19 * q ? 1 : 2; if (pass === 1) l = Math.max(l, d < 9 ? 1 : 2); if (l >= L.length) l = L.length - 1; const g = L[l]; S[n] = gs[g]; C[n] = gc[g]; tris += gc[g]; this.ind[n++] = i; }
     this._multiDrawCount = n; if (pass === 0) { STATS.tris += tris / 3; STATS.inst += n; }
   }
 }

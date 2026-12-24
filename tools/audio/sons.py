@@ -92,6 +92,117 @@ def gongo():
     return [fin(lp(wet(x, room(1.7, .05, 4200), .42), 5200), .75, 0, .4, 180)]
 
 
+# ------------------------------------------------------------------ buildings
+def _liquid(T, f0, f1, dens=60, seed=0):
+    """Pouring: bubbles that ring higher as the cup fills, over a soft hiss."""
+    x = np.zeros(sec(T + .1)); n = int(T * dens)
+    for i in range(n): a = T * (i + rr(0, 1)) / n; f = np.interp(a / T, [0, 1], [f0, f1]) * rr(.7, 1.6); k = rr(.012, .04); t = tt(k); put(x, np.sin(2 * np.pi * (f * t + f * 1.6 * t * t / k * .12)) * np.exp(-t / (k * .33)) * np.minimum(1, t / .001), a, rr(.2, 1))
+    h = bp(white(T), 3200, .6) * .30 + moving(white(T), [(np.interp(np.linspace(0, 1, sec(T)), [0, 1], [f0 * 1.1, f1 * 1.5]), 7, 1.)]) * 1.1; e = np.interp(np.linspace(0, 1, len(h)), [0, .06, .9, 1], [0, 1, .9, 0]); put(x, h * e, 0, .8); return x
+
+
+@one('predio')
+def elev_ding():
+    """Arrival of the lift: two soft bars, the second one lower."""
+    x = np.zeros(sec(2.3))
+    for a, f in ((0, 1318.5), (.34, 1046.5)): put(x, modes(1.9, [(f, 1, .62), (f * 2.76, .30, .22), (f * 5.40, .12, .08), (f * .5, .10, .3)], .0006), a, 1); put(x, env(bp(white(.02), 2600, 1), .0003, .004), a, .35)
+    return [fin(wet(x, room(.5, .014, 7000), .16), .75, 0, .3, 200)]
+
+
+@one('predio')
+def elev_botao():
+    return [fin(mix(.30, (env(bp(white(.03), 1900 * k, 1.2), .0003, .004), 0, 1), (modes(.05, [(740 * k, 1, .010), (1900 * k, .5, .006)]), 0, .7), (env(np.sin(2 * np.pi * 1480 * tt(.09)), .003, .05, .02), .012, .30), (env(bp(white(.03), 1300 * k, 1.2), .0003, .003), .085, .4)), .7, 0, .05, 150) for k in (1., 1.08)]
+
+
+@one('predio')
+def elev_porta():
+    """Two leaves on rollers: the motor pulls, they run, they meet."""
+    o = []
+    for v in range(2):
+        T = 1.25; t = tt(T); u = t / T; sp = np.sin(np.pi * np.clip(u, 0, 1)) ** .7; f = 62 + 74 * sp; m = (np.sin(2 * np.pi * np.cumsum(f) / SR) + .5 * np.sin(2 * np.pi * np.cumsum(f * 3.02) / SR) + .25 * np.sin(2 * np.pi * np.cumsum(f * 7.1) / SR)) * sp * .30; r = (bp(pink(T), 480, .6) + .5 * bp(white(T), 1900, .7)) * sp * (.7 + .3 * drift(T, 26)); x = mix(T + .35, (m, 0), (r, 0, .9))
+        for i in range(7): put(x, env(bp(white(.03), rr(700, 1500), 1.5), .0004, .005), .12 + i * .15 + rr(-.02, .02), rr(.10, .28))
+        put(x, modes(.25, [(118, 1, .05), (236, .5, .035), (690, .25, .02)]), T - .06, .9); put(x, env(bp(white(.05), 900, 1), .0004, .012), T - .06, .5); put(x, env(bp(white(.05), 1500, 1), .0004, .006), 0, .4); o.append(fin(wet(x, room(.3, .012, 4500), .14), .62, .6, .1, 45))
+    return o
+
+
+@lap('predio', 64)
+def elev_motor():
+    """Riding: the hum of the motor far above, the rope and the air in the shaft."""
+    T = 5.; t = tt(T); k = lambda f: round(f * T) / T; h = sum(g * np.sin(2 * np.pi * k(f) * t + p) for f, g, p in ((49, .9, 0), (98, 1, 1), (147, .5, 2), (196, .32, .5), (294, .15, 1.4), (392, .07, .3))) * (1 + .10 * np.sin(2 * np.pi * 2 / T * t) + .06 * np.sin(2 * np.pi * 7 / T * t)); a = loop(bp(brown(T + .4), 190, .5) + .35 * bp(pink(T + .4), 900, .5)); x = h * .35 + a * 1.1
+    for i in range(10): c = env(bp(white(.06), rr(300, 800), 2), .001, .012) * rr(.15, .5); at = int(i / 10 * len(x)); idx = (at + np.arange(len(c))) % len(x); x[idx] += c
+    return even(x, .5)
+
+
+@lap('predio', 80)
+def elev_musica():
+    """Um Andar de Cada Vez: the bossa of every lift in São Telmo, from a small loudspeaker in the ceiling. Original."""
+    from scipy.signal import resample
+    import orquestra as O
+    s = O.Musica(94, 8, feel='samba', loop=True, seed=12); C = 'Gmaj9|E7b9|Am9|D13|Bm7|E7b9|Am7 D7b9|G69'.split('|'); s.comp('vio', O.violao, C, 'x..x..x...x..x..|x..x..x..x..x...', centre=58, v=.6, strum=.008); s.bass('bx', O.baixo, C, '1......51.....5<', lo=28, v=.62); s.comp('ep', O.rhodes, C, 'x.........x.....', 0, 64, 4, .38)
+    s.line('fl', O.flauta, '-.2 B4.2 D5.2 F#5.4 E5.2 D5.4 | C#5.6 B4.2 G#4.2 F4.6 | -.2 A4.2 C5.2 E5.4 D5.2 B4.4 | C5.3 B4.3 A4.2 E4.8 | -.2 D5.2 F#5.2 A5.4 G5.2 F#5.4 | F5.6 D5.2 B4.2 G#4.6 | A4.3 C5.3 E5.2 Eb5.3 C5.3 A4.2 | B4.10 -.6 |', 0, .62); s.line('rh', O.rhodes, '-.12 D5.2 B4.2 | -.16 | -.12 E5.2 C5.2 | -.8 F#5.2 E5.2 C5.4 | -.16 | -.12 D5.2 F5.2 | -.16 | -.4 D5.2 E5.2 G5.4 B5.4 |', 0, .5)
+    s.hit('gz', 'ganza', 'xoxoxoxoxoxoxoxo', range(8), .6, 0); s.hit('aro', 'aro', 'x..x..x...x..x..', range(8), .45, 0); y = np.asarray(s.desk(vio=(-2, 0, .12, 0), bx=(-3, 0, .04, 0), ep=(-9, 0, .2, 0), fl=(-1, 0, .22, .05), rh=(-6, 0, .2, .1), gz=(-12, 0, .05, 0), aro=(-12, 0, .1, 0)).mix(-16, .8)); y = y.mean(0) if y.ndim == 2 else y; y = y[:s.L]; x = resample(y, int(round(len(y) * SR / O.SR))); return even(S.ring(x, lambda q: peak(lp(hp(q, 210), 5200), 1700, .8, 3)), .55)
+
+
+@one('predio')
+def porta_auto():
+    """Glass door on a rail."""
+    o = []
+    for v in range(2): T = .95; t = tt(T); sp = np.sin(np.pi * t / T) ** .8; x = mix(T + .3, (env(bp(white(.03), 2300, 1.5), .0004, .003), 0, .4), ((bp(pink(T), 330, .5) * 1.1 + bp(white(T), 2600, .5) * .32 + hp(white(T), 6000) * .08) * sp, .03), (np.sin(2 * np.pi * np.cumsum(95 + 60 * sp) / SR) * sp, .03, .14), (modes(.2, [(142, 1, .04), (388, .4, .02)]), T - .05, .55)); o.append(fin(wet(x, room(.45, .02, 5000), .16), .55, .4, .1, 60))
+    return o
+
+
+@one('predio')
+def porta_casa():
+    """Wooden inside door: the handle, a complaint of the hinges."""
+    o = []
+    for v, (f0, f1) in enumerate(((310, 520), (420, 360), (260, 300))):
+        x = np.zeros(sec(1.05)); put(x, env(bp(white(.03), 2100, 1.2), .0004, .004), 0, .8); put(x, modes(.12, [(520, .8, .012), (1240, .6, .008), (2650, .3, .005)]), .008, .8); put(x, env(bp(white(.04), 1200, 1), .0004, .006), .095, .6); T = .62; t = tt(T); f = np.interp(t / T, [0, .3, .7, 1], [f0, f1, (f0 + f1) / 2, f1 * 1.1]) * (1 + .05 * drift(T, 14, -1, 1)); q = pulses(f * .5, .12) * (.4 + .6 * drift(T, 22)); k = moving(q, [(np.full(sec(T), 1150. + 90 * v), 9, 1.), (np.full(sec(T), 2350.), 10, .7), (np.full(sec(T), 3700.), 9, .35)]) * np.sin(np.pi * t / T) ** .6; put(x, k / (np.abs(k).max() + 1e-9), .22, .30); put(x, bp(pink(.6), 300, .6) * np.sin(np.pi * tt(.6) / .6), .2, .5); o.append(fin(wet(x, room(.35, .012, 5000), .14), .55, 0, .1, 90))
+    return o
+
+
+@one('predio')
+def campainha_casa():
+    """Door bells: ding-dong, an electronic one, and the old buzzer everybody knows."""
+    a = np.zeros(sec(2.6))
+    for at, f in ((0, 659.3), (.52, 523.3)): put(a, modes(2., [(f, 1, .55), (f * 2.0, .10, .3), (f * 2.756, .30, .25), (f * 5.404, .14, .1)], .0008), at, 1); put(a, modes(.05, [(210, 1, .01), (900, .5, .006)]), at, .5)
+    b = np.zeros(sec(1.6))
+    for i, f in enumerate((784, 988, 1175, 1568)): t = tt(.5); put(b, (np.sin(2 * np.pi * f * t) + .3 * np.sin(2 * np.pi * 2 * f * t) + .12 * np.sin(2 * np.pi * 3 * f * t)) * np.exp(-t / .16) * np.minimum(1, t / .003), i * .15, .8)
+    T = .62; t = tt(T); c = bp(np.sign(np.sin(2 * np.pi * 60 * t)) * (.8 + .2 * white(T)), 780, .8) * 2 + bp(np.sign(np.sin(2 * np.pi * 120 * t)), 2100, 1) * .8; c = np.concatenate([c * np.minimum(1, t / .004) * np.minimum(1, (T - t) / .01), np.zeros(sec(.3))]); ir = room(.4, .014, 4200)
+    return [fin(lp(wet(a, ir, .2), 4800), .7, 0, .3, 180), fin(lp(wet(b, ir, .2), 5200), .6, 0, .2, 250), fin(lp(wet(c, ir, .22), 3600), .5, .4, .1, 180)]
+
+
+@one('predio')
+def cafe():
+    """A small coffee: from the flask into the cup, a clink, a sip."""
+    p = _liquid(1.05, 520, 1050, 70); x = np.zeros(sec(2.6)); put(x, p / np.abs(p).max(), .05, .7); put(x, modes(.25, [(2480, 1, .05), (4130, .6, .035), (6720, .35, .02)]), 1.32, .5); T = .42; t = tt(T); s_ = (bp(white(T), 2600, .8) + .7 * bp(white(T), 5200, .7)) * np.interp(t / T, [0, .15, .75, 1], [0, .6, 1, 0]) * (.55 + .45 * np.sin(2 * np.pi * 31 * t) ** 2); put(x, s_ / np.abs(s_).max(), 1.62, .55); g = env(np.sin(2 * np.pi * np.cumsum(np.interp(tt(.12) / .12, [0, 1], [210, 120])) / SR), .01, .04); put(x, g, 2.16, .5); return [fin(wet(x, room(.3, .01, 6000), .1), .65, 0, .15, 80)]
+
+
+@one('predio')
+def agua_copo():
+    p = _liquid(1.25, 420, 1150, 55); x = np.zeros(sec(2.7)); put(x, p / np.abs(p).max(), 0, .75)
+    for i in range(3): g = env(np.sin(2 * np.pi * np.cumsum(np.interp(tt(.13) / .13, [0, .4, 1], [170, 240, 120])) / SR), .012, .045); put(x, g, 1.5 + i * .33, .55); put(x, env(bp(white(.05), 1500, 1), .002, .01), 1.5 + i * .33, .2)
+    return [fin(wet(x, room(.3, .01, 6000), .1), .62, 0, .15, 80)]
+
+
+@lap('predio', 56)
+def interno():
+    """Quiet of a room in the city: air conditioning somewhere, the street behind the panes."""
+    T = 6.; t = tt(T); k = lambda f: round(f * T) / T; x = loop(bp(brown(T + .4), 120, .5) * 1.2 + bp(pink(T + .4), 420, .5) * .35 + hp(white(T + .4), 5000) * .012); x += .10 * np.sin(2 * np.pi * k(120) * t) + .05 * np.sin(2 * np.pi * k(180) * t + 1); return even(x, .45)
+
+
+@lap('predio', 64)
+def escritorio():
+    """Office: keyboards near and far, a mouse, a phone that nobody answers."""
+    T = 9.; x = np.zeros(sec(T)); L = len(x)
+    def add(c, at, g): idx = (int(at * SR) + np.arange(len(c))) % L; x[idx] += c * g
+    for who, (g, f) in enumerate(((1., 1.), (.5, 1.12), (.3, .9), (.22, 1.05))):
+        at = rr(0, 1.5)
+        while at < T:
+            for _ in range(int(rr(3, 14))): c = mix(.05, (env(bp(white(.03), 2600 * f * rr(.8, 1.2), 1), .0003, .0035), 0, 1), (modes(.04, [(410 * f * rr(.9, 1.1), 1, .008), (980 * f, .5, .005)]), .001, .6)); add(c, at % T, g * rr(.45, 1)); at += rr(.07, .19)
+            at += rr(.5, 2.2)
+    for i in range(2): p = np.sin(2 * np.pi * 1420 * tt(.5)) * (np.sin(2 * np.pi * 21 * tt(.5)) > 0) * .5; add(lp(fade(p, .01, .05), 2600), 4.2 + i * 1.1, .10)
+    y = S.ring(x, lambda q: q + .35 * lp(np.roll(q, sec(.021)), 2400) + .25 * lp(np.roll(q, sec(.047)), 1700)); return even(y, .28)
+
+
 # ------------------------------------------------------------------ export
 def _render(job):
     kind, name = job; S.seed(sum(ord(c) * (i + 1) for i, c in enumerate(name))); f, pack, br = (ONE if kind == 'one' else LOOP)[name]; r = f(); L = r if kind == 'one' else [r]; d = os.path.join(CACHE, name); os.makedirs(d, exist_ok=True); [os.remove(os.path.join(d, q)) for q in os.listdir(d)]; secs = []

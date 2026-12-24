@@ -4,11 +4,10 @@ import { SABORES } from './brasil.ts';
 import { HILLS, ISLE, PLACES, RUNWAY, SIZE, X0, Z0, coastline, warp } from './map.ts';
 import type { Face, RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
-import META from './prefabs.json' with { type: 'json' };
+import { PREDIOS } from './predios.ts';
+import { PREFABS, type PrefabMeta, type SignDef } from './prefabs.ts';
 
-export interface SignDef { p: number[]; n: number[]; w: number; h: number; k: string }
-export interface PrefabMeta { g: string; t: number[]; w: number; d: number; h: number; col?: number[][]; signs?: SignDef[]; lights?: (number | string)[][]; tl?: number[][]; wire?: number[][]; ramp?: number[] }
-export const PREFABS = META as unknown as Record<string, PrefabMeta>;
+export { PREFABS, type PrefabMeta, type SignDef };
 export interface Inst { n: string; x: number; y: number; z: number; r: number; s: number; c1: number; c2: number; seed: number; /** picks one board of the sign atlas */ k?: number }
 export interface Spot { x: number; y: number; z: number; r: number; k?: string }
 export interface Block { id: number; f: Face; poly: V2[]; inner: V2[]; y: number[]; zone: Zone; cx: number; cz: number }
@@ -38,7 +37,7 @@ export class Layout {
   constructor(net: RoadNet, ter: Terrain) {
     this.net = net; this.ter = ter;
     for (const e of net.edges) for (let i = 0; i + 1 < e.p.length; i++) { const a = e.p[i], b = e.p[i + 1], w = e.hw + Math.max(...e.walk) + 6; this.segs.addBox(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, [e.id, i]); }
-    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario();
+    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas();
   }
 
   // ---- helpers
@@ -191,6 +190,12 @@ export class Layout {
     for (let i = 0; i < 17; i++) { const x = 128 + i * 6.4; if (Math.abs(x - 207) < 9) continue; this.parked.push({ x, y, z: -715.4, r: Math.PI / 2, k: 'lot' }); } for (let i = 0; i < 9; i++) { const x = 122 + i * 21.2; put(i % 3 === 1 ? 'lixeira' : 'banco', x, -724.4, 0); } for (const x of [130, 172, 240, 284]) put('coq_' + r.pick(['a', 'b', 'c']), x, -713.8, r.next() * 6, { list: this.plants, solid: false }); put('ponto', 306, -723.6, 0); this.rng = keep;
   }
   /** Bicycles to borrow: racks along the promenade, at the square and at the park. */
+  /** Nobody puts a bench or plants a tree right in front of a door that opens. */
+  private entradas() {
+    const tira = new Set(['banco', 'hidrante', 'lixeira', 'orelhao', 'banca', 'rede', 'caixa', 'cesta', 'mesa', 'cadeira', 'cone', 'barreira']), fora = new Set<Inst>(), G = new Buckets<{ p: Inst; r: number }>(24); for (const p of this.inst) if (tira.has(p.n)) G.add(p.x, p.z, { p, r: Math.min(1.8, Math.max(PREFABS[p.n].w, PREFABS[p.n].d) / 2) }); for (const p of this.plants) G.add(p.x, p.z, { p, r: 0.35 });
+    for (const i of this.inst) { const p = PREDIOS[i.n]; if (!p) continue; const xd = (p.porta[0] + p.porta[1]) / 2, face = p.est === 'pilotis' ? 2.535 : p.zc + p.d / 2 + (p.uso === 'firma' ? 1.5 : 0), c = Math.cos(i.r), s = Math.sin(i.r), x = i.x + (xd * c + face * s) * i.s, z = i.z + (-xd * s + face * c) * i.s; G.near(x, z, 6, (q) => { const X = q.p.x - x, Z = q.p.z - z, a = X * c - Z * s, b = X * s + Z * c; if (Math.abs(a) < 1 + q.r && b > -0.3 - q.r && b < 2.6 + q.r) fora.add(q.p); }); }
+    this.inst = this.inst.filter((p) => !fora.has(p)); this.plants = this.plants.filter((p) => !fora.has(p));
+  }
   private bicicletario() {
     const put = (x: number, z: number, r: number, n: number) => { const c = Math.cos(r), s = Math.sin(r); for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.82, u = x + c * a, v = z - s * a; if (this.isFree([u, v, 0.35, 0.9, r], 0.05)) this.bikes.push({ x: u, y: this.ground(u, v), z: v, r }); } };
     for (const e of this.net.edges) if (e.name === 'Av. Beira-Mar' && e.len > 40 && e.id % 2 === 0) { const h = e.id * 2 + (this.ter.shore(...(this.net.at(e.id * 2, e.len / 2, 30).slice(0, 2) as [number, number])) < this.ter.shore(...(this.net.at(e.id * 2 + 1, e.len / 2, 30).slice(0, 2) as [number, number])) ? 0 : 1), p = this.net.at(h, e.len * 0.62, e.hw + 5.2), t = this.net.dir(h, e.len * 0.62); put(p[0], p[1], Math.atan2(-t[1], t[0]), 4); } const q = this.spots.praca; if (q) put(q.x + 3, q.z + 7, 0.3, 3); const f = this.spots.embarque; if (f) put(f.x + 22, f.z - 2.4, 0, 3);

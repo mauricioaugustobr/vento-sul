@@ -1,4 +1,5 @@
 // Everything drawn over the game while playing. Built once, then only the parts that change are touched.
+import { liftPage } from './elevador.ts';
 import { Vector3 } from 'three';
 import { approach, clamp, sat, wrapPi } from '../core/math.ts';
 import { fmt, money, ordinal, tr, type Txt } from '../core/i18n.ts';
@@ -27,7 +28,7 @@ import { Touch } from './touch.ts';
 export interface FailInfo { title: string; why: string; retry: () => void; quit: () => void; skip: (() => void) | null }
 export interface ResultInfo { title: string; n: number; side: boolean; pay: number; medal: number; t: number; par: number; gift: string; first: boolean }
 const v = new Vector3(), E: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
-const TOAST: Record<string, [string, string]> = { arma: ['pistola', ''], item: ['item', ''], sabor: ['sabor', 'way'], bonus: ['dinheiro', 'way'], mensagem: ['mensagem', 'sky'], salvo: ['salvo', 'good'], hospital: ['hospital', 'bad'], preso: ['policia', 'bad'], entrega: ['entrega', 'way'], corrida: ['corrida', 'way'], recorde: ['medalha', 'way'], pipa: ['pipa', 'story'], carro: ['carro', 'good'], erro: ['erro', 'bad'], radio: ['radio', 'sky'], policia: ['policia', 'sky'], casal: ['casal', 'story'], cavalo: ['cavalo', 'way'] };
+const TOAST: Record<string, [string, string]> = { lugar: ['predio', 'way'], arma: ['pistola', ''], item: ['item', ''], sabor: ['sabor', 'way'], bonus: ['dinheiro', 'way'], mensagem: ['mensagem', 'sky'], salvo: ['salvo', 'good'], hospital: ['hospital', 'bad'], preso: ['policia', 'bad'], entrega: ['entrega', 'way'], corrida: ['corrida', 'way'], recorde: ['medalha', 'way'], pipa: ['pipa', 'story'], carro: ['carro', 'good'], erro: ['erro', 'bad'], radio: ['radio', 'sky'], policia: ['policia', 'sky'], casal: ['casal', 'story'], cavalo: ['cavalo', 'way'] };
 
 export class Hud {
   g: Game; ui: HTMLElement; box: HTMLElement; mini: Minimap; gps = new Gps(); chart: Chart; pages: Pages; touch: Touch; markers: Markers; private e: Record<string, HTMLElement> = {}; private T = 0; private slow = 0;
@@ -77,7 +78,7 @@ export class Hud {
   fail(f: FailInfo | null) { if (!f) { this.pages.shut('falha'); return; } this.line(null); this.pages.push(failPage(this, f)); }
   /** Opens a page on top of the current one. */
   open2(p: string) { if (p === 'mapa') { this.pages.remember(); this.pages.push(mapPage(this)); } }
-  open(p: string, a?: unknown) { if (this.pages.open && p !== 'loja') return; if (p === 'loja') this.pages.push(shopPage(this, a as Shop)); else if (p === 'pausa') this.pages.push(pausePage(this)); else if (p === 'mapa') this.pages.push(mapPage(this)); else if (p === 'celular') this.pages.push(phonePage(this)); else if (p === 'foto') this.pages.push(photoPage(this)); }
+  open(p: string, a?: unknown) { if (this.pages.open && p !== 'loja') return; if (p === 'loja') this.pages.push(shopPage(this, a as Shop)); else if (p === 'pausa') this.pages.push(pausePage(this)); else if (p === 'mapa') this.pages.push(mapPage(this)); else if (p === 'celular') this.pages.push(phonePage(this)); else if (p === 'foto') this.pages.push(photoPage(this)); else if (p === 'elevador') this.pages.push(liftPage(this)); }
   result(r: ResultInfo) {
     const e = this.e.result, M = [['', '', ''], ['Bronze', 'Bronze', 'Bronce'], ['Prata', 'Silver', 'Plata'], ['Ouro', 'Gold', 'Oro']] as Txt[]; const rows: HTMLElement[] = [h('div', 'rw', h('span', '', tr(['Pagamento', 'Payment', 'Pago'])), h('b', 'way', '+ ' + money(r.pay)))]; if (!r.side) { rows.push(h('div', 'rw', h('span', '', tr(['Tempo', 'Time', 'Tiempo'])), h('b', '', span(r.t), h('small', '', ' / ' + span(r.par))))); rows.push(h('div', 'rw', h('span', '', tr(['Medalha', 'Medal', 'Medalla'])), h('b', 'md m' + r.medal, icon('medalha'), tr(M[r.medal])))); } if (r.gift && r.first) rows.push(h('div', 'rw', h('span', '', tr(['Você ganhou', 'You got', 'Ganaste'])), h('b', '', r.gift)));
     e.replaceChildren(h('small', '', tr(r.side ? ['Atividade concluída', 'Activity complete', 'Actividad completada'] : ['Missão cumprida', 'Mission complete', 'Misión cumplida'])), h('h2', '', r.title), h('i', 'stripes'), ...rows); show(e, true); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); this.resultT = r.side ? 5 : 7;

@@ -29,6 +29,7 @@ Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`
 | `craft.py`, `wings.py`, `boats.py`, `heavy.py`, `bike.py` | aeronaves, barcos, ônibus, caminhão, moto |
 | `build_vehicles.py` | exporta um veículo com os três níveis de detalhe |
 | `builds.py`, `arch.py` | prédios |
+| `casa.py` | móveis e peças dos interiores: sofá, cozinha, filtro de barro, camas, portaria, escritório, elevador |
 | `aero.py` | aeroporto: saguão, pontes de embarque, escada, caminhão-tanque, bagagem |
 | `props.py`, `feira.py`, `escada.py` | objetos de rua, barracas de comida, a escada |
 | `flora.py`, `leaves.py` | plantas |
@@ -112,3 +113,8 @@ O cavalo é esculpido por fórmulas (campos de distância) em `tools/people/cava
 
 ## As companhias aéreas
 O Tuiuiú 72 (`tools/blender/wings.py`) sai em três pinturas: JACI, ARARA e BOITATÁ. O nome, o prefixo e o desenho da cauda de cada uma são peças `kit_…` do mesmo modelo; as cores ficam em `LINHAS`, no arquivo `src/game/frota.ts`.
+
+## Os interiores
+Os cômodos não são modelos prontos: `src/world/plantas.ts` desenha a planta de cada andar (portaria, corredor, apartamento, quarto de hotel, escritório, cobertura) e `src/world/obra.ts` levanta paredes, vãos, rodapés e luz na hora em que alguém chega perto. As medidas dos prédios ficam em `src/world/predios.ts`, e o teste `tests/predios.test.ts` confere se cada janela de dentro cai na janela do modelo de fora. Pisos e revestimentos (taco, ladrilho hidráulico, granilite, mármore, azulejo...) são pintados pela função `casa` em `src/gfx/glsl.ts`.
+
+Para criar um móvel, acrescente uma função em `tools/blender/casa.py`, exporte com `python tools/blender/casa.py all --out assets-src/b/casa.glb`, rode `node tools/pack.mjs b` e use o nome dele em `plantas.ts`.

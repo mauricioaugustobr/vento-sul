@@ -77,7 +77,7 @@ class Wakes {
 
 const RAIN_VERT = /* glsl */ `
 ${COMMON}
-attribute vec4 iR; uniform vec4 uRain; uniform vec3 uRainV; varying float vA; varying vec2 vU; void main(){ vec3 B=vec3(26.,16.,26.), vel=vec3(uWind.x*uWind.z*2.6,-9.5-iR.w*3.,uWind.y*uWind.z*2.6), c=uCam+uRainV; vec3 p=mod(iR.xyz*B+vel*uTime-c,B)-B*.5+c; vec3 rel=normalize(vel-uRain.yzw), f=normalize(uCam-p), s=normalize(cross(rel,f)); float d=length(uCam-p); vec3 q=p+rel*position.y*(.24+.1*iR.w)+s*position.x*(.0035+d*.00055); vA=step(iR.w,uRain.x)*smoothstep(.6,2.5,d)*smoothstep(13.,8.,d); vU=position.xy; gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); if(vA<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
+attribute vec4 iR; uniform vec4 uRain, uInP, uInQ; uniform vec3 uRainV; varying float vA; varying vec2 vU; void main(){ vec3 B=vec3(26.,16.,26.), vel=vec3(uWind.x*uWind.z*2.6,-9.5-iR.w*3.,uWind.y*uWind.z*2.6), c=uCam+uRainV; vec3 p=mod(iR.xyz*B+vel*uTime-c,B)-B*.5+c; vec3 rel=normalize(vel-uRain.yzw), f=normalize(uCam-p), s=normalize(cross(rel,f)); float d=length(uCam-p); vec3 q=p+rel*position.y*(.24+.1*iR.w)+s*position.x*(.0035+d*.00055); vA=step(iR.w,uRain.x)*smoothstep(.6,2.5,d)*smoothstep(13.,8.,d); if(uInQ.x>0.){ vec3 i=q-uInP.xyz, e=uInQ.xyz-abs(vec3(i.x*uInP.w-i.z*uInQ.w,i.y,i.x*uInQ.w+i.z*uInP.w)); vA*=step(min(e.x,min(e.y,e.z)),0.); } vU=position.xy; gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); if(vA<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
 const RAIN_FRAG = /* glsl */ `precision highp float;
 ${COMMON}
 varying float vA; varying vec2 vU; void main(){ float a=vA*(1.-abs(vU.x))*(1.-vU.y*vU.y)*.34; vec3 c=uHor*.8+uAmbT*.55+vec3(.02); gl_FragColor=vec4(c*a,a*.6); }`;

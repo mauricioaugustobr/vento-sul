@@ -15,7 +15,7 @@ export const HERO: Record<Hero, { name: Txt; full: string }> = { teo: { name: ['
 const T: Vec = { x: 0, y: 0, z: 0 };
 
 export class Par {
-  g: Game; p!: Person; f!: Fighter; actor!: Actor; /** something to look at while waiting */ eyes: Vec | null = null; /** asked to stay where they are */ stay = false; /** out of sight until there is room again */ away = false; private B: Boarding | null = null; private t = 0; private outT = 0; private backT = 0;
+  g: Game; p!: Person; f!: Fighter; actor!: Actor; /** something to look at while waiting */ eyes: Vec | null = null; /** asked to stay where they are */ stay = false; /** out of sight until there is room again */ away = false; /** a place to stand for the moment, such as the corner of a lift */ posto: { x: number; z: number; yaw: number } | null = null; private B: Boarding | null = null; private t = 0; private outT = 0; private backT = 0;
   constructor(g: Game, id: Hero, x: number, y: number, z: number, yaw: number) { this.g = g; this.take(g.person(id, x, y, z, yaw, {}, 'aliado')); }
   get id(): Hero { return this.p.id as Hero; }
   /** From now on this person is the companion. */
@@ -31,7 +31,7 @@ export class Par {
     const g = this.g, P = g.player, me = P.me, p = this.p, f = this.f, film = !!g.dir?.run?.film; f.lead = me; f.off = film || this.away || !!this.B || !!p.auto; p.hp = Math.min(p.max, p.hp + dt * 5); p.armor = 0; if (p.gone || p === me) return;
     if (this.B) { this.climb(dt); return; } if (this.away) { this.arrive(dt); return; } if (film) { this.actor.tick(dt); return; }
     const a = P.auto ?? (P.enter && P.enter.stage < 2 ? P.enter.a : null); if (p.auto) { if (p.auto === a) this.outT = 0; else this.getOut(dt); return; }
-    if (a && !this.stay && !p.down && p.riseT <= 0) { f.off = true; this.getIn(a, dt); return; } this.t = 0; p.an.crouch = !p.down && P.crouched && between(p.p, me.p) < 12 ? 1 : 0;
+    if (a && !this.stay && !p.down && p.riseT <= 0) { f.off = true; this.getIn(a, dt); return; } this.t = 0; if (this.posto && !p.down) { const L = this.actor.legs, q = this.posto; f.off = true; p.an.crouch = 0; if (L.toward(q.x, q.z, 2.2, dt, 0.14) < 0.22) { L.stop(); p.face(q.yaw, dt, 5); } L.step(dt); return; } p.an.crouch = !p.down && P.crouched && between(p.p, me.p) < 12 ? 1 : 0;
     // too far to walk, or on the other side of the water
     const d = between(p.p, me.p), h = Math.abs(p.p.y - me.p.y); if (!this.stay && !p.down && (d > 75 || (h > 7 && d < 40 && P.walker.mode === 'chao') || (f.legs.stuck > 4 && d > 12)) && !g.onScreen(p.p.x, p.p.y + 1, p.p.z)) this.hide();
     if (this.stay && !p.down) { f.mind = 'parado'; p.watch(this.eyes ?? (d < 9 ? me.headPos(T) : null)); } else f.mind = 'segue';

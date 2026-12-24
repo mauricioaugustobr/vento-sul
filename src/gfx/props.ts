@@ -1,5 +1,5 @@
 // Loose objects drawn one by one: knocked-over furniture, guns in hands, parachutes, packages, the cable cars.
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3, type ShaderMaterial } from 'three';
 import type { Debris } from '../physics/debris.ts';
 import { PREFABS } from '../world/layout.ts';
 import { DynBatch, GeoPool } from './batch.ts';
@@ -10,7 +10,7 @@ import type { Pipeline } from './pipeline.ts';
 const M = new Matrix4(), V = new Vector3(), Q = new Quaternion(), Q2 = new Quaternion(), S = new Vector3(1, 1, 1);
 export class Props {
   b: DynBatch; dirty = false;
-  constructor(lib: Map<string, Geo>, names: Set<string>, cap: number) { const l: { key: string; g: Geo }[] = []; for (const [key, g] of lib) if (names.has(g.name)) l.push({ key, g }); this.b = new DynBatch(new GeoPool(l), mats.dyn(), cap); }
+  constructor(lib: Map<string, Geo>, names: Set<string>, cap: number, mat: ShaderMaterial = mats.dyn()) { const l: { key: string; g: Geo }[] = []; for (const [key, g] of lib) if (names.has(g.name)) l.push({ key, g }); this.b = new DynBatch(new GeoPool(l), mat, cap); }
   attach(p: Pipeline) { p.add(this.b, { depth: mats.depth('PLACED') }); }
   alloc(n: string, c1 = 0xffffff, c2 = 0x808080, max = 160): number { const i = this.b.alloc(n, max, 10, 34); if (i >= 0) { this.b.colour(i, c1, c2, 0); this.b.vis[i] = 0; this.dirty = true; } return i; }
   tint(i: number, c1: number, c2: number, state = 0) { if (i < 0) return; this.b.colour(i, c1, c2, state); this.dirty = true; }

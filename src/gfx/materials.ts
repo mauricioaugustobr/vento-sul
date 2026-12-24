@@ -9,7 +9,7 @@ export const U = {
   uAtm: v4(0.0006, 0.01, 0, 0), uWind: v4(0.8, 0.6, 1, 0.5), uTime: { value: 0 } as IUniform<number>, uS0: tex(), uS1: tex(), uSM0: { value: new Matrix4() }, uSM1: { value: new Matrix4() }, uSh: v4(1 / 2048, 1 / 2048, 1, 0),
   uLamp: tex(), uHL: v4(), uHC: v4(0, 0, 0, 1), uHH: { value: 1 } as IUniform<number>, uMap: v4(), uMapS: v4(), uDet: tex(), uBio: tex(), uLeaf: tex(), uDepth: tex(), uEnv: tex(), uAtlas: tex(), uBones: tex(), uDent: tex(), uTA: tex(), uTB: tex(),
   uPL: { value: new Float32Array(MAXPL * 4) }, uPLC: { value: new Float32Array(MAXPL * 3) }, uSL: { value: new Float32Array(MAXSL * 4) }, uSLD: { value: new Float32Array(MAXSL * 4) }, uSLC: { value: new Float32Array(MAXSL * 3) },
-  uFlash: v4(), uC1: v3(1, 1, 1), uC2: v3(1, 1, 1), uState: { value: 0 }, uWv: { value: new Float32Array(24) }, uWp: { value: new Float32Array(24) }, uSeaAmp: { value: 0.6 }, uCloud: v4(0.35, 0.6, 1, 0), uMoon: v3(0, 1, 0), uIVP: { value: new Matrix4() }, uGr: v4(0.9, 60, 0.7, 1), uHalo: v4(0.001, 1, 1, 0), uAdd: { value: 0 }, uSee: v4(),
+  uInP: v4(), uInQ: v4(), uInA: v3(0.7, 0.62, 0.5), uHoP: { value: new Float32Array(8) }, uHoQ: { value: new Float32Array(8) }, /** plane of the mirror in the lift */ uEsp: v4(0, 0, 1, 0), uFlash: v4(), uC1: v3(1, 1, 1), uC2: v3(1, 1, 1), uState: { value: 0 }, uWv: { value: new Float32Array(24) }, uWp: { value: new Float32Array(24) }, uSeaAmp: { value: 0.6 }, uCloud: v4(0.35, 0.6, 1, 0), uMoon: v3(0, 1, 0), uIVP: { value: new Matrix4() }, uGr: v4(0.9, 60, 0.7, 1), uHalo: v4(0.001, 1, 1, 0), uAdd: { value: 0 }, uSee: v4(),
 };
 /** Quality-dependent defines, shared by all lit materials. */
 export const Q = { SHQ: 2, NPL: 6, NSL: 4, env: true };
@@ -23,8 +23,8 @@ export function make(vs: string, fs: string, own: string[] = [], o: ShaderMateri
 const premul = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as ShaderMaterialParameters;
 
 export const mats = {
-  world: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['BUILD', 'PROP', 'CLOTHW']),
-  dyn: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['CAR', 'PROP', 'DENT']),
+  world: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['BUILD', 'PROP', 'CLOTHW']), /** rooms: never cut by their own doorways */ casa: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['BUILD', 'PROP', 'CASA']),
+  dyn: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['CAR', 'PROP', 'DENT']), /** furniture: nothing moves in the wind and nothing is car paint */ movel: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['PROP']),
   glass: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['CAR', 'GLASS', 'DENT'], { transparent: true, depthWrite: false, side: DoubleSide }),
   crowd: (a2c: boolean) => make(G.OBJ_VERT, G.OBJ_FRAG, ['SKIN'], { side: DoubleSide, alphaToCoverage: a2c }),
   plain: (extra: Record<string, IUniform> = {}) => make(G.OBJ_VERT, G.OBJ_FRAG, ['PROP', 'CLOTHW'], {}, extra),
@@ -32,7 +32,7 @@ export const mats = {
   grass: (a2c: boolean) => make(G.GRASS_VERT, G.GRASS_FRAG, [], { side: DoubleSide, alphaToCoverage: a2c }),
   terrain: () => make(G.TERRAIN_VERT, G.TERRAIN_FRAG), ground: () => make(G.GROUND_VERT, G.GROUND_FRAG),
   water: () => make(G.WATER_VERT, G.WATER_FRAG, [], { transparent: true, depthWrite: true, side: DoubleSide }),
-  sky: () => make(G.SKY_VERT, G.SKY_FRAG, [], { depthWrite: false }), sign: () => make(G.SIGN_VERT, G.SIGN_FRAG, []),
+  sky: () => make(G.SKY_VERT, G.SKY_FRAG, [], { depthWrite: false }), sign: (extra: Record<string, IUniform> = {}) => make(G.SIGN_VERT, G.SIGN_FRAG, [], {}, extra),
   smoke: () => make(G.SPR_VERT, G.SPR_FRAG, [], premul, { uAdd: { value: 0 } }), spark: () => make(G.SPR_VERT, G.SPR_FRAG, [], premul, { uAdd: { value: 1 } }), halo: (night: number, gain: number, pull = 0.6) => make(G.HALO_VERT, G.HALO_FRAG, [], premul, { uHalo: { value: new Vector4(0.001, gain, night, pull) } }),
   depth: (...own: string[]) => make(G.DEPTH_VERT, G.DEPTH_FRAG, own, { side: own.includes('LEAF') || own.includes('SKIN') ? DoubleSide : FrontSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }),
 };

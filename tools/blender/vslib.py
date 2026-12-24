@@ -338,7 +338,7 @@ class Builder:
     def to_obj(self, name='m', weld=1e-5, orient=False, around=None):
         me = bpy.data.meshes.new(name)
         self.split_doubles(weld or 1e-5)
-        if orient: self.outward(weld or 1e-5, around)
+        if orient and not getattr(self, 'fixed', False): self.outward(weld or 1e-5, around)
         me.from_pydata(self.verts().tolist(), [], self.F)
         for i in range(len(self.mats)):
             me.materials.append(slot(i))

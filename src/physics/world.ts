@@ -4,12 +4,13 @@ import { Buckets } from '../core/math.ts';
 import type { Ground } from '../world/ground.ts';
 import { PREFABS, type Inst, type Layout } from '../world/layout.ts';
 import { CELL, N, SIZE, X0, Z0 } from '../world/map.ts';
+import { PREDIOS } from '../world/predios.ts';
 import type { Terrain } from '../world/terrain.ts';
 
 export { RAPIER };
 export const GRAV = 9.81;
 /** Collision layers. */
-export const LAYER = { world: 1, car: 2, body: 4, prop: 8, rag: 16, loose: 32 };
+export const LAYER = { world: 1, car: 2, body: 4, prop: 8, rag: 16, loose: 32, /** only the camera feels it */ lente: 64 };
 export const mask = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
 export type SurfName = 'asfalto' | 'calcada' | 'pedra' | 'grama' | 'areia' | 'terra' | 'madeira' | 'metal';
 /** Grip (dry), grip lost when wet, rolling resistance and roughness per kind of ground. */
@@ -26,6 +27,9 @@ export interface Hit { t: number; x: number; y: number; z: number; nx: number; n
 export interface Sim { pre?(h: number): void; post?(h: number): void; contact?(force: number, other: Sim | null, p: Vec, dir: Vec, col: RAPIER.Collider): void; kind?: string }
 /** A piece of street furniture that can be knocked over. */
 export interface Loose { i: number; inst: Inst; cell: Cell; r: number; h: number; down: boolean }
+/** The hollow inside of a building, turned by the angle with cosine c and sine s. */
+export interface Oco { x: number; y: number; z: number; c: number; s: number; hx: number; hy: number; hz: number }
+interface Parte { o: Cell; s: RAPIER.Shape[]; p: RAPIER.Vector[]; q: RAPIER.Rotation[] }
 interface Cell { s: RAPIER.Shape[]; p: RAPIER.Vector[]; q: RAPIER.Rotation[]; l: Loose[]; col: RAPIER.Collider | null }
 
 /** Cached state of a rigid body: position, rotation, velocities and world axes (l = left, u = up, f = forward). */
@@ -58,6 +62,7 @@ export const yawQ = (r: number) => ({ x: 0, y: Math.sin(r / 2), z: 0, w: Math.co
 export class Phys {
   w: RAPIER.World; ev: RAPIER.EventQueue; h = 1 / 120; private acc = 0; sims = new Set<Sim>(); owner = new Map<number, Sim>(); loose: (Loose | null)[] = []; looseGrid = new Buckets<Loose>(12);
   ter: Terrain; gnd: Ground; private ray0 = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); field!: RAPIER.Collider; /** The floor of the test world. */ solid!: RAPIER.Collider; /** What the ground meshes are made of, by collider. */ kinds = new Map<number, SurfName>(); wet = 0; wind = { x: 0, y: 0, z: 0 }; hit: Hit = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, col: null as unknown as RAPIER.Collider, tri: 0 };
+  /** boxes of the buildings one can enter */ private partes = new Map<Inst, Parte>(); private terra = new Set<number>(); /** set while the player is about to enter or inside */ oco: Oco | null = null; private semTerra = (c: RAPIER.Collider) => !this.terra.has(c.handle);
   /** Fraction of a step left over: used to interpolate what is drawn. */
   alpha = 0; steps = 0;
   private constructor(ter: Terrain, gnd: Ground) { this.ter = ter; this.gnd = gnd; this.w = new RAPIER.World({ x: 0, y: -GRAV, z: 0 }); this.w.timestep = this.h; this.ev = new RAPIER.EventQueue(true); }
@@ -74,10 +79,21 @@ export class Phys {
     const cells = new Map<number, Cell>(), free = new Map<number, Cell>(), at = (m: Map<number, Cell>, x: number, z: number) => { const k = (Math.floor(x / 90) + 64) * 128 + Math.floor(z / 90) + 64; let c = m.get(k); if (!c) m.set(k, (c = { s: [], p: [], q: [], l: [], col: null })); return c; };
     for (const [x, y, z, a, b, c, r] of gnd.boxes) { const o = at(cells, x, z); o.s.push(new RAPIER.Cuboid(a, b, c)); o.p.push({ x, y, z }); o.q.push(yawQ(r)); }
     const add = (p: Inst, o: Cell, l: Loose | null) => { const m = PREFABS[p.n], c = Math.cos(p.r), s = Math.sin(p.r), k = p.s; for (const [cx, cy, cz, hx, hy, hz, yaw] of m.col ?? []) { const round = hx === hz && hx < 0.6 && hy > hx; o.s.push(round ? new RAPIER.Cylinder(hy * k, hx * k) : new RAPIER.Cuboid(hx * k, hy * k, hz * k)); o.p.push({ x: p.x + (cx * c + cz * s) * k, y: p.y + cy * k, z: p.z + (-cx * s + cz * c) * k }); o.q.push(yawQ(p.r + (yaw ?? 0))); if (l) o.l.push(l); } };
-    lay.inst.forEach((p, i) => { if (looseNames.has(p.n) && PREFABS[p.n].col?.length) { const m = PREFABS[p.n], o = at(free, p.x, p.z), l: Loose = { i, inst: p, cell: o, r: Math.max(m.w, m.d) * 0.5 * p.s, h: m.h * p.s, down: false }; P.loose[i] = l; P.looseGrid.add(p.x, p.z, l); add(p, o, l); } else add(p, at(cells, p.x, p.z), null); });
+    lay.inst.forEach((p, i) => { if (looseNames.has(p.n) && PREFABS[p.n].col?.length) { const m = PREFABS[p.n], o = at(free, p.x, p.z), l: Loose = { i, inst: p, cell: o, r: Math.max(m.w, m.d) * 0.5 * p.s, h: m.h * p.s, down: false }; P.loose[i] = l; P.looseGrid.add(p.x, p.z, l); add(p, o, l); } else { const o = at(cells, p.x, p.z), n = o.s.length; add(p, o, null); if (p.n in PREDIOS) P.partes.set(p, { o, s: o.s.slice(n), p: o.p.slice(n), q: o.q.slice(n) }); } });
     for (const p of lay.plants) add(p, at(cells, p.x, p.z), null);
-    for (const o of cells.values()) if (o.s.length) o.col = w.createCollider(D.compound(o.s, o.p, o.q).setCollisionGroups(G).setFriction(0.7)); for (const o of free.values()) P.bake(o); w.step(P.ev); return P;
+    for (const o of cells.values()) if (o.s.length) o.col = w.createCollider(D.compound(o.s, o.p, o.q).setCollisionGroups(G).setFriction(0.7)); for (const o of free.values()) P.bake(o); for (const k of P.kinds.keys()) P.terra.add(k); P.terra.add(P.field.handle); w.step(P.ev); return P;
   }
+  /** Takes the boxes of a building out of the static world, or puts them back. */
+  abre(i: Inst, on: boolean) {
+    const e = this.partes.get(i); if (!e) return; const o = e.o, out = new Set(e.s); for (let k = o.s.length - 1; k >= 0; k--) if (out.has(o.s[k])) { o.s.splice(k, 1); o.p.splice(k, 1); o.q.splice(k, 1); } if (!on) { o.s.push(...e.s); o.p.push(...e.p); o.q.push(...e.q); }
+    if (o.col) this.w.removeCollider(o.col, false); o.col = o.s.length ? this.w.createCollider(RAPIER.ColliderDesc.compound(o.s, o.p, o.q).setCollisionGroups(mask(LAYER.world, 0xffff)).setFriction(0.7)) : null;
+  }
+  /** Boxes [x, y, z, half sizes, yaw] as one solid. */
+  bloco(B: number[][], body?: RAPIER.RigidBody, layer: number = LAYER.world): RAPIER.Collider { return this.w.createCollider(RAPIER.ColliderDesc.compound(B.map((b) => new RAPIER.Cuboid(b[3], b[4], b[5])), B.map((b) => ({ x: b[0], y: b[1], z: b[2] })), B.map((b) => yawQ(b[6] ?? 0))).setCollisionGroups(mask(layer, 0xffff)).setFriction(0.7), body); }
+  /** Natural ground, roads and pavements. */
+  solo(c: RAPIER.Collider) { return this.terra.has(c.handle); }
+  /** Whether a point is in the hollow of the open building. */
+  noOco(x: number, y: number, z: number): boolean { const o = this.oco; if (!o) return false; const a = x - o.x, b = z - o.z; return Math.abs(a * o.c - b * o.s) < o.hx && Math.abs(a * o.s + b * o.c) < o.hz && Math.abs(y - o.y) < o.hy; }
   /** (Re)builds the shared shape of the loose furniture of one cell. */
   private bake(o: Cell) { if (o.col) this.w.removeCollider(o.col, false); o.col = o.s.length ? this.w.createCollider(RAPIER.ColliderDesc.compound(o.s, o.p, o.q).setCollisionGroups(mask(LAYER.loose, 0xffff & ~LAYER.car)).setFriction(0.7)) : null; }
   /** Takes a piece of furniture out of the static world (it was hit) or puts it back. */
@@ -95,7 +111,7 @@ export class Phys {
   private read(r: RAPIER.RayColliderIntersection, x: number, y: number, z: number, dx: number, dy: number, dz: number): Hit { const o = this.hit, t = r.timeOfImpact, n = r.normal; o.t = t; o.x = x + dx * t; o.y = y + dy * t; o.z = z + dz * t; o.nx = n.x; o.ny = n.y; o.nz = n.z; o.col = r.collider; o.tri = r.featureId ?? 0; return o; }
   /** Closest hit along a unit direction. The returned object is reused by the next call. */
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number, groups = mask(0xffff, LAYER.world), body?: RAPIER.RigidBody, col?: RAPIER.Collider): Hit | null {
-    const r = this.ray0; r.origin.x = x; r.origin.y = y; r.origin.z = z; r.dir.x = dx; r.dir.y = dy; r.dir.z = dz; const c = this.w.castRayAndGetNormal(r, max, true, undefined, groups, col, body); return c ? this.read(c, x, y, z, dx, dy, dz) : null;
+    const r = this.ray0; r.origin.x = x; r.origin.y = y; r.origin.z = z; r.dir.x = dx; r.dir.y = dy; r.dir.z = dz; const c = this.w.castRayAndGetNormal(r, max, true, undefined, groups, col, body, this.oco && this.noOco(x, y, z) ? this.semTerra : undefined); return c ? this.read(c, x, y, z, dx, dy, dz) : null;
   }
   /** Height of the first walkable thing under (x, z), searching down from `from`. */
   floor(x: number, z: number, from = 400, groups = mask(0xffff, LAYER.world)): number { const c = this.ray(x, from, z, 0, -1, 0, from + 60, groups); return c ? c.y : this.ter.y(x, z); }
