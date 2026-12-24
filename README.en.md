@@ -2,7 +2,7 @@
 
 **A Brazilian open-world action game that runs in your browser.** Original, free and open source.
 
-### [▶ Play now](https://OWNER.github.io/vento-sul/)
+### [▶ Play now](https://mauricioaugustobr.github.io/vento-sul/)
 
 [Versão em português](README.md)
 
@@ -65,7 +65,7 @@ A current browser (Chrome, Edge, Firefox or Safari) with WebGL 2. It downloads a
 You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-git clone https://github.com/OWNER/vento-sul.git
+git clone https://github.com/mauricioaugustobr/vento-sul.git
 cd vento-sul
 npm install
 npm run dev

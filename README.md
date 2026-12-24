@@ -2,7 +2,7 @@
 
 **Jogo de ação em mundo aberto, brasileiro, que roda direto no navegador.** Original, gratuito e de código aberto.
 
-### [▶ Jogar agora](https://OWNER.github.io/vento-sul/)
+### [▶ Jogar agora](https://mauricioaugustobr.github.io/vento-sul/)
 
 [English version](README.en.md)
 
@@ -65,7 +65,7 @@ Um navegador atual (Chrome, Edge, Firefox ou Safari) com WebGL 2. O jogo baixa c
 É preciso ter o [Node.js](https://nodejs.org) 22 ou mais novo.
 
 ```bash
-git clone https://github.com/OWNER/vento-sul.git
+git clone https://github.com/mauricioaugustobr/vento-sul.git
 cd vento-sul
 npm install
 npm run dev
