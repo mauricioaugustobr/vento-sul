@@ -1,0 +1,302 @@
+[
+{
+"n": [
+"Estrela do Morro",
+"Hill Star",
+"Estrella del Morro"
+],
+"m": "pp_estrela",
+"c1": "1c4f9c",
+"c2": "f2c230"
+},
+{
+"n": [
+"Meia-lua do Sopé",
+"Foothill Half Moon",
+"Media Luna del Sopé"
+],
+"m": "pp_meia",
+"c1": "c5281f",
+"c2": "f4f1e8"
+},
+{
+"n": [
+"Calçadão",
+"Promenade",
+"Paseo Marítimo"
+],
+"m": "pp_calcada",
+"c1": "1d1b1c",
+"c2": "f4f1e8"
+},
+{
+"n": [
+"Onça-pintada",
+"Jaguar",
+"Yaguareté"
+],
+"m": "pp_onca",
+"c1": "e0a02c",
+"c2": "8a551f"
+},
+{
+"n": [
+"Carranca do Velho Chico",
+"Old Chico Figurehead",
+"Mascarón del Viejo Chico"
+],
+"m": "pp_carranca",
+"c1": "1f7a4b",
+"c2": "c5281f"
+},
+{
+"n": [
+"Coração de Mãe",
+"Mother’s Heart",
+"Corazón de Madre"
+],
+"m": "pp_coracao",
+"c1": "f4f1e8",
+"c2": "d6336c"
+},
+{
+"n": [
+"Sol de Maré",
+"Tide Sun",
+"Sol de Marea"
+],
+"m": "pp_sol",
+"c1": "e4572e",
+"c2": "f7e3b0"
+},
+{
+"n": [
+"Olho Grego",
+"Lucky Eye",
+"Ojo de la Suerte"
+],
+"m": "pp_olho",
+"c1": "2a7fbe",
+"c2": "f4f1e8"
+},
+{
+"n": [
+"Tabuleiro",
+"Chessboard",
+"Tablero"
+],
+"m": "pp_xadrez",
+"c1": "1d1b1c",
+"c2": "f4f1e8"
+},
+{
+"n": [
+"Verde-louro",
+"Laurel Green",
+"Verde Laurel"
+],
+"m": "pp_faixa",
+"c1": "16803c",
+"c2": "1c4f9c"
+},
+{
+"n": [
+"Bambolê",
+"Hula Hoop",
+"Hula-hula"
+],
+"m": "pp_gomos",
+"c1": "d6336c",
+"c2": "2a9d8f"
+},
+{
+"n": [
+"Raia-miúda",
+"Little Ray",
+"Raya Chica"
+],
+"m": "pp_raia",
+"c1": "2a9d8f",
+"c2": "f4f1e8"
+},
+{
+"n": [
+"Frevo",
+"Frevo",
+"Frevo"
+],
+"m": "pp_gomos",
+"c1": "f2c230",
+"c2": "c5281f"
+},
+{
+"n": [
+"Domingo de Clássico",
+"Derby Sunday",
+"Domingo de Clásico"
+],
+"m": "pp_meia",
+"c1": "1d1b1c",
+"c2": "c5281f"
+},
+{
+"n": [
+"Arara-azul",
+"Blue Macaw",
+"Guacamayo Azul"
+],
+"m": "pp_cruz",
+"c1": "1458b8",
+"c2": "f2c230"
+},
+{
+"n": [
+"Boto-cor-de-rosa",
+"Pink Dolphin",
+"Delfín Rosado"
+],
+"m": "pp_cruz",
+"c1": "e88bb0",
+"c2": "8d6aa8"
+},
+{
+"n": [
+"Ipê-amarelo",
+"Yellow Trumpet Tree",
+"Lapacho Amarillo"
+],
+"m": "pp_sol",
+"c1": "f2c230",
+"c2": "5a8f3c"
+},
+{
+"n": [
+"Açaí",
+"Açaí",
+"Asaí"
+],
+"m": "pp_alvo",
+"c1": "4a2454",
+"c2": "b98fc9"
+},
+{
+"n": [
+"Caju",
+"Cashew",
+"Anacardo"
+],
+"m": "pp_faixa",
+"c1": "e8682c",
+"c2": "8fae3a"
+},
+{
+"n": [
+"Pitanga",
+"Pitanga",
+"Pitanga"
+],
+"m": "pp_estrela",
+"c1": "b3202c",
+"c2": "f4f1e8"
+},
+{
+"n": [
+"Lobo-guará",
+"Maned Wolf",
+"Aguará Guazú"
+],
+"m": "pp_onca",
+"c1": "c4632a",
+"c2": "3a2218"
+},
+{
+"n": [
+"Vitória-régia",
+"Giant Water Lily",
+"Victoria Regia"
+],
+"m": "pp_alvo",
+"c1": "2f7d4a",
+"c2": "e88bb0"
+},
+{
+"n": [
+"Farol",
+"Lighthouse",
+"Faro"
+],
+"m": "pp_alvo",
+"c1": "f4f1e8",
+"c2": "c5281f"
+},
+{
+"n": [
+"Céu de Brasília",
+"Brasília Sky",
+"Cielo de Brasilia"
+],
+"m": "pp_meia",
+"c1": "3d8fd0",
+"c2": "f0a060"
+},
+{
+"n": [
+"Chita",
+"Floral Calico",
+"Percal Floreado"
+],
+"m": "pp_coracao",
+"c1": "1f7a4b",
+"c2": "f2c230"
+},
+{
+"n": [
+"Araucária",
+"Paraná Pine",
+"Araucaria"
+],
+"m": "pp_raia",
+"c1": "1f5a3a",
+"c2": "c79f62"
+},
+{
+"n": [
+"Pantanal",
+"Pantanal",
+"Pantanal"
+],
+"m": "pp_onca",
+"c1": "5fa05a",
+"c2": "2b5b34"
+},
+{
+"n": [
+"Temporal",
+"Rainstorm",
+"Temporal"
+],
+"m": "pp_raia",
+"c1": "3d4a52",
+"c2": "5cc3ea"
+},
+{
+"n": [
+"Festa Junina",
+"June Festival",
+"Fiesta de Junio"
+],
+"m": "pp_xadrez",
+"c1": "c5281f",
+"c2": "f2c230"
+},
+{
+"n": [
+"Relâmpago",
+"Lightning",
+"Relámpago"
+],
+"m": "pp_sol",
+"c1": "1d1b1c",
+"c2": "f2c230"
+}
+]
