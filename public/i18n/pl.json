@@ -643,7 +643,6 @@
  "Ligada": "Włączone",
  "Freio ABS, controle de tração e de estabilidade.": "ABS, kontrola trakcji i stabilności.",
  "Ajuda para voar": "Wspomaganie lotu",
- "O avião segue o ponto para onde você olha.": "Samolot leci tam, gdzie patrzysz.",
  "Câmera volta sozinha": "Kamera sama wraca",
  "Dicas na tela": "Podpowiedzi na ekranie",
  "Minimapa": "Minimapa",
@@ -747,8 +746,6 @@
  "Inclinar e subir ou descer": "Przechył oraz góra i dół",
  "Leme": "Ster",
  "Aponte para onde quer ir": "Patrz tam, dokąd chcesz lecieć",
- "Inclinar": "Przechył",
- "Nariz para baixo, para cima": "Nos w dół, w górę",
  "Carro, moto e barco": "Auto, motocykl i łódź",
  "Helicóptero": "Helikopter",
  "Avião": "Samolot",
@@ -1377,5 +1374,14 @@
  "Cambalhota ou fumaça": "Salto lub dym",
  "Parafuso": "Śruba",
  "Abrir as asas": "Rozłóż skrzydła",
- "Já em uso": "W użyciu"
+ "Já em uso": "W użyciu",
+ "{frente} vai para a frente e o mouse vira. {subir} sobe e {descer} desce. Solte tudo: ele para no ar e mantém a altura.": "{frente} leci do przodu, a mysz skręca. {subir} wznosi, {descer} opuszcza. Puść wszystko: zatrzyma się w powietrzu i utrzyma wysokość.",
+ "O direcional leva para a frente, para trás e vira. Os botões de cima e de baixo mudam a altura. Solte tudo: ele para no ar.": "Drążek leci w przód, w tył i skręca. Przyciski góra i dół zmieniają wysokość. Puść wszystko: zatrzyma się w powietrzu.",
+ "Segure {frente} e ele decola sozinho. {esquerda} e {direita} fazem a curva, {subir} sobe e {descer} desce; o mouse também aponta o caminho. Solte tudo e ele segue reto.": "Trzymaj {frente}, a wystartuje sam. {esquerda} i {direita} skręcają, {subir} wznosi, {descer} opuszcza; mysz też wskazuje drogę. Puść wszystko, a poleci prosto.",
+ "Mais potência e ele decola sozinho. O direcional faz a curva, sobe e desce. Solte tudo e ele segue reto.": "Więcej mocy i wystartuje sam. Drążek skręca, wznosi i opuszcza. Puść wszystko, a poleci prosto.",
+ "Desviando sozinho": "Omija samodzielnie",
+ "Segura a altura, faz a curva sem cair, desvia do chão e dos prédios e ajuda a decolar e pousar.": "Trzyma wysokość, skręca bez spadania, omija ziemię i budynki oraz pomaga w starcie i lądowaniu.",
+ "Virar para onde você olha": "Skręć tam, gdzie patrzysz",
+ "Olhar em volta sem virar": "Rozejrzyj się bez skręcania",
+ "Fazer a curva": "Skręcanie"
 }

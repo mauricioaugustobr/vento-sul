@@ -14,7 +14,7 @@ export interface Shot { /** eye and target, world */ from: Vec; to: Vec; from2?:
 const NORTE = Math.PI, PARADO = { x: 0, y: 0 };
 const SOLID = mask(0xffff, LAYER.world | LAYER.lente), d = new Vector3(), e = new Vector3(), tgt = new Vector3(), v3 = new Vector3();
 export class Cam {
-  g: Game; c: PerspectiveCamera; yaw = 0; pitch = -0.12; dist = 3.2; pos = new Vector3(); vel = new Vector3(); private look = new Vector3(); private last = new Vector3(); private fov = 62; private sh = 0; private shT = 0; private idle = 0; shot: Shot | null = null; shotT = 0; free: { p: Vector3; fov: number; roll: number } | null = null; private side = 1; private lift = 0; private aimK = 0; private hd = 0; private far = 1; private rollA = 0; under = 0; back = false; zoom = 1; private snapT = 0; /** direction from the eye through the crosshair */ dir = new Vector3(0, 0, 1);
+  g: Game; c: PerspectiveCamera; yaw = 0; pitch = -0.12; dist = 3.2; pos = new Vector3(); vel = new Vector3(); private look = new Vector3(); private last = new Vector3(); private fov = 62; private sh = 0; private shT = 0; /** seconds since the player last moved the view */ idle = 0; shot: Shot | null = null; shotT = 0; free: { p: Vector3; fov: number; roll: number } | null = null; private side = 1; private lift = 0; private aimK = 0; private hd = 0; private far = 1; private rollA = 0; under = 0; back = false; zoom = 1; private snapT = 0; /** direction from the eye through the crosshair */ dir = new Vector3(0, 0, 1);
   constructor(g: Game, c: PerspectiveCamera) { this.g = g; this.c = c; }
   /** Seen through the eyes of whoever is being played. */
   get first() { return this.g.set.camera === 'olhos'; }

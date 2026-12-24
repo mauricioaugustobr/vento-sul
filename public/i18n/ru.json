@@ -643,7 +643,6 @@
  "Ligada": "Включена",
  "Freio ABS, controle de tração e de estabilidade.": "ABS, контроль тяги и устойчивости.",
  "Ajuda para voar": "Помощь в полёте",
- "O avião segue o ponto para onde você olha.": "Самолёт летит к точке, на которую ты смотришь.",
  "Câmera volta sozinha": "Камера центрируется сама",
  "Dicas na tela": "Подсказки на экране",
  "Minimapa": "Мини-карта",
@@ -747,8 +746,6 @@
  "Inclinar e subir ou descer": "Крен и тангаж",
  "Leme": "Руль направления",
  "Aponte para onde quer ir": "Смотри туда, куда летишь",
- "Inclinar": "Крен",
- "Nariz para baixo, para cima": "Нос вниз, вверх",
  "Carro, moto e barco": "Машина, мотоцикл и лодка",
  "Helicóptero": "Вертолёт",
  "Avião": "Самолёт",
@@ -1377,5 +1374,14 @@
  "Cambalhota ou fumaça": "Сальто или дым",
  "Parafuso": "Винт",
  "Abrir as asas": "Раскрыть крылья",
- "Já em uso": "Уже используется"
+ "Já em uso": "Уже используется",
+ "{frente} vai para a frente e o mouse vira. {subir} sobe e {descer} desce. Solte tudo: ele para no ar e mantém a altura.": "{frente} — вперёд, мышь поворачивает. {subir} — вверх, {descer} — вниз. Отпустите всё: он зависнет и сохранит высоту.",
+ "O direcional leva para a frente, para trás e vira. Os botões de cima e de baixo mudam a altura. Solte tudo: ele para no ar.": "Стик ведёт вперёд, назад и поворачивает. Кнопки вверх и вниз меняют высоту. Отпустите всё: он зависнет.",
+ "Segure {frente} e ele decola sozinho. {esquerda} e {direita} fazem a curva, {subir} sobe e {descer} desce; o mouse também aponta o caminho. Solte tudo e ele segue reto.": "Держите {frente}, и он взлетит сам. {esquerda} и {direita} — поворот, {subir} — вверх, {descer} — вниз; мышь тоже указывает путь. Отпустите всё, и он полетит прямо.",
+ "Mais potência e ele decola sozinho. O direcional faz a curva, sobe e desce. Solte tudo e ele segue reto.": "Больше тяги, и он взлетит сам. Стик поворачивает, поднимает и опускает. Отпустите всё, и он полетит прямо.",
+ "Desviando sozinho": "Уклоняется сам",
+ "Segura a altura, faz a curva sem cair, desvia do chão e dos prédios e ajuda a decolar e pousar.": "Держит высоту, поворачивает без падения, избегает земли и зданий, помогает взлететь и сесть.",
+ "Virar para onde você olha": "Повернуть туда, куда смотрите",
+ "Olhar em volta sem virar": "Осмотреться, не поворачивая",
+ "Fazer a curva": "Повернуть"
 }

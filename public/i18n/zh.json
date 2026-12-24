@@ -643,7 +643,6 @@
  "Ligada": "开启",
  "Freio ABS, controle de tração e de estabilidade.": "ABS 刹车、牵引力与稳定控制。",
  "Ajuda para voar": "飞行辅助",
- "O avião segue o ponto para onde você olha.": "飞机会朝你看的方向飞。",
  "Câmera volta sozinha": "视角自动回正",
  "Dicas na tela": "屏幕提示",
  "Minimapa": "小地图",
@@ -747,8 +746,6 @@
  "Inclinar e subir ou descer": "倾斜、升降",
  "Leme": "方向舵",
  "Aponte para onde quer ir": "看向你想去的地方",
- "Inclinar": "倾斜",
- "Nariz para baixo, para cima": "机头向下、向上",
  "Carro, moto e barco": "汽车、摩托和船",
  "Helicóptero": "直升机",
  "Avião": "飞机",
@@ -1377,5 +1374,14 @@
  "Cambalhota ou fumaça": "翻跟头或放烟",
  "Parafuso": "旋转",
  "Abrir as asas": "展开双翼",
- "Já em uso": "正在使用"
+ "Já em uso": "正在使用",
+ "{frente} vai para a frente e o mouse vira. {subir} sobe e {descer} desce. Solte tudo: ele para no ar e mantém a altura.": "{frente} 前进，鼠标转向。{subir} 上升，{descer} 下降。全部松开：它会停在空中并保持高度。",
+ "O direcional leva para a frente, para trás e vira. Os botões de cima e de baixo mudam a altura. Solte tudo: ele para no ar.": "摇杆控制前进、后退和转向。上下按钮改变高度。全部松开：它会停在空中。",
+ "Segure {frente} e ele decola sozinho. {esquerda} e {direita} fazem a curva, {subir} sobe e {descer} desce; o mouse também aponta o caminho. Solte tudo e ele segue reto.": "按住 {frente}，飞机会自动起飞。{esquerda} 和 {direita} 转弯，{subir} 爬升，{descer} 下降；鼠标也能指引方向。全部松开就会直飞。",
+ "Mais potência e ele decola sozinho. O direcional faz a curva, sobe e desce. Solte tudo e ele segue reto.": "加大油门，飞机会自动起飞。摇杆控制转弯、爬升和下降。全部松开就会直飞。",
+ "Desviando sozinho": "自动避让中",
+ "Segura a altura, faz a curva sem cair, desvia do chão e dos prédios e ajuda a decolar e pousar.": "保持高度，转弯不掉高，避开地面和建筑，并协助起飞和降落。",
+ "Virar para onde você olha": "转向你看的方向",
+ "Olhar em volta sem virar": "环顾四周而不转向",
+ "Fazer a curva": "转弯"
 }

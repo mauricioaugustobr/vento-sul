@@ -643,7 +643,6 @@
  "Ligada": "켬",
  "Freio ABS, controle de tração e de estabilidade.": "ABS, 접지력과 자세 제어.",
  "Ajuda para voar": "비행 보조",
- "O avião segue o ponto para onde você olha.": "비행기가 바라보는 곳을 따라갑니다.",
  "Câmera volta sozinha": "카메라 자동 복귀",
  "Dicas na tela": "화면 도움말",
  "Minimapa": "미니맵",
@@ -747,8 +746,6 @@
  "Inclinar e subir ou descer": "기울이기, 상승과 하강",
  "Leme": "러더",
  "Aponte para onde quer ir": "가고 싶은 곳을 바라보기",
- "Inclinar": "기울이기",
- "Nariz para baixo, para cima": "기수 내리기, 올리기",
  "Carro, moto e barco": "자동차, 오토바이, 보트",
  "Helicóptero": "헬리콥터",
  "Avião": "비행기",
@@ -1377,5 +1374,14 @@
  "Cambalhota ou fumaça": "공중제비 / 연기",
  "Parafuso": "회전",
  "Abrir as asas": "날개 펴기",
- "Já em uso": "사용 중"
+ "Já em uso": "사용 중",
+ "{frente} vai para a frente e o mouse vira. {subir} sobe e {descer} desce. Solte tudo: ele para no ar e mantém a altura.": "{frente} 키로 앞으로 가고 마우스로 방향을 바꿔요. {subir} 키는 상승, {descer} 키는 하강. 손을 떼면 공중에 멈춰 고도를 유지해요.",
+ "O direcional leva para a frente, para trás e vira. Os botões de cima e de baixo mudam a altura. Solte tudo: ele para no ar.": "스틱으로 앞뒤로 가고 방향을 바꿔요. 위아래 버튼은 고도를 바꿔요. 손을 떼면 공중에 멈춰요.",
+ "Segure {frente} e ele decola sozinho. {esquerda} e {direita} fazem a curva, {subir} sobe e {descer} desce; o mouse também aponta o caminho. Solte tudo e ele segue reto.": "{frente} 키를 누르고 있으면 저절로 이륙해요. {esquerda}, {direita} 키로 선회, {subir} 상승, {descer} 하강. 마우스로도 방향을 정해요. 손을 떼면 곧장 날아가요.",
+ "Mais potência e ele decola sozinho. O direcional faz a curva, sobe e desce. Solte tudo e ele segue reto.": "출력을 올리면 저절로 이륙해요. 스틱으로 선회, 상승, 하강. 손을 떼면 곧장 날아가요.",
+ "Desviando sozinho": "자동 회피 중",
+ "Segura a altura, faz a curva sem cair, desvia do chão e dos prédios e ajuda a decolar e pousar.": "고도를 유지하고, 떨어지지 않게 선회하고, 땅과 건물을 피하고, 이착륙을 도와요.",
+ "Virar para onde você olha": "보는 쪽으로 돌기",
+ "Olhar em volta sem virar": "방향을 바꾸지 않고 둘러보기",
+ "Fazer a curva": "선회하기"
 }

@@ -643,7 +643,6 @@
  "Ligada": "An",
  "Freio ABS, controle de tração e de estabilidade.": "ABS, Traktions- und Stabilitätskontrolle.",
  "Ajuda para voar": "Flughilfe",
- "O avião segue o ponto para onde você olha.": "Das Flugzeug folgt dem Punkt, den du ansiehst.",
  "Câmera volta sozinha": "Kamera zentriert sich selbst",
  "Dicas na tela": "Tipps auf dem Bildschirm",
  "Minimapa": "Minikarte",
@@ -747,8 +746,6 @@
  "Inclinar e subir ou descer": "Rollen und nicken",
  "Leme": "Seitenruder",
  "Aponte para onde quer ir": "Ziel dorthin, wo du hinwillst",
- "Inclinar": "Rollen",
- "Nariz para baixo, para cima": "Nase runter, hoch",
  "Carro, moto e barco": "Auto, Motorrad und Boot",
  "Helicóptero": "Hubschrauber",
  "Avião": "Flugzeug",
@@ -1377,5 +1374,14 @@
  "Cambalhota ou fumaça": "Salto oder Rauch",
  "Parafuso": "Schraube",
  "Abrir as asas": "Flügel ausbreiten",
- "Já em uso": "Wird benutzt"
+ "Já em uso": "Wird benutzt",
+ "{frente} vai para a frente e o mouse vira. {subir} sobe e {descer} desce. Solte tudo: ele para no ar e mantém a altura.": "{frente} fliegt vorwärts, die Maus dreht. {subir} steigt, {descer} sinkt. Lass alles los: Er bleibt in der Luft stehen und hält die Höhe.",
+ "O direcional leva para a frente, para trás e vira. Os botões de cima e de baixo mudam a altura. Solte tudo: ele para no ar.": "Der Stick fliegt vor, zurück und dreht. Die Tasten für hoch und runter ändern die Höhe. Lass alles los: Er bleibt in der Luft stehen.",
+ "Segure {frente} e ele decola sozinho. {esquerda} e {direita} fazem a curva, {subir} sobe e {descer} desce; o mouse também aponta o caminho. Solte tudo e ele segue reto.": "Halte {frente}, und es hebt von selbst ab. {esquerda} und {direita} fliegen die Kurve, {subir} steigt, {descer} sinkt; auch die Maus zeigt den Weg. Lass alles los, und es fliegt geradeaus.",
+ "Mais potência e ele decola sozinho. O direcional faz a curva, sobe e desce. Solte tudo e ele segue reto.": "Mehr Schub, und es hebt von selbst ab. Der Stick fliegt Kurven, steigt und sinkt. Lass alles los, und es fliegt geradeaus.",
+ "Desviando sozinho": "Weicht von selbst aus",
+ "Segura a altura, faz a curva sem cair, desvia do chão e dos prédios e ajuda a decolar e pousar.": "Hält die Höhe, fliegt Kurven ohne abzustürzen, weicht Boden und Gebäuden aus und hilft bei Start und Landung.",
+ "Virar para onde você olha": "Dorthin drehen, wohin du schaust",
+ "Olhar em volta sem virar": "Umschauen, ohne zu drehen",
+ "Fazer a curva": "Kurve fliegen"
 }

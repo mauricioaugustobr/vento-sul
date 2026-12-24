@@ -643,7 +643,6 @@
  "Ligada": "オン",
  "Freio ABS, controle de tração e de estabilidade.": "ABS、トラクション、横滑り防止。",
  "Ajuda para voar": "飛行アシスト",
- "O avião segue o ponto para onde você olha.": "飛行機は見ている方向へ飛ぶ。",
  "Câmera volta sozinha": "カメラの自動復帰",
  "Dicas na tela": "画面のヒント",
  "Minimapa": "ミニマップ",
@@ -747,8 +746,6 @@
  "Inclinar e subir ou descer": "傾ける、上昇と下降",
  "Leme": "ラダー",
  "Aponte para onde quer ir": "行きたい方向を向く",
- "Inclinar": "傾ける",
- "Nariz para baixo, para cima": "機首下げ、上げ",
  "Carro, moto e barco": "車・バイク・ボート",
  "Helicóptero": "ヘリコプター",
  "Avião": "飛行機",
@@ -1377,5 +1374,14 @@
  "Cambalhota ou fumaça": "宙返り・スモーク",
  "Parafuso": "スピン",
  "Abrir as asas": "翼を広げる",
- "Já em uso": "使用中"
+ "Já em uso": "使用中",
+ "{frente} vai para a frente e o mouse vira. {subir} sobe e {descer} desce. Solte tudo: ele para no ar e mantém a altura.": "{frente}で前進、マウスで向きを変える。{subir}で上昇、{descer}で下降。手を離せば空中で止まり、高度を保つ。",
+ "O direcional leva para a frente, para trás e vira. Os botões de cima e de baixo mudam a altura. Solte tudo: ele para no ar.": "スティックで前後と旋回。上下のボタンで高度を変える。手を離せば空中で止まる。",
+ "Segure {frente} e ele decola sozinho. {esquerda} e {direita} fazem a curva, {subir} sobe e {descer} desce; o mouse também aponta o caminho. Solte tudo e ele segue reto.": "{frente}を押し続ければ自動で離陸。{esquerda}と{direita}で旋回、{subir}で上昇、{descer}で下降。マウスでも進路を示せる。手を離せば直進する。",
+ "Mais potência e ele decola sozinho. O direcional faz a curva, sobe e desce. Solte tudo e ele segue reto.": "出力を上げれば自動で離陸。スティックで旋回、上昇、下降。手を離せば直進する。",
+ "Desviando sozinho": "自動で回避中",
+ "Segura a altura, faz a curva sem cair, desvia do chão e dos prédios e ajuda a decolar e pousar.": "高度を保ち、落ちずに旋回し、地面や建物を避け、離着陸を助ける。",
+ "Virar para onde você olha": "見ている方向へ向く",
+ "Olhar em volta sem virar": "向きを変えずに見回す",
+ "Fazer a curva": "旋回する"
 }

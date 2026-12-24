@@ -643,7 +643,6 @@
  "Ligada": "Activée",
  "Freio ABS, controle de tração e de estabilidade.": "ABS, contrôle de traction et de stabilité.",
  "Ajuda para voar": "Aide au pilotage",
- "O avião segue o ponto para onde você olha.": "L’avion suit le point que tu regardes.",
  "Câmera volta sozinha": "La caméra se recentre seule",
  "Dicas na tela": "Conseils à l’écran",
  "Minimapa": "Mini-carte",
@@ -747,8 +746,6 @@
  "Inclinar e subir ou descer": "Incliner et cabrer ou piquer",
  "Leme": "Palonnier",
  "Aponte para onde quer ir": "Vise là où tu veux aller",
- "Inclinar": "Incliner",
- "Nariz para baixo, para cima": "Nez vers le bas, vers le haut",
  "Carro, moto e barco": "Voiture, moto et bateau",
  "Helicóptero": "Hélicoptère",
  "Avião": "Avion",
@@ -1377,5 +1374,14 @@
  "Cambalhota ou fumaça": "Salto ou fumée",
  "Parafuso": "Vrille",
  "Abrir as asas": "Déployer les ailes",
- "Já em uso": "Déjà utilisée"
+ "Já em uso": "Déjà utilisée",
+ "{frente} vai para a frente e o mouse vira. {subir} sobe e {descer} desce. Solte tudo: ele para no ar e mantém a altura.": "{frente} avance et la souris tourne. {subir} monte et {descer} descend. Lâche tout : il s’arrête en l’air et garde sa hauteur.",
+ "O direcional leva para a frente, para trás e vira. Os botões de cima e de baixo mudam a altura. Solte tudo: ele para no ar.": "Le stick avance, recule et tourne. Les boutons haut et bas changent la hauteur. Lâche tout : il s’arrête en l’air.",
+ "Segure {frente} e ele decola sozinho. {esquerda} e {direita} fazem a curva, {subir} sobe e {descer} desce; o mouse também aponta o caminho. Solte tudo e ele segue reto.": "Maintiens {frente} et il décolle tout seul. {esquerda} et {direita} tournent, {subir} monte et {descer} descend ; la souris montre aussi le chemin. Lâche tout et il file droit.",
+ "Mais potência e ele decola sozinho. O direcional faz a curva, sobe e desce. Solte tudo e ele segue reto.": "Plus de puissance et il décolle tout seul. Le stick tourne, monte et descend. Lâche tout et il file droit.",
+ "Desviando sozinho": "Évite tout seul",
+ "Segura a altura, faz a curva sem cair, desvia do chão e dos prédios e ajuda a decolar e pousar.": "Garde la hauteur, tourne sans tomber, évite le sol et les immeubles et aide au décollage et à l’atterrissage.",
+ "Virar para onde você olha": "Tourner vers où tu regardes",
+ "Olhar em volta sem virar": "Regarder autour sans tourner",
+ "Fazer a curva": "Tourner"
 }

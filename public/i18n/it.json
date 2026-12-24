@@ -643,7 +643,6 @@
  "Ligada": "Attivo",
  "Freio ABS, controle de tração e de estabilidade.": "ABS, controllo di trazione e stabilità.",
  "Ajuda para voar": "Aiuto al volo",
- "O avião segue o ponto para onde você olha.": "L’aereo segue il punto che guardi.",
  "Câmera volta sozinha": "La visuale si centra da sola",
  "Dicas na tela": "Consigli sullo schermo",
  "Minimapa": "Minimappa",
@@ -747,8 +746,6 @@
  "Inclinar e subir ou descer": "Rollio e beccheggio",
  "Leme": "Timone",
  "Aponte para onde quer ir": "Mira dove vuoi andare",
- "Inclinar": "Rollio",
- "Nariz para baixo, para cima": "Muso in giù, in su",
  "Carro, moto e barco": "Auto, moto e barca",
  "Helicóptero": "Elicottero",
  "Avião": "Aereo",
@@ -1377,5 +1374,14 @@
  "Cambalhota ou fumaça": "Capriola o fumo",
  "Parafuso": "Avvitamento",
  "Abrir as asas": "Apri le ali",
- "Já em uso": "Già in uso"
+ "Já em uso": "Già in uso",
+ "{frente} vai para a frente e o mouse vira. {subir} sobe e {descer} desce. Solte tudo: ele para no ar e mantém a altura.": "{frente} va avanti e il mouse gira. {subir} sale e {descer} scende. Lascia tutto: si ferma in aria e mantiene la quota.",
+ "O direcional leva para a frente, para trás e vira. Os botões de cima e de baixo mudam a altura. Solte tudo: ele para no ar.": "La levetta va avanti, indietro e gira. I pulsanti su e giù cambiano la quota. Lascia tutto: si ferma in aria.",
+ "Segure {frente} e ele decola sozinho. {esquerda} e {direita} fazem a curva, {subir} sobe e {descer} desce; o mouse também aponta o caminho. Solte tudo e ele segue reto.": "Tieni premuto {frente} e decolla da solo. {esquerda} e {direita} virano, {subir} sale e {descer} scende; anche il mouse indica la rotta. Lascia tutto e prosegue dritto.",
+ "Mais potência e ele decola sozinho. O direcional faz a curva, sobe e desce. Solte tudo e ele segue reto.": "Più potenza e decolla da solo. La levetta vira, sale e scende. Lascia tutto e prosegue dritto.",
+ "Desviando sozinho": "Si scansa da solo",
+ "Segura a altura, faz a curva sem cair, desvia do chão e dos prédios e ajuda a decolar e pousar.": "Mantiene la quota, vira senza cadere, evita il suolo e gli edifici e aiuta a decollare e atterrare.",
+ "Virar para onde você olha": "Girare dove guardi",
+ "Olhar em volta sem virar": "Guardarsi intorno senza girare",
+ "Fazer a curva": "Virare"
 }
