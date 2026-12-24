@@ -123,5 +123,12 @@ export function district(x: number, z: number): string {
   if (x > -90) return z > 250 ? 'Centro Novo' : 'Sopé';
   return 'Sertãozinho';
 }
+export interface Zona { nome: string; x: number; z: number; hx: number; hz: number }
+/** Parts of town that hang on one transformer station each: name as in the HUD, centre and half size. */
+export const ZONAS: Zona[] = [
+  { nome: 'Cidade Velha', x: 180, z: 370, hx: 270, hz: 120 }, { nome: 'Centro Novo', x: 380, z: -30, hx: 280, hz: 280 }, { nome: 'Orla Dourada', x: 765, z: -65, hx: 105, hz: 550 }, { nome: 'Vila das Dunas', x: 375, z: -450, hx: 285, hz: 140 },
+  { nome: 'Sopé', x: 5, z: -30, hx: 95, hz: 280 }, { nome: 'Morro da Candeia', x: -350, z: -100, hx: 235, hz: 235 }, { nome: 'Cais do Norte', x: 90, z: 565, hx: 420, hz: 75 }, { nome: 'Marina', x: 650, z: 540, hx: 145, hz: 55 },
+];
+export const zonaDe = (x: number, z: number): Zona | null => ZONAS.find((q) => q.nome === district(x, z) && Math.abs(x - q.x) < q.hx && Math.abs(z - q.z) < q.hz) ?? null;
 export const outOfMap = (x: number, z: number) => Math.max(0, Math.max(X0 + 60 - x, x - (X0 + SIZE - 60), Z0 + 60 - z, z - (Z0 + SIZE - 60)));
 export { clamp, sat };

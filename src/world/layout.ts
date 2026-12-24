@@ -1,14 +1,14 @@
 // Fills the map: buildings on street fronts, furniture on pavements, port, airfield, beach, hillside homes and vegetation.
 import { Buckets, Rng, TAU, clamp, fbm2, hypot, inPoly, noise2, obbHit, segDist2, segT, type Obb, type V2 } from '../core/math.ts';
 import { SABORES } from './brasil.ts';
-import { HILLS, ISLE, PLACES, RUNWAY, SIZE, X0, Z0, coastline, warp } from './map.ts';
+import { ZONAS, zonaDe, HILLS, ISLE, PLACES, RUNWAY, SIZE, X0, Z0, coastline, warp } from './map.ts';
 import type { Face, RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 import { PREDIOS } from './predios.ts';
 import { PREFABS, type PrefabMeta, type SignDef } from './prefabs.ts';
 
 export { PREFABS, type PrefabMeta, type SignDef };
-export interface Inst { n: string; x: number; y: number; z: number; r: number; s: number; c1: number; c2: number; seed: number; /** picks one board of the sign atlas */ k?: number }
+export interface Inst { n: string; x: number; y: number; z: number; r: number; s: number; c1: number; c2: number; seed: number; /** picks one board of the sign atlas */ k?: number; /** does not fall over when a car hits it */ firme?: boolean }
 export interface Spot { x: number; y: number; z: number; r: number; k?: string }
 export interface Block { id: number; f: Face; poly: V2[]; inner: V2[]; y: number[]; zone: Zone; cx: number; cz: number }
 export type Zone = 'centro' | 'velha' | 'vila' | 'orla' | 'sope' | 'marina' | 'parque' | 'praca';
@@ -37,7 +37,7 @@ export class Layout {
   constructor(net: RoadNet, ter: Terrain) {
     this.net = net; this.ter = ter;
     for (const e of net.edges) for (let i = 0; i + 1 < e.p.length; i++) { const a = e.p[i], b = e.p[i + 1], w = e.hw + Math.max(...e.walk) + 6; this.segs.addBox(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, [e.id, i]); }
-    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas();
+    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores();
   }
 
   // ---- helpers
@@ -195,6 +195,13 @@ export class Layout {
     const tira = new Set(['banco', 'hidrante', 'lixeira', 'orelhao', 'banca', 'rede', 'caixa', 'cesta', 'mesa', 'cadeira', 'cone', 'barreira']), fora = new Set<Inst>(), G = new Buckets<{ p: Inst; r: number }>(24); for (const p of this.inst) if (tira.has(p.n)) G.add(p.x, p.z, { p, r: Math.min(1.8, Math.max(PREFABS[p.n].w, PREFABS[p.n].d) / 2) }); for (const p of this.plants) G.add(p.x, p.z, { p, r: 0.35 });
     for (const i of this.inst) { const p = PREDIOS[i.n]; if (!p) continue; const xd = (p.porta[0] + p.porta[1]) / 2, face = p.est === 'pilotis' ? 2.535 : p.zc + p.d / 2 + (p.uso === 'firma' ? 1.5 : 0), c = Math.cos(i.r), s = Math.sin(i.r), x = i.x + (xd * c + face * s) * i.s, z = i.z + (-xd * s + face * c) * i.s; G.near(x, z, 6, (q) => { const X = q.p.x - x, Z = q.p.z - z, a = X * c - Z * s, b = X * s + Z * c; if (Math.abs(a) < 1 + q.r && b > -0.3 - q.r && b < 2.6 + q.r) fora.add(q.p); }); }
     this.inst = this.inst.filter((p) => !fora.has(p)); this.plants = this.plants.filter((p) => !fora.has(p));
+  }
+  /** The posts of the traffic lights, and the poles that carry a transformer: every few street lamps, never two close together. They come last and move nothing. */
+  trafos: { x: number; y: number; z: number; r: number; raio: number }[] = [];
+  private transformadores() {
+    const keep = this.rng, r = (this.rng = new Rng(90417)), T = this.trafos; for (const q of this.signals) this.put('semaforo', q.x, q.z, q.r, { y: q.y, solid: false }); for (const p of [...this.inst]) { if ((p.n !== 'poste' && p.n !== 'poste_s') || r.next() < 0.45 || T.some((q) => hypot(q.x - p.x, q.z - p.z) < 74)) continue; const e = this.roadDist(p.x, p.z, false); if (e > 3.5 || this.net.nearestLane(p.x, p.z, undefined, 12) === null) continue; T.push({ x: p.x, y: p.y, z: p.z, r: p.r, raio: p.n === 'poste' ? 0.15 : 0.13 }); p.firme = true; this.put('trafo', p.x, p.z, p.r + Math.PI / 2, { y: p.y + 5.05, solid: false }); } // the old town with its lanterns and the hill have poles of concrete instead
+    for (const z of ZONAS) { let n = T.filter((t) => Math.abs(t.x - z.x) < z.hx && Math.abs(t.z - z.z) < z.hz).length; if (n > 5) continue; for (const e of this.net.edges) for (const d of [0, 1]) { const he = e.id * 2 + d; if (n > 8 || e.bridge || e.cls === 'rod') continue; const s0 = Math.max(8, this.net.trimStart(he) + 6), s1 = e.len - this.net.trimEnd(he) - 9; for (let k = 0; k < 380 && n < 9; k++) { const s = s0 + (s1 - s0) * 0.55 + (k & 1 ? -1 : 1) * Math.ceil(k / 2) * 4.3; if (s < s0 || s > s1) { if (k > (s1 - s0) / 2.1 + 2) break; continue; } const p = this.net.at(he, s, e.hw + 0.8), t = this.net.dir(he, s); if (zonaDe(p[0], p[1]) !== z || T.some((q) => hypot(q.x - p[0], q.z - p[1]) < 78) || !this.isFree([p[0], p[1], 0.3, 0.3, 0], 0.25)) continue; const R = Math.atan2(t[0], t[1]), i = this.put('poste_c', p[0], p[1], R - Math.PI / 2); T.push({ x: i.x, y: i.y, z: i.z, r: R + Math.PI / 2, raio: 0.17 }); this.put('trafo', i.x, i.z, R + Math.PI, { y: i.y + 5.05, solid: false }); n++; } } }
+    this.rng = keep;
   }
   private bicicletario() {
     const put = (x: number, z: number, r: number, n: number) => { const c = Math.cos(r), s = Math.sin(r); for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.82, u = x + c * a, v = z - s * a; if (this.isFree([u, v, 0.35, 0.9, r], 0.05)) this.bikes.push({ x: u, y: this.ground(u, v), z: v, r }); } };

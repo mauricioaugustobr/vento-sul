@@ -301,4 +301,44 @@ def porta_v(L): P, b = new(1.0, .05, 2.3, air=1); G_ = Mat('9fb8bd', .04); [b.bo
 CASA = dict(sofa=sofa, poltrona=lambda L: sofa(L, .95, 1), mesa_c=mesa_c, rack_tv=rack_tv, estante=estante, luminaria=luminaria, quadro_a=lambda L: quadro(L, 0), quadro_b=lambda L: quadro(L, 1), quadro_c=lambda L: quadro(L, 2), espada=espada, palmeirinha=palmeirinha, cortina=cortina, rede_v=rede, cadeira_j=cadeira, mesa_j=mesa_j,
             cozinha=cozinha, geladeira=geladeira, fogao=fogao, filtro=filtro, cama_c=cama, cama_s=lambda L: cama(L, .92), guarda=guarda, criado=criado, escriv=escriv, estacao_t=lambda L: escriv(L, True), mesa_r=mesa_r, bebedouro=bebedouro, impressora=impressora, lousa=lousa, privada=privada, pia_b=pia_b, chuveiro=chuveiro,
             balcao=balcao, correio=correio, aviso=aviso, catraca=catraca, carrinho_h=carrinho_h, plafon=plafon, painel_led=painel_led, lustre=lustre, elev_cab=elev_cab, elev_folha=elev_folha, mochila=mochila, enc_caixa=enc_caixa, enc_fragil=lambda L: enc_caixa(L, .42, .34, .30, True), enc_saco=enc_saco, pilha_enc=pilha_enc, porta_i=porta_i, porta_a=lambda L: porta_i(L, WDZ, True), porta_v=porta_v)
+def trafo(L):
+    """Pole transformer: oil tank with cooling fins, bushings, fuse links on a wooden arm, wires. The pole runs through the origin; the tank hangs on the side of -y."""
+    P, b = new(1.9, 1.3, 1.9, air=1); CZ = Mat('7f8a86', .5, .25); CZD = Mat('5d6764', .55, .25); PORC = Mat('6b3b26', .28); MAD = Mat('6f5a45', .92); COB = Mat('2a2b2d', .7); n = N(L, 26, 14, 7); y = -.50; c = (0, y)
+    b.revolve([(.0, .06), (.235, .06), (.262, .085), (.262, .80), (.275, .81), (.275, .845), (.255, .86), (.20, .885), (.0, .90)], CZ, n, 'z', (0, y, 0))
+    if L < 2:
+        for k in range(N(L, 9, 5, 0)): a = math.pi * (1.12 + .76 * k / max(1, N(L, 9, 5, 0) - 1)); M = mv(math.cos(a) * .262, y + math.sin(a) * .262, .43, rz=math.degrees(a)); q = Builder(); q.box((.055, 0, 0), (.11, .014, .56), CZD, .004 if L == 0 else 0); b.merge(q, M)
+        for z in (.24, .68): bx(b, -.05, .05, -.27, -.03, z - .03, z + .03, GALV); b.tube([(math.cos(t) * .112, math.sin(t) * .112, z) for t in np.linspace(0, 2 * math.pi, N(L, 15, 9, 5))], .016, GALV, N(L, 6, 4, 3))
+        # three bushings on the lid, the low voltage row at the side
+        for k, x in enumerate((-.13, 0, .13)):
+            pr = [(.0, .0), (.034, .0)]; [pr.extend([(.044, .03 + .038 * i), (.026, .046 + .038 * i)]) for i in range(4)]; pr += [(.018, .19), (.012, .205), (.012, .235), (.0, .235)]; b.revolve(pr, PORC, N(L, 12, 7, 4), 'z', (x, y + .04 * (1 - abs(k - 1)), .872))
+        for x in (-.12, -.04, .04, .12): b.revolve([(.0, .0), (.02, .0), (.02, .03), (.013, .05), (.0, .05)], PORC, N(L, 8, 5, 3), 'y', (x, y + .26, .70))
+        b.box((0, y - .268, .56), (.20, .004, .13), YEL); [text(b, 'ELEN', .062, Mat('4b1f86', .5), mv(0, y - .2715, .585) @ RX), text(b, 'PERIGO', .026, BLK, mv(0, y - .2715, .525) @ RX)] if L == 0 else None
+        if L == 0: b.box((.16, y - .222, .30), (.10, .004, .075), WHT, 0); text(b, '75 kVA', .022, BLK, mv(.16, y - .2255, .30) @ RX)
+    # the arm with its insulators and fuse links
+    z = 1.42; b.box((0, -.115, z), (1.76, .09, .11), MAD, .006 if L == 0 else 0)
+    if L < 2:
+        [b.tube([(s * .42, -.115, z - .05), (0, -.075, z - .44)], .012, GALV, N(L, 6, 4, 3)) for s in (-1, 1)]; H = []
+        for x in (-.72, -.30, .72):
+            b.revolve([(.0, .0), (.012, .0), (.012, .05), (.045, .055), (.052, .075), (.034, .088), (.042, .105), (.026, .125), (.030, .145), (.0, .158)], PORC, N(L, 12, 7, 4), 'z', (x, -.115, z + .055)); H.append((x, -.115, z + .19))
+        for k, x in enumerate((-.52, -.10, .52)):
+            b.tube([(x, -.17, z - .02), (x, -.24, z - .10)], .010, GALV, N(L, 6, 4, 3)); b.tube([(x, -.235, z + .04), (x, -.315, z - .27)], .017, Mat('d9c7a0', .5), N(L, 8, 5, 3)); b.revolve([(.0, -.15), (.022, -.15), (.034, -.08), (.022, -.05), (.034, .0), (.022, .03), (.034, .08), (.022, .15), (.0, .15)], PORC, N(L, 8, 5, 3), 'z', (x, -.20, z - .10))
+            top = [(-.13, 0, .13)[k], y + .04 * (1 - abs(k - 1)), 1.10]; b.tube(catmull([(x, -.31, z - .27), (x * .8, -.40, z - .34), (top[0] * 1.2, y + .02, 1.22), tuple(top)], N(L, 7, 3, 1)), .008, COB, N(L, 6, 4, 3)); a = H[k]; b.tube(catmull([a, ((a[0] + x) / 2, -.20, z + .16), (x, -.225, z + .05)], N(L, 6, 3, 1)), .007, COB, N(L, 5, 4, 3))
+        b.tube(catmull([(.08, y + .30, .70), (.10, -.14, .62), (.09, -.10, .20), (.085, -.085, -.55), (.08, -.08, -1.05)], N(L, 6, 3, 1)), .014, COB, N(L, 6, 4, 3))
+    return P
+
+
+def poste_c(L):
+    """Pole of concrete, as on every street in Brazil: tapered, with the low voltage rack, the telephone box and a small street light."""
+    P, b = new(1.2, 1.2, 10, air=0); CO = Mat('a39d92', .93); COD = Mat('8b857b', .95); PORC = Mat('6b3b26', .28); COB = Mat('2a2b2d', .7); n = N(L, 18, 10, 6); r = lambda z: .172 - .0078 * z
+    b.revolve([(.0, -.3), (.176, -.3), (.172, 0), (r(5), 5), (r(9.6), 9.6), (r(9.6) - .012, 9.63), (.0, 9.63)], CO, n, 'z')
+    if L < 2:
+        [b.revolve([(r(z) + .0015, z), (r(z) + .004, z + .012), (r(z) + .0015, z + .024)], COD, n, 'z') for z in (1.35, 3.0, 4.6, 7.4)]
+        for i in range(4): z = 6.35 + .20 * i; b.tube([(0, .06, z), (0, .20, z)], .010, GALV, N(L, 6, 4, 3)); b.revolve([(.0, -.05), (.030, -.05), (.036, -.028), (.026, .0), (.036, .028), (.030, .05), (.0, .05)], PORC, N(L, 10, 6, 4), 'z', (0, .21, z))
+        b.tube([(0, .205, 6.24), (0, .205, 7.06)], .012, GALV, N(L, 6, 4, 3)); b.box((0, .19, 5.55), (.17, .10, .24), COB, .01 if L == 0 else 0); b.tube(catmull([(0, .20, 5.68), (.03, .24, 6.0), (.02, .22, 6.35)], N(L, 5, 3, 1)), .012, COB, N(L, 6, 4, 3))
+        b.box((0, -.166, 1.72), (.10, .006, .15), CREAMP); [text(b, 'ELEN', .030, Mat('4b1f86', .5), mv(0, -.1705, 1.755) @ RX), text(b, '0874', .034, BLK, mv(0, -.1705, 1.70) @ RX)] if L == 0 else None
+        for z in (7.9, 8.1): b.tube([(math.cos(t) * (r(z) + .008), math.sin(t) * (r(z) + .008), z) for t in np.linspace(0, 2 * math.pi, N(L, 13, 9, 5))], .009, GALV, 4)
+    b.tube(catmull([(0, 0, 7.95), (0, .5, 8.45), (0, 1.35, 8.72)], N(L, 5, 3, 1)), .026, GALV, N(L, 8, 5, 3)); lum(b, mv(0, 1.30, 8.74, rz=90), L, .62, .24); P.light((0, 1.65, 8.66), 'ffd9a0', 13); P.solid(0, 0, 0, .34, .34, 9.6); return P
+
+
+CASA['trafo'] = trafo; CASA['poste_c'] = poste_c
 if __name__ == '__main__': run(CASA)

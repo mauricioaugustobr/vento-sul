@@ -1,7 +1,7 @@
 // Walking into buildings: the front opens when somebody comes near, the storey one is on really stands there with its furniture and people, and the lift really travels.
 import { BufferAttribute, BufferGeometry, CanvasTexture, LinearFilter, Matrix4, Mesh, NoColorSpace, ShaderMaterial, Vector3, type Vector4 } from 'three';
 import { Buckets, clamp, damp, lerp, sat, smooth } from '../core/math.ts';
-import type { Txt } from '../core/i18n.ts';
+import { tr, type Txt } from '../core/i18n.ts';
 import { outfit, someone, zoneOf } from '../actors/looks.ts';
 import type { Loop } from '../actors/motion.ts';
 import type { Person } from '../actors/person.ts';
@@ -43,6 +43,7 @@ const CONVERSAS: Line[][] = [
   [['nando', 'Um dia a gente compra um desses.', 'One day we’ll buy one of these.', 'Un día compramos uno de estos.'], ['teo', 'O apartamento ou o elevador?', 'The flat or the lift?', '¿El apartamento o el ascensor?'], ['nando', 'Com a nossa sorte, a parcela do elevador.', 'With our luck, one instalment of the lift.', 'Con nuestra suerte, una cuota del ascensor.']],
   [['teo', 'Essa musiquinha gruda, né?', 'This little tune sticks, doesn’t it?', 'Esta musiquita se pega, ¿no?'], ['nando', 'Já tô com ela até terça.', 'I’ll have it until Tuesday.', 'Ya la tengo hasta el martes.']],
 ];
+const SEM_LUZ: Line = ['elevador', 'Faltou luz. Vou parar no próximo andar. Se der.', 'Power failure. I will stop at the next floor. If I can.', 'Se fue la luz. Pararé en el próximo piso. Si puedo.'];
 const AVISO = { sobe: ['elevador', 'Subindo.', 'Going up.', 'Subiendo.'] as Line, desce: ['elevador', 'Descendo.', 'Going down.', 'Bajando.'] as Line, terreo: ['elevador', 'Andar térreo.', 'Ground floor.', 'Planta baja.'] as Line, topo: ['elevador', 'Cobertura. Cuidado com o vento.', 'Rooftop. Mind the wind.', 'Azotea. Cuidado con el viento.'] as Line };
 
 export class Predios implements Sim {
@@ -107,11 +108,23 @@ export class Predios implements Sim {
   /** Where the light of the rooms rules instead of the sky; on the move that is only the shaft. */
   private caixaDeLuz() { const N = this.nivel, p = this.casa!.p, q = this.casa!.i.s, go = this.fase === 'anda', [a, z0, b, z1] = N.sala, X0 = Math.min(go ? 1e9 : a, p.xk - 1.95) - 0.1, X1 = Math.max(go ? -1e9 : b, p.xk + 1.95) + 0.1, Z0 = Math.min(go ? 1e9 : z0, p.zk - 3.35) - 0.05, Z1 = go || N.k > p.n ? p.zk - 0.015 : z1 + 0.09, Y0 = go ? -1 : N.k > 0 ? N.y - 0.35 : -1.5, Y1 = go ? teto(p) + 4 : N.y + N.h + 0.35, w = this.W((X0 + X1) / 2, (Y0 + Y1) / 2, (Z0 + Z1) / 2); (U.uInP.value as Vector4).set(w.x, w.y, w.z, this.c); (U.uInQ.value as Vector4).set(((X1 - X0) / 2) * q, ((Y1 - Y0) / 2) * q, ((Z1 - Z0) / 2) * q, this.s); }
 
+  // ---- no electricity
+  /** This building is in the dark part of town. */
+  get escuro(): boolean { return !!this.casa && this.g.apagao.escuro(this.casa.x, this.casa.z); }
+  private negado() { const g = this.g; g.audio?.at('elev_botao', g.player.x, g.player.y + 1.1, g.player.z, 0.35); g.hud?.toast(T('O elevador está sem luz', 'The lift has no power', 'El ascensor está sin luz'), T('Vá pela escada, ou ligue para a ELEN.', 'Take the stairs, or call ELEN.', 'Usa la escalera, o llama a ELEN.'), 'raio'); }
+  /** The power fails: a cabin on its way stops at the storey it is passing. */
+  semLuz() { if (!this.casa || !this.escuro || this.fase !== 'anda') return; const p = this.planta, i = this.casa.i, y = (this.y - i.y) / i.s, up = this.destino > this.em; let k = this.destino; for (let n = 0; n <= p.topo; n++) { const e = p.y(n) - y; if (up ? e > 1.2 && n < k : e < -1.2 && n > k) k = n; } if (this.cabine) this.g.papo.say([SEM_LUZ], { elevador: null }); if (k === this.destino) return; this.destino = k; if (this.cabine) { this.monta(k); this.caixaDeLuz(); } }
+  /** Up or down on foot: twelve steps, a landing, twelve steps. */
+  escada(k: number) {
+    const g = this.g, P = g.player, C = this.casa; if (!C) return; k = clamp(Math.round(k), 0, this.planta.topo); const n = Math.abs(k - this.nivel.k); if (!n) return; P.busy = 1.9; g.hud?.fade(1, 0.45); const pas = (i: number) => g.combat.after(0.35 + i * 0.24, () => g.audio?.step('concreto', P.x, P.y, P.z, 0.7)); for (let i = 0; i < 5; i++) pas(i);
+    g.combat.after(0.7, () => { if (this.casa !== C) return; this.monta(k); const w = this.W(C.p.xk - 0.75, this.nivel.y, C.p.zk + 0.9), par = g.par; P.walker.place(w.x, w.y + 0.05, w.z, C.i.r); if (par && !par.away && !par.stay && !par.p.auto && !par.p.down) { const o = this.W(C.p.xk + 0.75, this.nivel.y, C.p.zk + 0.9); par.beside(o.x, o.y + 0.02, o.z, C.i.r); } g.env.setTime(g.env.time + n * 0.012); g.hud?.fade(0, 0.8); if (n > 5) g.hud?.toast(tr(T('{n} andares de escada', '{n} floors on foot', '{n} pisos por la escalera'), { n }), T('A academia saiu de graça.', 'Free workout.', 'Gimnasio gratis.'), 'raio'); });
+  }
+
   // ---- the lift
   /** The button in the hall. */
-  chama() { if (!this.casa || this.fase === 'anda') return; this.g.audio?.at('elev_botao', this.g.player.x, this.g.player.y + 1.1, this.g.player.z, 0.5); if (this.em === this.nivel.k) { if (this.porta < 1) this.fase = 'abre'; this.esperaT = 0; return; } this.destino = this.nivel.k; this.fase = this.porta > 0 ? 'fecha' : 'anda'; }
+  chama() { if (!this.casa || this.fase === 'anda') return; if (this.escuro) { this.negado(); return; } this.g.audio?.at('elev_botao', this.g.player.x, this.g.player.y + 1.1, this.g.player.z, 0.5); if (this.em === this.nivel.k) { if (this.porta < 1) this.fase = 'abre'; this.esperaT = 0; return; } this.destino = this.nivel.k; this.fase = this.porta > 0 ? 'fecha' : 'anda'; }
   /** A button in the cabin. */
-  vai(k: number) { if (!this.casa || this.fase === 'anda') return; k = clamp(Math.round(k), 0, this.planta.topo); this.g.audio?.at('elev_botao', this.g.player.x, this.g.player.y + 1.1, this.g.player.z, 0.5); if (k === this.em) { this.fase = 'abre'; return; } this.destino = k; this.fase = 'fecha'; this.pT = 0; const g = this.g, q = g.par; if (q && !q.stay && !q.away && !q.p.auto && !q.p.down && Math.hypot(q.p.p.x - g.player.x, q.p.p.z - g.player.z) < 9 && Math.abs(q.p.p.y - g.player.y) < 1.5) { const c = this.casa.p, w = this.W(c.xk + (this.L(g.player.pos).x > c.xk ? -0.48 : 0.48), 0, c.zk - CAB.r - 0.36); q.posto = { x: w.x, z: w.z, yaw: this.casa.i.r }; } }
+  vai(k: number) { if (!this.casa || this.fase === 'anda') return; if (this.escuro) { this.negado(); return; } k = clamp(Math.round(k), 0, this.planta.topo); this.g.audio?.at('elev_botao', this.g.player.x, this.g.player.y + 1.1, this.g.player.z, 0.5); if (k === this.em) { this.fase = 'abre'; return; } this.destino = k; this.fase = 'fecha'; this.pT = 0; const g = this.g, q = g.par; if (q && !q.stay && !q.away && !q.p.auto && !q.p.down && Math.hypot(q.p.p.x - g.player.x, q.p.p.z - g.player.z) < 9 && Math.abs(q.p.p.y - g.player.y) < 1.5) { const c = this.casa.p, w = this.W(c.xk + (this.L(g.player.pos).x > c.xk ? -0.48 : 0.48), 0, c.zk - CAB.r - 0.36); q.posto = { x: w.x, z: w.z, yaw: this.casa.i.r }; } }
   /** Label of the storey the cabin is passing. */
   get visor(): string { if (!this.casa) return ''; const y = (this.y - this.casa.i.y) / this.casa.i.s, p = this.planta; let b = 0, d = 1e9; for (let k = 0; k <= p.topo; k++) { const e = Math.abs(p.y(k) - y); if (e < d) { d = e; b = k; } } return p.rotulo(b); }
   pre(h: number) {
@@ -159,13 +172,14 @@ export class Predios implements Sim {
   }
   /** Colour and strength of the light indoors: the eye gets used to it, so that it looks the same by day and by night. */
   private luz() {
-    const g = this.g, E = g.env, e = 0.76 / Math.max(0.3, g.expo), dia = 1 - E.night, f = this.casa!.p.uso === 'firma' ? 0.8 : 0.35 + 0.25 * dia, c = [1, lerp(0.93, 0.985, f), lerp(0.8, 1, f)]; U.uInA.value.set(c[0] * e, c[1] * e, c[2] * e); if (!this.abrigo && !this.dentro && Math.hypot(this.casa!.x - g.player.x, this.casa!.z - g.player.z) > 14) return; const p = g.player.pos, L = this.nivel.o.lampadas.map((l) => { const w = this.W(l.x, l.y, l.z); return { l, w, d: (w.x - p.x) ** 2 + (w.y - p.y) ** 2 * 3 + (w.z - p.z) ** 2 }; }).sort((a, b) => a.d - b.d).slice(0, 4), k = 1.5 * e; for (const { l, w } of L) g.fx.light(w.x, w.y, w.z, 4.6, l.c[0] * k * l.k, l.c[1] * k * l.k, l.c[2] * k * l.k, 0.6); if (this.cabine) { const w = this.W(this.casa!.p.xk, 0, this.casa!.p.zk - CAB.r); g.fx.light(w.x, this.y + 2.1, w.z, 3.4, 2 * e, 1.85 * e, 1.6 * e, 9); }
+    const g = this.g, E = g.env, r = g.apagao.claridade(this.casa!.x, this.casa!.z), e = (0.76 / Math.max(0.3, g.expo)) * r, dia = 1 - E.night, f = this.casa!.p.uso === 'firma' ? 0.8 : 0.35 + 0.25 * dia, c = [1, lerp(0.93, 0.985, f), lerp(0.8, 1, f)]; U.uInA.value.set(c[0] * e, c[1] * e, c[2] * e); if (!this.abrigo && !this.dentro && Math.hypot(this.casa!.x - g.player.x, this.casa!.z - g.player.z) > 14) return; const p = g.player.pos, L = this.nivel.o.lampadas.map((l) => { const w = this.W(l.x, l.y, l.z); return { l, w, d: (w.x - p.x) ** 2 + (w.y - p.y) ** 2 * 3 + (w.z - p.z) ** 2 }; }).sort((a, b) => a.d - b.d).slice(0, 4), k = r < 1 ? 0 : 1.5 * e; if (r < 1) { /* the emergency lamp over the lift */ const w = this.W(this.casa!.p.xk, this.nivel.y + this.nivel.h - 0.35, this.casa!.p.zk + 0.5), v = 0.5 / Math.max(0.3, g.expo); g.fx.light(w.x, w.y, w.z, 7, v * 0.9, v, v * 1.1, 3); } if (k) for (const { l, w } of L) g.fx.light(w.x, w.y, w.z, 4.6, l.c[0] * k * l.k, l.c[1] * k * l.k, l.c[2] * k * l.k, 0.6); if (this.cabine && k) { const w = this.W(this.casa!.p.xk, 0, this.casa!.p.zk - CAB.r); g.fx.light(w.x, this.y + 2.1, w.z, 3.4, 2 * e, 1.85 * e, 1.6 * e, 9); }
   }
 
   // ---- things to do
   /** What the action key does here. */
   offer(): { name: Txt | null; use: () => void; alt: { name: Txt; use: () => void } | null } | null {
-    const g = this.g, P = g.player; if (!this.casa || P.auto || P.me.down || !P.control || P.locked || g.cam.free || this.fase === 'anda' || P.walker.mode !== 'chao') return null; const q = this.L(P.pos), p = this.casa.p, N = this.nivel, o = (name: Txt, use: () => void) => ({ name, use, alt: null }); if (this.cabine) return this.fase === 'fecha' && this.destino !== this.em ? null : o(T('Escolher o andar', 'Choose a floor', 'Elegir el piso'), () => g.hud?.open('elevador')); if (Math.abs(q.y - N.y) > 1.5) return null;
+    const g = this.g, P = g.player; if (!this.casa || P.auto || P.me.down || !P.control || P.locked || g.cam.free || this.fase === 'anda' || P.walker.mode !== 'chao') return null; const q = this.L(P.pos), p = this.casa.p, N = this.nivel, o = (name: Txt, use: () => void) => ({ name, use, alt: null }); if (this.cabine && this.escuro) return this.porta > 0.9 ? null : o(T('Abrir a porta', 'Open the door', 'Abrir la puerta'), () => { this.fase = 'abre'; }); if (this.cabine) return this.fase === 'fecha' && this.destino !== this.em ? null : o(T('Escolher o andar', 'Choose a floor', 'Elegir el piso'), () => g.hud?.open('elevador')); if (Math.abs(q.y - N.y) > 1.5) return null;
+    if (this.escuro && Math.abs(q.x - p.xk) < 1.5 && q.z > p.zk && q.z < p.zk + 1.6) return o(T('Ir pela escada', 'Take the stairs', 'Ir por la escalera'), () => g.hud?.open('escada'));
     if (Math.abs(q.x - p.xk) < 1 && q.z > p.zk && q.z < p.zk + 1.25 && !(this.em === N.k && this.porta > 0.6)) return this.destino === N.k && this.em !== N.k && this.v !== 0 ? null : o(T('Chamar o elevador', 'Call the lift', 'Llamar al ascensor'), () => this.chama()); let b: Ponto | null = null, bd = 1.05; for (const e of N.pontos) { const d = Math.hypot(e.x - q.x, e.z - q.z); if (d < bd) { bd = d; b = e; } } if (!b) return null; const e: Ponto = b; return this.podem(e.a) ? o(VERBO[e.a], () => this.usa(e)) : null;
   }
   private podem(a: Acao): boolean { const g = this.g, P = g.player; return a === 'campainha' ? !g.papo.talking : a === 'paraquedas' ? !P.chute : a === 'cama' ? !g.dir?.run && !g.police?.level : P.me.hp < P.me.max; }

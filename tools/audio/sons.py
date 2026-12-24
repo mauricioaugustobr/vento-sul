@@ -258,6 +258,71 @@ def foto_clique():
     x = np.zeros(sec(.32)); put(x, env(bp(white(.02), 3400, 1.2), .0003, .003), 0, 1); put(x, modes(.05, [(1900, 1, .006), (4200, .6, .004)]), .001, .5); put(x, env(bp(white(.03), 2300, 1), .001, .006), .085, .8); put(x, env(hp(white(.05), 5200), .004, .012), .03, .25); return [fin(x, .5, 0, .05, 500)]
 
 
+# ------------------------------------------------------------------ the lights go out
+def _arco(T, busy=1., seed=0):
+    """An electric arc: it strikes a hundred and twenty times a second, unevenly, and spits."""
+    t = tt(T); n = len(t); x = np.zeros(n); at = 0.
+    while at < T:
+        if drift(T, 9)[min(n - 1, int(at * SR))] > .75 - .55 * busy: put(x, env(hp(white(.012), rr(1500, 5200)), .0001, rr(.0006, .0035)), at, rr(.25, 1.) * busy)
+        at += rr(.5, 1.3) / 120
+    return x + .30 * np.tanh(3 * np.sin(2 * np.pi * 120 * t)) * bp(white(T), 2600, .6) * drift(T, 22) ** 2
+
+
+@one('elen', 96)
+def trafo():
+    """The transformer on the pole gives up: a crack, a bang that rolls down the street, the hum that sinks, a rain of sparks."""
+    o = []
+    for v, (f0, tail) in enumerate(((74, 1.), (62, 1.25))):
+        T = 3.6; t = tt(T); x = np.zeros(sec(T)); put(x, env(hp(white(.05), 1800), .00005, .004), 0, 2.2); put(x, env(white(.5), .0003, .035), .002, 1.6); b = np.sin(2 * np.pi * np.cumsum(f0 * (.55 + .9 * np.exp(-tt(.9) / .05))) / SR) * np.exp(-tt(.9) / .16); put(x, np.tanh(b * 2.6), .001, 1.5); put(x, env(lp(brown(1.6), 420), .002, .32 * tail), .004, 5.5)
+        put(x, modes(.9, [(212, 1, .16), (347, .7, .12), (529, .5, .09), (861, .35, .06), (1410, .2, .04)]), .002, .55); z = _arco(1.5, .95); put(x, z * np.exp(-tt(1.5) / .42), .05, .85); put(x, _arco(.5, .7) * np.exp(-tt(.5) / .12), 1.35 + .25 * v, .4)
+        f = np.interp(t, [0, .1, .9, T], [120, 118, 62, 30]); h = sum(g * np.sin(k * 2 * np.pi * np.cumsum(f) / SR) for k, g in ((1, 1), (2, .8), (3, .45), (5, .3), (8, .12))) * np.interp(t, [0, .05, .5, 1.1, T], [0, .30, .22, 0, 0]); x += h
+        o.append(fin(np.tanh(wet(x, room(1.3, .045, 3800), .26) * 1.3), .98, 0, .6, 28))
+    return o
+
+
+@one('elen')
+def faisca():
+    """A short circuit on the pole: short, dry, bright."""
+    o = []
+    for v in range(4): T = rr(.16, .42); x = np.zeros(sec(T + .25)); put(x, _arco(T, 1.) * np.interp(tt(T) / T, [0, .06, .6, 1], [0, 1, .7, 0]), 0, 1); put(x, env(bp(white(.05), 1900, .8), .0001, .006), 0, 1.3); put(x, env(lp(white(.1), 500), .0004, .02), 0, 1.); o.append(fin(wet(x, room(.35, .02, 7000), .12), .85, 0, .1, 110))
+    return o
+
+
+def _boca(f, T, vog, sopro=.12):
+    """One throat holding a vowel that moves: formants of ê, a, i, o."""
+    V = dict(e=((390, 6, 1.), (2050, 9, .55), (2600, 9, .4), (3500, 8, .22)), E=((530, 6, 1.), (1840, 9, .6), (2550, 9, .4), (3500, 8, .22)), a=((760, 6, 1.), (1260, 8, .7), (2500, 9, .3), (3400, 8, .18)), o=((440, 6, 1.), (860, 7, .7), (2400, 9, .12), (3300, 8, .08)))
+    n = sec(T); u = np.linspace(0, 1, n); src = pulses(f, .22) + sopro * white(T)[:n]; P = [V[k] for _, k in vog]; at = [a for a, _ in vog]; return moving(src, [(np.interp(u, at, [p[i][0] for p in P]), P[0][i][1], np.interp(u, at, [p[i][2] for p in P])) for i in range(4)])
+
+
+@one('elen', 96)
+def aeee():
+    """The whole street when the light comes back: "aêêê!", whistles, clapping, a pan being hit out of a window."""
+    o = []
+    for v in range(2):
+        T = 3.6; x = np.zeros(sec(T + .6))
+        for i in range(26):
+            d = rr(1.1, 2.3); s0 = abs(rr(-.05, .55)); mul = rr(0, 1) < .5; b = rr(205, 330) if mul else rr(118, 190); u = tt(d) / d; f = b * np.interp(u, [0, .12, .35, .8, 1], [.82, 1.18, 1.32, 1.22, .86]) * (1 + .012 * drift(d, 7, -1, 1)); w = 1.14 if mul else 1.
+            y = _boca(f, d, ((0, 'a'), (.13, 'E'), (.3, 'e'), (1, 'e'))); y = np.tanh(y / (np.abs(y).max() + 1e-9) * 1.6) * np.interp(u, [0, .05, .3, .75, 1], [0, .8, 1, .7, 0]); put(x, y, s0, rr(.12, .42)); del w
+        for i in range(3): d = rr(.5, .9); u = tt(d) / d; f = np.interp(u, [0, .25, .5, .8, 1], [1900, 2500, 1750, 2700, 2300]) * rr(.95, 1.05); put(x, (np.sin(2 * np.pi * np.cumsum(f) / SR) + .06 * bp(white(d), 2400, 2)) * np.sin(np.pi * u) ** .5, rr(.3, 1.6), rr(.06, .13))
+        for i in range(120): a = rr(.35, 3.1); put(x, env(bp(white(.03), rr(900, 1900), 1.2), .0004, .006), a, rr(.05, .20) * np.interp(a, [.35, .8, 2.4, 3.1], [.4, 1, .8, .2]))
+        for i in range(9): put(x, modes(.35, [(1130, 1, .06), (2780, .6, .05), (4210, .4, .03), (6300, .2, .02)], .0003), .7 + i * .19 + rr(-.02, .02), rr(.05, .12))
+        o.append(fin(wet(x, room(.9, .03, 5200), .24), .9, 0, .5, 110))
+    return o
+
+
+@lap('elen', 64)
+def fone_espera():
+    """Hold music: Beethoven's little letter to Elise (1810), as every switchboard plays it, one thin voice down a telephone wire."""
+    T8 = .17; N = 'E5 D#5 E5 D#5 E5 B4 D5 C5 A4 A4 - C4 E4 A4 B4 B4 - E4 G#4 B4 C5 C5 - E4 E5 D#5 E5 D#5 E5 B4 D5 C5 A4 A4 - C4 E4 A4 B4 B4 - E4 C5 B4 A4 A4 A4 - B4 C5 D5 E5 E5 E5 G4 F5 E5 D5 D5 D5 F4 E5 D5 C5 C5 C5 E4 D5 C5 B4 B4 - E4 E5 - E5 E5 - D#5 E5 - D#5'.split(); K = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11); n = len(N); L = sec(n * T8); x = np.zeros(L + sec(1))
+    m = lambda q: 440 * 2 ** ((K[q[0]] + ('#' in q) + 12 * (int(q[-1]) - 4) - 9) / 12); i = 0
+    while i < n:
+        j = i + 1
+        if N[i] == '-': i = j; continue
+        while j < n and N[j] == N[i] and N[i] in ('A4', 'B4', 'C5', 'D5', 'E5') and j - i < 3 and N[i] != 'E5': j += 1
+        d = (j - i) * T8; t = tt(d + .25); f = m(N[i]) * (1 + .0025 * np.sin(2 * np.pi * 5.5 * t)); p = 2 * np.pi * np.cumsum(f) / SR; y = (np.sin(p) + .42 * np.sin(2 * p) + .30 * np.sin(3 * p) + .12 * np.sin(5 * p)) * np.minimum(1, t / .006) * np.exp(-t / .55) * np.interp(t, [0, d, d + .06, d + .25], [1, .9, .15, 0]); put(x, y, i * T8, .8); i = j
+    y = x[:L].copy(); y[:sec(1)] += x[L:L + sec(1)]; y = np.tanh(peak(lp(hp(np.concatenate([y, y, y]), 420), 2900), 1500, .8, 4) * 1.5)[L:2 * L]; w = .012 * bp(np.concatenate([white(n * T8)] * 2)[:L], 1600, .6); return even(y + w, .5)
+
+
 def _render(job):
     kind, name = job; S.seed(sum(ord(c) * (i + 1) for i, c in enumerate(name))); f, pack, br = (ONE if kind == 'one' else LOOP)[name]; r = f(); L = r if kind == 'one' else [r]; d = os.path.join(CACHE, name); os.makedirs(d, exist_ok=True); [os.remove(os.path.join(d, q)) for q in os.listdir(d)]; secs = []
     for i, x in enumerate(L):

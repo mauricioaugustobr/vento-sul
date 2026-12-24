@@ -30,7 +30,7 @@ Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`
 | `entrega.py` | caminhão Apressado, com o baú aberto e as pinturas do Mercado Liso e da Xepee |
 | `build_vehicles.py` | exporta um veículo com os três níveis de detalhe |
 | `builds.py`, `arch.py` | prédios |
-| `casa.py` | móveis e peças dos interiores: sofá, cozinha, filtro de barro, camas, portaria, escritório, elevador |
+| `casa.py` | móveis e peças dos interiores: sofá, cozinha, filtro de barro, camas, portaria, escritório, elevador; e na rua o transformador e o poste de concreto |
 | `aero.py` | aeroporto: saguão, pontes de embarque, escada, caminhão-tanque, bagagem |
 | `props.py`, `feira.py`, `escada.py` | objetos de rua, barracas de comida, a escada |
 | `flora.py`, `leaves.py` | plantas |

@@ -151,7 +151,8 @@ export class RoadNet {
   }
 
   /** Seconds-based signal state for an incoming half-edge: 0 red, 1 yellow, 2 green. */
-  signal(he: number, time: number): number { const n = this.nodes[this.target(he)]; if (!n.sig) return 2; const t = (time + n.off) % 38, g = n.phase.get(he) ?? 0, u = g === 0 ? t : (t + 19) % 38; return u < 14 ? 2 : u < 17 ? 1 : 0; }
+  /** says where the signals are dead: whoever comes first goes first */ apagado: ((x: number, z: number) => boolean) | null = null;
+  signal(he: number, time: number): number { const n = this.nodes[this.target(he)]; if (!n.sig || (this.apagado && this.apagado(n.x, n.z))) return 2; const t = (time + n.off) % 38, g = n.phase.get(he) ?? 0, u = g === 0 ? t : (t + 19) % 38; return u < 14 ? 2 : u < 17 ? 1 : 0; }
   /** Pedestrians may cross in front of `he` while its own traffic is stopped. */
   walkSignal(he: number, time: number): boolean { const n = this.nodes[this.target(he)]; if (!n.sig) return true; const t = (time + n.off) % 38, g = n.phase.get(he) ?? 0, u = g === 0 ? t : (t + 19) % 38; return u > 18.5 && u < 32; }
 
