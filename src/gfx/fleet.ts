@@ -8,7 +8,7 @@ import type { Pipeline } from './pipeline.ts';
 
 export const LIGHTS = { head: 1, brake: 2, left: 4, right: 8, rev: 16, siren: 32, dirt: 64 };
 /** Angles that move parts: all in radians, `rotor` in turns of the shaft. */
-export interface Pose { steer: number; spin: number | number[]; hubs: number[] | null; bars: number; rotor: number; ctl?: { elev?: number; ail?: number; rud?: number; flap?: number }; gear?: boolean }
+export interface Pose { steer: number; spin: number | number[]; hubs: number[] | null; bars: number; rotor: number; ctl?: { elev?: number; ail?: number; rud?: number; flap?: number }; gear?: boolean; /** how far the left and the right front door are open, radians */ doors?: number[] }
 interface Part { i: number; b: DynBatch; role: string; piv: Vector3; axis: Vector3; n: string }
 interface WheelLook { i: number; x: number; y: number; z: number; r: number; w: number; front: boolean; right: boolean }
 const M = new Matrix4(), A = new Matrix4(), T = new Matrix4(), Qn = new Quaternion(), S1 = new Vector3(1, 1, 1), Y = new Vector3(0, 1, 0), ROWS = 48;
@@ -28,7 +28,7 @@ export class Look {
   constructor(f: Fleet, id: string, c1: number, c2: number, o: { hero?: boolean; kit?: string; box?: boolean } = {}) {
     this.f = f; this.id = id; this.c1 = c1; this.c2 = c2; const m = MODEL[id], hero = !!o.hero, big = m.L > 6, near = hero ? 13 : big ? 9 : 7, far = hero ? 45 : big ? 40 : 28;   // full detail up to near; see-through windows and a simple cabin up to far
     const part = (n: string, b: DynBatch, role: string, max: number, l0: number, l1: number, min = 0) => { const i = b.alloc(`${id}/${n}`, max, l0, l1, min); if (i < 0) return; const g = f.geo.get(`${id}/${n}.0`) ?? f.geo.get(`${id}/${n}.1`)!, p = g.ex.pivot ?? [0, 0, 0], a = g.ex.axis ?? [1, 0, 0]; this.parts.push({ i, b, role, n, piv: new Vector3(...(p as [number, number, number])), axis: new Vector3(...(a as [number, number, number])) }); };
-    for (const n of m.parts) { if (n.startsWith('kit_') ? n !== 'kit_' + o.kit : n === 'box' ? !o.box : n === 'carga' ? o.kit !== 'escada' : false) continue; const cl = /glass/.test(n), main = n === 'body'; if (cl) part(n, f.glass, n.replace(/glass$/, '') || 'body', far, near, 1e6); else part(n, f.body, main || n.startsWith('kit_') || n === 'box' || n === 'carga' ? 'body' : n, main ? (big ? 700 : 460) : 260, main ? near : 18, main ? far : hero ? 45 : 60); }
+    for (const n of m.parts) { if (n.startsWith('kit_') ? n !== 'kit_' + o.kit : n === 'box' ? !o.box : n === 'carga' ? o.kit !== 'escada' : false) continue; const cl = /glass/.test(n), main = n === 'body'; if (n.startsWith('door')) { /* the doors belong to the detailed body only: simpler models have them built in */ part(n, cl ? f.glass : f.body, n.slice(0, 5), near + 0.4, near + 0.4, near + 0.4); continue; } if (cl) part(n, f.glass, n.replace(/glass$/, '') || 'body', far, near, 1e6); else part(n, f.body, main || n.startsWith('kit_') || n === 'box' || n === 'carga' ? 'body' : n, main ? (big ? 700 : 460) : 260, main ? near : 18, main ? far : hero ? 45 : 60); }
     if (m.wheel) { const list = m.axles ? [[m.track!, m.wr!, m.axles[0]], [-m.track!, m.wr!, m.axles[0]], [m.track!, m.wr!, m.axles[1]], [-m.track!, m.wr!, m.axles[1]]] : m.wheels!; list.forEach((w, k) => { const i = f.body.alloc('w_' + m.wheel, 150, hero ? 9 : 5, 26); if (i >= 0) this.wheels.push({ i, x: w[0], y: w[1], z: w[2], r: m.wheelr?.[k] ?? m.wr!, w: m.ww!, front: m.axles ? k < 2 : k === 0, right: w[0] < 0 }); }); }
     this.paint(c1, c2);
   }
@@ -41,7 +41,7 @@ export class Look {
   pose(m: Matrix4, p: Pose) {
     this.lamps(); const b = this.f.body, dr = this.row + 1; for (const q of this.parts) {
       if (q.role === 'body') M.copy(m); else {
-        let a = 0; const c = p.ctl; switch (q.role) { case 'prop': a = p.rotor * 6.2832; break; case 'rotor': a = p.rotor * 6.2832; break; case 'tailrotor': a = p.rotor * 31; break; case 'steer': q.axis.set(0, 0.971, -0.238); a = p.bars; break; case 'elev': a = c?.elev ?? 0; break; case 'rudder': a = c?.rud ?? 0; break; case 'ailL': a = c?.ail ?? 0; break; case 'ailR': a = -(c?.ail ?? 0); break; case 'flapL': case 'flapR': a = c?.flap ?? 0; }
+        let a = 0; const c = p.ctl; switch (q.role) { case 'prop': a = p.rotor * 6.2832; break; case 'rotor': a = p.rotor * 6.2832; break; case 'tailrotor': a = p.rotor * 31; break; case 'steer': q.axis.set(0, 0.971, -0.238); a = p.bars; break; case 'elev': a = c?.elev ?? 0; break; case 'rudder': a = c?.rud ?? 0; break; case 'ailL': a = c?.ail ?? 0; break; case 'ailR': a = -(c?.ail ?? 0); break; case 'flapL': case 'flapR': a = c?.flap ?? 0; break; case 'doorL': a = -(p.doors?.[0] ?? 0); break; case 'doorR': a = p.doors?.[1] ?? 0; }
         M.multiplyMatrices(m, A.compose(q.piv, Qn.setFromAxisAngle(q.axis, a), S1));
       } q.b.place(q.i, M); q.b.mat[q.i * 16 + 7] = dr;
     }

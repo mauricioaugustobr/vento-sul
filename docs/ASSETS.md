@@ -88,3 +88,15 @@ node tools/people/lod.mjs
 
 - Efeitos e motores são calculados pelo próprio jogo, em `src/audio`.
 - As 19 músicas são compostas em `tools/audio/musicas.py`, com os instrumentos de `tools/audio/orquestra.py`. O script `tools/audio/exportar.sh` gera os MP3.
+
+## Movimentos
+`tools/mocap` baixa as gravações, passa cada uma para o esqueleto do jogo e grava tudo em `public/assets/mov.bin` (menos de meio megabyte). A lista do que é usado, com arquivo, início e fim, está em `tools/mocap/build.py`.
+
+```bash
+python tools/mocap/build.py
+```
+
+Precisa só de Python com NumPy. No jogo, `src/actors/clips.ts` lê o pacote e `src/actors/motion.ts` escolhe, mistura e prende os pés no chão.
+
+## Portas dos carros
+`tools/blender/doors.py` separa as duas portas da frente da lataria pronta: casca, vidro, espelho, maçaneta e forro. O tamanho e a dobradiça vão para `src/physics/models.json`, e a coreografia de entrar e sair fica em `src/actors/embarque.ts` e `motion.ts` (`getIn`).

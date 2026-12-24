@@ -313,7 +313,7 @@ def mirror(c, q, z, arm=.06, size=(.1, .085, .13), mat=None, low=None, blink=Tru
 
 def handle(c, q, z, ln=.15, mat=None):
     """Pull handle over a shallow cup."""
-    mat = mat or c.sp.get('handle_mat', c.K['paint'])
+    mat = mat or c.sp.get('handle_mat', c.K['paint']); c.__dict__.setdefault('handles', []).append((q, z))
     if c.lod == 2: return
     for sd in (1, -1):
         if c.lod:

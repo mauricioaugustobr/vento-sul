@@ -407,14 +407,14 @@ class Car:
             L, q = kit.cockpit(s, s.sp.get('old', False)); D.merge(q)
         elif s.sp.get('inside'): L, q = s.sp['inside'](s); D.merge(q)
         if getattr(s, 'lining', None) is not None: L = s.lining
-        body = bake_src(ob, s.src, angle=s.sp.get('crease_angle', 40)); parts, occl = [body], [ob]
+        body = bake_src(ob, s.src, angle=s.sp.get('crease_angle', 40)); parts, occl = [body], [ob]; what = [0]
         if D.n:
             do = D.to_obj('det', weld=1e-5, orient=True, around=ob)
             if s.lod == 0: do = soften(do, *s.sp.get('soft', (.12, .001, .006, 50., .07, 90)))
             k = s.sp.get('budget', {}).get(s.lod)
             if k: n = sum(len(p.vertices) - 2 for p in do.data.polygons); m = sum(len(p.vertices) - 2 for p in ob.data.polygons); do = decimate(do, max(.12, (k - m) / n)) if n + m > k else do
-            parts.append(bake(do, angle=46, ao=False, fan=True)); occl.append(do)
-        if L.n: lo = L.to_obj('lin', weld=1e-5); parts.append(bake(lo, angle=40, ao=False)); occl.append(lo)
+            parts.append(bake(do, angle=46, ao=False, fan=True)); occl.append(do); what.append(1)
+        if L.n: lo = L.to_obj('lin', weld=1e-5); parts.append(bake(lo, angle=40, ao=False)); occl.append(lo); what.append(2)
         b = join(parts); V, F, k = [], [], 0
         for o in occl:
             v = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', v); V.append(v.reshape(-1, 3))
@@ -423,7 +423,7 @@ class Car:
         bv = BVHTree.FromPolygons(np.concatenate(V).tolist(), F)
         s.occ = bv; b.col[:, 3] = ambient(b.pos, b.nrm, bv, [rays, 14, 8][s.lod], 1., ground=s.sp.get('ground', 0.))
         kd = np.round(b.pbr[:, 2] * 255).astype(int); pt = ((kd == KIND['paint']) | (kd == KIND['paint2'])) & (b.nrm[:, 2] > -.35); b.col[pt, 3] = .62 + .38 * b.col[pt, 3]   # open panels hold little shade; corners at the arches would streak across them
-        g = kd[b.idx] == KIND['glass']
+        g = kd[b.idx] == KIND['glass']; s.tri_what = np.repeat(what, [q.tris for q in parts])[~g[::3]]                         # shell, details, lining: the doors are cut differently out of each
         return subset(b, ~g), subset(b, g)
 
 

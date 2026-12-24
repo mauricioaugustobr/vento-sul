@@ -6,6 +6,7 @@ from craft import *
 from props import text, loft, slab, chaikin
 from bike import bike_wheel
 import cars, craft, carkit
+from doors import cut_doors
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets-src', 'v')
 os.makedirs(OUT, exist_ok=True)
@@ -17,6 +18,9 @@ def game(p):
 
 
 OV = [(math.copysign(abs(math.cos(a)) ** .5, math.cos(a)), math.copysign(abs(math.sin(a)) ** .5, math.sin(a))) for a in np.arange(24) * math.pi / 12]
+
+
+DOORS = ('pipoca', 'hum', 'marujo', 'jangada', 'boiadeiro', 'vendaval', 'relampago', 'trovao', 'joaninha', 'carreto')
 
 
 def lamp_points(b):
@@ -46,8 +50,13 @@ def export_car(nm):
             elif 'seatpos' in sp:
                 q = sp['seatpos']; ex['seat'] = game((q[0], q[1] - sp['L'] / 2, q[2] + .14)); ex['floor'] = under(c, (q[0], q[1] - sp['L'] / 2, q[2] + .14)); ex['steer'] = game(c.wheel_pos); ex['helm'] = sp['helm']
             zz = [p for p in body.pos if abs(p[1]) < sp['L'] * .2]
+            swing = {}
+            if nm in DOORS: body, glass, swing, ex['door'] = cut_doors(c, body, glass)
             g.mesh('body.0', body, extras=ex)
             if glass.tris: g.mesh('glass.0', glass)
+            for k, (sk, wi, o) in swing.items():
+                g.mesh(k + '.0', sk, extras=dict(axis=[0, 1, 0]), translation=o)
+                if wi is not None: g.mesh(k + 'glass.0', wi, extras=dict(axis=[0, 1, 0]), translation=o)
         else:
             far = lod == 2 and glass.tris                        # the windows of far cars are part of the body
             g.mesh('body.%d' % lod, join([body, glass]) if far else body)

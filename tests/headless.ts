@@ -26,3 +26,5 @@ export async function newGame(o: Partial<Settings> = {}, hz = 60): Promise<Game>
 }
 /** Runs the game for some seconds; stops early when `until` turns true and says whether it did. */
 export function run(g: Game, seconds: number, until?: () => boolean, dt = 1 / 30): boolean { for (let t = 0; t < seconds; t += dt) { g.update(dt); if (until?.()) return true; } return !until; }
+/** Middle of a level stretch of street, away from ramps and kerbs: x, height, z. */
+export function level(g: Game): [number, number, number] { for (const e of g.net.edges) { if (e.bridge || e.len < 40) continue; for (let i = 1; i + 2 < e.p.length; i++) { const x = (e.p[i][0] + e.p[i + 1][0]) / 2, z = (e.p[i][1] + e.p[i + 1][1]) / 2; let lo = 99, hi = -99; for (let a = -4; a <= 4; a += 2) for (let b = -4; b <= 4; b += 2) { const y = g.phys.floor(x + a, z + b, 30); lo = Math.min(lo, y); hi = Math.max(hi, y); } if (hi - lo < 0.12 && lo > 1) return [x, lo, z]; } } throw new Error('no level street'); }

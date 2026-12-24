@@ -11,12 +11,16 @@ O que não está nesta lista foi criado para o Vento Sul e está sob a [licença
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) (decodificador incluído no three.js) | modelos compactos | MIT |
 | Righteous, Barlow, Barlow Condensed, Lobster, Alfa Slab One, Pacifico, Anton, Bungee, Archivo Black, Fira Sans, Fira Sans Condensed, Russo One | letras da interface e das placas | SIL Open Font License 1.1, via [Fontsource](https://fontsource.org) |
 | Malha base, proporções, algumas roupas, cabelos e texturas de pele do [MakeHuman](http://www.makehumancommunity.org) e do [MPFB2](https://github.com/makehumancommunity/mpfb2) | ponto de partida dos personagens | CC0 1.0 (domínio público) |
+| Movimentos dos personagens: [banco de captura de movimento da Carnegie Mellon University](http://mocap.cs.cmu.edu), em BVH por B. Hahne (cgspeed) | andar, correr, pular, cair, levantar, nadar, brigar, dançar, conversar e dezenas de outros gestos de pessoas reais | uso livre, inclusive comercial, sem restrição |
 
 ### Sobre o material do MakeHuman
 
 Os corpos partem dos dados do MakeHuman e foram bastante modificados: proporções, esqueleto próprio, roupas, cabelos, pele e níveis de detalhe. Nenhum código do MakeHuman ou do MPFB foi copiado.
 
 Os arquivos vieram de dois lugares: o pacote `makehuman-data` 1.1.1 do repositório oficial do Ubuntu e o repositório do MPFB2 no GitHub (commit `30c159e4632ce72a6c0c6ec9650987cf432608cc`). O pacote do Ubuntu, mais antigo, ainda traz o cabeçalho da licença AGPLv3. A licença atual do projeto (`LICENSE.md`, seção C) declara que a malha base, os alvos, as texturas, as roupas, os esqueletos e os dados associados foram liberados em CC0 1.0, e é nela que este projeto se apoia. Os dados originais não ficam neste repositório.
+
+### Sobre os movimentos
+As gravações foram feitas com pessoas de verdade no laboratório da Carnegie Mellon University. A universidade permite copiar, mudar e redistribuir. O texto que ela pede: *The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.* O jogo leva só os trechos usados, adaptados ao esqueleto dos personagens (`public/assets/mov.bin`, feito por `tools/mocap`).
 
 ## Usado só para produzir
 

@@ -66,6 +66,8 @@ export class Rig {
   tail(i: number, n: number) { for (let k = 0; k < n; k++) this.bone(i + k); if (i === B.handL || i === B.fingL) this.fingers(0); else if (i === B.handR || i === B.fingR) this.fingers(1); }
 
   setRoot(x: number, y: number, z: number, yaw: number) { this.root.x = x; this.root.y = y; this.root.z = z; const q = this.rq; q[0] = 0; q[1] = Math.sin(yaw / 2); q[2] = 0; q[3] = Math.cos(yaw / 2); }
+  /** Same place in the world, seen from another root. */
+  rebase(x: number, y: number, z: number, q: Arr) { const o = this.d.off, H = this.hip, R = this.rq, a = [0, 0, 0], c = [-q[0], -q[1], -q[2], q[3]], w = [0, 0, 0, 1]; qRot(a, 0, R, 0, o[0] + H[0], o[1] + H[1], o[2] + H[2]); qRot(a, 0, c, 0, a[0] + this.root.x - x, a[1] + this.root.y - y, a[2] + this.root.z - z); H[0] = a[0] - o[0]; H[1] = a[1] - o[1]; H[2] = a[2] - o[2]; qMul(w, 0, R, 0, this.q, 0); qMul(this.q, 0, c, 0, w, 0); this.root.x = x; this.root.y = y; this.root.z = z; for (let i = 0; i < 4; i++) R[i] = q[i]; }
   /** World position of a point given in the frame of a bone (metres, rest axes). */
   point(b: number, x: number, y: number, z: number, o: Arr = [0, 0, 0]): Arr { qRot(o, 0, this.W, b * 4, x, y, z); qRot(o, 0, this.rq, 0, o[0] + this.P[b * 3], o[1] + this.P[b * 3 + 1], o[2] + this.P[b * 3 + 2]); o[0] += this.root.x; o[1] += this.root.y; o[2] += this.root.z; return o; }
   /** World rotation of a bone. */
