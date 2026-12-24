@@ -7,7 +7,7 @@ import { ESTAMPAS, SALTOS, TERMICAS } from '../src/game/voolivre.ts';
 import { VELAMES } from '../src/physics/walker.ts';
 import { level, newGame, run } from './headless.ts';
 
-let g: Game; const V = () => g.voo, P = () => g.player, W = () => P().walker, tap = (k: 'pular' | 'atacar' | 'mirar' | 'veiculo') => { g.input.tap(k, true); run(g, 0.05); g.input.tap(k, false); };
+let g: Game; const V = () => g.voo, P = () => g.player, W = () => P().walker, tap = (k: 'pular' | 'atacar' | 'mirar' | 'veiculo' | 'correr') => { g.input.tap(k, true); run(g, 0.05); g.input.tap(k, false); };
 /** In the air over the sand, high up, falling. */
 function solta(h = 420, x = 846, z = -60) { P().warp(x, h, z, 0); W().mode = 'queda'; W().v.y = -20; P().chute = true; run(g, 0.1); }
 
@@ -32,7 +32,7 @@ describe('voo livre', () => {
   }, 60000);
 
   it('jumps as a couple, and both arrive', () => {
-    g.par!.stay = false; run(g, 12, () => !P().me.down); const s = SALTOS[0]; V().leveAoTopo(s); run(g, 2.2); expect(P().y).toBeGreaterThan(20); expect(Math.hypot(g.par!.p.p.x - P().x, g.par!.p.p.z - P().z)).toBeLessThan(4); g.input.touch.my = 1; let caiu = false; const viu: string[] = []; for (let i = 0; i < 9 && !caiu; i++) { caiu = run(g, 0.7, () => W().mode === 'queda'); viu.push(`${W().mode} ${P().x.toFixed(1)} ${P().y.toFixed(1)} ${P().z.toFixed(1)} v${W().v.y.toFixed(1)}`); if (!caiu && W().mode === 'chao') tap('pular'); } expect(caiu, viu.join(' | ')).toBe(true); g.input.touch.my = 0; run(g, 0.4); expect(V().dupla?.p === g.par!.p).toBe(true); expect(g.par!.p.an.body).toBe('queda'); run(g, 1.2); expect(Math.hypot(g.par!.p.p.x - P().x, g.par!.p.p.y - P().y, g.par!.p.p.z - P().z)).toBeLessThan(14); tap('pular'); run(g, 3); expect(V().dupla!.open).toBe(true); expect(g.par!.p.an.body).toBe('paraquedas');
+    g.par!.stay = false; run(g, 12, () => !P().me.down); const s = SALTOS[0]; V().leveAoTopo(s); run(g, 2.2); expect(P().y).toBeGreaterThan(20); expect(Math.hypot(g.par!.p.p.x - P().x, g.par!.p.p.z - P().z)).toBeLessThan(4); g.input.touch.my = 1; run(g, 0.1); tap('correr'); let caiu = false; const viu: string[] = []; for (let i = 0; i < 9 && !caiu; i++) { caiu = run(g, 0.7, () => W().mode === 'queda'); viu.push(`${W().mode} ${P().x.toFixed(1)} ${P().y.toFixed(1)} ${P().z.toFixed(1)} v${W().v.y.toFixed(1)}`); if (!caiu && W().mode === 'chao') tap('pular'); } expect(caiu, viu.join(' | ')).toBe(true); g.input.touch.my = 0; run(g, 0.4); expect(V().dupla?.p === g.par!.p).toBe(true); expect(g.par!.p.an.body).toBe('queda'); run(g, 1.2); expect(Math.hypot(g.par!.p.p.x - P().x, g.par!.p.p.y - P().y, g.par!.p.p.z - P().z)).toBeLessThan(14); tap('pular'); run(g, 3); expect(V().dupla!.open).toBe(true); expect(g.par!.p.an.body).toBe('paraquedas');
     expect(run(g, 220, () => V().dupla === null && W().mode !== 'paraquedas')).toBe(true); run(g, 2); run(g, 1); expect(g.par!.away || Math.abs(g.par!.p.p.y - g.phys.floor(g.par!.p.p.x, g.par!.p.p.z, g.par!.p.p.y + 1)) < 0.4).toBe(true); expect(g.par!.p.an.body).not.toBe('queda');
   }, 90000);
 

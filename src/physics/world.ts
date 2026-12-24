@@ -10,7 +10,7 @@ import type { Terrain } from '../world/terrain.ts';
 export { RAPIER };
 export const GRAV = 9.81;
 /** Collision layers. */
-export const LAYER = { world: 1, car: 2, body: 4, prop: 8, rag: 16, loose: 32, /** only the camera feels it */ lente: 64 };
+export const LAYER = { world: 1, car: 2, body: 4, prop: 8, rag: 16, loose: 32, /** only the camera feels it */ lente: 64, /** trunks and posts: as solid as the rest of the world, but too thin to hide anything for long */ tronco: 128 };
 export const mask = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
 export type SurfName = 'asfalto' | 'calcada' | 'pedra' | 'grama' | 'areia' | 'terra' | 'madeira' | 'metal';
 /** Grip (dry), grip lost when wet, rolling resistance and roughness per kind of ground. */
@@ -76,11 +76,11 @@ export class Phys {
     const parts = new Map<SurfName, { pos: number[]; idx: number[]; seen: Map<number, number> }>(), S = gnd.solid; S.typ.forEach((t, i) => { const n = BY_TYPE[t] ?? 'asfalto'; let q = parts.get(n); if (!q) parts.set(n, (q = { pos: [], idx: [], seen: new Map() })); for (let k = 0; k < 3; k++) { const o = S.idx[i * 3 + k]; let v = q.seen.get(o); if (v === undefined) { v = q.pos.length / 3; q.pos.push(S.pos[o * 3], S.pos[o * 3 + 1], S.pos[o * 3 + 2]); q.seen.set(o, v); } q.idx.push(v); } });
     for (const [n, q] of parts) P.kinds.set(w.createCollider(D.trimesh(new Float32Array(q.pos), new Uint32Array(q.idx), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setCollisionGroups(G).setFriction(0.8)).handle, n);
     // thousands of boxes, grouped by city block: the broad phase then sees a few hundred shapes instead of 21 000
-    const cells = new Map<number, Cell>(), free = new Map<number, Cell>(), at = (m: Map<number, Cell>, x: number, z: number) => { const k = (Math.floor(x / 90) + 64) * 128 + Math.floor(z / 90) + 64; let c = m.get(k); if (!c) m.set(k, (c = { s: [], p: [], q: [], l: [], col: null })); return c; };
+    const cells = new Map<number, Cell>(), mato = new Map<number, Cell>(), free = new Map<number, Cell>(), at = (m: Map<number, Cell>, x: number, z: number) => { const k = (Math.floor(x / 90) + 64) * 128 + Math.floor(z / 90) + 64; let c = m.get(k); if (!c) m.set(k, (c = { s: [], p: [], q: [], l: [], col: null })); return c; };
     for (const [x, y, z, a, b, c, r] of gnd.boxes) { const o = at(cells, x, z); o.s.push(new RAPIER.Cuboid(a, b, c)); o.p.push({ x, y, z }); o.q.push(yawQ(r)); }
     const add = (p: Inst, o: Cell, l: Loose | null) => { const m = PREFABS[p.n], c = Math.cos(p.r), s = Math.sin(p.r), k = p.s; for (const [cx, cy, cz, hx, hy, hz, yaw] of m.col ?? []) { const round = hx === hz && hx < 0.6 && hy > hx; o.s.push(round ? new RAPIER.Cylinder(hy * k, hx * k) : new RAPIER.Cuboid(hx * k, hy * k, hz * k)); o.p.push({ x: p.x + (cx * c + cz * s) * k, y: p.y + cy * k, z: p.z + (-cx * s + cz * c) * k }); o.q.push(yawQ(p.r + (yaw ?? 0))); if (l) o.l.push(l); } };
-    lay.inst.forEach((p, i) => { if (looseNames.has(p.n) && !p.firme && PREFABS[p.n].col?.length) { const m = PREFABS[p.n], o = at(free, p.x, p.z), l: Loose = { i, inst: p, cell: o, r: Math.max(m.w, m.d) * 0.5 * p.s, h: m.h * p.s, down: false }; P.loose[i] = l; P.looseGrid.add(p.x, p.z, l); add(p, o, l); } else { const o = at(cells, p.x, p.z), n = o.s.length; add(p, o, null); if (p.n in PREDIOS) P.partes.set(p, { o, s: o.s.slice(n), p: o.p.slice(n), q: o.q.slice(n) }); } });
-    for (const p of lay.plants) add(p, at(cells, p.x, p.z), null);
+    lay.inst.forEach((p, i) => { if (looseNames.has(p.n) && !p.firme && PREFABS[p.n].col?.length) { const m = PREFABS[p.n], o = at(free, p.x, p.z), l: Loose = { i, inst: p, cell: o, r: Math.max(m.w, m.d) * 0.5 * p.s, h: m.h * p.s, down: false }; P.loose[i] = l; P.looseGrid.add(p.x, p.z, l); add(p, o, l); } else { const fino = !(p.n in PREDIOS) && !!PREFABS[p.n].col?.length && PREFABS[p.n].col!.every((b) => b[3] === b[5] && b[3] < 0.6 && b[4] > b[3]), o = at(fino ? mato : cells, p.x, p.z), n = o.s.length; add(p, o, null); if (p.n in PREDIOS) P.partes.set(p, { o, s: o.s.slice(n), p: o.p.slice(n), q: o.q.slice(n) }); } });
+    for (const p of lay.plants) add(p, at(mato, p.x, p.z), null); for (const o of mato.values()) if (o.s.length) o.col = w.createCollider(D.compound(o.s, o.p, o.q).setCollisionGroups(mask(LAYER.world | LAYER.tronco, 0xffff)).setFriction(0.7));
     for (const o of cells.values()) if (o.s.length) o.col = w.createCollider(D.compound(o.s, o.p, o.q).setCollisionGroups(G).setFriction(0.7)); for (const o of free.values()) P.bake(o); for (const k of P.kinds.keys()) P.terra.add(k); P.terra.add(P.field.handle); w.step(P.ev); return P;
   }
   /** Takes the boxes of a building out of the static world, or puts them back. */

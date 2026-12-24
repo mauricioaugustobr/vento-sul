@@ -37,7 +37,7 @@ export class Actor {
   tick(dt: number) {
     const p = this.p, L = this.legs, g = this.g; if (p.gone || p.dead) return; if (p.down) { if (p.rag && p.rag.still > 0.6 && p.downT > 1.4) p.rise(); return; } if (p.auto) return;
     if (this.goal) { p.an.loop = ''; if (L.toward(this.goal.x, this.goal.z, this.speed, dt, 0.35) < 0.45) { this.goal = null; L.stop(); const f = this.then; this.then = null; f?.(); } }
-    else if (this.follow) { const q = this.follow, d = between(q.p, p.p); p.an.loop = ''; if (d > this.gap) { L.toward(q.p.x, q.p.z, d > 8 ? 6.3 : d > 4.5 ? 4.5 : 2.4, dt, this.gap * 0.8); if (d > 45 && !g.onScreen(p.p.x, p.p.y, p.p.z)) { const a = g.cam.yaw + Math.PI, x = q.p.x + Math.sin(a) * 7, z = q.p.z + Math.cos(a) * 7; if (!g.sea.isWater(x, z)) p.place(x, g.phys.floor(x, z, q.p.y + 2), z, p.yaw); } } else L.stop(); }
+    else if (this.follow) { const q = this.follow, d = between(q.p, p.p); p.an.loop = ''; L.segue(q, dt, this.gap); if (d > this.gap) { if (d > 45 && !g.onScreen(p.p.x, p.p.y, p.p.z)) { const a = g.cam.yaw + Math.PI, x = q.p.x + Math.sin(a) * 7, z = q.p.z + Math.cos(a) * 7; if (!g.sea.isWater(x, z)) p.place(x, g.phys.floor(x, z, q.p.y + 2), z, p.yaw); } } }
     else { L.stop(); if (this.yaw !== null) p.face(this.yaw, dt, 5); else if (this.eyes && 'headPos' in this.eyes) { const y = Math.atan2(this.eyes.p.x - p.p.x, this.eyes.p.z - p.p.z); if (Math.abs(wrapPi(y - p.yaw)) > 0.9) p.face(y, dt, 4); } p.an.loop = this.loop; }
     if (this.eyes) p.watch('headPos' in this.eyes ? this.eyes.headPos(E0) : this.eyes); L.step(dt);
   }

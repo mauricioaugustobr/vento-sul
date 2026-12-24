@@ -11,7 +11,8 @@ export type Mode = 'chao' | 'ar' | 'agua' | 'queda' | 'paraquedas' | 'escalando'
 export interface Stair { x: number; y: number; z: number; dx: number; dz: number; sn: number; cs: number; s: number; v: number; top: number; out: { x: number; y: number; z: number; over: number } | null; /** -1 down .. 1 up */ rise: number; fast: boolean; /** getting on: progress, duration, start, and a height to stay above */ k: number; dur: number; x0: number; y0: number; z0: number; over: number; sx: number; sy: number; sz: number }
 // The capsule floats 0.4 m above the ground: kerbs and steps are felt by rays under the feet, walls by the capsule.
 const R = 0.27, HALF = 0.4, MID = 1.09, STEP = 0.46, BLOCK = mask(LAYER.body, LAYER.world | LAYER.car | LAYER.loose | LAYER.prop), PROBE = [0, 0, 0.17, 0, -0.17, 0, 0, 0.17, 0, -0.17];
-export const RUN = { walk: 1.65, jog: 4.3, sprint: 7 };
+/** Metres per second: walking is the rule, running is asked for; out of breath a run becomes slower and stays there. */
+export const RUN = { walk: 1.75, jog: 4.3, sprint: 7, cansa: 4.9 };
 
 export class Walker implements Sim {
   kind = 'pessoa'; P: Phys; body: RAPIER.RigidBody; col: RAPIER.Collider; kcc: RAPIER.KinematicCharacterController; sea: SeaLike | null;

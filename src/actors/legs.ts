@@ -18,6 +18,16 @@ export class Legs {
     }
     const h = yaw + this.head, s = Math.min(speed, 0.8 + d * 2.2); this.wx = Math.sin(h) * s; this.wz = Math.cos(h) * s; return d;
   }
+  private corre = false; private lado = 1; private ladoT = 0;
+  /** Keeps somebody company at their own pace: walks when they walk, runs when they run, and hurries only when left far behind. `junto` walks at their side. */
+  segue(q: Person, dt: number, gap: number, junto = false): number {
+    const p = this.p.p, d = between(q.p, p), vl = q.auto || q.down ? 0 : Math.hypot(q.v.x, q.v.z); if (vl > 2.7 || d > 13) this.corre = true; else if (d < 5 && vl < 2.4) this.corre = false; this.ladoT -= dt;
+    if (junto && !this.corre && vl > 0.45 && d < 4.5) { // side by side, half a step behind
+      const fx = q.v.x / vl, fz = q.v.z / vl, at = (s: number) => [q.p.x + fz * s * 0.95 - fx * 0.2, q.p.z - fx * s * 0.95 - fz * 0.2]; if (this.ladoT <= 0) { this.ladoT = 0.5; const now = (p.x - q.p.x) * fz - (p.z - q.p.z) * fx, s = Math.abs(now) > 0.35 ? Math.sign(now) : this.lado, free = (k: number) => !this.g.phys.ray(q.p.x, q.p.y + 0.6, q.p.z, fz * k, 0, -fx * k, 1.3, SOLID); this.lado = free(s) ? s : free(-s) ? -s : 0; }
+      if (this.lado) { const [tx, tz] = at(this.lado), ex = tx - p.x, ez = tz - p.z, l = Math.hypot(ex, ez), k = Math.min(1, 1.1 / (l || 1)); let wx = q.v.x + ex * k * 1.1, wz = q.v.z + ez * k * 1.1; const w = Math.hypot(wx, wz), top = 2.12; if (w > top) { wx *= top / w; wz *= top / w; } const n = Math.hypot(wx, wz); if (n < 0.2) { this.stop(); return d; } if (!this.g.phys.ray(p.x, p.y + 0.55, p.z, wx / n, 0, wz / n, 0.8, SOLID)) { this.go(wx, wz); return d; } }
+    }
+    if (d < gap) { this.stop(); return d; } this.toward(q.p.x, q.p.z, this.corre ? clamp(vl * 0.96 + (d - gap) * 0.7, 2.9, 7.3) : clamp(vl * 0.95 + (d - gap) * 0.6, 1.1, 2.1), dt, gap * 0.75); return d;
+  }
   /** Runs away from a point. */
   flee(x: number, z: number, speed: number, dt: number) { const p = this.p.p, a = Math.atan2(p.x - x, p.z - z); this.toward(p.x + Math.sin(a) * 9, p.z + Math.cos(a) * 9, speed, dt, 0); }
   step(dt: number) {
