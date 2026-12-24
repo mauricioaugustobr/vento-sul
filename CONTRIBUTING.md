@@ -49,6 +49,7 @@ Os testes montam a cidade inteira sem tela e jogam as missões, então levam cer
 ## Ferramentas de desenvolvimento
 
 - `dev/people.html` e `dev/view.html`: páginas para ver personagens, carros e a cidade de perto (com `npm run dev` rodando).
+- `tools/people.mjs`, `tools/shot.mjs` e `tools/play.mjs`: tiram fotos dessas páginas e do jogo sozinhos. Precisam do Playwright (`npm install --no-save playwright`).
 - `tests/bot.ts`: um jogador automático que os testes usam para jogar as missões.
 - Endereços úteis: `?idioma=en` abre em outro idioma, `?q=baixa` força uma qualidade, `?direto` pula a tela inicial.
 
