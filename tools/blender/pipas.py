@@ -126,9 +126,9 @@ def carranca(b, C, L):
 def carretilha(L):
     """Wooden reel with a hundred metres of clean cotton line; origin in the right hand."""
     P, b = new(.18, .18, .32); W = grain('b98352', 'z'); W2 = Mat('a8733f', .55); n = N(L, 28, 14, 8)
-    b.revolve([(-.075, 0), (-.075, .0125), (-.070, .0150), (.055, .0140), (.062, .0110), (.172, .0110), (.178, .0090), (.178, 0)], W, N(L, 14, 8, 5), 'z')
-    for z in (.066, .152): b.revolve([(z, .012), (z - .001, .076), (z + .003, .081), (z + .009, .081), (z + .013, .076), (z + .012, .012)], W2, n, 'z')
-    m = N(L, 15, 5, 2); prof = [(.079, .012)] + [(.079 + .073 * i / m, .058 + (.0022 if i % 2 else 0) + .004 * math.sin(i * 1.7)) for i in range(m + 1)] + [(.152, .012)]; b.revolve(prof, LINHA, n, 'z')
+    eixo = lambda p: [(r, z) for z, r in p]; b.revolve(eixo([(-.075, 0), (-.075, .0125), (-.070, .0150), (.055, .0140), (.062, .0110), (.172, .0110), (.178, .0090), (.178, 0)]), W, N(L, 14, 8, 5), 'z')
+    for z in (.066, .152): b.revolve(eixo([(z, .012), (z - .001, .076), (z + .003, .081), (z + .009, .081), (z + .013, .076), (z + .012, .012)]), W2, n, 'z')
+    m = N(L, 15, 5, 2); prof = [(.079, .012)] + [(.079 + .073 * i / m, .058 + (.0022 if i % 2 else 0) + .004 * math.sin(i * 1.7)) for i in range(m + 1)] + [(.152, .012)]; b.revolve(eixo(prof), LINHA, n, 'z')
     if L == 0: b.tube([(.058, 0, .110), (.064, -.03, .118), (.052, -.09, .135)], .0012, LINHA, 3, caps=False)
     return P
 

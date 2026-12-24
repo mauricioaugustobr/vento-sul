@@ -27,9 +27,11 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **O Juvenal**: de vez em quando passa um cavalo pedalando uma bicicleta. Ninguém sabe explicar.
 - **O carrinho da firma com escada no teto**: pegue a escada extensível, estique, encoste num muro ou poste e suba nos telhados.
 - **Um arsenal com sotaque**: 26 armas inventadas e modeladas peça por peça, da pistola Garça à Sanfona de cento e vinte notas, do Rojão de São João ao chinelo da mãe, que voa e volta para a mão. Seis tipos de munição (a de borracha derruba sem matar), três coletes, granada, fumaça que esconde, bombinhas que distraem e pintura por conta da casa.
-- **Mochila de feira**: `Tab` abre, setas escolhem, `Enter` confirma. Armas, munição, coletes, pão de queijo, água de coco, guaraná em pó e uma lanterna para o próximo apagão.
+- **Pipa no céu do morro**: 30 pipas de papel de seda escondidas pela cidade, cada uma com desenho e nome. Ache, suba numa laje do Morro da Candeia e solte: dê linha, recolha, faça pirueta e cruze com as pipas da vizinhança. Quem puxa melhor corta, sempre com linha limpa, sem cerol. Se a sua voar, corra atrás.
+- **Camisa de torcida para todo mundo**: 45 camisas, uma para cada clube das Séries A e B, nas cores e listras que você conhece e com torcidas inventadas: Urubu na Laje, Bolo de Rolo, Baião de Três, Maria Fumaça. Sem escudo, nome de clube nem patrocínio. Vista o Téo, vista o Nando, ou os dois com camisas rivais.
+- **Mochila de feira**: `Tab` abre, setas escolhem, `Enter` confirma. Armas, munição, coletes, pão de queijo, água de coco, guaraná em pó, roupas, pipas e uma lanterna para o próximo apagão.
 - **Polícia que depende de testemunhas**: ela procura a roupa e o carro que alguém viu. Troque de roupa ou de carro e despiste.
-- **Muito Brasil**: ruas com nomes de todos os estados, 27 barracas com um prato típico de cada estado e do Distrito Federal, 30 pipas escondidas, seis rádios com 19 músicas próprias.
+- **Muito Brasil**: ruas com nomes de todos os estados, 27 barracas com um prato típico de cada estado e do Distrito Federal, seis rádios com 19 músicas próprias.
 - **Nove atividades** fora da história: entregas, táxi, corridas, regata, voo por anéis, resgate e salto de paraquedas.
 - **Cinco câmeras**: livre com o mouse, primeira pessoa e três fixas (de perto, de longe e de cima), a pé, na rua, no mar e no ar.
 - **Para qualquer pessoa**: três dificuldades, ajuda para dirigir, voar e mirar, legendas, texto grande, teclas configuráveis, controle, celular e quatro níveis de qualidade gráfica.
@@ -45,6 +47,8 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 | ![O caminhão do Mercado Liso, com a porta que nem fecha](docs/imagens/mercado-liso.webp) | ![Entregador da Xepee fotografa a entrega que acabou de arremessar](docs/imagens/entregador.webp) |
 | ![A mesma rua antes e depois do apagão](docs/imagens/apagao.webp) | ![Cleiton conserta o transformador, Seu Valdir segura a escada](docs/imagens/elen-poste.webp) |
 | ![Asa-delta sobre o Morro da Candeia](docs/imagens/asa-delta.webp) | ![O Hum Mil da firma desce de paraquedas na praia](docs/imagens/carro-paraquedas.webp) |
+| ![Soltando pipa no campinho do Morro da Candeia](docs/imagens/pipas.webp) | ![Téo de Torcida Fogoró e Nando de Urubu na Laje](docs/imagens/torcidas.webp) |
+| ![As 45 camisas de torcida na mochila](docs/imagens/torcidas-mochila.webp) | ![As trinta pipas na mochila](docs/imagens/pipas-mochila.webp) |
 | ![A mochila com a estampa de sacola de feira](docs/imagens/mochila.webp) | ![Experimentando uma arma pintada de dourado na loja](docs/imagens/loja-armas.webp) |
 | ![Helicóptero sobre a cidade](docs/imagens/helicoptero.webp) | ![Avião sobre a ponte estaiada](docs/imagens/aviao.webp) |
 
@@ -66,6 +70,7 @@ As falas são sempre em português do Brasil. Menus e legendas aparecem em **11 
 | Recarregar, recolher a escada, trocar de rádio | `R` | `B` ou direcional |
 | Abrir a mochila, confirmar | `Tab`, `Enter` | `▶`, `A` |
 | Tipo de arma, arma anterior, munição | `1` a `8`, `Q`, `G` | |
+| Pipa: virar e puxar, dar e recolher linha, pirueta | `A` `D` e clique, `W` `S`, `Espaço` | analógico e `RT`, `A` |
 | Esticar a escada, trocar de arma, aproximar a luneta | roda do mouse | `LB`, `RB` |
 | Trocar entre Téo e Nando, pedir para esperar | `X`, `Z` | |
 | Celular, mapa, pausa | `T`, `M`, `Esc` | direcional, `Back`, `Start` |
@@ -108,7 +113,7 @@ TypeScript, [three.js](https://threejs.org) para desenhar e [Rapier](https://rap
 - **Modelos 3D**: criados por código em Python com o Blender. Dá para abrir todos em Blender, Unity ou Godot com `node tools/unpack.mjs`. Detalhes em [docs/ASSETS.md](docs/ASSETS.md).
 - **Física**: suspensão, pneus que escorregam, câmbio, lataria que amassa, asa e leme, rotor, casco que flutua, corpo que cai de verdade.
 - **Som**: motores, tiros, chuva e passos são calculados na hora, sem gravações. As músicas também foram compostas em código.
-- **Vozes**: 455 falas geradas com um modelo aberto. Veja [docs/VOZES.md](docs/VOZES.md).
+- **Vozes**: 714 falas em português do Brasil, com vozes brasileiras geradas na ElevenLabs. Também dá para refazer tudo com um modelo aberto. Veja [docs/VOZES.md](docs/VOZES.md).
 
 | Pasta | O que tem |
 | --- | --- |
@@ -127,6 +132,6 @@ Correções, traduções, missões, veículos e ideias são bem-vindos. Comece p
 
 ## Licença e créditos
 
-O código, os modelos, as músicas e os textos estão sob a [licença MIT](LICENSE): use, mude e distribua, inclusive comercialmente. Componentes de terceiros estão em [CREDITS.md](CREDITS.md).
+O código, os modelos, as músicas e os textos estão sob a [licença MIT](LICENSE): use, mude e distribua, inclusive comercialmente. Componentes de terceiros estão em [CREDITS.md](CREDITS.md). As gravações em `public/vozes` são a exceção: foram geradas na ElevenLabs e seguem os termos dela, não a licença MIT.
 
 Vento Sul é um jogo original, inspirado no gênero de mundo aberto. Não tem vínculo com a Rockstar Games nem com a Take-Two Interactive, e não usa nenhum material delas. Pessoas, marcas e lugares são fictícios. As pesquisas que orientaram o projeto estão em [docs/REFERENCIAS.md](docs/REFERENCIAS.md).

@@ -31,6 +31,10 @@ export const RUA: Record<string, Fala[]> = {
 };
 
 export const ORDEM: Record<string, Fala[]> = {
+  pipa_relo: [['', 'Relô! Relô!', 'They’re crossing! Lines crossing!', '¡Se cruzaron, se cruzaron!'], ['', 'Segura essa linha!', 'Hold on to that line!', '¡Aguanta ese hilo!'], ['', 'Vem que eu tô esperando!', 'Come on, I’m waiting for you!', '¡Ven, que te estoy esperando!'], ['rj', 'Chega na linha, vai!', 'Come on, cross lines with me!', '¡Dale, cruza hilos conmigo!']],
+  pipa_cortei: [['', 'Voou! Voou!', 'It’s gone! It’s gone!', '¡Se fue! ¡Se fue!'], ['', 'Perdeu, vizinha!', 'You lost that one, neighbour!', '¡Perdiste, vecina!'], ['', 'Cortei na manha!', 'Cut it clean, all skill!', '¡La corté con pura maña!']],
+  pipa_perdi: [['', 'Ah, não! Minha pipa!', 'Oh no! My kite!', '¡Ay, no! ¡Mi cometa!'], ['', 'Levei a tarde inteira fazendo essa!', 'I spent all afternoon making that one!', '¡Me llevó toda la tarde hacerla!'], ['', 'Foi sorte! Amanhã tem mais!', 'Pure luck! Tomorrow, again!', '¡Fue suerte! ¡Mañana hay más!']],
+  pipa_voou: [['', 'Pipa voada! Corre, corre!', 'Runaway kite! Run, run!', '¡Cometa suelta! ¡Corre, corre!'], ['', 'É de quem pegar!', 'Finders keepers!', '¡Es del que la agarre!']],
   alerta: [['', 'Ouviu isso?', 'Hear that?', '¿Oíste eso?'], ['', 'Quem tá aí?', 'Who’s there?', '¿Quién anda ahí?'], ['', 'Vou dar uma olhada.', 'I’ll check it out.', 'Voy a echar un vistazo.']],
   combate: [['', 'Tá ali! Pega!', 'There! Get them!', '¡Ahí está! ¡Agárrenla!'], ['', 'Contato!', 'Contact!', '¡Contacto!'], ['', 'Não deixa escapar!', 'Don’t let them get away!', '¡Que no escape!']],
   busca: [['', 'Perdi de vista!', 'Lost visual!', '¡La perdí de vista!'], ['', 'Espalha! Procura!', 'Spread out! Search!', '¡Dispérsense! ¡Busquen!']],

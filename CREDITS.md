@@ -27,7 +27,8 @@ As gravações foram feitas com pessoas de verdade no laboratório da Carnegie M
 | Ferramenta | Uso | Licença |
 | --- | --- | --- |
 | [Blender](https://www.blender.org) | modelagem | GPL (não se aplica ao que é criado com ele) |
-| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | vozes | Apache 2.0 |
+| [ElevenLabs](https://elevenlabs.io) (`eleven_v4` e vozes brasileiras da biblioteca) | gravações de `public/vozes` | [termos da ElevenLabs](https://elevenlabs.io/terms-of-use), fora da licença MIT |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | caminho aberto para refazer as vozes | Apache 2.0 |
 | [eSpeak NG](https://github.com/espeak-ng/espeak-ng) | pronúncia das falas | GPL 3.0 |
 | [Whisper](https://github.com/openai/whisper) | conferência das falas | MIT |
 | [glTF-Transform](https://github.com/donmccurdy/glTF-Transform), [sharp](https://github.com/lovell/sharp), [Vite](https://vite.dev), [Vitest](https://vitest.dev), [TypeScript](https://www.typescriptlang.org) | preparação, montagem e testes | MIT e Apache 2.0 |

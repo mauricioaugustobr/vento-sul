@@ -26,7 +26,7 @@ describe('gestos', () => {
 
 describe('cabeças', () => {
   it('cabem embaixo do teto em todos os carros, bancos e pessoas', () => {
-    const bad: string[] = [], ids = [...A.people.keys()].filter((k) => k.endsWith('/body.0')).map((k) => k.split('/')[0]).filter((i) => i !== 'cavalo');
+    const bad: string[] = [], ids = [...A.people.keys()].filter((k) => k.endsWith('/body.0')).map((k) => k.split('/')[0]).filter((i) => i !== 'cavalo' && !i.includes('.')); /* garments of the heroes are files too */
     for (const car of Object.keys(TETO)) seatsOf(car).forEach((s, si) => { const T = TETO[car]!, m = MODEL[car]; expect(seatsOf(car).length).toBe(SPEC[car].seats); for (const id of ids) { const n = new Anim(def(id)); n.body = s.body; n.ride = { seat: s.p, teto: T, encosto: si < 2 ? m.encosto : undefined, steer: si ? undefined : m.steer, floor: m.floor, helm: m.helm, turn: 0, lean: 0, tilt: 0 }; for (let i = 0; i < 14; i++) n.update(1 / 20, 0, 0, 0); let over = -9; const o = [0, 0, 0]; for (const c of n.r.d.casco) { n.r.point(B.head, c[0], c[1], c[2], o); const x = Math.min(11, Math.round(Math.abs(o[0] + s.p[0]) / 0.08)), z = Math.max(0, Math.min(T.h.length - 1, Math.round((o[2] + s.p[2] - T.z) / 0.08))); over = Math.max(over, o[1] + s.p[1] - T.h[z][x]); } if (over > 0.02) bad.push(`${car} banco ${si} ${id}: ${(over * 100).toFixed(1)} cm`); } });
     expect(bad).toEqual([]);
   }, 150000);

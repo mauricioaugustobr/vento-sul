@@ -5,7 +5,7 @@ import { B, type Rig } from './rig.ts';
 /** Rest-frame axes of the right hand: fingers, thumb, palm. */
 const D = [-0.545, -0.839, 0], T = [0, 0, 1], N = [0.839, -0.545, 0], q = [0, 0, 0, 1], p = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0];
 const rot = (o: number[], v: number[]) => { const [x, y, z] = v, tx = 2 * (q[1] * z - q[2] * y), ty = 2 * (q[2] * x - q[0] * z), tz = 2 * (q[0] * y - q[1] * x); o[0] = x + q[3] * tx + q[1] * tz - q[2] * ty; o[1] = y + q[3] * ty + q[2] * tx - q[0] * tz; o[2] = z + q[3] * tz + q[0] * ty - q[1] * tx; return o; };
-export const ITEM: Record<string, string> = { pistola: 'w_pistola', fuzil: 'w_fuzil', taco: 'w_taco', sinal: 'w_sinal', celular: 'celular', ligar: 'celular', filmar: 'celular', sacola: 'sacola', caixa: 'pacote', lanterna: 'lanterna_m', joga: 'w_granada' };
+export const ITEM: Record<string, string> = { pistola: 'w_pistola', fuzil: 'w_fuzil', taco: 'w_taco', sinal: 'w_sinal', celular: 'celular', ligar: 'celular', filmar: 'celular', sacola: 'sacola', caixa: 'pacote', lanterna: 'lanterna_m', joga: 'w_granada', pipa: 'carretilha' };
 
 /** World matrix of the held item. `kind` is the holding pose of the animation. */
 export function heldMatrix(r: Rig, kind: string, m: Matrix4, swing = false): Matrix4 {

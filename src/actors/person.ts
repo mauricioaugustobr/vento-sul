@@ -3,6 +3,7 @@ import { Matrix4 } from 'three';
 import { approach, clamp, damp, sat, wrapPi } from '../core/math.ts';
 import type { Game } from '../game/game.ts';
 import type { Outfit } from '../gfx/crowd.ts';
+import { pinta } from '../gfx/camisas.ts';
 import { PARTS, Ragdoll } from '../physics/ragdoll.ts';
 import { LAYER, mask, type Vec } from '../physics/world.ts';
 import type { Bike } from '../physics/bike.ts';
@@ -24,7 +25,8 @@ export class Person {
   constructor(g: Game, id: string, x: number, y: number, z: number, yaw = 0, outfit: Outfit = {}) {
     this.g = g; this.id = id; this.def = g.crowd.defs.get(id)!; this.female = this.def.female; this.an = new Anim(this.def); this.slot = g.crowd.alloc(id); this.place(x, y, z, yaw); this.wear(outfit); this.an.steps = (s, k) => g.step?.(this, s, k); this.age = g.rnd() * 10;
   }
-  wear(o: Outfit) { this.outfit = o; if (this.slot >= 0) this.g.crowd.dress(this.slot, this.def, o); }
+  /** The fan shirt this person has on (only the two heroes), or nothing for the jacket. */ camisa = '';
+  wear(o: Outfit, camisa = '') { this.outfit = o; const C = this.g.crowd; if (this.slot < 0) return; C.dress(this.slot, this.def, o); if (camisa !== this.camisa) { this.camisa = camisa; C.roupa(this.slot, this.id, camisa ? 'camisa' : 'jaqueta'); } if (camisa) { const n = this.id === 'nando' ? 1 : 0; pinta(n, camisa); C.estampa(this.slot, n); } }
   place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); this.yaw = this.pyaw = yaw; this.lx = x; this.lz = z; this.v.x = this.v.y = this.v.z = 0; this.an.r.setRoot(x, y, z, yaw); }
   get down() { return !!this.rag || this.frozen; }
   /** Chest height point, for aiming and for cameras. */

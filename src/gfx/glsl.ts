@@ -196,9 +196,10 @@ void main(){
   vec4 bc=getBatchingColor(bi); vC1=bc.rgb; float pk=floor(bc.a+.25), /* not .5: above 2^23 a float has no halves and pure white became black */ lo=mod(pk,65536.); st=floor(pk/65536.); vC2=toLin(vec3(floor(lo/2048.)/31.,mod(floor(lo/32.),64.)/63.,mod(lo,32.)/31.));
   #endif
 #endif
-  vK=floor(_pbr.z*255.+.5); vB=_pbr; vC=vec4(vK>19.5&&vK<20.5?acol.rgb:toLin(acol.rgb),acol.a); vS=st;
+  vK=floor(_pbr.z*255.+.5); vB=_pbr; vC=vec4(vK>19.5&&vK<20.5||vK>17.5&&vK<18.5?acol.rgb:toLin(acol.rgb),acol.a); vS=st;
 #ifdef SKIN
   vC1=vK<16.5?texelFetch(uBones,ivec2(90+int(vK-9.5),row),0).rgb:vec3(.5); vC2=texelFetch(uBones,ivec2(vK<10.5?91:95,row),0).rgb; // own tint; second one is the hair colour on skin and the accent colour on clothes
+  if(vK>17.5&&vK<18.5){ vec4 q=texelFetch(uBones,ivec2(92,row),0); vC1=q.rgb; vC2=vec3(q.a-2.); } // painted shirt: vC says where on the pattern, vC2 which layer (below zero: plain cloth)
 #endif
   mat3 R=mat3(M); float s2=dot(R[0],R[0]);
 #ifdef CLOTHW
@@ -215,7 +216,7 @@ ${COMMON}
 ${LIGHT}
 varying vec3 vP,vN,vLp,vLn,vLv; varying vec4 vC,vB; flat varying float vK; flat varying vec3 vC1,vC2; flat varying float vS; flat varying mat3 vR;
 #ifdef SKIN
-centroid varying vec2 vU; flat varying float vL; uniform highp sampler2DArray uTA,uTB; // colour + tint mask or opacity; normal xy, shade, second mask
+centroid varying vec2 vU; flat varying float vL; uniform highp sampler2DArray uTA,uTB,uTC; // colour + tint mask or opacity; normal xy, shade, second mask
 vec3 nmap(vec3 N,vec3 P,vec2 uv,vec2 t){ vec3 a=dFdx(P),b=dFdy(P); vec2 c=dFdx(uv),d=dFdy(uv); vec3 e=cross(b,N),f=cross(N,a),T=e*c.x+f*d.x,B=e*c.y+f*d.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); return normalize(N+(T*t.x-B*t.y)*k); }
 #endif
 uniform vec4 uFlash; // rgb tint and amount (hit feedback, ghosts)
@@ -353,8 +354,8 @@ void main(){
   if(vK<10.5){ s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); s.trans=1.-tn.a*.8; s.r=mix(s.r,1.,tn.a); float w=smoothstep(3.6,.9,dist)*(1.-tn.a); if(w>0.){ vec4 d=texture(uDet,vec3(vU*46.,16.)); float bl=texture(uDet,vec3(vU*9.,16.)).a-.5; nt+=(d.rg*2.-1.)*.55*w; s.r=clamp(s.r+(.62-d.b)*.34*w,.2,1.); s.a*=(1.+(d.b-.62)*.22*w)*(1.+bl*w*vec3(.12,-.16,-.18)); } }
   else if(hair||vK>30.5){ al=tc.a; bool curl=hair&&vB.y>.004; if(curl) al-=vB.y; float w=max(fwidth(al)*1.3,tn.a>.5?.9:curl?.12:.34); al=clamp((al-(tn.a>.5?.5:.40))/w+.5+(h21(gl_FragCoord.xy)-.5)*.22,0.,1.); if(al<.1) discard; bool st=hair&&tn.a>.1&&tn.a<.4; s.a=(st?vec3(tc.r):tc.rgb)*(hair?2.*vC1:vec3(1.)); if(st){ vec2 q=normalize(tc.gb*2.-1.+1e-4); float an=.5*atan(q.y,q.x); vec2 d=vec2(cos(an),sin(an)); vec3 p1=dFdx(vP), p2=dFdy(vP); vec2 u1=dFdx(vU), u2=dFdy(vU); vec3 W=(p1*u2.y-p2*u1.y)*d.x+(p2*u1.x-p1*u2.x)*d.y; float wl=length(W); if(wl>1e-12){ W/=wl; W=W-N*dot(W,N); gT=W/max(length(W),1e-3); gS=clamp(tc.r*1.1,.02,1.); } } if(hair){ s.r=min(vB.x+.1,.9); s.m=.2; if(vB.x>.75){ s.m=0.; s.ao*=.5; s.a*=1.5; } } }
   else if(eye){ s.a=tc.rgb*mix(vec3(1.),2.*vC1,tc.a); s.cc=1.; nt=vec2(0.); float ly=ln.y; s.a*=mix(vec3(.30,.24,.22),vec3(1.),smoothstep(.52,.10,ly))*mix(vec3(.62,.50,.47),vec3(1.),smoothstep(-.60,-.22,ly))*mix(vec3(.80,.62,.58),vec3(1.),max(tc.a,smoothstep(.92,.55,abs(ln.x)))); if(tc.a<.5) s.a*=vec3(.90,.86,.84); s.ao*=.85; }
-  else { s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); vec4 q=cube(vLp,ln,T,B); float w=smoothstep(7.,1.5,dist)*step(s.m,.5)*step(.45,s.r); vec3 d=det(q.xy*21.,15.); s.a*=1.+.26*(d.b-.5)*w; nt+=(d.rg*2.-1.)*.16*w; }
-  s.a*=max(vC.rgb,0.); if(!eye) s.n=nmap(N,vP,vU,nt*(1.05-.25*length(nt)));
+  else { if(vK>17.5&&vK<18.5){ float p=floor(vC.b*3.984+.5); vec2 q=vec2((mod(p,2.)+clamp(vC.r,.002,.998))*.5,(p<1.5?clamp(vC.g,.002,.998)*608.:608.+clamp(vC.g,.004,.996)*240.)/848.); vec3 k=texture(uTC,vec3(q,max(vC2.x,0.))).rgb; s.a=tc.rgb*2.*(vC2.x<-.5?vC1:toLin(k)); } else s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); vec4 q=cube(vLp,ln,T,B); float w=smoothstep(7.,1.5,dist)*step(s.m,.5)*step(.45,s.r); vec3 d=det(q.xy*21.,15.); s.a*=1.+.26*(d.b-.5)*w; nt+=(d.rg*2.-1.)*.16*w; }
+  if(vK<17.5||vK>18.5) s.a*=max(vC.rgb,0.); if(!eye) s.n=nmap(N,vP,vU,nt*(1.05-.25*length(nt)));
 #else
   { if(is(1.)||is(21.)) s.a*=vC1; else if(is(2.)||is(22.)) s.a*=vC2; else if(is(25.)){ s.e=mix(vC.rgb*uAtm.w*11.,vC.rgb*uInA*5.,inside(vP))*luz(vP.xz); } else if(is(26.)){ s.e=mix(vC.rgb*uAtm.w*1.2,vC.rgb*uInA*1.7,inside(vP))*luz(vP.xz); } else if(is(28.)){ s.e=vC.rgb*(8.+4.*sin(uTime*23.+vLp.y*30.)); } else if(is(27.)){ s.a*=s.m>.5?vC2:vC1; s.m=0.; s.trans=.45; float w=smoothstep(9.,2.,dist); if(w>0.){ vec4 q=cube(vLp,ln,T,B); s.a*=1.+.34*(det(q.xy*9.,15.).b-.5)*w; } } else if(is(3.)){ s.a*=.2; s.r=.07; } else if(is(24.)&&vB.w>.2){ vec4 d=wood(vLp,vB.w); s.a*=.62+.72*d.z; s.r=clamp(s.r+.2*(.5-d.w),.2,1.); } else if(is(24.)||is(29.)||is(30.)){ vec4 q=cube(vLp,ln,T,B); vec3 d=det(q.xy*.7,vK>29.5?7.:vK>28.5?8.:9.); s.a*=.55+.75*d.b; }
 #ifdef PROP

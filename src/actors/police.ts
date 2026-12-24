@@ -17,7 +17,7 @@ export class Police {
   g: Game; points = 0; level = 0; calls: Call[] = []; units: Unit[] = []; squad = new Squad(); /** description being looked for */ look = ''; ride: Auto | null = null; seen = false; seenT = 99; search = 0; last: Vec = { x: 0, y: 0, z: 0 }; heli: { a: Auto; pilot: HeliPilot; gunner: Person | null; t: number } | null = null; enabled = true; /** missions may cap the response */ max = 5; onBusted: (() => void) | null = null; busted = false; private mute = new Map<Crime, number>(); private t = 0; private sendT = 0; private blockT = 20; private foot: Fighter[] = []; private known = 0; private leaveT = 0;
   constructor(g: Game) { this.g = g; this.squad.lethal = false; }
   /** What a bystander could describe: clothes on foot, the vehicle otherwise. */
-  private desc() { const o = this.g.player.me.outfit; return `${o[12] ?? 0}/${o[13] ?? 0}/${o[15] ?? 0}`; }
+  private desc() { const o = this.g.player.me.outfit; return `${this.g.player.me.camisa}/${o[12] ?? 0}/${o[13] ?? 0}/${o[15] ?? 0}`; }
   get cooling() { return this.level > 0 && !this.seen ? sat(1 - this.seenT / this.calm) : 1; }
   private get calm() { return 11 + this.level * 7; }
   matches(): boolean { const P = this.g.player; return P.auto ? P.auto === this.ride || (this.ride === null && this.desc() === this.look && P.auto.stolen) : this.desc() === this.look; }

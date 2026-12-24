@@ -8,7 +8,7 @@ import { sprite } from './icons.ts';
 
 export const COL = { story: '#ff6f2c', way: '#ffc83d', good: '#39b28a', bad: '#ff4a52', sky: '#5cc3ea', foam: '#eef5f0', deep: '#0b2731' };
 /** Symbol, badge colour and ink of each kind of mark. */
-export const LOOK: Record<MarkKind, [icon: string, back: string, ink: string]> = { lugar: ['lugar', COL.story, '#fff'], carro: ['carro', COL.story, '#fff'], pessoa: ['pessoa', COL.story, '#fff'], inimigo: ['inimigo', COL.bad, '#fff'], item: ['item', COL.story, '#fff'], foto: ['camera', COL.story, '#fff'], anel: ['biruta', COL.way, COL.deep], ajuda: ['vida', COL.good, '#fff'], missao: ['biruta', COL.story, '#fff'], loja: ['bar', COL.foam, COL.deep], corrida: ['corrida', COL.way, COL.deep], entrega: ['entrega', COL.way, COL.deep] };
+export const LOOK: Record<MarkKind, [icon: string, back: string, ink: string]> = { lugar: ['lugar', COL.story, '#fff'], carro: ['carro', COL.story, '#fff'], pessoa: ['pessoa', COL.story, '#fff'], inimigo: ['inimigo', COL.bad, '#fff'], item: ['item', COL.story, '#fff'], foto: ['camera', COL.story, '#fff'], anel: ['biruta', COL.way, COL.deep], ajuda: ['vida', COL.good, '#fff'], missao: ['biruta', COL.story, '#fff'], loja: ['bar', COL.foam, COL.deep], corrida: ['corrida', COL.way, COL.deep], entrega: ['entrega', COL.way, COL.deep], pipa: ['pipa', COL.story, '#fff'] };
 
 export class Minimap {
   g: Game; chart: Chart; gps: Gps; cv: HTMLCanvasElement; private c: CanvasRenderingContext2D; private r = 0; private zoom = 1.1; private hp = 1; private ar = 0; private flash = 0; private t = 0; private wind = 0;

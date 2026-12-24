@@ -121,7 +121,7 @@ class Atlas:
     def add(self, p): self.p[p.name] = p
     def pack(self):
         """Best short-side fit into maximal free rectangles."""
-        free = []; rects = sorted(((k, p) for p in self.p.values() for k in p.isl if not k.get('skip')), key=lambda q: -max(q[0]['w'], q[0]['h']) * 10000 - min(q[0]['w'], q[0]['h']))
+        free = []; rects = sorted(((k, p) for p in self.p.values() for k in p.isl if not k.get('skip')), key=lambda q: (getattr(q[1], 'late', 0), -max(q[0]['w'], q[0]['h']) * 10000 - min(q[0]['w'], q[0]['h']))) # late pieces go last, so that new clothes never move the old ones
         for k, p in rects:
             best = None
             for L, fr in enumerate(free):

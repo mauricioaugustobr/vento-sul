@@ -105,3 +105,15 @@ who('p_shirt', body('M', 31, .56, .5, 1.77, (.35, .1, .55), .7), head('h_shirt',
 who('p_suit', body('M', 44, .55, .54, 1.81, (.85, 0, .15), .75), head('h_suit', S('middleage', 'dark', 'M'), 'M', None, K.buzz(.9)), ['sapato', 'calca_social', 'paleto'], (0x5c4334, 0x14100e, 0x2a2f3a, 0x2a2f3a, 0x1d1917, 0x9b3d57), 'terno', brow=4, over={'calca_social': {'sapato': .003}, 'paleto': {'calca_social': .006}}, extra=[lambda c: G.watch(c, tint=0xc0c4c8)])
 who('p_tee', body('M', 22, .5, .44, 1.75, (.5, .05, .45), .75), head('h_tee', S('young', 'dark', 'M'), 'M', 'short01'), ['tenis', 'meia', 'bermuda', 'tee_onda', 'short01'], (0x9a7359, 0x1c1512, 0x2f7f86, 0x4a4f58, 0xf0eee9, 0xe9e4da), 'camiseta', brow=5, over={'tee_onda': {'bermuda': .007}})
 who('p_worker', body('M', 39, .78, .58, 1.76, (.5, 0, .5), .65), head('h_worker', S('middleage', 'dark', 'M'), 'M', None, [K.buzz(.9), K.stubble(.8)]), ['boots', 'jeans', 'tee'], (0x855f49, 0x1c1512, 0x3c5f8c, 0x33302e, 0x6b4a2c, 0xf5b52e), 'obra', brow=12, hat=dict(front=.064, side=.054, back=.044, ease=.015, top=.036, p=(.66, .92)), over={'jeans': {'boots': .003}, 'tee': {'jeans': .006}}, extra=[lambda c: G.safety(c, 'tee'), lambda c: G.hardhat(c)])
+
+# ---------------------------------------------------------------- the wardrobe of the two heroes
+TRONCO = dict(teo=['undershirt', 'jacket'], nando=['undershirt', 'jacket']) # what a new top replaces
+ROUPA = {}
+def roupa(name, wear=None, **k): ROUPA[name] = dict(wear=wear, **k)
+def veste(id, name):
+    """The recipe of a hero with another garment on."""
+    R, r = CAST[id], ROUPA[name]
+    if not r['wear']: return R
+    i = R['wear'].index(TRONCO[id][0]); w = [n for n in R['wear'] if n not in TRONCO[id]]; legs = next(n for n in w if n.startswith('jeans')); return {**R, 'wear': w[:i] + r['wear'] + w[i:], 'snug': {**R.get('snug', {}), **r.get('snug', {}).get(id, {})}, 'over': {**R.get('over', {}), r['wear'][-1]: {legs: r.get('gap', .005)}}}
+roupa('jaqueta')
+roupa('camisa', ['tee'], molde='tee', snug=dict(teo={'tee': .45}, nando={'tee': .2})) # the pattern is painted by the game (src/gfx/camisas.ts)

@@ -19,7 +19,7 @@ Nothing to install, no account, no download page. Open the link and play.
 - **20 vehicles with their own physics**: cars, motorbike, van, bus, truck, buggy, speedboat, jet ski, trawler, plane, jet and helicopter.
 - **The works car with a ladder on the roof**: take the extension ladder, slide it out, lean it on a wall or a pole and climb on to the roofs.
 - **Police that rely on witnesses**: they look for the clothes and the car somebody saw. Change either one and slip away.
-- **Plenty of Brazil**: streets named after every state, 27 food stalls with one dish per state, 30 hidden kites and six radio stations with 19 original tracks.
+- **Plenty of Brazil**: streets named after every state, 27 food stalls with one dish per state, 30 kites to find and fly from the rooftops, fan shirts for all 40 clubs of the two top divisions (made-up fan clubs, no badges) and six radio stations with 19 original tracks.
 - **Nine activities** outside the story: deliveries, taxi, races, regatta, flying through rings, rescue and parachuting.
 - **For anyone**: three difficulty levels, help with driving, flying and aiming, subtitles, large text, configurable keys, gamepad, phone and four levels of graphics quality.
 

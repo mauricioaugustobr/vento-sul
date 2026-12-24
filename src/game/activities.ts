@@ -1,4 +1,5 @@
 // Things to do outside the story: races, deliveries, taxi, flying, jumping, and the thirty kites hidden around the city.
+import { PIPAS } from './empina.ts';
 import { fmt, money, num, type Txt } from '../core/i18n.ts';
 import { clamp } from '../core/math.ts';
 import type { Plane } from '../physics/air.ts';
@@ -66,7 +67,6 @@ export const SIDES: Def[] = [
 
 // ---------------------------------------------------------------- kites
 type Spot = [x: number, z: number, y: number];
-const TINT: [number, number][] = [[0xe4572e, 0xf4e8d0], [0x2a9d8f, 0xffd166], [0xffd166, 0xd6336c], [0x5b2a86, 0xffd166], [0x1c8ad8, 0xf4f1ea], [0xd6336c, 0x2a9d8f]];
 /** Thirty kites on roofs, lookouts, piers and towers. */
 export class Pipas {
   g: Game; dir: Director; list: Spot[] = []; private on = new Map<number, number>(); private t = 0;
@@ -79,12 +79,12 @@ export class Pipas {
   refresh() { for (const h of this.on.values()) this.g.props.free(h); this.on.clear(); }
   update(dt: number) {
     const g = this.g, s = this.dir.save, e = g.player.pos, c = g.cam.pos; this.t += dt; for (let i = 0; i < this.list.length; i++) {
-      const [x, z, y] = this.list[i], got = s.pipas.includes(i), d = Math.hypot(x - c.x, z - c.z), h = this.on.get(i); if (got || d > 300 || (g.cam.shot && d < 30)) { if (h !== undefined) { g.props.free(h); this.on.delete(i); } continue; } let k = h; if (k === undefined) { const q = TINT[i % TINT.length]; k = g.props.alloc('pipa', q[0], q[1], 420); this.on.set(i, k); } g.props.set(k, x, y + Math.sin(this.t * 1.7 + i) * 0.14, z, this.t * 1.1 + i, 1.15); if (d < 120) g.fx.glow(x, y + 0.4, z, 1.1, 1, 0.75, 0.35, 0.16);
+      const [x, z, y] = this.list[i], got = s.pipas.includes(i), d = Math.hypot(x - c.x, z - c.z), h = this.on.get(i); if (got || d > 300 || (g.cam.shot && d < 30)) { if (h !== undefined) { g.props.free(h); this.on.delete(i); } continue; } let k = h; if (k === undefined) { const q = PIPAS[i % PIPAS.length]; k = g.props.alloc(q.m, q.c1, q.c2, 420); this.on.set(i, k); } g.props.set(k, x, y + Math.sin(this.t * 1.7 + i) * 0.14, z, this.t * 1.1 + i, 1.15); if (d < 120) g.fx.glow(x, y + 0.4, z, 1.1, 1, 0.75, 0.35, 0.16);
       if (!g.cam.shot && Math.hypot(x - e.x, z - e.z) < (g.player.auto ? 4.2 : 1.9) && Math.abs(y - 0.4 - e.y) < (g.player.auto ? 5 : 2.4)) this.take(i);
     }
   }
   private take(i: number) {
-    const g = this.g, s = this.dir.save, P = g.player; s.pipas.push(i); const n = s.pipas.length, N = this.list.length; P.money += 100; g.audio?.ui('pipa'); g.fx.puff(this.list[i][0], this.list[i][2], this.list[i][1], 8, 0.5, [1, 0.8, 0.4], 0.5, 1, 0.8, 1.5); g.hud?.toast(fmt(['Pipa {n}/{N}', 'Kite {n}/{N}', 'Cometa {n}/{N}'], { n, N }), '+ ' + money(100), 'pipa');
+    const g = this.g, s = this.dir.save, P = g.player; s.pipas.push(i); const n = s.pipas.length, N = this.list.length; P.money += 100; g.audio?.ui('pipa'); g.fx.puff(this.list[i][0], this.list[i][2], this.list[i][1], 8, 0.5, [1, 0.8, 0.4], 0.5, 1, 0.8, 1.5); g.hud?.toast(fmt(['Pipa {n}/{N}', 'Kite {n}/{N}', 'Cometa {n}/{N}'], { n, N }), PIPAS[i].n, 'pipa'); if (n === 1) g.combat.after(3.2, () => g.hud?.hint(['A pipa está na mochila ({roda}). No Morro da Candeia, numa laje ou no campinho, dá para soltar.', 'The kite is in the bag ({roda}). On Candeia Hill, on a rooftop or the little pitch, you can fly it.', 'La cometa está en la mochila ({roda}). En el Morro da Candeia, en una azotea o en la canchita, puedes volarla.'], 9));
     if (n === 10) { P.money += 1500; P.chute = true; g.hud?.toast(['10 pipas', '10 kites', '10 cometas'], '+ ' + money(1500), 'bonus'); } if (n === 20) { P.money += 4000; P.ganhaColete('tatico'); g.hud?.toast(['20 pipas', '20 kites', '20 cometas'], '+ ' + money(4000), 'bonus'); } if (n === N) { P.money += 10000; s.garage.push({ id: 'relampago', c1: 0xf2c230, c2: 0xe4572e, kit: '', box: false }); g.hud?.toast(['Todas as pipas!', 'All the kites!', '¡Todas las cometas!'], ['Um Relâmpago dourado espera na sua garagem', 'A golden Relâmpago is waiting in your garage', 'Un Relámpago dorado te espera en tu garaje'], 'bonus'); } if (!this.dir.run) this.dir.store();
   }
 }

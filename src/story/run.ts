@@ -23,7 +23,7 @@ export type Wait = number | (() => boolean);
 export type Flow = Generator<Wait, void, void>;
 /** Speaker, then the line in Portuguese, English and Spanish. */
 export type Line = readonly [who: string, pt: string, en: string, es: string];
-export type MarkKind = 'lugar' | 'carro' | 'pessoa' | 'inimigo' | 'item' | 'foto' | 'anel' | 'ajuda' | 'missao' | 'loja' | 'corrida' | 'entrega';
+export type MarkKind = 'lugar' | 'carro' | 'pessoa' | 'inimigo' | 'item' | 'foto' | 'anel' | 'ajuda' | 'missao' | 'loja' | 'corrida' | 'entrega' | 'pipa';
 export interface Mark { at: () => Vec; kind: MarkKind; r: number; beam: boolean; yaw?: number; tilt?: number; /** the gate after the current one */ next?: boolean }
 export interface Def { id: string; n: number; title: Txt; who: string; /** story spot or coordinates of the starting point */ at: string | readonly [number, number]; brief: Txt; reward: number; need: string[]; hour?: number; weather?: Weather; stages: ((m: Run) => Flow)[]; /** seconds for the gold medal */ par: number; side?: boolean; /** what the player gets besides money */ gift?: Txt; onPass?: (m: Run) => void }
 interface Snap { x: number; y: number; z: number; yaw: number; car: { key: string; id: string; c1: number; c2: number; kit: string; box: boolean; x: number; y: number; z: number; yaw: number; v: number; air: boolean; hp: number } | null; carga: Carga; armor: number; time: number; weather: Weather; bag: Record<string, number>; t: number }

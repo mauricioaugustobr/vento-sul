@@ -429,6 +429,20 @@ def chinelada():
 def pegachinelo(): x = np.zeros(sec(.3)); put(x, env(bp(white(.05), 900, .6), .0005, .01), 0, 1.4); put(x, modes(.15, [(260, 1, .018), (520, .5, .012)], .0008), 0, .8); return [fin(x, .6, .4, .06, 100)]
 
 
+@one('armas')
+def linha():
+    """Two cotton lines saw across each other far above: a dry singing."""
+    o = []
+    for v in range(3): T = 1.1; t = tt(T); u = t / T; f = 520 + 160 * v + 260 * np.abs(np.sin(2 * np.pi * (2.2 + .4 * v) * t)); x = moving(white(T), [(f, 9, 1.), (f * 2.02, 10, .5), (f * 3.1, 9, .25)]) * (.35 + .65 * np.abs(np.sin(2 * np.pi * (2.2 + .4 * v) * t))) * np.sin(np.pi * u) ** .6; o.append(fin(wet(x, room(.6, .05, 5200), .16), .5, .5, .15, 260))
+    return o
+@one('armas')
+def linhaparte():
+    """The line parts: a snap, the reel jumps, and the paper flutters away."""
+    o = []
+    for v in range(2): T = 1.7; t = tt(T); x = np.zeros(sec(T)); put(x, _tiro(.4, .22, .005, .8, 220, .3, 12000, .1, 0), 0, .8); put(x, modes(.5, [(1240 + 90 * v, 1, .06), (2480, .5, .035)], .0004), .004, .3); fl = bp(white(T), 1500, .7) * (.5 + .5 * np.sign(np.sin(2 * np.pi * np.cumsum(24 - 9 * t) / SR))) * np.exp(-t * 1.9) * np.minimum(1, t / .08); put(x, fl, .06, 1.1); o.append(fin(wet(x, room(.6, .05, 5200), .18), .75, .7, .25, 180))
+    return o
+
+
 def _render(job):
     kind, name = job; S.seed(sum(ord(c) * (i + 1) for i, c in enumerate(name))); f, pack, br = (ONE if kind == 'one' else LOOP)[name]; r = f(); L = r if kind == 'one' else [r]; L = [_corta(x) for x in L] if pack == 'armas' else L; d = os.path.join(CACHE, name); os.makedirs(d, exist_ok=True); [os.remove(os.path.join(d, q)) for q in os.listdir(d)]; secs = []
     for i, x in enumerate(L):

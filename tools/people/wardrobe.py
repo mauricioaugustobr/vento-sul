@@ -120,6 +120,16 @@ def scalp(name, V, dark=.55, soft=(.12, .8)):
         al, t = strokes(p, step(.03, .55, k) * (1 - .8 * full), lambda X: np.stack([np.sign(X[:, 0]) * .25, .35 + 6 * np.clip(X[:, 1] - e[1], 0, .09), -np.ones(len(X))], 1), 170, .0060, .7, 41, .30, 3)
         a = np.clip(1 - (1 - al * step(.0, .5, k) ** .6 * .8) * (1 - step(.15, .75, k) * .45), 0, 1) * step(.01, .08, k); _lay(r, a, dark * 1.25 * t, .05); q = dark * (1 + .12 * s); r['rgb'] = r['rgb'] * (1 - full[..., None]) + (q * full)[..., None]; r['acc'] = np.maximum(r['acc'], full)
     return paint
+JERSEY = 18
+def molde(n):
+    """Where every texture vertex of a shirt lies on its panel, as cloth is cut: (across, down, panel) in 0..1 for front, back and the two sleeves. The game paints the panels and reads them back through the vertex colour."""
+    p = PARTS[n]; q = A.p[p.piece]; F, FT, T = q.F, q.FT, q.T; c = comps(FT, len(T)); at = np.zeros((len(T), 3)); at[FT.ravel()] = q.P[F.ravel()]; out = np.zeros((len(T), 3)); m = q.src / q.den; top = q.P[np.unique(F), 1].max(); used = np.unique(FT); mid = np.median(q.P[np.unique(F), 2])
+    for k in np.unique(c[used]):
+        v = used[c[used] == k]; x, y = T[v, 0], T[v, 1]; X = at[v]
+        if np.median(np.abs(X[:, 0])) > .19: painel = 2 if np.median(X[:, 0]) > 0 else 3; s = (x - (x.min() + x.max()) / 2) * m; t = (y.max() - y) * m / .30
+        else: painel = 0 if X[:, 2].mean() > mid else 1; near = np.abs(X[:, 0]) < .03; s = (x - np.interp(0, *zip(*sorted(zip(X[near, 0], x[near]))))) * m; low = near & (X[:, 1] < top - .15); a, b = np.polyfit(X[low, 1], y[low], 1); t = ((a * top + b - y) * m + .075) / .76 # the cloth over the shoulder is longer than it is high
+        flip = -1 if painel == 1 and np.corrcoef(X[:, 0], s)[0, 1] > 0 or painel == 0 and np.corrcoef(X[:, 0], s)[0, 1] < 0 else 1; out[v] = np.stack([np.clip(.5 + flip * s / .64, 0, 1), np.clip(t, 0, 1), np.full(len(v), painel * 64 / 255)], 1)
+    return out
 def chain(*f): return lambda r: [q(r) for q in f if q] and None
 def _split():
     """The front of the head gets its own, sharper texture; ears, scalp and nape share a coarser one."""
