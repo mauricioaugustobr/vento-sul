@@ -29,7 +29,7 @@ export class Par {
 
   tick(dt: number) {
     const g = this.g, P = g.player, me = P.me, p = this.p, f = this.f, film = !!g.dir?.run?.film; f.lead = me; f.off = film || this.away || !!this.B || !!p.auto; p.hp = Math.min(p.max, p.hp + dt * 5); p.armor = 0; if (p.gone || p === me) return;
-    if (this.B) { this.climb(dt); return; } if (this.away) { this.arrive(dt); return; } if (film) { this.actor.tick(dt); return; }
+    if (g.voo.leva(p)) { f.off = true; return; } if (this.B) { this.climb(dt); return; } if (this.away) { this.arrive(dt); return; } if (film) { this.actor.tick(dt); return; }
     const a = P.auto ?? (P.enter && P.enter.stage < 2 ? P.enter.a : null); if (p.auto) { if (p.auto === a) this.outT = 0; else this.getOut(dt); return; }
     if (a && !this.stay && !p.down && p.riseT <= 0) { f.off = true; this.getIn(a, dt); return; } this.t = 0; if (this.posto && !p.down) { const L = this.actor.legs, q = this.posto; f.off = true; p.an.crouch = 0; if (L.toward(q.x, q.z, 2.2, dt, 0.14) < 0.22) { L.stop(); p.face(q.yaw, dt, 5); } L.step(dt); return; } p.an.crouch = !p.down && P.crouched && between(p.p, me.p) < 12 ? 1 : 0;
     // too far to walk, or on the other side of the water
@@ -38,6 +38,8 @@ export class Par {
   }
   /** A free seat, the front one first; -1 = none. */
   seat(a: Auto): number { for (let i = 1; i < a.seats.length; i++) if (!a.who[i] || a.who[i] === this.p) return i; return -1; }
+  /** Is on the way to the seat behind the rider: the bike waits a moment. */
+  montando(a: Auto): boolean { return !this.stay && !this.away && a.kind === 'moto' && a.seats.length > 1 && !this.p.down && ((!!this.B && !this.B.out && this.B.a === a) || (!this.p.auto && !this.B && this.seat(a) > 0 && this.t < 1.6 && between(this.p.p, a.v.b.p) < 3.6)); }
   private getIn(a: Auto, dt: number) {
     const g = this.g, p = this.p, L = this.actor.legs, s = this.seat(a); this.t += dt; p.an.crouch = 0; p.an.loop = ''; p.an.aiming = false; p.an.hold = ''; p.item = ''; if (s < 0 || a.v.dead) { L.stop(); L.step(dt); if (between(p.p, a.v.b.p) > 45 && !g.onScreen(p.p.x, p.p.y + 1, p.p.z)) this.hide(); return; }
     a.door(s, T); const d = Math.hypot(T.x - p.p.x, T.z - p.p.z), sp = a.v.speedAbs, slow = sp < 2.6 && a.v.b.u.y > 0.8, kind = wayIn(a, s), gentle = !!kind && slow && room(a, s) > 0.5;
@@ -46,7 +48,7 @@ export class Par {
     // round the car, never through it
     { const b = a.v.b, m = a.v.model, w = Math.min(m.W, 2.6) / 2 + 0.55, l = m.L / 2 + 0.55, dx = p.p.x - b.p.x, dz = p.p.z - b.p.z, lx = dx * b.l.x + dz * b.l.z, lz = dx * b.f.x + dz * b.f.z, gx = (x - b.p.x) * b.l.x + (z - b.p.z) * b.l.z, sd = Math.sign(gx) || 1; if (lx * sd < w * 0.55 && Math.abs(lz) < l + 0.6 && Math.abs(gx) > 0.3 && a.kind !== 'barco') { const e = lz < -l * 0.2 ? -1 : lz > l * 0.2 ? 1 : -1, round = Math.abs(lz) > l - 0.2, qx = round ? sd * w : lx < 0 ? -Math.max(w, -lx) : Math.max(w, lx), qz = e * (l + 0.1); x = b.p.x + b.l.x * qx + b.f.x * qz; z = b.p.z + b.l.z * qx + b.f.z * qz; } }
     const r = L.toward(x, z, d > 3.5 ? 5.2 : 3, dt, 0.16); L.step(dt); a.door(s, T); if (Math.hypot(p.p.x - x, p.p.z - z) > 0.6 && r > 0.45 && d > 1) return; const near = Math.hypot(T.x - p.p.x, T.z - p.p.z); if (near > (a.kind === 'barco' || a.kind === 'aviao' ? 2.4 : 1.25)) return;
-    if (gentle && !a.who[s]) { L.stop(); this.B = new Boarding(p, a, s, false, 1.12); } else if (slow || a.kind !== 'carro') { p.an.play('porta'); g.audio?.at('porta', p.p.x, p.p.y + 1, p.p.z, 0.5); this.sit(a, s); }
+    if (gentle && !a.who[s] && a.kind === 'moto' && !a.who[0]) { L.stop(); L.step(dt); p.face(a.v.b.yaw(), dt, 6); } else if (gentle && !a.who[s]) { L.stop(); this.B = new Boarding(p, a, s, false, a.kind === 'moto' ? 1.5 : 1.12); } else if (slow || a.kind !== 'carro') { p.an.play('porta'); g.audio?.at('porta', p.p.x, p.p.y + 1, p.p.z, 0.5); this.sit(a, s); }
   }
   private sit(a: Auto, s: number) { const p = this.p; if (this.away) { this.away = false; p.show(true); } a.board(p, s); p.an.ease(0.3); p.watch(null); this.t = 0; this.outT = 0; }
   private climb(dt: number) {
@@ -54,7 +56,7 @@ export class Par {
     if (!B.out) { B.end(); a.board(p, B.seat); p.an.ease(0.25); return; } const e = B.end(), h = e.yaw / 2; p.an.r.rebase(e.x, e.y + 0.02, e.z, [0, Math.sin(h), 0, Math.cos(h)]); p.place(e.x, e.y + 0.02, e.z, e.yaw); p.an.body = 'pe'; p.an.ease(0.3);
   }
   private getOut(dt: number) {
-    const g = this.g, p = this.p, a = p.auto!, s = p.seat, b = a.v.b; this.outT += dt; if (a.gone || a.v.dead) { this.spill(a); return; } if ((a.kind === 'aviao' || a.kind === 'heli') && b.p.y - g.phys.floor(b.p.x, b.p.z, b.p.y) > 6) { if (this.outT > 0.6) this.hide(); return; }
+    const g = this.g, p = this.p, a = p.auto!, s = p.seat, b = a.v.b; this.outT += dt; if (a.gone || a.v.dead) { this.spill(a); return; } if ((a.kind === 'aviao' || a.kind === 'heli') && b.p.y - g.phys.floor(b.p.x, b.p.z, b.p.y) > 6) { if (g.player.walker.mode !== 'chao' && this.outT > 0.35 && g.voo.juntos(60)) return; if (this.outT > 1.2) this.hide(); return; }
     if (this.outT < 0.45 || (a.v.speedAbs > 2.4 && this.outT < 9)) return; if (wayIn(a, s) && b.u.y > 0.8 && a.v.speedAbs < 2.4 && room(a, s) > 0.55 && !g.sea.isWater(b.p.x, b.p.z)) { a.empty(p); this.B = new Boarding(p, a, s, true, 1.35); } else this.spill(a);
   }
   /** Lets go of the person, who is somebody else's business from now on. */
@@ -63,6 +65,10 @@ export class Par {
   private spill(a: Auto) { const g = this.g, p = this.p; if (!a.gone) a.door(Math.max(0, p.seat), T); else Object.assign(T, p.p); a.empty(p); if (g.sea.isWater(T.x, T.z) && a.kind !== 'barco') { this.hide(); return; } p.place(T.x, g.phys.floor(T.x, T.z, T.y + 1.6) + 0.02, T.z, p.yaw); p.an.body = 'pe'; p.an.ease(0.3); }
   /** Somebody from the story needs this seat: take another one, or meet again later. */
   yield(a: Auto, seat: number) { const p = this.p; if (a.who[seat] !== p) return; a.empty(p); for (let i = 1; i < a.seats.length; i++) if (i !== seat && !a.who[i]) { a.board(p, i); p.an.ease(0.2); return; } this.hide(); }
+  /** Gives up whatever they were doing with a door. */
+  solta() { if (this.B) { this.B.end(); this.B = null; } this.posto = null; }
+  /** Back in sight, wherever the caller puts them next. */
+  volta() { this.away = false; this.backT = 0; this.p.show(true); }
   hide() { const p = this.p; if (p.auto) p.auto.empty(p); if (this.B) { this.B.end(); this.B = null; } p.rag?.remove(); p.rag = null; p.frozen = false; p.riseT = 0; p.an.body = 'pe'; p.show(false); this.away = true; this.backT = 0; }
   /** Turns up again behind the player, or in the next seat. */
   private arrive(dt: number) {

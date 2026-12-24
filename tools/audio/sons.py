@@ -323,6 +323,12 @@ def fone_espera():
     y = x[:L].copy(); y[:sec(1)] += x[L:L + sec(1)]; y = np.tanh(peak(lp(hp(np.concatenate([y, y, y]), 420), 2900), 1500, .8, 4) * 1.5)[L:2 * L]; w = .012 * bp(np.concatenate([white(n * T8)] * 2)[:L], 1600, .6); return even(y + w, .5)
 
 
+@lap('elen', 56)
+def velame():
+    """Under the canopy: cloth that trembles, thin lines that whistle."""
+    T = 5.; n = sec(T); t = tt(T); f = np.interp(t, np.linspace(0, T, 11), [11, 13, 10, 12, 14, 11, 9, 12, 13, 10, 11]); ph = 2 * np.pi * np.cumsum(f) / SR; k = np.round(ph[-1] / (2 * np.pi)); ph *= k * 2 * np.pi / ph[-1]; am = (.35 + .65 * np.abs(np.sin(ph / 2)) ** 3) * (.6 + .4 * np.sin(2 * np.pi * 3 / T * t + 1)); a = loop(bp(pink(T + .4), 520, .6) + .5 * bp(white(T + .4), 1500, .7))[:n] * am; w = loop(bp(white(T + .4), 2350, 14) + .6 * bp(white(T + .4), 3120, 18))[:n] * (.5 + .5 * np.sin(2 * np.pi * 2 / T * t)); return even(a * 1.4 + w * .9, .5)
+
+
 def _render(job):
     kind, name = job; S.seed(sum(ord(c) * (i + 1) for i, c in enumerate(name))); f, pack, br = (ONE if kind == 'one' else LOOP)[name]; r = f(); L = r if kind == 'one' else [r]; d = os.path.join(CACHE, name); os.makedirs(d, exist_ok=True); [os.remove(os.path.join(d, q)) for q in os.listdir(d)]; secs = []
     for i, x in enumerate(L):
