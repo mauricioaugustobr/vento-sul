@@ -1647,5 +1647,10 @@
  "Calçados": "Schuhe",
  "Jaqueta, calça e calçado combinando": "Jacke, Hose und Schuhe passend dazu",
  "Conjuntos": "Sets",
- "Feito por x.com/mauriciouser": "Gemacht von x.com/mauriciouser"
+ "Feito por x.com/mauriciouser": "Gemacht von x.com/mauriciouser",
+ "Contar minha visita": "Meinen Besuch zählen",
+ "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google Analytics zählt Besuche und Nutzungsdauer. Was du im Spiel tust, wird nicht gesendet.",
+ "Usamos o Google Analytics para contar as visitas.": "Wir zählen Besuche mit Google Analytics.",
+ "Tudo bem": "In Ordnung",
+ "Não contar": "Nicht zählen"
 }

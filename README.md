@@ -88,6 +88,12 @@ Um navegador atual (Chrome, Edge, Firefox ou Safari) com WebGL 2. O jogo baixa c
 
 > **Limite conhecido:** o jogo foi testado de forma automática em Chromium. Em placas de vídeo, celulares e controles reais ainda há pouco teste. Se algo estranho aparecer, [abra um relato](../../issues) dizendo o aparelho e o navegador.
 
+## Privacidade
+
+O jogo guarda o progresso só no seu navegador. O site oficial pode contar as visitas com o Google Analytics: quem está na Europa só entra na conta se aceitar, e qualquer pessoa pode recusar no aviso da tela inicial ou em *Ajustes*. O que você faz no jogo não é enviado.
+
+As cópias do jogo não mandam nada para essa conta. Para contar as visitas da sua, troque o código e o endereço em `src/core/visitas.ts`.
+
 ## Rodar no seu computador
 
 É preciso ter o [Node.js](https://nodejs.org) 22 ou mais novo.

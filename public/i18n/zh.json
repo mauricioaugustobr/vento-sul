@@ -1647,5 +1647,10 @@
  "Calçados": "鞋子",
  "Jaqueta, calça e calçado combinando": "夹克、裤子和鞋子一套",
  "Conjuntos": "套装",
- "Feito por x.com/mauriciouser": "作者：x.com/mauriciouser"
+ "Feito por x.com/mauriciouser": "作者：x.com/mauriciouser",
+ "Contar minha visita": "统计我的访问",
+ "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "谷歌分析统计访问次数和使用时长。你在游戏中的操作不会被发送。",
+ "Usamos o Google Analytics para contar as visitas.": "我们使用谷歌分析统计访问次数。",
+ "Tudo bem": "好的",
+ "Não contar": "不统计"
 }

@@ -1647,5 +1647,10 @@
  "Calçados": "신발",
  "Jaqueta, calça e calçado combinando": "재킷, 바지, 신발 맞춤",
  "Conjuntos": "세트",
- "Feito por x.com/mauriciouser": "제작: x.com/mauriciouser"
+ "Feito por x.com/mauriciouser": "제작: x.com/mauriciouser",
+ "Contar minha visita": "내 방문 집계",
+ "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google 애널리틱스가 방문 수와 이용 시간을 집계합니다. 게임 속 행동은 전송되지 않습니다.",
+ "Usamos o Google Analytics para contar as visitas.": "방문 수 집계에 Google 애널리틱스를 사용합니다.",
+ "Tudo bem": "괜찮아요",
+ "Não contar": "집계 안 함"
 }

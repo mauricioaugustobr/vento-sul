@@ -62,6 +62,12 @@ A current browser (Chrome, Edge, Firefox or Safari) with WebGL 2. It downloads a
 
 > **Known limit:** the game has been tested automatically in Chromium. Real graphics cards, phones and gamepads have had little testing so far. If something looks wrong, [open an issue](../../issues) and name the device and the browser.
 
+## Privacy
+
+The game keeps your progress in your browser only. The official site may count visits with Google Analytics: people in Europe are counted only if they accept, and anybody can refuse on the title screen or in *Settings*. What you do in the game is not sent.
+
+Copies of the game send nothing to that account. To count the visits of your own copy, change the id and the address in `src/core/visitas.ts`.
+
 ## Run it yourself
 
 You need [Node.js](https://nodejs.org) 22 or newer.

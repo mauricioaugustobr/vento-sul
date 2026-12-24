@@ -1647,5 +1647,10 @@
  "Calçados": "シューズ",
  "Jaqueta, calça e calçado combinando": "ジャケット、パンツ、靴のコーディネート",
  "Conjuntos": "セット",
- "Feito por x.com/mauriciouser": "制作：x.com/mauriciouser"
+ "Feito por x.com/mauriciouser": "制作：x.com/mauriciouser",
+ "Contar minha visita": "アクセスを集計する",
+ "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google アナリティクスは訪問数と利用時間を集計します。ゲーム内の行動は送信されません。",
+ "Usamos o Google Analytics para contar as visitas.": "訪問数の集計に Google アナリティクスを使っています。",
+ "Tudo bem": "わかりました",
+ "Não contar": "集計しない"
 }

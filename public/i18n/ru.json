@@ -1647,5 +1647,10 @@
  "Calçados": "Обувь",
  "Jaqueta, calça e calçado combinando": "Куртка, штаны и обувь в тон",
  "Conjuntos": "Комплекты",
- "Feito por x.com/mauriciouser": "Автор: x.com/mauriciouser"
+ "Feito por x.com/mauriciouser": "Автор: x.com/mauriciouser",
+ "Contar minha visita": "Учитывать мой визит",
+ "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google Analytics считает визиты и время использования. Твои действия в игре не отправляются.",
+ "Usamos o Google Analytics para contar as visitas.": "Мы считаем визиты с помощью Google Analytics.",
+ "Tudo bem": "Хорошо",
+ "Não contar": "Не учитывать"
 }
