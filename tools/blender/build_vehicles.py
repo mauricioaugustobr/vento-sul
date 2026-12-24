@@ -54,6 +54,7 @@ def export_car(nm):
             if nm in DOORS: body, glass, swing, ex['door'] = cut_doors(c, body, glass)
             g.mesh('body.0', body, extras=ex)
             if glass.tris: g.mesh('glass.0', glass)
+            if getattr(c, 'volante', None) is not None: g.mesh('volante.0', bake(c.volante.to_obj('volante', weld=1e-5, orient=True), angle=40, rays=12, dist=.25), translation=c.wheel_pos) # turns with the driver's hands
             for k, (sk, wi, o) in swing.items():
                 g.mesh(k + '.0', sk, extras=dict(axis=[0, 1, 0]), translation=o)
                 if wi is not None: g.mesh(k + 'glass.0', wi, extras=dict(axis=[0, 1, 0]), translation=o)

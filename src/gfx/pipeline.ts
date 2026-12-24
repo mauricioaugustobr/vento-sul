@@ -10,6 +10,7 @@ export interface Quality { scale: number; shadow: number; shq: 0 | 1 | 2; env: b
 const BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
 export class Pipeline {
+  /** Where detail is measured from when the picture is taken with a long lens from far away. */ longe: { x: number; y: number; z: number } | null = null;
   r: WebGLRenderer; scene = new Scene(); cam = new PerspectiveCamera(60, 1.6, 0.3, 7000); q: Quality; size = new Vector2(1, 1);
   private items: { m: Mesh; main: Material; p: Passes }[] = []; private sh: { rt: WebGLRenderTarget; cam: OrthographicCamera; half: number; res: number }[] = []; private hdr!: WebGLRenderTarget; private down: WebGLRenderTarget[] = []; private up: WebGLRenderTarget[] = [];
   private fs: Mesh; private fsScene = new Scene(); private fsCam = new Camera(); private mDown = fsMat(DOWN_FRAG, { tA: { value: null }, uP: { value: new Vector4() } }); private mUp = fsMat(UP_FRAG, { tA: { value: null }, tB: { value: null }, uP: { value: new Vector4() } });
@@ -60,9 +61,9 @@ export class Pipeline {
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) { this.fs.material = m; this.r.setRenderTarget(to); this.r.render(this.fsScene, this.fsCam); }
 
   render(exposure: number) {
-    const r = this.r, c = this.cam; r.info.reset(); STATS.tris = STATS.inst = 0; c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); const p = new Vector3().setFromMatrixPosition(c.matrixWorld); this.scene.updateMatrixWorld(); PASS.x = p.x; PASS.y = p.y; PASS.z = p.z; U.uCam.value.copy(p);
+    const r = this.r, c = this.cam; r.info.reset(); STATS.tris = STATS.inst = 0; c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); const p = new Vector3().setFromMatrixPosition(c.matrixWorld); this.scene.updateMatrixWorld(); const o = this.longe ?? p; PASS.x = o.x; PASS.y = o.y; PASS.z = o.z; U.uCam.value.copy(p);
     if (this.q.shq > 0) { this.shadow(0); const s = U.uSun.value; if (this.frame % 10 === 0 || this.farPos.distanceToSquared(this.focus) > 324 || this.farSun.distanceToSquared(s) > 1e-5) { this.shadow(1); this.farPos.copy(this.focus); this.farSun.copy(s); } }
-    if (this.q.env && this.cube) { this.reflect(); PASS.x = p.x; PASS.y = p.y; PASS.z = p.z; U.uCam.value.copy(p); }
+    if (this.q.env && this.cube) { this.reflect(); PASS.x = o.x; PASS.y = o.y; PASS.z = o.z; U.uCam.value.copy(p); }
     r.setRenderTarget(this.hdr); r.clear(true, true, false); r.render(this.scene, c);
     if (this.ao.length) {
       const [A, B] = this.ao, u = this.mAO.uniforms, t = Math.tan((c.fov * Math.PI) / 360), D = this.hdr.depthTexture; u.tD.value = D; (u.uP.value as Vector4).set(1 / this.size.x, 1 / this.size.y, t * c.aspect, t); (u.uQ.value as Vector4).x = c.near; (u.uQ.value as Vector4).y = c.far; this.pass(this.mAO, A);

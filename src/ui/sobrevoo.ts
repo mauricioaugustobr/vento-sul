@@ -1,0 +1,29 @@
+// The map camera: the living city from above, with what a map shows laid over it: route, street names, symbols and where the player is.
+import { Vector3 } from 'three';
+import { approach, clamp } from '../core/math.ts';
+import type { Game } from '../game/game.ts';
+import type { Edge } from '../world/roads.ts';
+import type { Gps } from './gps.ts';
+import { sprite } from './icons.ts';
+import { COL } from './minimap.ts';
+
+export class Sobrevoo {
+  g: Game; gps: Gps; cv: HTMLCanvasElement; private c: CanvasRenderingContext2D; private k = 0; private v = new Vector3(); private t = 0; private meio = new Map<Edge, [number, number, number, number]>();
+  constructor(g: Game, gps: Gps) { this.g = g; this.gps = gps; this.cv = document.createElement('canvas'); this.cv.className = 'sobrevoo'; this.cv.hidden = true; this.c = this.cv.getContext('2d')!; }
+  /** Middle of a street and its direction there: where its name goes. */
+  private centro(e: Edge): [number, number, number, number] { let m = this.meio.get(e); if (m) return m; const p = e.p, h = e.len / 2; let s = 0, i = 1; for (; i < p.length - 1; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (s + d >= h) break; s += d; } const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = clamp((h - s) / l, 0, 1); m = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; this.meio.set(e, m); return m; }
+  draw(dt: number) {
+    const g = this.g, cam = g.cam, on = cam.fixa === 'mapa' && !cam.shot && !cam.free && !!g.player && cam.pos.y - g.player.y > 40; this.t += dt; this.k = approach(this.k, on ? 1 : 0, dt * 3.5); if (this.k <= 0) { if (!this.cv.hidden) this.cv.hidden = true; return; } this.cv.hidden = false;
+    const d = Math.min(1.5, devicePixelRatio || 1), W = Math.round(innerWidth * d), H = Math.round(innerHeight * d), c = this.c, u = d * clamp(innerHeight / 760, 0.72, 1.5); if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; } c.clearRect(0, 0, W, H); c.globalAlpha = this.k;
+    const v = this.v, ter = g.phys.ter, to = (x: number, z: number, y = Math.max(0, ter.y(x, z))): [number, number] => { v.set(x, y, z).project(cam.c); return [(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * H]; }, dentro = (x: number, y: number, m = 0) => x > -m && y > -m && x < W + m && y < H + m, P = g.player, p = P.pos, a = P.auto, alt = cam.pos.y - p.y, raio = alt * 1.05;
+    const L = this.gps.pts; if (L.length > 3) { c.lineJoin = c.lineCap = 'round'; for (const [w, col, al] of [[13, 'rgba(11,39,49,.6)', 1], [8, this.gps.colour, 0.9]] as const) { c.globalAlpha = this.k * al; c.strokeStyle = col; c.lineWidth = w * u; c.beginPath(); for (let i = 0; i < L.length; i += 2) { const [x, y] = to(L[i], L[i + 1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke(); } c.globalAlpha = this.k; }
+    // street names along the streets, the same one never twice close together
+    const ja: [string, number, number][] = [], z = 17 * u; c.font = `700 ${z}px "Barlow Condensed", "Fira Sans Condensed", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; for (const e of g.net.edges) { if (!e.name || e.len < 26) continue; const [mx, mz, tx, tz] = this.centro(e); if (Math.abs(mx - cam.pos.x) > raio || Math.abs(mz - cam.pos.z) > raio * 0.62) continue; const [x, y] = to(mx, mz), [x2, y2] = to(mx + tx * 6, mz + tz * 6); if (!dentro(x, y, -20) || ja.some((q) => q[0] === e.name && Math.hypot(q[1] - x, q[2] - y) < 300 * u)) continue; const px = Math.hypot(x2 - x, y2 - y) / 6; if (c.measureText(e.name).width > e.len * px * 1.05) continue; ja.push([e.name, x, y]); let r = Math.atan2(y2 - y, x2 - x); if (r > Math.PI / 2) r -= Math.PI; else if (r <= -Math.PI / 2) r += Math.PI; c.save(); c.translate(x, y); c.rotate(r); c.strokeStyle = 'rgba(9,36,45,.88)'; c.lineWidth = z * 0.28; c.strokeText(e.name, 0, 0); c.fillStyle = '#f7faf3'; c.fillText(e.name, 0, 0); c.restore(); }
+    const pol = g.police; for (const f of g.fighters) if (f.side === 'inimigo' && !f.p.dead && !f.p.gone) { const [x, y] = to(f.p.p.x, f.p.p.z, f.p.p.y); if (dentro(x, y)) this.ponto(x, y, 6 * u, COL.bad); } if (pol) for (const n of pol.units) { const b = n.a.v.b.p, [x, y] = to(b.x, b.z, b.y); if (dentro(x, y)) this.ponto(x, y, 8 * u, Math.sin(this.t * 9 + n.a.n) > 0 ? COL.bad : COL.sky); }
+    // symbols of shops and services; goals have their own marks with the distance
+    const D = g.dir, m = 34 * u, put = (x: number, zz: number, n: string, back: string, ink: string, s: number) => { const [X, Y] = to(x, zz); if (!dentro(X, Y, -m)) return; const i = sprite(n, back, ink, 64); if (i.complete && i.naturalWidth) c.drawImage(i, X - s / 2, Y - s / 2, s, s); };
+    if (D) { if (!D.run) { for (const q of D.places) if (Math.abs(q.x - p.x) < raio * 1.2 && Math.abs(q.z - p.z) < raio && (!q.when || q.car || q.when())) put(q.x, q.z, q.kind, q.sabor === undefined ? COL.foam : D.sabores.has(q.sabor) ? COL.good : COL.way, COL.deep, 28 * u); for (const q of g.escadas.pins()) put(q.x, q.z, 'escada', q.mine ? COL.way : COL.foam, COL.deep, 26 * u); } }
+    const [x, y] = to(p.x, p.z, p.y), s = 2.1 * u; c.save(); c.translate(x, y); c.fillStyle = 'rgba(11,39,49,.28)'; c.beginPath(); c.arc(0, 0, (19 + 3 * Math.sin(this.t * 3.4)) * u, 0, 7); c.fill(); c.rotate(Math.PI - (a ? a.v.b.yaw() : P.me.yaw)); c.beginPath(); c.moveTo(0, -9.5 * s); c.quadraticCurveTo(4 * s, 1 * s, 7 * s, 7.5 * s); c.quadraticCurveTo(0, 3.6 * s, -7 * s, 7.5 * s); c.quadraticCurveTo(-4 * s, 1 * s, 0, -9.5 * s); c.fillStyle = COL.way; c.strokeStyle = COL.deep; c.lineWidth = 2.2 * s; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore(); c.globalAlpha = 1;
+  }
+  private ponto(x: number, y: number, r: number, col: string) { const c = this.c; c.fillStyle = col; c.strokeStyle = COL.deep; c.lineWidth = r * 0.32; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); }
+}

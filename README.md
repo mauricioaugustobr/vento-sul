@@ -33,7 +33,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **Polícia que depende de testemunhas**: ela procura a roupa e o carro que alguém viu. Troque de roupa ou de carro e despiste.
 - **Muito Brasil**: ruas com nomes de todos os estados, 27 barracas com um prato típico de cada estado e do Distrito Federal, seis rádios com 19 músicas próprias.
 - **Nove atividades** fora da história: entregas, táxi, corridas, regata, voo por anéis, resgate e salto de paraquedas.
-- **Cinco câmeras**: livre com o mouse, primeira pessoa e três fixas (de perto, de longe e de cima), a pé, na rua, no mar e no ar.
+- **Oito câmeras**, trocadas com uma tecla: livre com o mouse, primeira pessoa, ao volante (com as mãos girando o volante de verdade), um pouco atrás, de perto, de longe, de cima e o mapa vivo: a cidade lá do alto, com o nome das ruas, a rota e as lojas por cima.
 - **Para qualquer pessoa**: três dificuldades, ajuda para dirigir, voar e mirar, legendas, texto grande, teclas configuráveis, controle, celular e quatro níveis de qualidade gráfica.
 
 ![A escada do carro da firma encostada num sobrado da cidade velha](docs/imagens/escada.webp)
@@ -48,6 +48,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 | ![A mesma rua antes e depois do apagão](docs/imagens/apagao.webp) | ![Cleiton conserta o transformador, Seu Valdir segura a escada](docs/imagens/elen-poste.webp) |
 | ![Asa-delta sobre o Morro da Candeia](docs/imagens/asa-delta.webp) | ![O Hum Mil da firma desce de paraquedas na praia](docs/imagens/carro-paraquedas.webp) |
 | ![Soltando pipa no campinho do Morro da Candeia](docs/imagens/pipas.webp) | ![Téo de Torcida Fogoró e Nando de Urubu na Laje](docs/imagens/torcidas.webp) |
+| ![A câmera ao volante](docs/imagens/camera-volante.webp) | ![A câmera do mapa vivo](docs/imagens/camera-mapa.webp) |
 | ![As 45 camisas de torcida na mochila](docs/imagens/torcidas-mochila.webp) | ![As trinta pipas na mochila](docs/imagens/pipas-mochila.webp) |
 | ![A mochila com a estampa de sacola de feira](docs/imagens/mochila.webp) | ![Experimentando uma arma pintada de dourado na loja](docs/imagens/loja-armas.webp) |
 | ![Helicóptero sobre a cidade](docs/imagens/helicoptero.webp) | ![Avião sobre a ponte estaiada](docs/imagens/aviao.webp) |

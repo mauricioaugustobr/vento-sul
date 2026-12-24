@@ -169,7 +169,8 @@ centroid varying vec2 vU; flat varying float vL;
 #endif
 uniform vec3 uC1,uC2; uniform float uState;
 #ifdef SKIN
-uniform highp sampler2D uBones; uniform vec4 uEsp; attribute vec4 skinIndex, skinWeight;
+uniform highp sampler2D uBones; uniform vec4 uEsp,uSemC; attribute vec4 skinIndex, skinWeight;
+bool naCabeca(float j){ return j>3.5&&j<7.5||j>29.5&&j<36.5; } // head, jaw, eyes, brows, lips and hair
 vec4 skQ,skD;
 void bone(float j,float w,int r){ int x=int(j+.5)*2; vec4 a=texelFetch(uBones,ivec2(x,r),0),b=texelFetch(uBones,ivec2(x+1,r),0); if(dot(a,skQ)<0.) w=-w; skQ+=a*w; skD+=b*w; }
 /** Dual quaternion skinning: joints keep their volume when they twist or bend. Returns the root of the person and the model size. */
@@ -184,7 +185,7 @@ uniform highp sampler2D uDent; // crash dents: xyz in local space, w = depth
 void main(){
   vec3 pos=position, nor=normal; mat4 M=modelMatrix; float st=uState; vC1=uC1; vC2=uC2;
 #ifdef SKIN
-  int row=int(getIndirectIndex(gl_DrawID)+.5); M=mat4(1.); vec4 ro=skin(row,pos,nor); M[3].xyz=ro.xyz; st=ro.w<0.?1.:0.; vU=uv; vL=floor(_pbr.w*255.+.5);
+  int row=int(getIndirectIndex(gl_DrawID)+.5); M=mat4(1.); if(abs(uSemC.w-float(row))<.5&&naCabeca(skinIndex.x)&&skinWeight.x>.3) pos=uSemC.xyz; vec4 ro=skin(row,pos,nor); M[3].xyz=ro.xyz; st=ro.w<0.?1.:0.; vU=uv; vL=floor(_pbr.w*255.+.5);
 #elif defined(USE_BATCHING)
   float bi=getIndirectIndex(gl_DrawID); mat4 I=getBatchingMatrix(bi); float md=I[0].w, dr=I[1].w; I[0].w=0.; I[1].w=0.; M=M*I;
   #ifdef DENT

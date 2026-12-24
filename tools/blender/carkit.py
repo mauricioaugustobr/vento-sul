@@ -509,7 +509,7 @@ def cockpit(c, old=False):
     b.grid(np.array(H), m['dash'], flip=False); I = [[(sx + (p[0] - sx) * .94, p[1] - q, zd - .035 + (p[2] - zd + .035) * .93) for p in H[-1]] for q in (0, .06)]; b.grid(np.array(I), BLK, flip=True); b.poly(I[1], Mat('0b0c0e', .35))
     if old: dial(b, M4(R, (sx, yf - .038, zd + .004)), .050, .12)
     else: [dial(b, M4(R, (sx + a, yf - .040, zd + .002)), .037, v) for a, v in ((.068, .10), (-.068, .34))]
-    wheel_rim(b, (sx, wy, wz), math.radians(64), .175, c.lod, Mat(sp.get('rimcol', '141416'), .5)); b.tube([(sx, wy - .05, wz - .03), (sx, wy - .30, wz - .16)], .032, m['low'], 8)
+    c.volante = Builder(); wheel_rim(c.volante, (0, 0, 0), math.radians(64), .175, c.lod, Mat(sp.get('rimcol', '141416'), .5)); b.tube([(sx, wy - .05, wz - .03), (sx, wy - .30, wz - .16)], .032, m['low'], 8)
     # middle of the dash
     if old:
         b.box(face(0, -.075) + [0, -.004, 0], (.19, .018, .055), ch, .008, 2, rot=Rx(.0)); b.box(face(0, -.075) + [0, .004, .004], (.15, .012, .026), Mat('0b0d10', .2), .004); [b.revolve([(.011, -.004), (.011, .014), (.008, .018), (0, .018)], ch, 12, 'y', face(a, -.075)) for a in (-.080, .080)]; [vent(b, M4(R, face(a, -.035) + [0, .004, 0]), .028) for a in (.16, -.16)]

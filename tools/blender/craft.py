@@ -198,6 +198,10 @@ def guard(b, yc, zc, r, t0, t1, half, mat, n=26, m=9, drop=.03, th=.004, tip=.35
 MODELS = dict(ferrao='bike', magrela='bike', duna='heavy', circular='heavy', estradeiro='heavy', apressado='entrega', arraia='boats', traineira='boats', espuma='boats', andorinha='wings', carcara='wings', beijaflor='wings', tuiuiu='wings')
 
 
+def volante(c, D, o, tilt, R, lod, m):
+    """Steering wheel: in the detailed model a part that turns with the driver's hands, in the others part of the body."""
+    if lod: kit.wheel_rim(D, o, tilt, R, 1, m); return
+    q = Builder(); kit.wheel_rim(q, o, tilt, R, 0, m); c.parts['volante'] = (q, np.asarray(o, float), None)
 def model(nm):
     """Builder function of a vehicle, loaded from its own file."""
     import importlib; return getattr(importlib.import_module(MODELS[nm]), nm)

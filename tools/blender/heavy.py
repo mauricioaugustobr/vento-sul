@@ -137,7 +137,7 @@ def circular(lod=0):
             if f0: [pipe(D, [(x, Y(q), 2.60), (x, Y(q), 2.44), (x - .035, Y(q), 2.40), (x, Y(q), 2.36), (x + .035, Y(q), 2.40), (x, Y(q), 2.44)], .006, RUB, 5, 2) for q in np.arange(4.0, 10.4, .62)]
         # driver's place, partition and turnstile
         cushion(D, .52, .50, .14, BLUE, M4(None, (.72, Y(1.27), 1.00)), .05, n(4, 2)); q = Builder(); cushion(q, .50, .62, .12, BLUE, None, .06, n(4, 2)); D.merge(q, M4(Rx(math.radians(100)), (.72, Y(1.56), 1.45))); D.box((.72, Y(1.30), .90), (.40, .40, .20), PLAS, .02 if f0 else 0); q = Builder(); q.box((0, 0, 0), (2.3, .10, .10), PLAS)
-        slab(D, chaikin([(Y(.24), .84), (Y(.24), 1.30), (Y(.42), 1.40), (Y(.58), 1.36), (Y(.62), 1.22), (Y(.50), .84)], n(2, 1)), -.62, 1.17, PLAS, .02 if f0 else 0); kit.wheel_rim(D, np.array([.72, Y(.75), 1.62]), math.radians(28), .235, 0 if f0 else 1, Mat('17181a', .5))
+        slab(D, chaikin([(Y(.24), .84), (Y(.24), 1.30), (Y(.42), 1.40), (Y(.58), 1.36), (Y(.62), 1.22), (Y(.50), .84)], n(2, 1)), -.62, 1.17, PLAS, .02 if f0 else 0); volante(c, D, np.array([.72, Y(.75), 1.62]), math.radians(28), .235, 0 if f0 else 1, Mat('17181a', .5))
         D.tube([(.72, Y(.60), 1.02), (.72, Y(.73), 1.56)], [.05, .032], PLAS, n(12, 6))
         if f0:
             for x, r in ((.60, .055), (.735, .055), (.845, .036), (.505, .036)): kit.dial(D, facing((x, Y(.545), 1.392), (0, .55, .83)), r, .25)
@@ -202,7 +202,7 @@ def lorry(lod, bau=None):
         a_, b_ = around(win['ws'].ring, [(-1.08, zf), (1.08, zf), (1.08, 2.0), (1.03, 2.32), (.94, zc), (-.94, zc), (-1.03, 2.32), (-1.08, 2.0)]); reveal(RV, [[kit.surf(c, x, z, -1, .012) for x, z in a_], [kit.surf(c, x, z, -1, .035) for x, z in a_], [(x, yf(z), z) for x, z in b_]], PLAS)
         quad([(-1.07, Y(.10), zf), (1.07, Y(.10), zf), (1.07, b, zf), (-1.07, b, zf)], FLOOR); quad([(-1.07, b, zf), (1.07, b, zf), (.93, b, zc), (-.93, b, zc)], PLAS); quad([(-.94, yf(zc), zc), (.94, yf(zc), zc), (.94, b, zc), (-.94, b, zc)], LIN); c.lining = IN; kit.inward(IN, 1.75, a + .3, b - .3); IN.merge(RV)
         for x in (.62, -.62): q = Builder(); kit.seat_shape(q, 0, 0, 0, .52, 12., Mat('5b4a3c', .85), Mat('2f2c2a', .85), lod=lod, tall=.66); D.merge(q, M4(None, (x, Y(1.33), 1.255))) if q.n else None; D.box((x, Y(1.33), 1.14), (.38, .42, .22), PLAS, .02 if f0 else 0)
-        slab(D, chaikin([(Y(.14), 1.06), (Y(.16), 1.42), (Y(.36), 1.53), (Y(.60), 1.50), (Y(.66), 1.38), (Y(.58), 1.20), (Y(.52), 1.06)], n(2, 1)), -1.05, 1.05, Mat('3a3d41', .65), .02 if f0 else 0); kit.wheel_rim(D, np.array([.62, Y(.90), 1.86]), math.radians(30), .225, 0 if f0 else 1, Mat('17181a', .5)); D.tube([(.62, Y(.70), 1.36), (.62, Y(.87), 1.80)], [.05, .032], PLAS, n(12, 6))
+        slab(D, chaikin([(Y(.14), 1.06), (Y(.16), 1.42), (Y(.36), 1.53), (Y(.60), 1.50), (Y(.66), 1.38), (Y(.58), 1.20), (Y(.52), 1.06)], n(2, 1)), -1.05, 1.05, Mat('3a3d41', .65), .02 if f0 else 0); volante(c, D, np.array([.62, Y(.90), 1.86]), math.radians(30), .225, 0 if f0 else 1, Mat('17181a', .5)); D.tube([(.62, Y(.70), 1.36), (.62, Y(.87), 1.80)], [.05, .032], PLAS, n(12, 6))
         if f0:
             for x, r_ in ((.545, .055), (.690, .055), (.800, .034), (.440, .034)): kit.dial(D, facing((x, Y(.630), 1.505), (0, .62, .78)), r_, .2)
             for x in (.95, .12, -.12, -.95): kit.vent(D, facing((x, Y(.645), 1.455), (0, .9, .42)), .036)
@@ -306,7 +306,7 @@ def duna():
         # folding screen
         O = rr(1.00, .40, .05, n(6, 3, 1)); T_ = M4(np.c_[[1, 0, 0], [0, math.sin(.55), math.cos(.55)], [0, -math.cos(.55), math.sin(.55)]], (0, yy(1.225), .925)); q = Builder(); q.poly(np.c_[O * .985, np.full(len(O), 0)], GLASS); q.tube(np.c_[np.r_[O, O[:2]], np.zeros(len(O) + 2)], .012, GUN, n(8, 5, 4), caps=False); D.merge(q, T_)
         # dash
-        slab(D, chaikin([(yy(1.10), .60), (yy(1.10), .74), (yy(1.18), .790), (yy(1.275), .775), (yy(1.300), .73), (yy(1.26), .60)], n(2, 1, 0)), -.535, .535, Mat('26282c', .55), .012 if f0 else 0); o = np.array([.27, yy(1.46), .86]); c.wheel_pos = o; kit.wheel_rim(D, o, math.radians(28), .165, min(l, 1), Mat('17181a', .5))
+        slab(D, chaikin([(yy(1.10), .60), (yy(1.10), .74), (yy(1.18), .790), (yy(1.275), .775), (yy(1.300), .73), (yy(1.26), .60)], n(2, 1, 0)), -.535, .535, Mat('26282c', .55), .012 if f0 else 0); o = np.array([.27, yy(1.46), .86]); c.wheel_pos = o; kit.wheel_rim(D if l else c.__dict__.setdefault('volante', Builder()), o if l else (0, 0, 0), math.radians(28), .165, min(l, 1), Mat('17181a', .5))
         if f0: [kit.dial(D, facing((x, yy(1.292), .752), (0, .92, .40)), r_, v) for x, r_, v in ((.27, .046, .3), (.155, .030, .5), (.375, .030, .6), (-.30, .030, .4))]; [D.box((.03 + i * .035, yy(1.300), .745), (.016, .012, .018), Mat('d8d9d4' if i % 2 else 'c33b2e', .4), .003, 1) for i in range(-2, 2)]; T([(0, yy(1.62), .40), (0, yy(1.60), .60), (0, yy(1.57), .72)], [.012, .009, .008], CHROME, 3); D.sphere((0, yy(1.565), .735), .023, BLK, 8, 12); text(D, 'DUNA', .035, CREAM, facing((-.10, yy(1.296), .752), (0, .92, .40)), 'righteous-latin-400', 1)
         # air-cooled flat four
         y0 = yy(2.965); EN = Mat('8d9297', .36, .8); stack(D, [(.50, .10, y0 - .16, y0 + .15, .03, .03), (.52, .12, y0 - .18, y0 + .17, .04, .04), (.70, .12, y0 - .18, y0 + .17, .04, .04), (.73, .09, y0 - .15, y0 + .14, .04, .04)], EN, n(4, 2, 1))
