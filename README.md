@@ -24,7 +24,6 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **Mercado Liso e Xepee**: os caminhões das duas lojas rodam a cidade com entregadores que tocam, contam até três e jogam o pacote por cima do muro. Dá para perguntar pela sua encomenda (não tem), abrir os pacotes e levar o caminhão: eles agradecem.
 - **Falta de luz**: em dias que ninguém escolhe, um transformador estoura e o bairro inteiro apaga: postes, janelas, vitrines, letreiros, semáforos e o elevador com você dentro. Abra o celular, ligue para 0800 SEM LUZ, digite um, espere na fila ouvindo Beethoven, anote o protocolo e espere mais. Um dia o Seu Valdir e o Cleiton chegam de Hum Mil, encostam a escada no poste e a rua grita “Aêêê! Voltou!”.
 - **Paraquedas para tudo**: a Escola Cai-Cai leva você de avião a 1.200 m, de helicóptero sobre a praia ou direto ao topo de torres, guindaste e pedra. Dá cambalhota e parafuso, abre o macacão com asas, solta fumaça colorida e mira no alvo. O casal salta junto. Há velames com bandeira, calçadão, São João, onça e frevo, asa-delta na rampa do morro (siga os urubus), caixas que caem do céu e paraquedas até para o carro.
-- **Natal com neve**: de 1º de dezembro a 6 de janeiro neva em São Telmo, com telhado branco, coqueiro branco e gente de bermuda. Não gosta de frio? O botão na tela inicial desliga.
 - **O Juvenal**: de vez em quando passa um cavalo pedalando uma bicicleta. Ninguém sabe explicar.
 - **O carrinho da firma com escada no teto**: pegue a escada extensível, estique, encoste num muro ou poste e suba nos telhados.
 - **Um arsenal com sotaque**: 26 armas inventadas e modeladas peça por peça, da pistola Garça à Sanfona de cento e vinte notas, do Rojão de São João ao chinelo da mãe, que voa e volta para a mão. Seis tipos de munição (a de borracha derruba sem matar), três coletes, granada, fumaça que esconde, bombinhas que distraem e pintura por conta da casa.
@@ -36,8 +35,6 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **Nove atividades** fora da história: entregas, táxi, corridas, regata, voo por anéis, resgate e salto de paraquedas.
 - **Oito câmeras**, trocadas com uma tecla: livre com o mouse, primeira pessoa, ao volante (com as mãos girando o volante de verdade), um pouco atrás, de perto, de longe, de cima e o mapa vivo: a cidade lá do alto, com o nome das ruas, a rota e as lojas por cima.
 - **Para qualquer pessoa**: três dificuldades, ajuda para dirigir, voar e mirar, legendas, texto grande, teclas configuráveis, controle, celular e quatro níveis de qualidade gráfica.
-
-![Natal na praça da igreja, com a cidade coberta de neve](docs/imagens/natal.webp)
 
 ![A escada do carro da firma encostada num sobrado da cidade velha](docs/imagens/escada.webp)
 

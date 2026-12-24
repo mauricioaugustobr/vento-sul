@@ -8,7 +8,7 @@ uniform vec4 uAtm;   // fog density, fog height falloff, wetness, night
 uniform vec4 uApg; uniform float uApgK; // part of town without electricity: centre and half size, how dark
 float luz(vec2 p){ vec2 d=abs(p-uApg.xy)-uApg.zw; return 1.-uApgK*smoothstep(5.,-5.,max(d.x,d.y)); }
 uniform vec4 uWind;  // direction x z, strength, gust
-uniform float uTime, uNeve; // uNeve: how much snow lies around
+uniform float uTime;
 float h11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 toLin(vec3 c){ return c*(c*(c*.305306011+.682171111)+.012522878); }
@@ -155,8 +155,6 @@ vec3 det(vec2 uv,float l){ return texture(uDet,vec3(uv,l)).rgb; }
 vec3 bump(vec3 n,vec3 t,vec3 b,vec3 d,float k){ vec2 q=(d.rg*2.-1.)*k; return normalize(n+t*q.x+b*q.y); }
 vec4 cube(vec3 p,vec3 n,out vec3 T,out vec3 B){ vec3 a=abs(n); if(a.y>.62){ T=vec3(1.,0.,0.); B=vec3(0.,0.,1.); return vec4(p.xz,0.,0.); } if(a.x>a.z){ T=vec3(0.,0.,sign(n.x)); B=vec3(0.,1.,0.); return vec4(p.z*sign(n.x),p.y,1.,0.); } T=vec3(sign(n.z),0.,0.); B=vec3(0.,1.,0.); return vec4(p.x*sign(n.z),p.y,1.,0.); }
 float wetness(vec3 N,vec3 P,float ao){ return uAtm.z*clamp(N.y*1.3+.25,0.,1.)*smoothstep(.15,.6,ao); }
-/** Christmas snow on whatever faces the sky, in patches where there is little of it (m). */
-void nevado(inout Surf s,vec3 N,vec3 P,float m){ if(uNeve*m<.004) return; float b=det(P.xz*.037,1.).b*.55+det(P.xz*.23,6.).b*.45, k=smoothstep(.46,.84,N.y+(b-.5)*.45)*smoothstep(0.,.20,b-1.+uNeve*m*1.28)*smoothstep(.10,.45,s.ao); s.a=mix(s.a,vec3(.70,.75,.82)*(.90+.16*b),k); s.r=mix(s.r,.62,k); s.m*=1.-k; s.cc*=1.-k; s.trans*=1.-.7*k; s.n=normalize(mix(s.n,N,k*.75)); }
 `;
 
 /** Vertex head shared by batched, skinned and plain objects. Produces mat4 M and vec3 pos, nor in local space. */
@@ -366,9 +364,6 @@ void main(){
 #endif
   }
   float w=wetness(N,vP,s.ao)*(1.-inside(vP)); s.r=mix(s.r,.10,w*.75*(1.-s.m)); s.a*=1.-w*.35*step(s.cc,.5);
-#ifndef GLASS
-  if(!(vK>24.5&&vK<26.5)&&abs(vK-28.)>.5) nevado(s,N,vP,1.-inside(vP)); // not on lamps
-#endif
 #endif
   vec3 c=shade(s,vP); c=mix(c,uFlash.rgb,uFlash.a);
 #ifdef SKIN
@@ -408,7 +403,7 @@ void main(){
   if(vK>22.5&&vK<23.5){ if(uSee.w>0.){ /* leaves between the camera and what it follows give way */ vec3 a=uSee.xyz-uCam, q=vP-uCam; float L=length(a), t=dot(q,a/L); if(smoothstep(.55,1.,length(q-a/L*t)/uSee.w+max(0.,t-L+.8))<fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))) discard; }
     vec4 t=texture(uLeaf,vU); al=t.a; float w=max(fwidth(al),.0001); vec3 gn=cross(dFdx(vP),dFdy(vP)); float fc=abs(dot(normalize(gn+1e-9),normalize(uCam-vP))); al=clamp((al-.42)/w*.7+.5,0.,1.)*smoothstep(.10,.34,fc); if(al<.35) discard; vec3 lt=toLin(t.rgb); float bl=step(.5,vU.y)*step(vU.x,.5); lt=mix(vec3(dot(lt,vec3(.32,.58,.10))),lt,.68+.32*bl); s.a=mix(vec3(dot(s.a,vec3(.3,.6,.1))),s.a,.86+.14*bl)*lt*mix(1.75,1.12,bl)+.003; s.ao=mix(.28,1.,s.ao); s.trans=mix(.62,.38,bl); if(!gl_FrontFacing) s.n=mix(-s.n,s.n,.55); s.n=normalize(s.n+vec3(0.,.35,0.)); }
   else { vec3 T,B; vec4 q=cube(vLp,s.n,T,B); vec3 d=det(q.xy*.8,vK<.5?4.:9.); s.a*=.5+.85*d.b; if(vK<.5) s.n=bump(s.n,T,B,d,.5); s.r=.85; }
-  float w=wetness(s.n,vP,s.ao); s.r=mix(s.r,.22,w*.7); s.a*=1.-w*.25; nevado(s,normalize(vN+vec3(0.,.25,0.)),vP,.86);
+  float w=wetness(s.n,vP,s.ao); s.r=mix(s.r,.22,w*.7); s.a*=1.-w*.25;
   gl_FragColor=vec4(applyFog(shade(s,vP),vP),al);
 }`;
 
@@ -474,7 +469,7 @@ void main(){
   vec3 a=grass; float r=.92; float dw=clamp(b.g*1.7-.35+(di.b-.5)*.9,0.,1.); a=mix(a,dirt,dw); nn=mix(nn,di,dw); a*=mix(1.,.55,b.a*(1.-near*.35)); float sw=smoothstep(.35,.65,b.r+(sa.b-.5)*.25); a=mix(a,sand,sw); nn=mix(nn,sa,sw);
   float slope=1.-n.y, rk=smoothstep(.20,.34,slope+(mid.b-.5)*.12); vec3 T=vec3(1.,0.,0.),B=vec3(0.,0.,1.); if(rk>.01){ vec3 w=abs(n); vec2 q=w.x>w.z?vP.zy:vP.xy; vec3 rd=det(q*.16,4.), rf=det(q*.6+.4,4.); vec3 rl=det(q*.031,1.), rs=det(vec2(q.x*.21,q.y*.026),6.); float bd=.5+.5*sin(vP.y*1.9+rl.b*9.+q.x*.05); vec3 rock=mix(vec3(.10,.082,.068),vec3(.36,.31,.26),clamp(mix(rl.b,rd.b,.35+.35*near)*.62+rf.b*.38,0.,1.))*(.70+.34*mac.b+.34*rl.b)*(.84+.26*bd); rock=mix(rock,rock*vec3(1.18,.96,.74),smoothstep(.5,.8,rs.b)*.7); rock*=mix(1.,.66,smoothstep(.62,.82,rs.r)*.8); rock=mix(rock,vec3(.10,.12,.05),smoothstep(.55,.85,mid.b)*.45); a=mix(a,rock,rk); nn=mix(nn,(rd+rf)*.5,rk); vec3 t2=w.x>w.z?vec3(0.,0.,1.):vec3(1.,0.,0.); T=normalize(mix(T,t2,rk)); B=normalize(mix(B,vec3(0.,1.,0.),rk)); r=mix(r,.8,rk); }
   float wetb=smoothstep(1.15,.15,vP.y+sb.b*.5); a*=mix(1.,.5,wetb); r=mix(r,.28,wetb*.8);
-  Surf s; s.a=a; s.n=bump(n,T,B,nn,mix(.35,1.1,near)); s.r=r; s.m=0.; s.ao=1.-b.a*.35; s.e=vec3(0.); s.cc=0.; s.trans=0.; float w=wetness(s.n,vP,1.); s.r=mix(s.r,.3,w*.6); s.a*=1.-w*.35; nevado(s,n,vP,1.-wetb);
+  Surf s; s.a=a; s.n=bump(n,T,B,nn,mix(.35,1.1,near)); s.r=r; s.m=0.; s.ao=1.-b.a*.35; s.e=vec3(0.); s.cc=0.; s.trans=0.; float w=wetness(s.n,vP,1.); s.r=mix(s.r,.3,w*.6); s.a*=1.-w*.35;
   gl_FragColor=vec4(applyFog(shade(s,vP),vP),1.);
 }`;
 
@@ -526,7 +521,6 @@ void main(){
     s.a*=.78+.36*mac.b; if(t>10.5&&t<17.5) s.a*=vC.rgb; s.n=bump(N,T,B,d,k*near); pud=smoothstep(.66,.8,mac.b)*.6;
   }
   float w=uAtm.z*max(N.y,0.); float p=pud*smoothstep(.25,.9,w); s.a*=1.-w*.42; s.r=mix(s.r,.34,w*.7); s.r=mix(s.r,.035,p); s.n=normalize(mix(s.n,N,p*.95)); if(p>.01&&uAtm.z>.6){ vec3 rp=det(P.xz*1.3+uTime*vec2(.21,.13),13.); s.n=normalize(s.n+vec3(rp.r-.5,0.,rp.g-.5)*.10*p); }
-  nevado(s,N,P,t<6.5?.56:t<9.5?.66:.92); // traffic keeps the lanes half clear
   gl_FragColor=vec4(applyFog(shade(s,P),P),1.);
 }`;
 
@@ -665,7 +659,7 @@ precision highp float;
 ${COMMON}
 ${LIGHT}
 uniform sampler2D uLeaf; varying vec3 vP,vN; varying vec4 vC; varying vec2 vU;
-void main(){ if(inside(vP)>.5) discard; vec4 t=texture(uLeaf,vU); float w=max(fwidth(t.a),.0001), al=clamp((t.a-.4)/w*.7+.5,0.,1.); if(al<.35) discard; Surf s; s.a=toLin(t.rgb)*vC.rgb*.95; s.n=normalize(vN); s.r=.8; s.m=0.; s.ao=clamp(vC.a,0.,1.); s.e=vec3(0.); s.cc=0.; s.trans=.30; float q=uAtm.z; s.a*=1.-q*.2; s.a=mix(s.a,vec3(.66,.72,.80),uNeve*.8*smoothstep(.45,.95,vC.a)); gl_FragColor=vec4(applyFog(shade(s,vP),vP),al); }`;
+void main(){ if(inside(vP)>.5) discard; vec4 t=texture(uLeaf,vU); float w=max(fwidth(t.a),.0001), al=clamp((t.a-.4)/w*.7+.5,0.,1.); if(al<.35) discard; Surf s; s.a=toLin(t.rgb)*vC.rgb*.95; s.n=normalize(vN); s.r=.8; s.m=0.; s.ao=clamp(vC.a,0.,1.); s.e=vec3(0.); s.cc=0.; s.trans=.30; float q=uAtm.z; s.a*=1.-q*.2; gl_FragColor=vec4(applyFog(shade(s,vP),vP),al); }`;
 
 /** Halos of street lamps and vehicle lights: additive, never smaller than a pixel so that the city glows from afar. */
 export const HALO_VERT = /* glsl */ `

@@ -1,7 +1,6 @@
 // The symbol set, drawn for this game on a 24 x 24 grid. Shapes use the current text colour.
 const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 export const ICONS: Record<string, string> = {
-  neve: `<path d="M12 2.500v19M3.800 7.250l16.400 9.500M20.200 7.250 3.800 16.750M9.300 4.300 12 6.700l2.700-2.400M9.300 19.700 12 17.300l2.700 2.400M3.700 11.100l3.450-1.100-.75-3.550M20.300 12.900l-3.450 1.100.75 3.550M6.400 17.550l.75-3.550-3.450-1.100M17.600 6.450l-.75 3.550 3.450 1.100" ${S}/>`,
   biruta: `<path d="M4 3v18" ${S}/><path d="M4.6 5.2 9.4 6v7l-4.8 1.6z"/><path d="m11 6.3 3.6.7v4.8l-3.6 1.1z"/><path d="m16.2 7.3 4.6.9c.7.1.7 1.7 0 2l-4.6 1.4z"/>`,
   sirene: `<path d="M6.5 17v-4.6a5.5 5.5 0 0 1 11 0V17z"/><rect x="4.5" y="18.3" width="15" height="2.9" rx="1.1"/><path d="M12 2.2v2M4.9 4.9l1.4 1.5M19.1 4.9l-1.4 1.5M2.4 11h1.8M19.8 11h1.8" ${S}/>`,
   vida: `<path d="M12 20.6C5.4 16 3 12.6 3 8.9 3 6.1 5.1 4 7.7 4c1.8 0 3.4 1 4.3 2.6C12.9 5 14.5 4 16.3 4 18.9 4 21 6.1 21 8.9c0 3.7-2.4 7.1-9 11.7z"/>`,

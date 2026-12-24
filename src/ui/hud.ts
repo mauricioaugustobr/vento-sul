@@ -1,5 +1,4 @@
 // Everything drawn over the game while playing. Built once, then only the parts that change are touched.
-import { natal } from '../core/natal.ts';
 import { VELAMES } from '../physics/walker.ts';
 import { callPage } from './elen.ts';
 import { liftPage } from './elevador.ts';
@@ -53,7 +52,7 @@ export class Hud {
     e.duo.addEventListener('pointerdown', (q) => { q.preventDefault(); g.par?.swap(); }); this.markers = new Markers(g); this.pages = new Pages(this); this.touch = new Touch(this); addEventListener('resize', () => this.mini.resize()); this.mini.resize(); this.style(); this.weapon(); g.input.onLock = (on) => { if (!on && !this.pages.open && g.input.wantLock && !document.hidden && g.dir && !g.player.me.dead) this.open('pausa'); };
   }
   /** Applies the settings that change the look of the interface. */
-  style() { const s = this.g.set; this.ui.classList.toggle('big', s.bigText); this.ui.classList.toggle('alto', s.colour === 'alto'); this.ui.classList.toggle('nosub', !s.subtitles); show(this.e.fps, s.fps); this.touch.refresh(); this.device = ''; this.cash = -1; this.g.env.neva(s.neve && natal()); }
+  style() { const s = this.g.set; this.ui.classList.toggle('big', s.bigText); this.ui.classList.toggle('alto', s.colour === 'alto'); this.ui.classList.toggle('nosub', !s.subtitles); show(this.e.fps, s.fps); this.touch.refresh(); this.device = ''; this.cash = -1; }
   visible(on: boolean) { this.box.classList.toggle('off', !on); }
 
   // ---- calls from the game
