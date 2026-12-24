@@ -4,7 +4,7 @@
 
 ### [▶ Play now](https://mauricioaugustobr.github.io/vento-sul/)
 
-[Versão em português](README.md)
+Developed by **Souzaia Aplicações**. · [Versão em português](README.md)
 
 ![Téo drives along the São Telmo seafront in the late afternoon](docs/imagens/capa.webp)
 
@@ -18,6 +18,7 @@ Nothing to install, no account, no download page. Open the link and play.
 - **An open city**: seafront, downtown, old town, hillside, port, mangrove, mountains, island and airfield, with day, evening, night, rain and storms.
 - **20 vehicles with their own physics**: cars, motorbike, van, bus, truck, buggy, speedboat, jet ski, trawler, plane, jet and helicopter.
 - **The works car with a ladder on the roof**: take the extension ladder, slide it out, lean it on a wall or a pole and climb on to the roofs.
+- **A white Christmas**: from 1 December to 6 January it snows in São Telmo, on roofs, palm trees and people in shorts. A button on the title screen turns it off.
 - **Police that rely on witnesses**: they look for the clothes and the car somebody saw. Change either one and slip away.
 - **Eight cameras** on one key: free with the mouse, first person, at the wheel (your hands turn a real steering wheel), just behind, close, far, from above and a living map with street names and your route.
 - **Plenty of Brazil**: streets named after every state, 27 food stalls with one dish per state, 30 kites to find and fly from the rooftops, fan shirts for all 40 clubs of the two top divisions (made-up fan clubs, no badges) and six radio stations with 19 original tracks.

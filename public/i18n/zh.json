@@ -1593,5 +1593,13 @@
  "Mapa, visto de cima": "俯视地图",
  "Ao volante": "方向盘视角",
  "Vento Sul é um jogo original de código aberto. A cidade, os veículos, a história e o código podem ser usados e modificados por qualquer pessoa, sob a licença MIT. As gravações das vozes e das músicas são só para este jogo.": "Vento Sul 是一款原创开源游戏。城市、载具、剧情和代码均以 MIT 许可证发布，任何人都可以使用和修改。配音和音乐录音仅供本游戏使用。",
- "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0), e os movimentos vêm de pessoas reais gravadas pela Carnegie Mellon University. As vozes e as músicas foram geradas na ElevenLabs, com falas e letras escritas para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "角色身体以 MakeHuman 项目公有领域（CC0）的基础网格为起点，动作来自卡内基梅隆大学采集的真人动作。配音和歌曲使用 ElevenLabs 生成，台词和歌词均为本游戏而写。字体采用自由的 OFL 许可证。使用 three.js、Rapier 和 Blender 制作。"
+ "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0), e os movimentos vêm de pessoas reais gravadas pela Carnegie Mellon University. As vozes e as músicas foram geradas na ElevenLabs, com falas e letras escritas para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "角色身体以 MakeHuman 项目公有领域（CC0）的基础网格为起点，动作来自卡内基梅隆大学采集的真人动作。配音和歌曲使用 ElevenLabs 生成，台词和歌词均为本游戏而写。字体采用自由的 OFL 许可证。使用 three.js、Rapier 和 Blender 制作。",
+ "Feliz Natal!": "圣诞快乐！",
+ "Boas festas!": "节日快乐！",
+ "Feliz Ano-Novo!": "新年快乐！",
+ "Neve: ligada": "下雪：开",
+ "Neve: desligada": "下雪：关",
+ "Neve de Natal": "圣诞飘雪",
+ "Neva em São Telmo de 1º de dezembro a 6 de janeiro.": "圣特尔莫从12月1日到1月6日会下雪。",
+ "Um jogo da Souzaia Aplicações": "Souzaia Aplicações 出品"
 }

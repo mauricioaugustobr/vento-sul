@@ -28,6 +28,13 @@ def grow(H, d):
     return np.array(o)
 
 
+def resample2(P, d):
+    """An outline with a point at least every d."""
+    o = [P[0]]
+    for a, b in zip(P[:-1], P[1:]): n = max(1, int(np.ceil(np.linalg.norm(b - a) / d))); o += [a + (b - a) * k / n for k in range(1, n + 1)]
+    return np.array(o)
+
+
 def inside(D, P):
     """Even-odd test for many points."""
     x, y = P[:, 0], P[:, 1]; r = np.zeros(len(P), bool)
@@ -111,7 +118,10 @@ def cut_doors(c, body, glass):
         for k in np.unique(pc):                                                                       # the window of the front door, not the one behind the pillar
             tq = Wm[pc == k][:, :, 0]; a, b = float(tq.min()), float(tq.max()); ok[pc == k] = min(b, R[0][0]) - max(a, F[0][0] - .4) > .5 * (b - a) or b - a > 1.3
         q = Wm[ok].reshape(-1, 14)[:, :2]; q = q[q[:, 1] > belt - .10]
-        H = grow(hull(q), .028); f0 = F[0][0] - .015 if H[:, 0].min() < F[0][0] - .10 else H[:, 0].min(); H = clip(clip(H, 0, f0, 1), 0, R[0][0], -1); up = H[H[:, 1] > belt + .02]; mq = (f0 + R[0][0]) / 2; up = up[np.argsort(np.arctan2(up[:, 1] - belt, up[:, 0] - mq))]; D = np.concatenate([F, R[::-1] if R[0][1] < belt + .1 else R[R[:, 1] < belt][::-1], up])
+        H = grow(hull(q), .028); f0 = F[0][0] - .015 if H[:, 0].min() < F[0][0] - .10 else H[:, 0].min(); H = clip(clip(H, 0, f0, 1), 0, R[0][0], -1); up = H[H[:, 1] > belt + .02]; low = q[q[:, 1] < q[:, 1].min() + .06][:, 0]; w0, w1 = float(low.min()), float(low.max()); sill = hull(q); sill = sill[np.argsort(sill[:, 0])]; sill = sill[(sill[:, 1] < q[:, 1].min() + .12) & (sill[:, 0] >= w0) & (sill[:, 0] <= w1)] # lower edge of the window
+        mq = (f0 + R[0][0]) / 2; up = up[np.argsort(np.arctan2(up[:, 1] - belt, up[:, 0] - mq))]                                                                                 # from the back over the top to the front
+        if 'pa' in c.tags: bw = c.P[[j for j, l in enumerate(c.lab) if l in ('tr', 'win')], c.tags.index('pa')]; bw = bw[np.argsort(bw[:, 2])]; up = resample2(up, .03); up[:, 0] = np.maximum(up[:, 0], np.interp(up[:, 1], bw[:, 2], bw[:, 1]) - y0 + .010) # seen from the side the windscreen begins close to the window
+        D = np.concatenate([F, R[::-1] if R[0][1] < belt + .1 else R[R[:, 1] < belt][::-1], up])
         mid = np.array([mq, (F[-1][1] + belt) / 2]); wmid = np.array([mq, belt + (up[:, 1].max() - belt) * .45]); zz = np.linspace(belt + .02, up[:, 1].max(), 12)
         def skin(p, up_=None):
             t = wmid if p[1] > belt + .012 else mid
@@ -132,15 +142,18 @@ def cut_doors(c, body, glass):
             dep[i] = grid[k] - C[i, 2] * sd
         K, dK, cK = cut(E1[nr & (dep < np.where(C[:, 1] < belt - .02, .046, .062))], np.ones((nr & (dep < np.where(C[:, 1] < belt - .02, .046, .062))).sum(), bool)); rest = E1[~(nr & (dep < np.where(C[:, 1] < belt - .02, .046, .062)))]; cr = rest.mean(1); dr_ = dep[~(nr & (dep < np.where(C[:, 1] < belt - .02, .046, .062)))]; old = box(rest) & inside(D, cr[:, :2]) & (cr[:, 1] < belt - .01) & (dr_ < .175) & (dr_ > 0) & (cr[:, 0] < R[0][0] - .02) & (cr[:, 0] > F[0][0] + .28); rest = rest[~old]   # the arm rest that belonged to the lining goes
         off = np.array([skin(np.array([min(max(a, f0 + .02), R[0][0] - .02), z])) for a, z in cK[:, :2]]) if len(cK) else np.zeros(0); dK |= (cK[:, 2] * sd > off + .014) & (cK[:, 0] > F[0][0] - .22) & (cK[:, 0] < mq) & (cK[:, 1] > belt - .14) & (cK[:, 1] < belt + .34)                                          # the mirror stands off the skin
-        L, dL, _ = cut(B[wh == 2], facing(B[wh == 2]) > .4); dL &= facing(L) > .4; V, dV, _ = cut(W, np.abs(W[:, :, 3]).mean(1) > .3); dV &= np.abs(V[:, :, 3]).mean(1) > .3
+        F2 = B[wh == 2]
+        for a, b in (([lo[0] - 1, belt - .01], [hi[0] + 1, belt - .01]), ([w0, lo[1] - 1], [w0, hi[1] + 1])): F2 = split(F2, np.array(a), np.array(b), box(F2))[0]
+        L, dL, cL = cut(F2, facing(F2) > .4); dL &= (facing(L) > .4) & (cL[:, 0] > w0) & (cL[:, 1] < np.where(cL[:, 0] < w1, np.interp(cL[:, 0], sill[:, 0], sill[:, 1]) + .006, belt - .01)) # the lining of the pillars stays with the car
+        V, dV, _ = cut(W, np.abs(W[:, :, 3]).mean(1) > .3); dV &= np.abs(V[:, :, 3]).mean(1) > .3
         skn, win = np.concatenate([S[dS], K[dK]]), V[dV]; back = S[dS]; back = back[back[:, :, 1].mean(1) > belt - .07][:, ::-1].copy(); back[:, :, 2] -= sd * .012; back[:, :, 3:6] *= -1; back[:, :, 6:9] = .06; back[:, :, 9] = .8; back[:, :, 10:] = [.5, 0, 0, 0]                                         # window frame from inside
         # frame of the opening and edge of the door
         P = []
         for i in range(len(D)):
             a, b = D[i - 1], D[i]; n = max(1, int(np.linalg.norm(b - a) / .045)); P += [a + (b - a) * k / n for k in range(n)]
-        P = np.array(P); cen2 = np.array([mq, belt]); J, E = Builder(), Builder(); pt = lambda p, x: (sd * x, p[0] + y0, p[1]); X = np.array([skin(p) for p in P]); deep = lambda z: .135 if z < belt + .004 else .055
+        P = np.array(P); cen2 = np.array([mq, belt]); J, E = Builder(), Builder(); pt = lambda p, x: (sd * x, p[0] + y0, p[1]); X = np.array([skin(p) for p in P]); deep = lambda z: .135 if z < belt + .004 else .024
         def band(b, P, inwards, off, extra=0.):
-            prof = (.002, .22, .72, 1.); G = np.array([[pt(p, x - off - (deep(p[1]) + extra) * k) for k in prof] for p, x in zip(P, X)]); n = len(P); N = np.cross(np.roll(G, -1, 0)[:, 1] - G[:, 1], G[:, 2] - G[:, 1]); w = np.array([pt(cen2, 0)]) - G[:, 1]; flip = ((N[:, 1:] * w[:, 1:]).sum(1).mean() < 0) == inwards; jump = np.abs(np.roll(X, -1) - X) > .055; b.grid(G, PAINT, flip=flip, closed_u=True, matfn=lambda i, j: None if jump[i] else TRIM if P[i][1] > belt + .004 or j == 2 or (j == 0 and inwards) else PAINT)
+            prof = (.002, .22, .72, 1.); G = np.array([[pt(p, x - off - (deep(p[1]) + (extra if p[1] < belt + .004 else 0)) * k) for k in prof] for p, x in zip(P, X)]); n = len(P); N = np.cross(np.roll(G, -1, 0)[:, 1] - G[:, 1], G[:, 2] - G[:, 1]); w = np.array([pt(cen2, 0)]) - G[:, 1]; flip = ((N[:, 1:] * w[:, 1:]).sum(1).mean() < 0) == inwards; jump = np.abs(np.roll(X, -1) - X) > .055; b.grid(G, PAINT, flip=flip, closed_u=True, matfn=lambda i, j: None if jump[i] else TRIM if P[i][1] > belt + .004 or j == 2 or (j == 0 and inwards) else PAINT)
         band(J, P, True, .003, .02); d_ = P - cen2; band(E, P - d_ / (np.linalg.norm(d_, axis=1)[:, None] + 1e-9) * .0045, False, .001); fq = lambda L_, z: float(np.interp(z, L_[::-1, 1], L_[::-1, 0])); E.merge(card(c, skin, pt, F, R[R[:, 1] < belt + .004] if R[0][1] > belt + .1 else R, belt, sd, y0))
         zl = belt - .22; ql = fq(R, zl); xl = skin(np.array([ql - .03, zl])); E.box((sd * (xl - .055), ql + y0 - .004, zl), (.040, .010, .085), STEEL, .003, 1); J.tube([(sd * (xl - .040), ql + y0 - .001, zl + .018), (sd * (xl - .040), ql + y0 - .018, zl + .018), (sd * (xl - .068), ql + y0 - .018, zl + .018), (sd * (xl - .068), ql + y0 - .001, zl + .018)], .0045, STEEL, 6)      # latch and striker
         for zh in (belt - .17, F[-1][1] + .13): qh = fq(F, zh); xh = skin(np.array([qh + .03, zh])); E.box((sd * (xh - .075), qh + y0 + .010, zh), (.060, .030, .050), STEEL, .004, 1)      # hinges

@@ -23,7 +23,7 @@ const quad = (g: BufferGeometry) => { g.setAttribute('position', new BufferAttri
 
 export class WorldView {
   ground: Ground; solid!: StaticBatch; plants!: StaticBatch; slot!: Int32Array; plantSlot!: Int32Array; plantRef: Inst[] = []; solidRef: Inst[] = []; lamps: Lamp[] = []; bio!: Uint8Array; grass: Mesh | null = null; private tlc!: InstancedBufferAttribute; private tl: { he: number; i: number }[] = []; private t = 0; net: RoadNet; ter: Terrain; lay: Layout;
-  constructor(net: RoadNet, ter: Terrain, lay: Layout) { this.net = net; this.ter = ter; this.lay = lay; this.ground = new Ground(net, ter, lay); }
+  constructor(net: RoadNet, ter: Terrain, lay: Layout) { this.net = net; this.ter = ter; this.lay = lay; this.ground = new Ground(net, ter, lay); this.ground.settle(lay.inst.filter((i) => i.n === 'cacamba'), 1.25, 0.7); }
 
   signs: BufferGeometry | null = null;
   signOff(i: Inst, off: boolean) { if (this.signs) hideSigns(this.signs, i, off); }

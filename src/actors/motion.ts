@@ -29,6 +29,8 @@ export interface Into { kind: 'porta' | 'aberto' | 'moto'; t: number; side: numb
 export const BOARD = { porta: 2.2, aberto: 1.35, moto: 1.05 };
 /** Opening of the door at a moment of the movement. */
 export const doorAt = (t: number, max: number) => max * smooth(0.34, 0.86, t) * (1 - smooth(1.84, 2.14, t) ** 1.4);
+/** How the hands hold a steering wheel, first in a car, then on the big flat wheel of a bus. alto: angle above the middle of the rim (ten and two, a little lower on the flat one); fora: how far the palm comes round to the driver's side; gira: how much the fingers lean along the rim. Then how far fingers and thumb close, the angle of the elbow for which the column is pulled out, and how far that goes. */
+export const PEGA = { alto: [0.66, 0.42], fora: [0.86, 1.2], gira: [0.36, 0.8], dedos: 0.9, polegar: 0.25, cotovelo: 2.55, puxa: 0.15 };
 export interface Ride { seat: number[]; /** room under the roof, and how far the backrest leans back, degrees */ teto?: Teto; encosto?: number; steer?: number[]; bars?: number[][]; pegs?: number[][]; /** bicycle: angle of the cranks, 1 while standing on the pedals, 1 while the left foot is on the ground */ crank?: number; push?: number; foot?: number; /** height of the floor under the feet */ floor?: number; /** radius of the steering wheel and its slope from the vertical */ helm?: number[]; /** what the left and the right hand hold in a cockpit */ hands?: number[][]; grip?: string; turn: number; lean: number; tilt: number }
 /** Way of walking and of standing still, by character. idle: calm ones first choice, now and then one of `fuss`; stoop: bent back, radians. */
 export interface Style { walk: string; idle: string[]; fuss: string[]; stoop?: number }
@@ -290,9 +292,9 @@ export class Anim {
     if (w <= 0.001) return; const r = this.r, P = r.P, W = r.W, up = side ? armR : armL, hd = up + 2, i = hd * 4; for (let k = 0; k < 4; k++) sv[k] = W[i + k]; const l = Math.hypot(ax, ay, az) || 1; r.ik(up, lerp(P[hd * 3], x, w), lerp(P[hd * 3 + 1], y, w), lerp(P[hd * 3 + 2], z, w), px, py, pz); r.hand(side, ax / l, ay / l, az / l, ux, uy, uz); if (w < 1) mixTo(sv, 0, W, i, w); r.tail(hd + 1, 3);
   }
   /** Closes a hand around a bar that passes through (x,y,z): fingers along a, thumb towards u. */
-  private clutch(i: number, x: number, y: number, z: number, w: number, px: number, py: number, pz: number, ax: number, ay: number, az: number, ux: number, uy: number, uz: number, k = 0.92) {
+  private clutch(i: number, x: number, y: number, z: number, w: number, px: number, py: number, pz: number, ax: number, ay: number, az: number, ux: number, uy: number, uz: number, k = 0.92, thumb = k) {
     const sd = i ? -1 : 1; let l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l; const d = ux * ax + uy * ay + uz * az; ux -= ax * d; uy -= ay * d; uz -= az * d; l = Math.hypot(ux, uy, uz) || 1; ux /= l; uy /= l; uz /= l; const mx = -sd * (uy * az - uz * ay), my = -sd * (uz * ax - ux * az), mz = -sd * (ux * ay - uy * ax);
-    this.reach(i, x - ax * 0.074 - mx * 0.028, y - ay * 0.074 - my * 0.028, z - az * 0.074 - mz * 0.028, w, px, py, pz, ax, ay, az, ux, uy, uz); this.r.grip(i, k * w + 0.3 * (1 - w)); this.r.tail((i ? handR : handL) + 1, 3);
+    this.reach(i, x - ax * 0.074 - mx * 0.028, y - ay * 0.074 - my * 0.028, z - az * 0.074 - mz * 0.028, w, px, py, pz, ax, ay, az, ux, uy, uz); this.r.grip(i, k * w + 0.3 * (1 - w), undefined, thumb * w + 0.3 * (1 - w)); this.r.tail((i ? handR : handL) + 1, 3);
   }
   private drive(w: number) {
     const r = this.r, k = this.ride, b = this.body, s = k.seat, ox = -s[0], oy = -s[1], oz = -s[2], h = r.d.h; if (b === 'moto' || b === 'jet' || b === 'garupa') {
@@ -305,10 +307,18 @@ export class Anim {
       const H = k.hands ?? [[s[0] + 0.24, s[1] + 0.14, s[2] + 0.4], [s[0], s[1] + 0.26, s[2] + 0.42]], yoke = k.grip === 'manche', col = k.grip === 'coletivo', L = H[0], Q = H[1], tu = k.turn, ti = k.tilt; this.clutch(1, Q[0] + ox + (yoke ? -tu * 0.01 : tu * 0.03), Q[1] + oy + (yoke ? tu * 0.05 : 0), Q[2] + oz - ti * 0.04, w, -0.7, -0.75, -0.2, 0.18, -0.12, 0.97, 0.1, 1, yoke ? 0.55 : 0.12);
       if (yoke) this.clutch(0, L[0] + ox - tu * 0.01, L[1] + oy - tu * 0.05, L[2] + oz - ti * 0.04, w, 0.7, -0.75, -0.2, -0.18, -0.12, 0.97, -0.1, 1, 0.55); else if (col) this.clutch(0, L[0] + ox, L[1] + oy, L[2] + oz, w, 0.8, -0.3, -0.4, -0.75, -0.62, 0.2, -0.05, 0.32, 0.95); else this.clutch(0, L[0] + ox, L[1] + oy, L[2] + oz, w, 0.8, -0.5, -0.2, -0.35, -0.3, 0.9, 0, 0.9, 0.3); return;
     }
-    // hands at ten to three on a wheel tilted towards the driver, sliding as it turns
-    const R = k.helm?.[0] ?? 0.175, tl = k.helm?.[1] ?? 0.454, turn = clamp(k.turn, -1.1, 1.1) * 1.1, cl = Math.cos(tl), sl = Math.sin(tl), fi = Math.min(tl * 0.95 + 0.12, 1.1), cf = Math.cos(fi), sf = Math.sin(fi); for (let i = 0; i < 2; i++) {
-      const sd = i ? -1 : 1, a = (i ? Math.PI - 0.22 : 0.22) - turn, ca = Math.cos(a), sa = Math.sin(a), rx = ca, ry = sa * cl, rz = sa * sl; this.clutch(i, st[0] + ox + rx * R, st[1] + oy + ry * R, st[2] + oz + rz * R, w, sd, -0.7, -0.1, -rx * sf, -sl * cf - ry * sf, cl * cf - rz * sf, -sd * sa, sd * ca * cl, sd * ca * sl);
+    // hands at ten and two: the back of the hand towards the driver, the palm on the near side of the rim, the fingers over it and round the far side, the thumb along it. They go with the wheel as it turns
+    const R = k.helm?.[0] ?? 0.175, tl = k.helm?.[1] ?? 0.454, turn = clamp(k.turn, -1.1, 1.1) * 1.1, cl = Math.cos(tl), sl = Math.sin(tl), deita = smooth(0.6, 1, tl), pega = (v: number[]) => lerp(v[0], v[1], deita), F = pega(PEGA.fora), G = pega(PEGA.gira), alto = pega(PEGA.alto), cf = Math.cos(F), sf = Math.sin(F), cg = Math.cos(G), sg = Math.sin(G), pu = this.coluna(st, R, tl, alto, F, G, ox, oy, oz); for (let i = 0; i < 2; i++) {
+      const sd = i ? -1 : 1, a = (i ? Math.PI - alto : alto) - turn, ca = Math.cos(a), sa = Math.sin(a), rx = ca, ry = sa * cl, rz = sa * sl, tx = -sd * sa, ty = sd * ca * cl, tz = sd * ca * sl; /* f: outwards and away from the driver; t: along the rim to its top */ const fx = rx * sf, fy = ry * sf - sl * cf, fz = rz * sf + cl * cf;
+      this.clutch(i, st[0] + ox + rx * R, st[1] + oy + ry * R + sl * pu, st[2] + oz + rz * R - cl * pu, w, sd * 0.85, -0.9, -0.25, fx * cg + tx * sg, fy * cg + ty * sg, fz * cg + tz * sg, tx * cg - fx * sg, ty * cg - fy * sg, tz * cg - fz * sg, PEGA.dedos, PEGA.polegar);
     }
+  }
+  /** How far the steering column comes out towards whoever drives, metres: a short driver pulls it out until the elbows bend. Set in the first second behind the wheel, then it stays. */
+  puxa = 0; private puxaDe: number[] | null = null; private puxaT = 0;
+  private coluna(st: number[], R: number, tl: number, a: number, F: number, G: number, ox: number, oy: number, oz: number): number {
+    if (this.puxaDe !== st) { this.puxaDe = st; this.puxaT = 0; } if (this.puxaT > 1.2) return this.puxa; const novo = this.puxaT === 0; this.puxaT += 1 / 60;
+    const P = this.r.P, S = armL * 3, d = this.r.d, cl = Math.cos(tl), sl = Math.sin(tl), ca = Math.cos(a), sa = Math.sin(a), f = [ca * Math.sin(F), sa * cl * Math.sin(F) - sl * Math.cos(F), sa * sl * Math.sin(F) + cl * Math.cos(F)], t = [-sa, ca * cl, ca * sl], A = [0, 1, 2].map((k) => f[k] * Math.cos(G) + t[k] * Math.sin(G)), U = [0, 1, 2].map((k) => t[k] * Math.cos(G) - f[k] * Math.sin(G)), m = [A[1] * U[2] - A[2] * U[1], A[2] * U[0] - A[0] * U[2], A[0] * U[1] - A[1] * U[0]];
+    const D = [st[0] + ox + ca * R - A[0] * 0.074 - m[0] * 0.028 - P[S], st[1] + oy + sa * cl * R - A[1] * 0.074 - m[1] * 0.028 - P[S + 1], st[2] + oz + sa * sl * R - A[2] * 0.074 - m[2] * 0.028 - P[S + 2]], quer = Math.sqrt(d.A1 * d.A1 + d.A2 * d.A2 - 2 * d.A1 * d.A2 * Math.cos(PEGA.cotovelo)), dn = cl * D[2] - sl * D[1], q = dn * dn - (D[0] * D[0] + D[1] * D[1] + D[2] * D[2] - quer * quer), alvo = clamp(q > 0 ? dn - Math.sqrt(q) : dn, 0, tl > 0.8 ? 0.05 : PEGA.puxa); return (this.puxa = novo ? alvo : this.puxa + (alvo - this.puxa) * 0.12);
   }
   private flat(i: number, pitch: number) { const e = i ? footR : footL; qEuler(tmp, 0, pitch, (i ? -1 : 1) * 0.12, 0); for (let k = 0; k < 4; k++) this.r.W[e * 4 + k] = tmp[k]; this.r.bone(e + 1); }
 

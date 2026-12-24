@@ -18,15 +18,17 @@ const KEY: [number, number[], number[], number[], number[], number[], number[], 
 ];
 export class Env {
   /** Hours, 0..24. */
-  time = 16.4; day = 0; weather: Weather = 'limpo'; exposure = 1; night = 0; rain = 0; wind = 0.8; flash = 0; wet = 0; frozen = false; /** Fog multiplier used by missions and photo mode. */ fogMul = 1;
+  time = 16.4; day = 0; weather: Weather = 'limpo'; exposure = 1; night = 0; rain = 0; wind = 0.8; flash = 0; wet = 0; frozen = false; /** Fog multiplier used by missions and photo mode. */ fogMul = 1; /** Christmas snow: wanted, falling (0..1) and lying on roofs and streets (0..1) */ nevar = false; neve = 0; cobre = 0;
   private w = WX.limpo.slice(); private out = new Array(23).fill(0); private bolt = 4; onThunder: ((delay: number) => void) | null = null; private tick = 0; sea: Sea; sunY = 1; secondsPerHour = 75;
   constructor(sea: Sea) { this.sea = sea; }
   set(w: Weather, now = false) { this.weather = w; if (now) { this.w = WX[w].slice(); this.rain = this.w[3]; this.wet = this.rain > 0 ? 1 : 0; } }
+  /** Snow on or off; `ja` = without waiting for it to settle. */
+  neva(on: boolean, ja = false) { this.nevar = on; if (ja) { this.neve = this.cobre = on ? 1 : 0; } }
   setTime(h: number) { this.time = ((h % 24) + 24) % 24; }
   /** Natural weather changes: mostly good, with the occasional storm. */
-  random(r: number) { const order: [Weather, number][] = [['limpo', 0.56], ['nublado', 0.18], ['neblina', 0.07], ['chuva', 0.12], ['temporal', 0.07]]; for (const [w, p] of order) { r -= p; if (r <= 0) { this.set(w); return; } } }
+  random(r: number) { const order: [Weather, number][] = [['limpo', 0.56], ['nublado', 0.18], ['neblina', 0.07], ['chuva', 0.12], ['temporal', 0.07]]; for (const [w, p] of order) { r -= p; if (r <= 0) { this.set(this.nevar && WX[w][3] > 0 ? 'nublado' : w); return; } } }
   update(dt: number, gameTime: number, rnd: () => number) {
-    if (!this.frozen) { this.time += dt / this.secondsPerHour; if (this.time >= 24) { this.time -= 24; this.day++; } } const T = WX[this.weather], k = damp(0.12, dt); for (let i = 0; i < 7; i++) this.w[i] = lerp(this.w[i], T[i], k); this.rain = approach(this.rain, T[3], dt * 0.08); this.wet = approach(this.wet, this.rain > 0.05 ? 1 : 0, dt * (this.rain > 0.05 ? 0.09 : 0.016)); const w = this.w;
+    if (!this.frozen) { this.time += dt / this.secondsPerHour; if (this.time >= 24) { this.time -= 24; this.day++; } } const T = WX[this.weather], k = damp(0.12, dt); for (let i = 0; i < 7; i++) this.w[i] = lerp(this.w[i], T[i], k); this.rain = approach(this.rain, T[3], dt * 0.08); this.wet = approach(this.wet, this.rain > 0.05 ? 1 : 0, dt * (this.rain > 0.05 ? 0.09 : 0.016)); const w = this.w, seco = T[3] < 0.05; this.neve = approach(this.neve, this.nevar && seco ? 1 : 0, dt * 0.6); this.cobre = approach(this.cobre, this.nevar ? (seco ? 1 : 0.3) : 0, dt * (this.nevar ? 0.05 : 0.35)); U.uNeve.value = this.cobre; /* a story that needs its rain gets it: the snow waits */
     this.flash = Math.max(0, this.flash - dt * 5); if (this.weather === 'temporal' && this.w[0] > 0.95) { this.bolt -= dt; if (this.bolt < 0) { this.bolt = 3 + rnd() * 11; this.flash = 0.7 + rnd() * 0.5; this.onThunder?.(0.6 + rnd() * 3); } }
     this.wind = w[4]; this.sea.amp = w[5]; this.sea.time = gameTime;
     // sun path: rises in the east (+x) and leans to the north (-z), as in the southern hemisphere
@@ -38,7 +40,7 @@ export class Env {
     U.uZen.value.set(o[0], o[1], o[2]); U.uHor.value.set(o[3], o[4], o[5]); U.uGlow.value.set(o[6], o[7], o[8]); U.uSunC.value.set(o[9], o[10], o[11]); U.uAmbT.value.set(o[12], o[13], o[14]); U.uAmbS.value.set(o[15], o[16], o[17]); U.uAmbB.value.set(o[18], o[19], o[20]);
     // at night the moon takes over as the shadow-casting light
     const moon = el < -5, ma = a + Math.PI, mx = Math.cos(ma) * 0.8, my = Math.max(0.35, Math.sin(ma)), mz = 0.45, ml = Math.hypot(mx, my, mz); U.uMoon.value.set(mx / ml, my / ml, mz / ml); if (moon) U.uSun.value.copy(U.uMoon.value); else U.uSun.value.set(sx, Math.max(sy, 0.03), sz).normalize();
-    if (moon) U.uGlow.value.set(0, 0, 0); this.exposure = ex * (1 + 0.25 * g * day + 0.3 * g * this.night); const fog = w[2] * this.fogMul * (1 + 0.5 * smooth(8, -2, Math.abs(el)) * 0.6); U.uAtm.value.set(0.00036 * fog, 0.0075 / Math.sqrt(fog), this.wet, this.night); U.uWind.value.set(-0.86, 0.5, w[4], 0.5 + 0.5 * Math.sin(gameTime * 0.31)); U.uCloud.value.set(w[0], w[1], lerp(1, 0.9, g), f); U.uTime.value = gameTime; U.uSeaAmp.value = this.sea.amp; this.tick++;
+    if (moon) U.uGlow.value.set(0, 0, 0); this.exposure = ex * (1 + 0.25 * g * day + 0.3 * g * this.night); const fog = w[2] * (1 + 0.55 * this.neve) * this.fogMul * (1 + 0.5 * smooth(8, -2, Math.abs(el)) * 0.6); U.uAtm.value.set(0.00036 * fog, 0.0075 / Math.sqrt(fog), this.wet, this.night); U.uWind.value.set(-0.86, 0.5, w[4], 0.5 + 0.5 * Math.sin(gameTime * 0.31)); U.uCloud.value.set(w[0], w[1], lerp(1, 0.9, g), f); U.uTime.value = gameTime; U.uSeaAmp.value = this.sea.amp; this.tick++;
   }
   /** Compass-like clock for the interface. */
   clock(): string { const m = Math.floor(this.time * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }

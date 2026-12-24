@@ -6,6 +6,7 @@ import '@fontsource/fira-sans/cyrillic-400.css'; import '@fontsource/fira-sans/c
 import './ui/style.css';
 import { Loader, url } from './core/assets.ts';
 import { Audio } from './core/audio.ts';
+import { natal } from './core/natal.ts';
 import { firstLang, setLang, tr, type Txt } from './core/i18n.ts';
 import { Input } from './core/input.ts';
 import { fresh, loadGame, storeGame, type Save } from './core/save.ts';
@@ -19,7 +20,7 @@ import { detailTexture, leafTexture, peopleTextures } from './gfx/textures.ts';
 import { MISSIONS } from './story/missions.ts';
 import { button, h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
-import { logo, choicePage, titlePage } from './ui/menu.ts';
+import { ESTUDIO, logo, choicePage, titlePage } from './ui/menu.ts';
 import type { Hero } from './game/par.ts';
 import type { Weather } from './world/env.ts';
 import { Layout } from './world/layout.ts';
@@ -32,7 +33,7 @@ const q = new URLSearchParams(location.search), canvas = document.getElementById
 
 // ---- loading screen
 const TIPS: Txt[] = [T('A biruta no minimapa mostra o vento de verdade. Ele empurra barcos, aviões e paraquedas.', 'The windsock on the minimap shows the real wind. It pushes boats, planes and parachutes.', 'La manga de viento del minimapa muestra el viento real. Empuja barcos, aviones y paracaídas.'), T('A polícia procura pelo que as testemunhas viram. Troque de roupa ou de carro e some do mapa.', 'The police look for what witnesses saw. Change clothes or car and you vanish.', 'La policía busca lo que vieron los testigos. Cambia de ropa o de coche y desapareces.'), T('Toda missão pode ser jogada de novo pela pausa ou pelo celular.', 'Every mission can be played again from the pause menu or the phone.', 'Todas las misiones se pueden repetir desde la pausa o el celular.'), T('Há 30 pipas presas em telhados, píeres e montanhas.', 'There are 30 kites stuck on roofs, piers and mountains.', 'Hay 30 cometas atascadas en tejados, muelles y montañas.'), T('São Telmo tem uma barraca de comida para cada estado do Brasil e para o Distrito Federal. Prove as 27.', 'São Telmo has a food stall for every state of Brazil and for the Federal District. Try all 27.', 'São Telmo tiene un puesto de comida para cada estado de Brasil y para el Distrito Federal. Prueba los 27.'), T('As ruas têm nomes de estados. Se estiver perdida na Av. Goiás, siga reto até a Av. Brasil.', 'Streets are named after Brazilian states. If you get lost on Av. Goiás, go straight until Av. Brasil.', 'Las calles llevan nombres de estados. Si te pierdes en la Av. Goiás, sigue derecho hasta la Av. Brasil.'), T('Todo mundo fala português do Brasil. O idioma da legenda e dos menus se troca em Ajustes.', 'Everyone speaks Brazilian Portuguese. Change the language of subtitles and menus in Settings.', 'Todos hablan portugués de Brasil. El idioma de los subtítulos y menús se cambia en Ajustes.')];
-const bar = h('i'), word = h('p', '', tr(TIPS[Math.floor(Math.random() * TIPS.length)])), load = h('div', 'load', logo(), h('div', 'sockbar', bar), word); ui.append(load); const progress = (k: number) => bar.style.setProperty('--p', k.toFixed(3)), breathe = () => new Promise<void>((r) => setTimeout(r, 12));
+const bar = h('i'), word = h('p', '', tr(TIPS[Math.floor(Math.random() * TIPS.length)])), load = h('div', 'load', logo(), h('p', 'casa', tr(ESTUDIO)), h('div', 'sockbar', bar), word); ui.append(load); const progress = (k: number) => bar.style.setProperty('--p', k.toFixed(3)), breathe = () => new Promise<void>((r) => setTimeout(r, 12));
 const stop = (t: Txt, retry = true) => { word.textContent = tr(t); load.querySelector('.sockbar')?.remove(); if (retry) load.append(h('div', 'btns', button(tr(T('Tentar de novo', 'Try again', 'Intentar de nuevo')), () => location.reload(), 'btn main'))); };
 
 async function start() {
@@ -44,7 +45,7 @@ async function start() {
     pipe = new Pipeline(canvas, preset.q); if (import.meta.env.DEV) pipe.r.debug.onShaderError = (g, prog, vs, fs) => { const S = (s: WebGLShader) => { const l = g.getShaderInfoLog(s) ?? ''; if (!l.trim()) return ''; const m = /ERROR: \d+:(\d+)/.exec(l), src = g.getShaderSource(s)!.split('\n'); return l.slice(0, 700) + (m ? '\n>> ' + src[+m[1] - 1].slice(0, 900) : ''); }; console.error('SHADER ' + g.getProgramInfoLog(prog) + S(vs) + S(fs)); };
     U.uDet.value = await detailTexture(url('detail.webp'), 8, false); progress(0.67); U.uLeaf.value = await leafTexture(url('leaves.webp'), 8); progress(0.7); await peopleTextures(pipe.r, name === 'alta' || name === 'ultra' ? 1024 : 512, 4); progress(0.78); await breathe(); await view.build(pipe, assets.world, preset.q.msaa > 0, name === 'baixa'); progress(0.9); await breathe(); const fit = () => pipe!.resize(innerWidth, innerHeight); fit(); addEventListener('resize', fit); if (!preset.grass && view.grass) view.grass.visible = false;
   }
-  const input = new Input(canvas, set), g = await Game.create({ net, ter, lay, view, assets }, pipe, set, input, preset), z = lay.spots.zefa; g.spawnPlayer('teo', z.x, z.y, z.z, z.r); g.env.setTime(8.5); g.audio = new Audio(g); const dir = (g.dir = new Director(g)); progress(0.95); await breathe(); const hud = (g.hud = new Hud(g, ui)); progress(1);
+  const input = new Input(canvas, set), g = await Game.create({ net, ter, lay, view, assets }, pipe, set, input, preset), z = lay.spots.zefa; g.spawnPlayer('teo', z.x, z.y, z.z, z.r); g.env.setTime(8.5); g.audio = new Audio(g); const dir = (g.dir = new Director(g)); progress(0.95); await breathe(); const hud = (g.hud = new Hud(g, ui)); g.env.neva(set.neve && natal(), true); progress(1);
 
   // ---- title: the camera visits the city while the menu waits
   const V = (x: number, y: number, z0: number) => ({ x, y, z: z0 }); const VIEWS: { s: Shot; at: [number, number]; hour: number; sky: Weather }[] = [

@@ -82,14 +82,24 @@ const RAIN_FRAG = /* glsl */ `precision highp float;
 ${COMMON}
 varying float vA; varying vec2 vU; void main(){ float a=vA*(1.-abs(vU.x))*(1.-vU.y*vU.y)*.34; vec3 c=uHor*.8+uAmbT*.55+vec3(.02); gl_FragColor=vec4(c*a,a*.6); }`;
 
+/** Snowflakes in a box that travels with the camera: small ones close by, larger ones in a second, wider box, so that a view over the city is full of them too. */
+const NEVE_VERT = /* glsl */ `
+${COMMON}
+attribute vec4 iR; uniform vec4 uCai, uInP, uInQ; varying float vA; varying vec2 vU; void main(){ float q=iR.w, longe=step(.52,fract(q*17.31)), s=q*6.2832; vec3 B=mix(vec3(20.,13.,20.),vec3(84.,40.,84.),longe), vel=vec3(uWind.x*uWind.z*.8,-(1.0+fract(q*5.7)*.9),uWind.y*uWind.z*.8), sw=vec3(sin(uTime*(.6+q*.9)+s),0.,cos(uTime*(.5+q*.8)+s*1.7))*mix(.32,.9,longe);
+  vec3 p=mod(iR.xyz*B+vel*uTime+sw-uCam,B)-B*.5+uCam, f=normalize(uCam-p), r=normalize(cross(vec3(0.,1.,0.),f)), u=cross(f,r); float d=length(uCam-p), z=mix(.011+.013*fract(q*7.3),.045+.045*fract(q*9.1),longe); z=max(z,d*uCai.y*1.15); vec3 w=p+(r*position.x+u*position.y)*z;
+  vA=step(fract(q*13.7),uCai.x)*mix(smoothstep(.35,1.4,d)*smoothstep(10.,6.5,d),smoothstep(5.,9.,d)*smoothstep(42.,26.,d),longe); if(uInQ.x>0.){ vec3 i=p-uInP.xyz, e=uInQ.xyz-abs(vec3(i.x*uInP.w-i.z*uInQ.w,i.y,i.x*uInQ.w+i.z*uInP.w)); vA*=step(min(e.x,min(e.y,e.z)),0.); } vU=position.xy; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); if(vA<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
+const NEVE_FRAG = /* glsl */ `precision highp float;
+${COMMON}
+varying float vA; varying vec2 vU; void main(){ float r=length(vU); if(r>1.) discard; float a=vA*smoothstep(1.,.30,r)*.92; vec3 c=uAmbT*1.05+uHor*.32+uSunC*.13+vec3(.035); gl_FragColor=vec4(c*a,a); }`;
+
 interface PL { x: number; y: number; z: number; range: number; r: number; g: number; b: number; w: number }
 interface SL extends PL { dx: number; dy: number; dz: number; cos: number }
 export class Fx {
-  smoke: Pool; spark: Pool; marks: Marks; wakes = new Wakes(); private halo: { g: InstancedBufferGeometry; p: InstancedBufferAttribute; c: InstancedBufferAttribute; n: number; cap: number; m: Mesh }; private rainM: Mesh; private uRain = { value: { x: 0, y: 0, z: 0, w: 0 } as unknown as Vector4 }; private uRainV = { value: { x: 0, y: 0, z: 0 } }; private pl: PL[] = []; private sl: SL[] = []; private flashes: (PL & { t: number; life: number })[] = []; cam = { x: 0, y: 0, z: 0 }; detail = 1; private rainN: number; roof = 0;
+  smoke: Pool; spark: Pool; marks: Marks; wakes = new Wakes(); private halo: { g: InstancedBufferGeometry; p: InstancedBufferAttribute; c: InstancedBufferAttribute; n: number; cap: number; m: Mesh }; private rainM: Mesh; private uRain = { value: { x: 0, y: 0, z: 0, w: 0 } as unknown as Vector4 }; private uRainV = { value: { x: 0, y: 0, z: 0 } }; private pl: PL[] = []; private sl: SL[] = []; private flashes: (PL & { t: number; life: number })[] = []; cam = { x: 0, y: 0, z: 0 }; detail = 1; private rainN: number; roof = 0; private neveM: Mesh; private uCai = { value: { x: 0, y: 0.001, z: 0, w: 0 } as unknown as Vector4 };
   constructor(p: Pipeline | null, scale = 1) {
     this.smoke = new Pool(Math.round(1100 * scale), mats.smoke()); this.spark = new Pool(Math.round(900 * scale), mats.spark()); this.marks = new Marks(2200); const cap = 220, g = quad(), A = () => { const a = new InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(DynamicDrawUsage); return a; }, P = A(), C = A(); g.setAttribute('iP', P); g.setAttribute('iC', C); g.instanceCount = 0; const hm = mats.halo(0, 1, 0.12), m = new Mesh(g, hm); m.frustumCulled = false; this.halo = { g, p: P, c: C, n: 0, cap, m };
-    this.rainN = Math.round(3800 * scale); const rg = quad(), R = new Float32Array(this.rainN * 4); for (let i = 0; i < R.length; i++) R[i] = rnd(); rg.setAttribute('iR', new InstancedBufferAttribute(R, 4)); rg.instanceCount = this.rainN; this.rainM = new Mesh(rg, make(RAIN_VERT, RAIN_FRAG, [], { ...PREMUL, side: 2 }, { uRain: this.uRain, uRainV: this.uRainV } as never)); this.rainM.frustumCulled = false; this.rainM.visible = false;
-    if (p) { p.add(this.marks.mesh, {}, 1); p.add(this.wakes.mesh, {}, 2); p.add(this.smoke.mesh, {}, 4); p.add(this.spark.mesh, {}, 5); p.add(m, {}, 6); p.add(this.rainM, {}, 7); }
+    this.rainN = Math.round(3800 * scale); const rg = quad(), R = new Float32Array(this.rainN * 4); for (let i = 0; i < R.length; i++) R[i] = rnd(); rg.setAttribute('iR', new InstancedBufferAttribute(R, 4)); rg.instanceCount = this.rainN; this.rainM = new Mesh(rg, make(RAIN_VERT, RAIN_FRAG, [], { ...PREMUL, side: 2 }, { uRain: this.uRain, uRainV: this.uRainV } as never)); this.rainM.frustumCulled = false; this.rainM.visible = false; const nn = Math.round(8400 * scale), ng = quad(), N = new Float32Array(nn * 4); for (let i = 0; i < N.length; i++) N[i] = rnd(); ng.setAttribute('iR', new InstancedBufferAttribute(N, 4)); ng.instanceCount = nn; this.neveM = new Mesh(ng, make(NEVE_VERT, NEVE_FRAG, [], { ...PREMUL, side: 2 }, { uCai: this.uCai } as never)); this.neveM.frustumCulled = false; this.neveM.visible = false;
+    if (p) { p.add(this.marks.mesh, {}, 1); p.add(this.wakes.mesh, {}, 2); p.add(this.smoke.mesh, {}, 4); p.add(this.spark.mesh, {}, 5); p.add(m, {}, 6); p.add(this.rainM, {}, 7); p.add(this.neveM, {}, 7); }
   }
   /** Call once per frame, before lights and halos are added. */
   begin() { this.pl.length = this.sl.length = 0; this.halo.n = 0; }
@@ -99,7 +109,8 @@ export class Fx {
   flash(x: number, y: number, z: number, range: number, r: number, g: number, b: number, life: number) { this.flashes.push({ x, y, z, range, r, g, b, w: 6, t: 0, life }); }
   glow(x: number, y: number, z: number, size: number, r: number, g: number, b: number, a = 1) { const h = this.halo; if (h.n >= h.cap) return; const o = h.n++ * 4, P = h.p.array as Float32Array, C = h.c.array as Float32Array; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = size; C[o] = r; C[o + 1] = g; C[o + 2] = b; C[o + 3] = a; }
 
-  update(dt: number, px: number, rain: number, camV: { x: number; y: number; z: number }) {
+  update(dt: number, px: number, rain: number, camV: { x: number; y: number; z: number }, neve = 0) {
+    this.neveM.visible = neve > 0.02; this.uCai.value.x = neve; this.uCai.value.y = px;
     this.smoke.update(dt); this.spark.update(dt); this.marks.flush(); const h = this.halo; ((h.m.material as ShaderMaterial).uniforms.uHalo.value as Vector4).x = px; h.g.instanceCount = h.n; h.m.visible = h.n > 0; if (h.n) for (const a of [h.p, h.c]) { a.clearUpdateRanges(); a.addUpdateRange(0, h.n * 4); a.needsUpdate = true; }
     const w = rain * this.detail; this.rainM.visible = w > 0.02; const R = this.uRain.value; R.x = w; R.y = clamp(camV.x, -60, 60); R.z = clamp(camV.y, -60, 60); R.w = clamp(camV.z, -60, 60);
     for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t += dt; if (f.t >= f.life) { this.flashes.splice(i, 1); continue; } const k = (1 - f.t / f.life) ** 2; this.pl.push({ ...f, r: f.r * k, g: f.g * k, b: f.b * k }); }

@@ -7,6 +7,7 @@ import { Plane } from '../physics/air.ts';
 import { LAYER, mask, type Vec } from '../physics/world.ts';
 import { U } from '../gfx/materials.ts';
 import type { Vista } from '../core/settings.ts';
+import { TETO } from '../physics/specs.ts';
 import type { Game } from './game.ts';
 import type { Auto } from '../actors/auto.ts';
 
@@ -14,6 +15,8 @@ export interface Shot { /** eye and target, world */ from: Vec; to: Vec; from2?:
 /** Seen from above, north is at the top as on the map. */
 const NORTE = Math.PI, /** the map is seen through a long lens from high up, so that buildings hardly lean over the streets */ LENTE = 24, PARADO = { x: 0, y: 0 };
 const SOLID = mask(0xffff, LAYER.world | LAYER.lente), d = new Vector3(), e = new Vector3(), tgt = new Vector3(), v3 = new Vector3();
+/** Height of the lining over a point of a car. The eye of the driver's camera keeps a hand's breadth below it: closer, the picture would cut into the roof. */
+const forro = (id: string, x: number, z: number): number => { const T = TETO[id]; if (!T) return Infinity; const h = T.h; return h[clamp(Math.round((z - T.z) / 0.08), 0, h.length - 1)][clamp(Math.round(Math.abs(x) / 0.08), 0, h[0].length - 1)]; };
 export class Cam {
   /** pace on foot, evened out: the camera must not follow every little change of speed */ private passo = 0; /** sideways distance to the shoulder, evened out */ private ombro = 0;
   g: Game; c: PerspectiveCamera; yaw = 0; pitch = -0.12; dist = 3.2; pos = new Vector3(); vel = new Vector3(); private look = new Vector3(); private last = new Vector3(); private fov = 62; private sh = 0; private shT = 0; /** seconds since the player last moved the view */ idle = 0; shot: Shot | null = null; shotT = 0; free: { p: Vector3; fov: number; roll: number } | null = null; private side = 1; private lift = 0; private aimK = 0; private hd = 0; private far = 1; private rollA = 0; under = 0; back = false; zoom = 1; private snapT = 0; /** direction from the eye through the crosshair */ dir = new Vector3(0, 0, 1);
@@ -86,7 +89,7 @@ export class Cam {
   /** Where the eyes are in the vehicle, evened out so that the body may move and the picture does not. */ private olhoL = new Vector3(); private doVolante: Auto | null = null; private vy = 0; private vp = 0;
   /** At the wheel: hands, dashboard and road in one picture. The mouse looks around for a moment, then the eyes go back to the road. */
   private aoVolante(a: Auto, dt: number, look: { x: number; y: number }, voa: boolean, heading: number, air: boolean) {
-    const g = this.g, me = g.player.me, b = a.v.b, k = a.kind; me.headPos(v3 as unknown as Vec); const dx = v3.x - a.p.x, dy = v3.y - a.p.y, dz = v3.z - a.p.z, X = dx * b.l.x + dy * b.l.y + dz * b.l.z, Y = dx * b.u.x + dy * b.u.y + dz * b.u.z, Z = dx * b.f.x + dy * b.f.y + dz * b.f.z, o = this.olhoL; if (this.doVolante !== a) { this.doVolante = a; o.set(X, Y, Z); this.vy = this.vp = 0; } else { const q = damp(k === 'moto' ? 9 : 3.5, dt); o.x += (X - o.x) * q; o.y += (Y - o.y) * q; o.z += (Z - o.z) * q; }
+    const g = this.g, me = g.player.me, b = a.v.b, k = a.kind; me.headPos(v3 as unknown as Vec); const dx = v3.x - a.p.x, dy = v3.y - a.p.y, dz = v3.z - a.p.z, X = dx * b.l.x + dy * b.l.y + dz * b.l.z, Z = dx * b.f.x + dy * b.f.y + dz * b.f.z, Y = Math.min(dx * b.u.x + dy * b.u.y + dz * b.u.z, forro(a.id, X, Z) - 0.155), o = this.olhoL; if (this.doVolante !== a) { this.doVolante = a; o.set(X, Y, Z); this.vy = this.vp = 0; } else { const q = damp(k === 'moto' ? 9 : 3.5, dt); o.x += (X - o.x) * q; o.y += (Y - o.y) * q; o.z += (Z - o.z) * q; }
     a.at(o.x, o.y + (k === 'moto' ? 0.07 : 0.035), o.z + (k === 'moto' ? 0.02 : -0.07), v3 as unknown as Vec); this.pos.copy(v3); if (voa) { this.aimAt(this.back ? this.yaw + Math.PI : this.yaw, this.pitch); } else {
       this.vy = clamp(this.vy - look.x, -2.3, 2.3); this.vp = clamp(this.vp - look.y, -0.7, 0.7); if (this.idle > 1.1) { const q = damp(3.4, dt); this.vy -= this.vy * q; this.vp -= this.vp * q; } const curva = air ? 0 : clamp(a.steer, -1, 1) * (k === 'moto' ? 0.1 : 0.16), rel = this.vy + curva + (this.back ? Math.PI : 0), p = this.vp - (k === 'moto' ? 0.5 : air ? 0.12 : 0.17), cp = Math.cos(p), lx = Math.sin(rel) * cp, ly = Math.sin(p), lz = Math.cos(rel) * cp; this.dir.set(b.l.x * lx + b.u.x * ly + b.f.x * lz, b.l.y * lx + b.u.y * ly + b.f.y * lz, b.l.z * lx + b.u.z * ly + b.f.z * lz).normalize(); this.yaw = wrapPi(heading + this.vy); this.pitch = Math.asin(clamp(this.dir.y, -1, 1)); }
     this.look.copy(this.pos).add(this.dir); this.rollA = Math.atan2(-b.l.y, b.u.y) * (k === 'moto' ? 0.75 : 0.95); this.fov += ((k === 'moto' ? 88 : clamp(g.set.fov + 10, 62, 80)) - this.fov) * damp(8, dt); if (a.v.speedAbs > 30 && !air) this.sh = Math.max(this.sh, (a.v.speedAbs - 30) * 0.0016 * g.set.shake); this.apply(this.fov, this.rollA, dt);

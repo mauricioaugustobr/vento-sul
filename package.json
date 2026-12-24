@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Vento Sul: jogo de mundo aberto original e open source que roda no navegador",
   "type": "module",
+  "author": "Souzaia Aplicações",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

@@ -18,7 +18,7 @@ const TALK: Line[][] = [
 ];
 
 export class Juvenal {
-  g: Game; a: Auto | null = null; p: Person | null = null; state: 'fora' | 'pedala' | 'caido' | 'volta' | 'sobe' = 'fora'; /** seconds until he comes by again */ wait = 70; /** seconds the player has seen him this time */ met = 0; /** seconds the player has kept him company */ with = 0; private D: Driver | null = null; private legs: Legs | null = null; private B: Boarding | null = null; private bell = 3; private neigh = 12; private look = 0; private age = 0; private gift = false; private told = 0;
+  g: Game; a: Auto | null = null; p: Person | null = null; state: 'fora' | 'pedala' | 'caido' | 'volta' | 'sobe' = 'fora'; /** seconds until he comes by again */ wait = 70; /** seconds the player has seen him this time */ met = 0; /** seconds the player has kept him company */ with = 0; private D: Driver | null = null; private legs: Legs | null = null; private B: Boarding | null = null; private bell = 3; private neigh = 12; private look = 0; private age = 0; private gift = false; private told = 0; /** seconds next to the bicycle without getting to its side */ private preso = 0;
   constructor(g: Game) { this.g = g; this.wait = 55 + g.rnd() * 60; }
 
   /** Free roam only, and never while something serious goes on. */
@@ -53,9 +53,9 @@ export class Juvenal {
   private afoot(dt: number, d: number) {
     const g = this.g, a = this.a!, p = this.p!, L = (this.legs ??= new Legs(g, p)); if (p.down) { if (p.rag && ((p.rag.still > 0.5 && p.downT > 1.5) || p.downT > 7)) { p.rise(); this.call(0.8, 'bufa'); } else if (p.frozen && p.downT > 3) p.rise(); p.downT += p.frozen ? dt : 0; return; } if (p.riseT > 0.2) { L.stop(); return; }
     if (this.state === 'sobe') { const B = this.B!; B.tick(dt); if (!B.done) return; B.end(); this.B = null; a.board(p, 0); p.an.ease(0.25); a.locked = true; const D = (this.D = new Driver(g, a, g.traffic!.J)); D.set('fugir'); D.scareT = 9; cyclist(D, a, 11); a.brain = D; if (!D.locate(60)) { this.leave(); return; } this.state = 'pedala'; this.ring(); return; }
-    const taken = !!a.driver || a.v.dead || g.sea.isWater(a.v.b.p.x, a.v.b.p.z); if (taken || this.state === 'caido') { if (this.state === 'caido') { this.state = 'volta'; if (taken) this.call(0.2); } }
+    const taken = !!a.driver || a.v.dead || g.sea.isWater(a.v.b.p.x, a.v.b.p.z); if (taken || this.state === 'caido') { if (this.state === 'caido') { this.state = 'volta'; this.preso = 0; if (taken) this.call(0.2); } }
     if (taken) { /* the bicycle is gone: he trots off, offended */ L.flee(g.player.x, g.player.z, 4.4, dt); L.step(dt); if (d > 45 && g.unseen(p.p.x, p.p.y + 1, p.p.z, 2)) this.leave(); return; }
-    const v = a.v as Bike; if (v.fallen && a.v.speedAbs < 1 && between(p.p, v.b.p) < 2.2) { v.raise(); ladoDe(a, p.p); } const q = a.door(0, A), r = L.toward(q.x, q.z, 3.6, dt, 0.35); L.step(dt); if (!v.fallen && r < 0.7 && v.speedAbs < 0.6) { L.stop(); this.state = 'sobe'; this.B = new Boarding(p, a, 0, false, 1.1); }
+    const v = a.v as Bike; if (v.fallen && a.v.speedAbs < 1 && between(p.p, v.b.p) < 2.2) { v.raise(); ladoDe(a, p.p); } const q = a.door(0, A), r = L.toward(q.x, q.z, 3.6, dt, 0.35); L.step(dt); if (!v.fallen && between(p.p, v.b.p) < 1.9) this.preso += dt; /* fallen right behind it, the bicycle itself is in his way: he climbs on from where he is */ if (!v.fallen && (r < 0.7 || this.preso > 2.6) && v.speedAbs < 0.6) { L.stop(); this.state = 'sobe'; this.B = new Boarding(p, a, 0, false, 1.1); }
   }
 
   /** Looks for a street nearby, out of sight, from which he will ride towards the player. */

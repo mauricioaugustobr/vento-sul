@@ -1,6 +1,6 @@
 // Builds the meshes of roads, junctions, pavements, plazas, bridge, piers and stairs, plus the matching collision triangles.
 import { clamp, clipAxis, hypot, inPoly, lerp, polyArea, type V2 } from '../core/math.ts';
-import { PITCH, type Block, type Layout, type Zone } from './layout.ts';
+import { PITCH, type Block, type Inst, type Layout, type Zone } from './layout.ts';
 import type { RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 
@@ -28,6 +28,14 @@ export class Ground {
   boxes: number[][] = [];
   constructor(net: RoadNet, ter: Terrain, lay: Layout) { this.net = net; this.ter = ter; this.lay = lay; this.roads(); this.junctions(); this.blocks(); this.yards(); this.edges(); this.strips(); this.bridge(); this.piers(); }
 
+  /** Stands things on the surface as it really is, junctions and slopes included: the height of the middle and how much it leans, from the ground under the four feet (half sizes w, d). */
+  settle(list: Inst[], w: number, d: number) {
+    type Pe = { x: number; z: number; y: number; h: number }; const C = 8, cells = new Map<number, Pe[]>(), key = (i: number, j: number) => (i + 512) * 1024 + j + 512, F = list.map((i) => { const c = Math.cos(i.r), s = Math.sin(i.r); return [[-w, d], [w, d], [-w, -d], [w, -d]].map(([a, b]): Pe => { const p = { x: i.x + a * c + b * s, z: i.z - a * s + b * c, y: i.y, h: -1e9 }, k = key(Math.floor(p.x / C), Math.floor(p.z / C)), l = cells.get(k); if (l) l.push(p); else cells.set(k, [p]); return p; }); }); const { pos: P, idx: I } = this.solid;
+    for (let t = 0; t < I.length; t += 3) {
+      const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ax = P[a], az = P[a + 2], bx = P[b], bz = P[b + 2], cx = P[c], cz = P[c + 2], i1 = Math.floor(Math.max(ax, bx, cx) / C), j0 = Math.floor(Math.min(az, bz, cz) / C), j1 = Math.floor(Math.max(az, bz, cz) / C); for (let i = Math.floor(Math.min(ax, bx, cx) / C); i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = cells.get(key(i, j)); if (!l) continue; const D = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(D) < 1e-9) continue; for (const p of l) { const u = ((bz - cz) * (p.x - cx) + (cx - bx) * (p.z - cz)) / D, v = ((cz - az) * (p.x - cx) + (ax - cx) * (p.z - cz)) / D; if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue; const y = u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]; if (Math.abs(y - p.y) < 3 && y > p.h) p.h = y; } }
+    }
+    list.forEach((i, n) => { const [a, b, c, e] = F[n]; if (Math.min(a.h, b.h, c.h, e.h) < -1e8) return; const k = Math.cos(i.r), s = Math.sin(i.r), gw = (b.h - a.h + e.h - c.h) / (4 * w), gd = (a.h - c.h + b.h - e.h) / (4 * d); i.y = (a.h + b.h + c.h + e.h) / 4; i.gx = gw * k + gd * s; i.gz = -gw * s + gd * k; });
+  }
   private at(x: number, z: number): Mesher { const i = Math.floor((x + 2000) / CHUNK), j = Math.floor((z + 2000) / CHUNK), k = i * 64 + j; let c = this.chunks.get(k); if (!c) this.chunks.set(k, (c = { cx: (i + 0.5) * CHUNK - 2000, cz: (j + 0.5) * CHUNK - 2000, m: new Mesher() })); return c.m; }
   private solidQuad(p: number[][], t: number) { const s = this.solid, o = s.pos.length / 3; for (const q of p) s.pos.push(q[0], q[1], q[2]); s.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); s.typ.push(t & 31, t & 31); }
   /** Quad a-b-c-d counter-clockwise seen from the lit side. Each corner: [x, y, z, g0, g1, g2]. */

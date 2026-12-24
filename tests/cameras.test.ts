@@ -2,10 +2,11 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Auto } from '../src/actors/auto.ts';
 import { seatsOf } from '../src/actors/auto.ts';
+import { B } from '../src/actors/rig.ts';
 import { VISTAS, type Vista } from '../src/core/settings.ts';
 import type { Game } from '../src/game/game.ts';
 import { MODEL } from '../src/physics/specs.ts';
-import { level, newGame, run } from './headless.ts';
+import { assets, level, newGame, run } from './headless.ts';
 
 let g: Game, X: [number, number, number], meu: Auto | null = null; const P = () => g.player, C = () => g.cam, I = () => g.input as unknown as { down: Set<string>; hit: Set<string>; device: string }, usa = (v: Vista, t = 2.5) => { g.set.camera = v; run(g, t); };
 const senta = (id: string, yaw = 0): Auto => { P().leave(true); g.scrap(meu); meu = null; const a = (meu = g.auto(id, X[0], X[1] + 0.9, X[2], yaw)); run(g, 0.4); P().sitIn(a, 0); run(g, 0.3); return a; };
@@ -19,6 +20,15 @@ it('a tecla da câmera passa pelas oito e volta para a livre', () => { const v: 
 describe('volante', () => {
   for (const id of ['marujo', 'hum', 'vendaval', 'circular', 'apressado', 'duna', 'ferrao', 'arraia', 'andorinha', 'beijaflor']) it(`mostra a estrada, o painel e as mãos: ${id}`, () => {
     const a = senta(id), s = seatsOf(id)[0].p, m = MODEL[id]; usa('volante', 1.2); const [x, y, z] = local(a), b = a.v.b, d = C().dir; expect(Math.abs(x - s[0]), 'de lado').toBeLessThan(0.3); expect(y - s[1], 'altura dos olhos').toBeGreaterThan(0.35); expect(y - s[1], 'altura dos olhos').toBeLessThan(1.75); if (['marujo', 'hum', 'vendaval'].includes(id)) expect(y, 'abaixo do teto').toBeLessThan(m.H - 0.05); expect(z - s[2], 'na frente do encosto').toBeGreaterThan(-0.45); expect(d.x * b.f.x + d.y * b.f.y + d.z * b.f.z, 'olha para a frente').toBeGreaterThan(id === 'ferrao' ? 0.86 : 0.9); expect(d.x * b.u.x + d.y * b.u.y + d.z * b.u.z, 'um pouco para baixo').toBeLessThan(-0.05); expect(C().dentro).toBe(true);
+  });
+  for (const id of ['marujo', 'pipoca', 'hum', 'vendaval', 'circular', 'apressado', 'duna', 'arraia']) it(`as mãos seguram o volante em dez para as duas, com o dorso à vista: ${id}`, () => {
+    const a = senta(id), m = MODEL[id], b = a.v.b, r = P().me.an.r, t = m.helm?.[1] ?? 0.454, R = m.helm?.[0] ?? 0.175, n = [0, -Math.sin(t), Math.cos(t)], alto = [0, Math.cos(t), Math.sin(t)]; usa('volante', 1.8); const puxa = P().me.an.puxa, c = (m.steer ?? m.wheelpos ?? seatsOf(id)[0].wheel!).map((v, k) => v - n[k] * puxa); /* the column comes out to the driver, and the wheel that is drawn with it */ expect((a as unknown as { pose: { puxa: number } }).pose.puxa).toBeCloseTo(puxa, 2);
+    const V = (p: number[]) => { const x = p[0] - a.p.x, y = p[1] - a.p.y, z = p[2] - a.p.z; return [x * b.l.x + y * b.l.y + z * b.l.z, x * b.u.x + y * b.u.y + z * b.u.z, x * b.f.x + y * b.f.y + z * b.f.z]; }, dot = (u: number[], v: number[]) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], sub = (u: number[], v: number[]) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], cruz = (u: number[], v: number[]) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], olho = local(a);
+    for (const [i, lado] of [[0, 'esquerda'], [1, 'direita']] as const) { const h = i ? B.handR : B.handL, s = i ? -1 : 1, q = (x: number, y: number, z: number) => V([...r.point(h, x, y, z, [0, 0, 0])]), w = q(0, 0, 0), dedos = sub(q(s * 0.545, -0.839, 0), w), polegar = sub(q(0, 0, 1), w), dorso = i ? cruz(dedos, polegar) : cruz(polegar, dedos), palma = sub(q(s * 0.545 * 0.085, -0.839 * 0.085, 0), c), prof = dot(palma, n), raio = Math.hypot(palma[0], dot(palma, alto)), olhar = sub(olho, w), l = Math.hypot(...olhar);
+      expect(Math.hypot(raio - R, prof), `${lado}: palma no aro`).toBeLessThan(0.045); expect(dot(palma, alto) / R, `${lado}: acima do meio`).toBeGreaterThan(0.25); expect(palma[0] * s, `${lado}: do seu lado`).toBeGreaterThan(0.4 * R); expect(dot(dorso, olhar) / l, `${lado}: dorso para o motorista`).toBeGreaterThan(0.2); expect(dot(polegar, alto), `${lado}: polegar para cima`).toBeGreaterThan(0.15); expect(dot(dedos, n), `${lado}: dedos por trás do aro`).toBeGreaterThan(0.2); }
+  });
+  it('todo volante olha para o motorista: o miolo de um lado, a coluna do outro', async () => {
+    const A = await assets(), L = Object.entries(MODEL).filter(([, m]) => (m.parts as string[]).includes('volante')); expect(L.length).toBeGreaterThan(12); for (const [id, m] of L) { const p = A.cars.get(`${id}/volante.0`)!.pos, t = m.helm?.[1] ?? 0.454; let ida = 0, volta = 0; for (let i = 0; i < p.length; i += 3) { const d = -p[i + 1] * Math.sin(t) + p[i + 2] * Math.cos(t); ida = Math.max(ida, d); volta = Math.max(volta, -d); } expect(ida, id + ': coluna para a frente').toBeGreaterThan(0.12); expect(volta, id + ': nada espeta o motorista').toBeLessThan(0.04); }
   });
   it('o volante gira com as mãos, e o olhar volta para a estrada sozinho', () => {
     const a = senta('marujo'); usa('volante', 0.8); const q = a.look.parts.find((p) => p.role === 'volante')!; expect(q).toBeTruthy(); const M = () => [...q.b.mat.slice(q.i * 16, q.i * 16 + 3)], r0 = M(); I().down.add('KeyW'); run(g, 1.6); I().down.add('KeyA'); run(g, 0.7); const r1 = M(), dot = r0[0] * r1[0] + r0[1] * r1[1] + r0[2] * r1[2]; expect(Math.abs(a.steer)).toBeGreaterThan(0.25); expect((a as unknown as { pose: { volante: number } }).pose.volante * a.steer).toBeGreaterThan(0); expect(dot).toBeLessThan(0.995); I().down.clear(); run(g, 1); const cam = C() as unknown as { vy: number }; cam.vy = 1.4; C().idle = 0; run(g, 0.4); expect(Math.abs(cam.vy)).toBeGreaterThan(1); run(g, 3.2); expect(Math.abs(cam.vy)).toBeLessThan(0.05);

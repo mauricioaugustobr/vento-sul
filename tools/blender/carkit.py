@@ -462,13 +462,33 @@ def seat_shape(b, x, y, z, w=.5, rake=17., mat=None, side=None, n=1, head=True, 
     q.merge(bk, M4(Rx(-math.radians(rake)), (0, .205, .075))); b.merge(q, M4(None, (x, y, z)))
 
 
-def wheel_rim(b, o, tilt, R=.175, lod=0, mat=None):
-    """Steering wheel with three spokes, hub and stalks; o = centre."""
-    m = mat or Mat('141416', .55); g = Mat('2a2c30', .5); q = Builder(); a = np.linspace(0, TAU, 29 if lod == 0 else 13); q.tube(np.c_[R * np.cos(a), R * np.sin(a), 0 * a], .0145, m, 9 if lod == 0 else 5, caps=False)
-    for t in (0, math.pi, -math.pi / 2): u, v = np.array([math.cos(t), math.sin(t), 0]), np.array([-math.sin(t), math.cos(t), 0]); loft(q, [[u * r + v * w * s + np.array([0, 0, h - e]) for s, e in ((-1, .010), (-.8, 0), (.8, 0), (1, .010), (.8, .014), (-.8, .014))] for r, w, h in ((.03, .032, .004), (.08, .022, -.004), (.13, .015, -.002), (R - .006, .014, .006))], g)
-    q.revolve([(.0, .030), (.030, .028), (.052, .018), (.060, .0), (.052, -.022), (0, -.024)], m, 20, 'z'); q.revolve([(.013, .0285), (.011, .031), (0, .0315)], Mat('d9dcdf', .16, 1.), 12, 'z'); q.revolve([(.036, -.02), (.044, -.06), (.050, -.20), (0, -.21)], g, 14, 'z')
-    for s in (1, -1): q.tube([(s * .035, .01, -.055), (s * .10, .018, -.050), (s * .150, .030, -.040)], [.005, .0055, .0065], m, 6)
-    b.merge(q, M4(Rx(tilt), o))
+def wheel_rim(b, o, tilt, R=.175, lod=0, mat=None, velho=False):
+    """Steering wheel as the driver sees it: the top of the rim leans away, the pad looks at the seat and the column runs forward into the dashboard. Drawn with y towards the top of the rim and z towards the driver; o = centre."""
+    m = mat or Mat('141416', .55); g = Mat('2a2c30', .5); q = Builder(); f0 = lod == 0; k = R / .175; gz = lambda t: sum(math.exp(-(((t - c + math.pi) % TAU - math.pi) / .22) ** 2) for c in (math.radians(37), math.radians(143))) # thicker where the hands rest
+    rr, rz, ex = (.0100, .0105, 0.) if velho else (.0128, .0152, .0024); U = np.linspace(0, TAU, 15 if f0 else 7)[:-1]; q.grid(np.array([[((R + (rr + ex * gz(t)) * math.cos(u)) * math.cos(t), (R + (rr + ex * gz(t)) * math.cos(u)) * math.sin(t), (rz + ex * gz(t)) * math.sin(u)) for u in U] for t in np.linspace(0, TAU, 73 if f0 else 19)]), m, closed_v=True)
+    def raio(t, w0, w1, z0, th, mt, r0=.034): # spoke: from under the pad out to the rim, as a flat oval that rises towards the driver
+        u, v = np.array([math.cos(t), math.sin(t), 0]), np.array([-math.sin(t), math.cos(t), 0]); S = []
+        for i in np.linspace(0, 1, 9 if f0 else 3): r = r0 * k + (R - .002 - r0 * k) * i; w = w0 + (w1 - w0) * i ** .7 + .010 * max(0, i - .8) / .2; z = z0 * (1 - i) ** 1.4 - .001; S.append([u * r + v * w * math.cos(e) + np.array([0, 0, z + th * math.sin(e)]) for e in np.linspace(0, TAU, 13 if f0 else 7)[:-1]])
+        loft(q, S, mt)
+    if velho: # a plain wheel of the seventies: thin rim, bare spokes, round horn button
+        for t in (0, math.pi, -math.pi / 2): raio(t, .017 * k, .010, -.016, .0032, Mat('b4b8bc', .28, .9))
+        q.revolve([(0, -.046), (.040 * k, -.044), (.046 * k, -.030), (.045 * k, -.016), (.036 * k, -.006), (.018 * k, -.002), (0, -.001)], m, 28 if f0 else 10, 'z'); q.revolve([(.0405 * k, -.0125), (.0385 * k, -.0070), (.0360 * k, -.0066)], Mat('d9dcdf', .16, 1.), 28 if f0 else 10, 'z'); q.revolve([(.013, -.0022), (.011, .0008), (0, .0012)], Mat('d9dcdf', .16, 1.), 14, 'z')
+    else:
+        for t in (-.10, math.pi + .10): raio(t, .024 * k, .013, -.024, .0062, g)
+        for t in (-math.pi / 2 - .20, -math.pi / 2 + .20): raio(t, .010 * k, .009, -.026, .0055, g, .046)
+        pad = np.array(fillet([(-.066 * k, .034 * k), (-.030 * k, .050 * k), (.030 * k, .050 * k), (.066 * k, .034 * k), (.056 * k, -.040 * k), (.024 * k, -.062 * k), (-.024 * k, -.062 * k), (-.056 * k, -.040 * k)], .020 * k, 5 if f0 else 2)); borr = Mat('1a1c1f', .66); nivel = lambda e, z: np.c_[pad * e, np.full(len(pad), z)]
+        loft(q, [nivel(e, z) for e, z in ((.80, -.052), (.98, -.046), (1.02, -.036), (.985, -.0245), (.93, -.0185), (.78, -.0135), (.46, -.0100), (.12, -.0090))], borr)
+        if f0:
+            C = nivel(.955, -.0200); q.tube(np.concatenate([C, C[:2]]), .0010, Mat('08090a', .8), 4, caps=False); q.revolve([(.0150, -.0098), (.0142, -.0064), (.0120, -.0058), (0, -.0056)], Mat('d9dcdf', .16, 1.), 22, 'z'); q.revolve([(.0104, -.0056), (0, -.0053)], Mat('16181b', .3), 16, 'z')
+            c = np.linspace(0, TAU, 73); q.tube(np.c_[(R - rr * .93) * np.cos(c), (R - rr * .93) * np.sin(c), np.full(73, rz * .42)], .0010, Mat('5c6066', .7), 4, caps=False) # seam of the leather
+            for s_ in (1, -1): # buttons under the thumbs
+                e = np.array([s_ * .097 * k, -.010 * k, -.0045]); q.box(e, (.040 * k, .034 * k, .0100), Mat('0f1012', .35), .0045, 2)
+                for x, y in ((0, .0085), (0, -.0085), (.0115, 0), (-.0115, 0)): q.box(e + [x * k, y * k, .0056], (.0085, .0058, .0020), Mat('7d8288', .5), .0008, 1)
+    q.revolve([(.030 * k, -.040), (.046 * k, -.048), (.050 * k, -.100), (.056 * k, -.215), (0, -.225)], g, 20 if f0 else 8, 'z') # shroud of the column
+    for s_ in (1, -1):
+        q.tube([(s_ * .035 * k, .012, -.078), (s_ * .095 * k, .020, -.072), (s_ * .148 * k, .032, -.062)], [.0050, .0055, .0075], m, 8 if f0 else 5)
+        if f0 and not velho: q.box((s_ * .154 * k, .0335, -.061), (.026, .015, .011), m, .004, 2, rot=Rz(s_ * .2))
+    b.merge(q, M4(Rz(math.pi) @ Rx(tilt), o))
 
 
 def vent(b, M, r=.034, sq=False):
@@ -491,6 +511,14 @@ def cockpit(c, old=False):
     j0 = c.lab.index('cb'); P = c.P[j0:].copy(); cab = sp['cabin']; cy = float(c.y((cab['f'] + cab['r']) / 2)); inn = P.copy(); inn[..., 0] *= .955; inn[..., 1] = cy + (inn[..., 1] - cy) * .972; inn[..., 2] -= .026; lab, tags = c.lab[j0:], c.tags; glassy = lambda j, i: c.matfn(j + j0, i).kind == KIND['glass']
     st_ = 2 if lo == 0 else 1; pick = lambda a: sorted({0, len(a)} | {i for i in range(1, len(a)) if a[i] != a[i - 1]} | set(range(0, len(a), st_))); J, I_ = pick(lab), pick(tags)
     L.grid(inn[np.ix_(J, I_)], m['lin'], matfn=lambda j, i: None if lab[J[j]] == 'win' and glassy(J[j], I_[i]) else m['lin'])
+    # around the glass the lining reaches out to the shell, which has an outside only: without this one looks through the gap between the two from the seats
+    nj, ni = len(J) - 1, len(I_) - 1; vid = np.array([[lab[J[j]] == 'win' and glassy(J[j], I_[i]) for i in range(ni)] for j in range(nj)]); fora = inn + (P - inn) * .97
+    for j, i in np.argwhere(vid):
+        for dj, di, a, b_ in ((0, -1, (j, i), (j + 1, i)), (0, 1, (j, i + 1), (j + 1, i + 1)), (-1, 0, (j, i), (j, i + 1)), (1, 0, (j + 1, i), (j + 1, i + 1))):
+            if 0 <= j + dj < nj and 0 <= i + di < ni and vid[j + dj, i + di] or dj < 0 and tags[I_[i]] in ('w1', 'w2'): continue # the sill belongs to the door
+            q = [inn[J[a[0]], I_[a[1]]], inn[J[b_[0]], I_[b_[1]]], fora[J[b_[0]], I_[b_[1]]], fora[J[a[0]], I_[a[1]]]]
+            if abs(q[0][0]) < 1e-6 and abs(q[1][0]) < 1e-6: continue
+            L.poly(q, m['lin']); L.poly(q[::-1], m['lin'])
     k = [i for i, t in enumerate(tags) if t in ('pa', 'w1', 'pb', 'w2', 'pc')]; rng = list(range(k[0], k[-1] + 2)); top = inn[0][rng]; zf = sp.get('floor', .3); xw = lambda f: np.minimum(top[:, 0], c.hw - f); mk = lambda x, z: np.c_[x, top[:, 1], np.broadcast_to(z, len(top))]
     zt = top[:, 2]; rows = [mk(xw(.135), zf), mk(xw(.105), zf + .06), mk(xw(.095), zf + (zt - zf) * .48), mk(xw(.115), zf + (zt - zf) * .54), mk(xw(.115), zf + (zt - zf) * .62), mk(xw(.088), zf + (zt - zf) * .70), mk(top[:, 0] - .01, zt - .012), mk(top[:, 0], zt)]; L.grid(np.array(rows), m['door'], matfn=lambda j, i: m['low'] if j in (2, 3, 4) else m['door'])
     ce = rows[0].copy(); ce[:, 0] = 0; L.grid(np.array([ce, rows[0]]), m['floor'])
@@ -500,7 +528,7 @@ def cockpit(c, old=False):
     R = np.array([[1, 0, 0], [0, 0, 1], [0, 1, 0.]]).T; R = np.c_[[1, 0, 0], [0, .15, .989], [0, .989, -.15]]; R = np.c_[[-1, 0, 0], [0, .10, .995], [0, .995, -.10]]                                # drawing plane of the dash face, seen from the seats
     sx = st['x']; wy, wz = float(c.y(st['wheel'][0])), st['wheel'][1]; c.wheel_pos = (sx, wy, wz)
     if lo:
-        b.box((sx, face(sx, -.03)[1] - .06, zd + .012), (.30, .14, .085), m['dash'], .03, 1); wheel_rim(b, (sx, wy, wz), math.radians(64), .175, 1, Mat(sp.get('rimcol', '141416'), .5))
+        b.box((sx, face(sx, -.03)[1] - .06, zd + .012), (.30, .14, .085), m['dash'], .03, 1); wheel_rim(b, (sx, wy, wz), math.radians(64), .175, 1, Mat(sp.get('rimcol', '141416'), .5), old)
         for i, r in enumerate(st['rows']): w = r.get('w', .5); [seat_shape(b, x, float(c.y(r['s'])) + .02, r['z'] + .015, w, r.get('rake', 17), m['seat'], m['side'], 2 if w > .8 else 1, not old or i == 0 and w < .8, 1) for x in r.get('xs', (sx, -sx))]
         return L, b
     # instrument hood over two gauges
@@ -509,7 +537,7 @@ def cockpit(c, old=False):
     b.grid(np.array(H), m['dash'], flip=False); I = [[(sx + (p[0] - sx) * .94, p[1] - q, zd - .035 + (p[2] - zd + .035) * .93) for p in H[-1]] for q in (0, .06)]; b.grid(np.array(I), BLK, flip=True); b.poly(I[1], Mat('0b0c0e', .35))
     if old: dial(b, M4(R, (sx, yf - .038, zd + .004)), .050, .12)
     else: [dial(b, M4(R, (sx + a, yf - .040, zd + .002)), .037, v) for a, v in ((.068, .10), (-.068, .34))]
-    c.volante = Builder(); wheel_rim(c.volante, (0, 0, 0), math.radians(64), .175, c.lod, Mat(sp.get('rimcol', '141416'), .5)); b.tube([(sx, wy - .05, wz - .03), (sx, wy - .30, wz - .16)], .032, m['low'], 8)
+    c.volante = Builder(); wheel_rim(c.volante, (0, 0, 0), math.radians(64), .175, c.lod, Mat(sp.get('rimcol', '141416'), .5), old); b.tube([(sx, wy - .05, wz - .03), (sx, wy - .30, wz - .16)], .032, m['low'], 8)
     # middle of the dash
     if old:
         b.box(face(0, -.075) + [0, -.004, 0], (.19, .018, .055), ch, .008, 2, rot=Rx(.0)); b.box(face(0, -.075) + [0, .004, .004], (.15, .012, .026), Mat('0b0d10', .2), .004); [b.revolve([(.011, -.004), (.011, .014), (.008, .018), (0, .018)], ch, 12, 'y', face(a, -.075)) for a in (-.080, .080)]; [vent(b, M4(R, face(a, -.035) + [0, .004, 0]), .028) for a in (.16, -.16)]
