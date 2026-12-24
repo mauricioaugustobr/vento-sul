@@ -27,6 +27,7 @@ Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`
 | --- | --- |
 | `cars.py`, `carlib.py`, `carkit.py` | carros |
 | `craft.py`, `wings.py`, `boats.py`, `heavy.py`, `bike.py` | aeronaves, barcos, ônibus, caminhão, moto |
+| `entrega.py` | caminhão Apressado, com o baú aberto e as pinturas do Mercado Liso e da Xepee |
 | `build_vehicles.py` | exporta um veículo com os três níveis de detalhe |
 | `builds.py`, `arch.py` | prédios |
 | `casa.py` | móveis e peças dos interiores: sofá, cozinha, filtro de barro, camas, portaria, escritório, elevador |

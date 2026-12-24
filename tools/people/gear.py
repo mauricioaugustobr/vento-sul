@@ -349,6 +349,15 @@ def safety(c, shirt, back=None, vest='colete_ref', trim=0x3a3c3f, radio_=False):
     if back: pad(c, c.tree(on), backspot(c, on, 0, H - .185), piece=back)
     if radio_: radio(c, chestspot(c, on, -.105, H - .205))
     c.on = None
+def crested(c, shirt, back, front):
+    """Company shirt: a print between the shoulder blades and a small badge on the heart."""
+    H = c.J['neck'][1] - c.J['hips'][1]; t = c.tree((shirt,)); pad(c, t, backspot(c, (shirt,), 0, H - .185), piece=back); pad(c, t, chestspot(c, (shirt,), .078, H - .150), piece=front, size=.62)
+def pochete(c, on, tint=0x17191c):
+    """Bum bag worn across the chest: strap over the left shoulder, soft pouch with two zips in front."""
+    t = c.tree((on,)); n = 64; a = np.arange(n) / n * 2 * np.pi; e2 = unit(np.array([.52, .86, 0])); o = np.array([-.012, c.J['chest'][1] - .03, c.J['chest'][2] + .012]); C = []
+    for q in a: d = FRONT * np.cos(q) + e2 * np.sin(q); p, m = outer(t, o, d, .42, .05); C.append(np.linalg.norm(p - o))
+    r = np.array(C); f = np.fft.rfft(r); f[14:] = 0; r = np.maximum(np.fft.irfft(f, n), r - .002) + .002; D = FRONT * np.cos(a)[:, None] + e2 * np.sin(a)[:, None]; side = unit(np.cross(FRONT, e2)); ring = lambda w, h: o + D * (r + h)[:, None] + side * w; P, F = loft(np.stack([ring(-.014, 0), ring(-.014, .0022), ring(.014, .0022), ring(.014, 0)])); w = c.near(ring(0, 0)); c.put(P, F, np.tile(w, (4, 1)), tint, .75)
+    H = c.J['neck'][1] - c.J['hips'][1]; at = chestspot(c, (on,), -.020, H - .235); pad(c, t, at, (.088, .052), .038, tint=tint, rough=.8, e=.016, sag=.004); pad(c, t, at, (.070, .034), .046, tint=0x23262b, rough=.8, e=.010, off=(0, -.008)); pad(c, t, at, (.074, .0022), .0405, tint=0x8f9296, rough=.4, e=.001, off=(0, .032), metal=.6); pad(c, t, at, (.056, .0018), .0485, tint=0x8f9296, rough=.4, e=.001, off=(0, .016), metal=.6)
 def curls(c, name='afro01', n=5, thick=.011):
     """Tight curls in depth: copies of the hair surface, each one a little further out and showing only the higher coils."""
     import build

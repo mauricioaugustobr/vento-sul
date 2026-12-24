@@ -1,5 +1,6 @@
 """Furniture and fittings for the inside of buildings and of the ship: homes, lobbies, offices, lifts. Front = -Y, origin on the floor."""
 from props import *
+from carkit import M4
 
 WD, WL, WM, WR = grain('4a3020', 'x', .5), grain('b98d5c', 'x', .55), grain('7d5434', 'x', .5), grain('6a3b22', 'z', .5); WLZ = grain('b98d5c', 'z', .55); WDZ = grain('4a3020', 'z', .5)
 FAB, FAB2 = CLO1, CLO2; CREAM = Mat('f1ece0', .7); PORC = Mat('f6f6f2', .12); STEELB = Mat('b9bec2', .28, .9); GRAN = Mat('3a3b3d', .18); GRANL = Mat('b7b0a4', .2); BLKG = Mat('0b0d10', .06); GOLD = Mat('c79a3e', .3, .9); CLAY = Mat('b5673c', .85); LEAFM = Mat('3f6f34', .7); LEAFL = Mat('6d9a45', .7); PAPERW = Mat('f3f0e6', .85); SCREEN = Mat('5fa8c4', .15, 0, 'sign'); WARM = Mat('ffdca0', .4, 0, 'lamp'); SHADE = Mat('f6e3bd', .8, 0, 'sign'); WHT = Mat('eef0ee', .4)
@@ -265,6 +266,30 @@ def mochila(L):
     P, b = new(.42, .34, .58, air=1); b.box((0, .02, .29), (.36, .20, .52), CLO1, B3(L, .06), 3); b.box((0, -.095, .20), (.28, .07, .26), CLO1, B3(L, .03), 2); b.box((0, .02, .53), (.30, .16, .07), CLO2, B3(L, .025), 2); n = N(L, 7, 5, 3); [b.tube(catmull([(s * .11, .12, .52), (s * .15, .17, .42), (s * .15, .17, .20), (s * .11, .12, .08)], N(L, 5, 3, 1)), .017, INKC, n) for s in (-1, 1)]; b.tube(catmull([(-.05, .02, .56), (0, .02, .61), (.05, .02, .56)], N(L, 5, 3, 1)), .010, INKC, n); L < 2 and b.box((.13, -.10, .40), (.05, .03, .09), Mat('d9231c', .4), .008); L < 2 and b.box((0, -.133, .22), (.16, .006, .10), Mat('f2f2ee', .6)); return P
 
 
+def enc_caixa(L, w=.34, d=.26, h=.22, frag=False):
+    """Parcel: cardboard box, tape and label in the colour of the shop (paint 1)."""
+    P, b = new(w, d, h); C1, C2, P1 = Mat('b98a56', .88), Mat('a87a49', .88), Mat('ffffff', .35, 0, 'paint'); q = B3(L, .005); b.box((0, 0, h / 2), (w, d, h), C1, q, 1)
+    if L < 2: b.box((0, 0, h / 2), (.058, d + .003, h + .003), P1); b.box((w * .27, -d / 2 - .0015, h * .56), (w * .34, .002, h * .46), WHT); [b.box((w * .27, -d / 2 - .003, h * (.70 - .07 * k)), (w * (.26 - .05 * (k % 3)), .001, .004), INKC) for k in range(4)]; b.box((-w * .26, 0, h + .0015), (w * .30, d * .42, .002), P1)
+    if L == 0: [b.box((w * .14 + .0052 * k, -d / 2 - .003, h * .40), (.003 if k % 3 else .0016, .001, .022), INKC) for k in range(11)]; [b.box((0, s * (d / 2 + .0006), h * .5), (w * .9, .0006, .0025), C2) for s in (-1, 1)]
+    if frag: R_ = Mat('c3141c', .5); L < 2 and [text(b, 'FRÁGIL', h * .20, R_, M4(np.c_[[-s, 0, 0], [0, 0, 1], [0, s, 0]], (-w * .22, s * (d / 2 + .0025), h * .62)), res=1, w=w * .42) for s in (-1, 1)]; L == 0 and [b.box((-w * .22, s * (d / 2 + .0015), h * .62), (w * .46, .001, h * .30), WHT) for s in (-1, 1)]
+    return P
+
+
+def enc_saco(L):
+    """Plastic mailer in the colour of the shop."""
+    P, b = new(.34, .26, .10); P1 = Mat('ffffff', .34, 0, 'paint'); n = N(L, 9, 6, 3); u = np.linspace(-1, 1, n); f = lambda s: np.array([[(x * .17, y * .13, .05 + s * .048 * (1 - abs(x) ** 3.2) ** .55 * (1 - abs(y) ** 3.2) ** .55 * (1 + .16 * math.sin(7 * x + 2) * math.cos(6 * y))) for y in u] for x in u]); b.grid(f(1), P1); b.grid(f(-1), P1, flip=True)
+    if L < 2: b.box((.05, .01, .1005), (.13, .10, .0016), WHT); [b.box((.05, .035 - .016 * k, .1018), (.10 - .02 * (k % 3), .004, .0006), INKC) for k in range(4)]
+    return P
+
+
+def pilha_enc(L):
+    """Parcels waiting in a corner for whoever never comes down to fetch them."""
+    P, b = new(1.1, .7, 1.05); r = np.random.default_rng(5)
+    for x, y, z, k in ((-.34, .05, 0, 1), (.08, .08, 0, 0), (.40, .02, 0, 0), (-.30, .02, .30, 0), (.10, .06, .22, 1), (-.26, .05, .52, 2), (.12, .04, .52, 0), (.42, .06, .22, 2), (.10, .05, .74, 2)):
+        q = [lambda: enc_caixa(L), lambda: enc_caixa(L, .40, .32, .30, True), lambda: enc_saco(L)][k](); a = r.uniform(-.2, .2); b.merge(q.b, M4(np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1.]]), (x, y, z)))
+    return P
+
+
 def porta_i(L, m=None, num=False):
     """Inner door leaf, hinged at the origin, 0.82 wide."""
     P, b = new(.84, .05, 2.1, air=1); m = m or WR; w = .82; b.box((w / 2, 0, 1.05), (w, .038, 2.08), m, B3(L, .004)); L < 2 and [b.box((w / 2, s * .020, z), (w - .24, .008, h), m, B3(L, .004)) for s in (-1, 1) for z, h in ((.52, .74), (1.48, .92))]; [b.tube([(w - .07, s * .02, 1.0), (w - .07, s * .055, 1.0), (w - .19, s * .055, 1.0)], .010, STEELB, N(L, 8, 5, 4)) for s in (-1, 1)]; num and L < 2 and b.revolve([(0, -.004), (.014, -.004), (.014, 0)], GOLD, 10, 'y', (w / 2, -.022, 1.52)); return P
@@ -275,5 +300,5 @@ def porta_v(L): P, b = new(1.0, .05, 2.3, air=1); G_ = Mat('9fb8bd', .04); [b.bo
 
 CASA = dict(sofa=sofa, poltrona=lambda L: sofa(L, .95, 1), mesa_c=mesa_c, rack_tv=rack_tv, estante=estante, luminaria=luminaria, quadro_a=lambda L: quadro(L, 0), quadro_b=lambda L: quadro(L, 1), quadro_c=lambda L: quadro(L, 2), espada=espada, palmeirinha=palmeirinha, cortina=cortina, rede_v=rede, cadeira_j=cadeira, mesa_j=mesa_j,
             cozinha=cozinha, geladeira=geladeira, fogao=fogao, filtro=filtro, cama_c=cama, cama_s=lambda L: cama(L, .92), guarda=guarda, criado=criado, escriv=escriv, estacao_t=lambda L: escriv(L, True), mesa_r=mesa_r, bebedouro=bebedouro, impressora=impressora, lousa=lousa, privada=privada, pia_b=pia_b, chuveiro=chuveiro,
-            balcao=balcao, correio=correio, aviso=aviso, catraca=catraca, carrinho_h=carrinho_h, plafon=plafon, painel_led=painel_led, lustre=lustre, elev_cab=elev_cab, elev_folha=elev_folha, mochila=mochila, porta_i=porta_i, porta_a=lambda L: porta_i(L, WDZ, True), porta_v=porta_v)
+            balcao=balcao, correio=correio, aviso=aviso, catraca=catraca, carrinho_h=carrinho_h, plafon=plafon, painel_led=painel_led, lustre=lustre, elev_cab=elev_cab, elev_folha=elev_folha, mochila=mochila, enc_caixa=enc_caixa, enc_fragil=lambda L: enc_caixa(L, .42, .34, .30, True), enc_saco=enc_saco, pilha_enc=pilha_enc, porta_i=porta_i, porta_a=lambda L: porta_i(L, WDZ, True), porta_v=porta_v)
 if __name__ == '__main__': run(CASA)

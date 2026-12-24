@@ -179,16 +179,19 @@ def circular(lod=0):
 
 
 # ------------------------------------------------------------------ truck
-def estradeiro(lod=0):
-    """Estradeiro: cab-over box truck."""
-    L, W, Y = 7.4, 2.36, lambda q: q - 3.7; n3 = (52, 26, 14)[lod]; m = (40, 18, 10)[lod]
+def estradeiro(lod=0): return lorry(lod)
+
+
+def lorry(lod, bau=None):
+    """Cab-over box truck. `bau` = module that builds another cargo box and its liveries (entrega.py): shorter, with an open door on the pavement side."""
+    E = bau is not None; L, RA, HB = (6.5, 4.95, 3.16) if E else (7.4, 5.75, 3.28); W, Y = 2.36, lambda q: q - L / 2; n3 = (52, 26, 14)[lod]; m = (40, 18, 10)[lod]
     win = dict(ws=pane([(-1.00, 1.50), (1.00, 1.50), (.955, 2.32), (-.955, 2.32)], 'y', -1, .11, n=n3, curve=4), sw=pane([(Y(.30), 1.53), (Y(1.34), 1.53), (Y(1.34), 2.27), (Y(.42), 2.27)], 'x', 1, .07, True, n=m))
     pk = dict(head=Pocket([(.66, .82), (1.06, .84), (1.08, 1.06), (.72, 1.03)], -1, .045, .06, True, far=HEAD), gr=Pocket([(-.60, .86), (.60, .86), (.66, 1.30), (-.66, 1.30)], -1, .06, .05, far=TRIM), low=Pocket([(-.48, .57), (.48, .57), (.50, .70), (-.50, .70)], -1, .04, .04, far=TRIM), fog=Pocket([(.72, .57), (.96, .57), (.96, .69), (.72, .69)], -1, .035, .04, True))
-    c = Craft(lod, L, W, axles=[dict(s=Y(1.20)), dict(s=Y(5.75))], wr=.46, arch=.55, well_x=.62, crease_angle=34, windows=win, pockets=pk, budget={1: 22000, 2: 5000}, soft=(.12, .001, .005, 50., .07, 90)); D, n, f0 = c.D, c.pick, lod == 0
+    c = Craft(lod, L, W, axles=[dict(s=Y(1.20)), dict(s=Y(RA))], wr=.46, arch=.55, well_x=.62, crease_angle=34, windows=win, pockets=pk, budget={1: 22000, 2: 5000}, soft=(.12, .001, .005, 50., .07, 90)); D, n, f0 = c.D, c.pick, lod == 0
     c.sp['gaps'] = [dict(axis='x', pts=[(Y(.235), .72), (Y(.205), 1.50), (Y(.385), 2.36), (Y(1.46), 2.36), (Y(1.46), 1.60), (Y(1.46), 1.06)], n=70), dict(axis='y', pts=[(-1.0, .765), (1.0, .765)], n=30, sgn=-1), dict(axis='y', pts=[(-.74, .82), (-.76, 1.40), (.76, 1.40), (.74, .82)], n=44, sgn=-1)]
     lev = [(.50, 1.06, Y(.09), Y(1.80), .24, .10), (.54, 1.100, Y(.03), Y(1.85), .26, .11), (.66, 1.118, Y(.004), Y(1.86), .27, .11), (1.00, 1.120, Y(.0), Y(1.86), .27, .11), (1.40, 1.120, Y(.012), Y(1.86), .27, .11), (1.55, 1.118, Y(.045), Y(1.86), .27, .11), (1.95, 1.098, Y(.160), Y(1.86), .27, .11), (2.32, 1.066, Y(.275), Y(1.855), .26, .11), (2.46, 1.025, Y(.345), Y(1.84), .25, .11), (2.55, .945, Y(.45), Y(1.79), .22, .10), (2.595, .80, Y(.60), Y(1.70), .19, .10), (2.61, .52, Y(.82), Y(1.50), .15, .09)]
-    shell(c.B, lev, 1.86, PAINT, n(8, 4, 2), bow=.045, step=n(.16, .3, .6), sub=n(4, 2, 1)); bx = Builder(); e = .035; hb = W / 2; Bx = [(z, w, y0, y1, r, r) for z, w, y0, y1, r in ((.92, hb - .006, Y(2.026), Y(7.394), .03), (.926, hb, Y(2.02), Y(7.40), .035), (.96, hb, Y(2.02), Y(7.40), .035), (3.24, hb, Y(2.02), Y(7.40), .035), (3.274, hb, Y(2.02), Y(7.40), .035), (3.28, hb - .006, Y(2.026), Y(7.394), .03))]
-    shell(bx, Bx, 5.38, PAINT2, n(4, 2, 1), step=n(.34, .6, 1.4), sub=1); c.B.merge(bx); c.B.box((0, Y(4.0), .69), (.92, 6.2, .22), UNDER); c.skin(); K = c.K
+    shell(c.B, lev, 1.86, PAINT, n(8, 4, 2), bow=.045, step=n(.16, .3, .6), sub=n(4, 2, 1)); bx = Builder(); e = .035; hb = W / 2; Bx = [(z, w, y0, y1, r, r) for z, w, y0, y1, r in ((.92, hb - .006, Y(2.026), Y(L - .006), .03), (.926, hb, Y(2.02), Y(L), .035), (.96, hb, Y(2.02), Y(L), .035), (HB - .04, hb, Y(2.02), Y(L), .035), (HB - .006, hb, Y(2.02), Y(L), .035), (HB, hb - .006, Y(2.026), Y(L - .006), .03))]
+    shell(bx, Bx, L - 2.02, PAINT2, n(4, 2, 1), step=n(.34, .6, 1.4), sub=1); c.B.merge(bx); c.B.box((0, Y(L / 2 + .3), .69), (.92, L - 1.2, .22), UNDER); c.skin(); K = c.K; E and bau.hollow(c, Y)
     # cab glass, doors, cabin
     if lod < 2:
         for p in win.values(): p.rim(c, .011, SEAL, .001, n=n(6, 3))
@@ -209,7 +212,7 @@ def estradeiro(lod=0):
     kit.lamp_head(c, pk['head'], [(.835, .945, .078), (.985, .950, .050)], [([(.735, 1.015), (1.06, 1.045)], .008)], [([(.70, .845), (1.05, .862)], .009)]); kit.grille(c, pk['gr'], 5, .017, CHROME, 'h', CHROME, .034, .008, .45, .009); kit.grille(c, pk['low'], 3, .008, GUN, 'h', TRIM); kit.lamp_head(c, pk['fog'], [(.84, .63, .042)], cover=False)
     kit.strip(c, [(-1.09, .745), (1.09, .745)], .016, CHROME, -1, -.004, n(8, 4, 4), n(41, 17, 5), 1.); kit.strip(c, [(-1.08, .545), (1.08, .545)], .024, TRIM, -1, .002, n(8, 4, 4), n(41, 17, 5), .8)
     if f0:
-        kit.lettering(c, 'ESTRADEIRO', 0, 1.425, -1, .058, CHROME, .004, 'righteous-latin-400', .62, wrap=True); kit.emblem(c, 0, 1.08, -1, .058, .004); [kit.wiper(c, (a_, 1.575), (b_, 1.555), (p_, 1.475)) for a_, b_, p_ in ((-.62, .02, -.40), (.16, .80, .38))]
+        kit.lettering(c, 'APRESSADO' if E else 'ESTRADEIRO', 0, 1.425, -1, .058, CHROME, .004, 'righteous-latin-400', .62, wrap=True); kit.emblem(c, 0, 1.08, -1, .058, .004); [kit.wiper(c, (a_, 1.575), (b_, 1.555), (p_, 1.475)) for a_, b_, p_ in ((-.62, .02, -.40), (.16, .80, .38))]
     if lod < 2: kit.plate(c, (.635, None), .40, .13, (.020, .012))
     for x in (-.62, -.31, 0, .31, .62):                                                 # marker lamps on the roof
         p = c.hit('z', x, Y(.50))[0]; stack(D, [(p[2] - .012, .050, p[1] - .030, p[1] + .045, .02, .02), (p[2] + .010, .046, p[1] - .026, p[1] + .038, .02, .02)], TRIM, n(4, 1, 1)); stack(D, [(p[2] + .009, .042, p[1] - .022, p[1] + .030, .018, .018), (p[2] + .026, .036, p[1] - .016, p[1] + .022, .016, .016), (p[2] + .034, .022, p[1] - .006, p[1] + .012, .009, .009)], AMBER, n(4, 1, 1))
@@ -226,39 +229,38 @@ def estradeiro(lod=0):
     # cargo box: aluminium frame, ribs, doors, livery
     AL = Mat('b4b9bd', .34, .85); xb = W / 2
     for sd in (1, -1):
-        for z in (.955, 3.245): beam(D, [((sd * (xb + .001), Y(2.03), z), .012, .036), ((sd * (xb + .001), Y(4.7), z), .012, .036), ((sd * (xb + .001), Y(7.39), z), .012, .036)], AL, n(10, 6, 4), 5.)
-        for q in (2.045, 7.375): beam(D, [((sd * (xb + .001), Y(q), .95), .012, .030), ((sd * (xb + .001), Y(q), 3.25), .012, .030)], AL, n(10, 6, 4), 5., (0, 1, 0))
-        if f0:
+        for z in (.955, HB - .035): beam(D, [((sd * (xb + .001), Y(2.03), z), .012, .036), ((sd * (xb + .001), Y(4.7), z), .012, .036), ((sd * (xb + .001), Y(L - .01), z), .012, .036)], AL, n(10, 6, 4), 5.)
+        for q in (2.045, L - .025): beam(D, [((sd * (xb + .001), Y(q), .95), .012, .030), ((sd * (xb + .001), Y(q), HB - .03), .012, .030)], AL, n(10, 6, 4), 5., (0, 1, 0))
+        if f0 and not E:
             for q in np.arange(2.42, 7.2, .335): D.box((sd * (xb + .0025), Y(q), 2.10), (.006, .030, 2.20), PAINT2, .002, 1); [D.revolve([(.006, 0), (.0045, .002), (0, .003)], AL, 6, 'x', (sd * (xb + .0055), Y(q), z)) for z in (1.05, 1.6, 2.15, 2.7, 3.15)]
-        O = [(Y(2.30), 1.42), (Y(7.12), 1.42), (Y(7.12), 1.98), (Y(5.2), 2.05), (Y(3.6), 2.35), (Y(2.30), 2.70)]; c.patch('x', fillet(O, [.10, .10, .10, .9, .9, .10], 5 if f0 else 2), PAINT, off=.007, thick=.003, sgn=sd, nu=n(20, 8, 5), nv=n(4, 3, 2)); O2 = [(Y(2.30), 1.30), (Y(7.12), 1.30), (Y(7.12), 1.36), (Y(2.30), 1.36)]; c.patch('x', O2, PAINT, off=.007, thick=.003, sgn=sd, nu=8, nv=2)
-        if f0: text(D, 'TRANSLITORAL', .27, WHITE, facing((sd * (xb + .011), Y(4.75), 1.70), (sd, 0, 0)), 'righteous-latin-400', 2, 3.3); text(D, 'CARGA SECA · SÃO TELMO', .085, Mat('26313a', .5), facing((sd * (xb + .008), Y(6.05), 2.42), (sd, 0, 0)), res=1)
+        if not E: O = [(Y(2.30), 1.42), (Y(7.12), 1.42), (Y(7.12), 1.98), (Y(5.2), 2.05), (Y(3.6), 2.35), (Y(2.30), 2.70)]; c.patch('x', fillet(O, [.10, .10, .10, .9, .9, .10], 5 if f0 else 2), PAINT, off=.007, thick=.003, sgn=sd, nu=n(20, 8, 5), nv=n(4, 3, 2)); O2 = [(Y(2.30), 1.30), (Y(7.12), 1.30), (Y(7.12), 1.36), (Y(2.30), 1.36)]; c.patch('x', O2, PAINT, off=.007, thick=.003, sgn=sd, nu=8, nv=2)
+        if f0 and not E: text(D, 'TRANSLITORAL', .27, WHITE, facing((sd * (xb + .011), Y(4.75), 1.70), (sd, 0, 0)), 'righteous-latin-400', 2, 3.3); text(D, 'CARGA SECA · SÃO TELMO', .085, Mat('26313a', .5), facing((sd * (xb + .008), Y(6.05), 2.42), (sd, 0, 0)), res=1)
         # frame, tank, guards
-        beam(D, [((sd * .40, Y(1.7), .74), .035, .10), ((sd * .40, Y(7.3), .74), .035, .10)], FRM, n(8, 4, 4), 8.); t = n(22, 12, 6)
+        beam(D, [((sd * .40, Y(1.7), .74), .035, .10), ((sd * .40, Y(L - .1), .74), .035, .10)], FRM, n(8, 4, 4), 8.); t = n(22, 12, 6)
         if sd > 0:
             O = oval(t, 3.) * [.235, .215]; loft(D, [np.c_[np.full(t, 0) + .78 + O[:, 0] * k, np.full(t, Y(q)), .66 + O[:, 1] * k] for q, k in ((2.62, .90), (2.64, 1), (3.62, 1), (3.64, .90))], AL); [loft(D, [np.c_[.78 + O[:, 0] * 1.02, np.full(t, Y(q)), .66 + O[:, 1] * 1.02] for q in (q0, q0 + .05)], GUN) for q0 in (2.86, 3.36)]; q = Builder(); q.revolve([(.05, -.01), (.05, .02), (.04, .03), (0, .03)], TRIM, n(16, 8, 5), 'z'); D.merge(q, facing((.92, Y(2.76), .852), (.55, 0, .84)))
-        else:
+        elif not E:
             blister(D, rr(.62, .36, .04, n(4, 2, 1)), .24, FRM, M4(np.c_[[0, -1, 0], [0, 0, 1], [-1, 0, 0]], (-.76, Y(2.95), .66)), -.20, .05, .1, n(3, 1, 1)); [D.tube([(-.72, Y(3.42), z), (-.72, Y(3.98), z)], .10, FRM, t) for z in (.66,)]
-        for z in (.62, .82): beam(D, [((sd * 1.06, Y(3.75 if z > .7 or sd > 0 else 4.05), z), .012, .036), ((sd * 1.06, Y(5.10), z), .012, .036)], AL, n(8, 4, 4), 5.)
-        [D.box((sd * 1.045, Y(q), .80), (.02, .04, .40), FRM) for q in (4.15, 4.95)] if lod < 2 else None
-        if lod < 2: guard(D, Y(5.75), .46, .58, 20, 160, .155, TRIM, n(20, 9), 5, .03, .012, .1, cx=sd * .98); D.box((sd * .98, Y(6.45), .47), (.30, .012, .34), RUB, .003 if f0 else 0); f0 and text(D, 'SÃO TELMO', .032, WHITE, facing((sd * .98, Y(6.458), .50), (0, 1, 0)), res=1)
+        if not E or sd > 0: [beam(D, [((sd * 1.06, Y(3.75 if z > .7 or sd > 0 else 4.05), z), .012, .036), ((sd * 1.06, Y(RA - .65), z), .012, .036)], AL, n(8, 4, 4), 5.) for z in (.62, .82)]; [D.box((sd * 1.045, Y(q), .80), (.02, .04, .40), FRM) for q in ((3.85, 4.2) if E else (4.15, 4.95))] if lod < 2 else None
+        if lod < 2: guard(D, Y(RA), .46, .58, 20, 160, .155, TRIM, n(20, 9), 5, .03, .012, .1, cx=sd * .98); D.box((sd * .98, Y(RA + .70), .47), (.30, .012, .34), RUB, .003 if f0 else 0); f0 and text(D, 'SÃO TELMO', .032, WHITE, facing((sd * .98, Y(RA + .708), .50), (0, 1, 0)), res=1)
         if lod < 2:
-            for i in range(10): c.patch('x', [(Y(2.25 + i * .5), 1.035), (Y(2.45 + i * .5), 1.035), (Y(2.45 + i * .5), 1.080), (Y(2.25 + i * .5), 1.080)], REFL if i % 2 else Mat('f2f2ec', .25), off=.006, thick=.004, sgn=sd, nu=2, nv=2)
+            for i in range(0 if E and sd < 0 else int((L - 2.4) / .5)): c.patch('x', [(Y(2.25 + i * .5), 1.035), (Y(2.45 + i * .5), 1.035), (Y(2.45 + i * .5), 1.080), (Y(2.25 + i * .5), 1.080)], REFL if i % 2 else Mat('f2f2ec', .25), off=.006, thick=.004, sgn=sd, nu=2, nv=2)
     # rear: two doors, locking bars, hinges, lamps, bumper
-    yb = Y(7.40)
-    for z in (.955, 3.245): beam(D, [((-xb + .02, yb + .001, z), .036, .012), ((xb - .02, yb + .001, z), .036, .012)], AL, n(10, 6, 4), 5.) if 0 else D.box((0, yb + .003, z), (W - .04, .024, .072), AL, .008 if f0 else 0, 2)
+    yb = Y(L); zm = (HB + .92) / 2
+    for z in (.955, HB - .035): beam(D, [((-xb + .02, yb + .001, z), .036, .012), ((xb - .02, yb + .001, z), .036, .012)], AL, n(10, 6, 4), 5.) if 0 else D.box((0, yb + .003, z), (W - .04, .024, .072), AL, .008 if f0 else 0, 2)
     for sd in (1, -1):
-        D.box((sd * (xb - .03), yb + .003, 2.10), (.060, .024, 2.24), AL, .008 if f0 else 0, 2); blister(D, rr(1.105, 2.18, .02, n(3, 1, 1)), .022, PAINT2, facing((sd * .557, yb - .002, 2.10), (0, 1, 0)), -.01, .012, .05, n(2, 1, 1))
+        D.box((sd * (xb - .03), yb + .003, zm), (.060, .024, HB - 1.04), AL, .008 if f0 else 0, 2); blister(D, rr(1.105, HB - 1.10, .02, n(3, 1, 1)), .022, PAINT2, facing((sd * .557, yb - .002, zm), (0, 1, 0)), -.01, .012, .05, n(2, 1, 1))
         if lod < 2:
             for x in (.16, .72):
-                D.tube([(sd * x, yb + .048, 1.00), (sd * x, yb + .048, 3.20)], .015, AL, n(10, 5)); [D.box((sd * x, yb + .036, z), (.075, .036, .055), GUN, .008 if f0 else 0, 2) for z in (1.06, 1.75, 2.45, 3.14)]
+                D.tube([(sd * x, yb + .048, 1.00), (sd * x, yb + .048, HB - .08)], .015, AL, n(10, 5)); [D.box((sd * x, yb + .036, z), (.075, .036, .055), GUN, .008 if f0 else 0, 2) for z in (1.06, 1.75, 2.45, HB - .14)]
                 pipe(D, [(sd * x, yb + .060, 1.50), (sd * (x + .06), yb + .072, 1.49), (sd * (x + .34), yb + .064, 1.47)], .012, GUN, n(8, 4), 3); f0 and D.box((sd * (x + .31), yb + .046, 1.475), (.06, .03, .05), GUN, .006, 1)
-            if f0: [(D.box((sd * (xb - .055), yb + .022, z), (.13, .026, .06), GUN, .007, 2), D.tube([(sd * (xb - .012), yb + .026, z - .045), (sd * (xb - .012), yb + .026, z + .045)], .014, GUN, 8)) for z in (1.15, 1.75, 2.45, 3.05)]; text(D, 'TRANSLITORAL', .062, Mat('26313a', .5), facing((sd * .44, yb + .0225, 2.80), (0, 1, 0)), 'righteous-latin-400', 1, .46); [D.box((sd * (.14 + i * .22), yb + .0215, 1.24), (.20, .003, .045), REFL if i % 2 else Mat('f2f2ec', .25)) for i in range(4)]
-        T = facing((sd * .86, Y(7.34), .79), (0, 1, 0)); q = Builder(); blister(q, rr(.40, .13, .03, n(4, 2, 1)), .05, TRIM, None, -.03, .03, .1, n(3, 1, 1))
+            if f0: [(D.box((sd * (xb - .055), yb + .022, z), (.13, .026, .06), GUN, .007, 2), D.tube([(sd * (xb - .012), yb + .026, z - .045), (sd * (xb - .012), yb + .026, z + .045)], .014, GUN, 8)) for z in (1.15, 1.75, 2.45, HB - .23)]; E or text(D, 'TRANSLITORAL', .062, Mat('26313a', .5), facing((sd * .44, yb + .0225, 2.80), (0, 1, 0)), 'righteous-latin-400', 1, .46); [D.box((sd * (.14 + i * .22), yb + .0215, 1.24), (.20, .003, .045), REFL if i % 2 else Mat('f2f2ec', .25)) for i in range(4)]
+        T = facing((sd * .86, Y(L - .06), .79), (0, 1, 0)); q = Builder(); blister(q, rr(.40, .13, .03, n(4, 2, 1)), .05, TRIM, None, -.03, .03, .1, n(3, 1, 1))
         for x, w, k in ((.135, .105, TAIL), (.030, .090, BRAKE), (-.060, .075, (INDL, INDR)[sd < 0]), (-.140, .065, REV)): blister(q, rr(w, .096, .02, n(4, 2, 1)), .014, k, M4(None, (-sd * -x if 0 else -sd * x, 0, .046)), -.004, .10, .25, n(4, 1, 1))
-        D.merge(q, T); D.box((sd * .86, Y(7.25), .79), (.05, .16, .05), FRM)
-    beam(D, [((-1.09, Y(7.30), .53), .030, .055), ((1.09, Y(7.30), .53), .030, .055)], AL, n(10, 6, 4), 5.); [D.box((sd * .55, Y(7.22), .63), (.06, .10, .22), FRM) for sd in (1, -1)]
-    if lod < 2: tagplate(D, facing((0, Y(7.345), .535), (0, 1, 0)), 'KVD3H81', .40, .13, lod)
-    c.x.update(helm=[.225, 1.047], floor=1.02, H=3.28, wr=.46, ww=.27, track=1.0, wheel='truck', axles=[round(3.7 - 1.20, 4), round(3.7 - 5.75, 4)]); return c
+        D.merge(q, T); D.box((sd * .86, Y(L - .15), .79), (.05, .16, .05), FRM)
+    beam(D, [((-1.09, Y(L - .10), .53), .030, .055), ((1.09, Y(L - .10), .53), .030, .055)], AL, n(10, 6, 4), 5.); [D.box((sd * .55, Y(L - .18), .63), (.06, .10, .22), FRM) for sd in (1, -1)]
+    if lod < 2: tagplate(D, facing((0, Y(L - .055), .535), (0, 1, 0)), 'TMR4E28' if E else 'KVD3H81', .40, .13, lod); E and bau.dress(c, Y, L, HB)
+    c.x.update(helm=[.225, 1.047], floor=1.02, H=HB, wr=.46, ww=.27, track=1.0, wheel='truck', axles=[round(L / 2 - 1.20, 4), round(L / 2 - RA, 4)]); return c
 
 
 FRM = Mat('222326', .6, .3)

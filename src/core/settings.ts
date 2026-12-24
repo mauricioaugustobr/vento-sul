@@ -4,11 +4,13 @@ import { LANGS, firstLang, type Lang } from './i18n.ts';
 
 export type Preset = 'auto' | 'baixa' | 'media' | 'alta' | 'ultra';
 export type Level = 'historia' | 'normal' | 'dificil';
+export type Vista = 'livre' | 'olhos' | 'perto' | 'longe' | 'cima';
+export const VISTAS: { id: Vista; name: [string, string, string] }[] = [{ id: 'livre', name: ['Livre, com o mouse', 'Free, with the mouse', 'Libre, con el ratón'] }, { id: 'olhos', name: ['Primeira pessoa', 'First person', 'Primera persona'] }, { id: 'perto', name: ['Fixa, de perto', 'Fixed, close', 'Fija, de cerca'] }, { id: 'longe', name: ['Fixa, de longe', 'Fixed, far', 'Fija, de lejos'] }, { id: 'cima', name: ['Fixa, de cima', 'Fixed, from above', 'Fija, desde arriba'] }];
 export interface Settings {
-  lang: Lang; quality: Preset; level: Level; /** 0 none, 1 soft, 2 strong */ aimAssist: number; flightAssist: boolean; driveAssist: number; subtitles: boolean; bigText: boolean; invertY: boolean; sens: number; padSens: number; autoCam: boolean; fov: number; shake: number;
+  lang: Lang; quality: Preset; level: Level; /** 0 none, 1 soft, 2 strong */ aimAssist: number; flightAssist: boolean; driveAssist: number; subtitles: boolean; bigText: boolean; invertY: boolean; sens: number; padSens: number; autoCam: boolean; /** where the picture is taken from: the first two follow the mouse, the other three look after themselves */ camera: Vista; fov: number; shake: number;
   master: number; music: number; sfx: number; voice: number; /** how lines are spoken: recorded in Brazilian Portuguese, a voice of the device, the game's own murmur, or none */ speech: 'dublagem' | 'aparelho' | 'murmurio' | 'nenhuma'; minimap: 'gira' | 'norte'; units: 'kmh' | 'mph'; hints: boolean; colour: 'padrao' | 'alto'; touch: 'auto' | 'sim' | 'nao'; keys: Record<string, string[]>; toggleAim: boolean; toggleRun: boolean; fps: boolean;
 }
-export const DEFAULTS: Settings = { lang: 'pt', quality: 'auto', level: 'normal', aimAssist: 1, flightAssist: true, driveAssist: 1, subtitles: true, bigText: false, invertY: false, sens: 1, padSens: 1, autoCam: true, fov: 62, shake: 1, master: 0.85, music: 0.6, sfx: 0.9, voice: 0.8, speech: 'dublagem', minimap: 'gira', units: 'kmh', hints: true, colour: 'padrao', touch: 'auto', keys: {}, toggleAim: false, toggleRun: false, fps: false };
+export const DEFAULTS: Settings = { lang: 'pt', quality: 'auto', level: 'normal', aimAssist: 1, flightAssist: true, driveAssist: 1, subtitles: true, bigText: false, invertY: false, sens: 1, padSens: 1, autoCam: true, camera: 'livre', fov: 62, shake: 1, master: 0.85, music: 0.6, sfx: 0.9, voice: 0.8, speech: 'dublagem', minimap: 'gira', units: 'kmh', hints: true, colour: 'padrao', touch: 'auto', keys: {}, toggleAim: false, toggleRun: false, fps: false };
 const KEY = 'vento-sul.ajustes';
 
 export function loadSettings(): Settings { let s: Partial<Settings> = {}; try { s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>; } catch { /* private window: defaults */ } if (s.lang && !(s.lang in LANGS)) delete s.lang; return { ...DEFAULTS, lang: firstLang(), ...s, keys: { ...(s.keys ?? {}) } }; }

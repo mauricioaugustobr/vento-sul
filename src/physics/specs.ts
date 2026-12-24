@@ -29,6 +29,7 @@ export const SPEC: Record<string, Spec> = {
   carreto: car('Carreto', 1750, 130, 158, 40, 5, 'r', 0.52, 0.95, 0.72, { price: 28000, cda: 1.05, red: 4700, tone: 0.65, seats: 2, freq: 1.5 }),
   circular: car('Circular', 10500, 285, 98, 20, 5, 'r', 0.4, 0.86, 0.98, { price: 120000, cda: 4.6, red: 2600, idle: 560, cyl: 6, tone: 0.35, seats: 2, freq: 1.25, zeta: 0.42, lock: 44, tough: 3.5 }),
   estradeiro: car('Estradeiro', 8200, 360, 122, 20, 6, 'r', 0.46, 0.88, 1.05, { price: 135000, cda: 4.4, red: 2700, idle: 560, cyl: 6, tone: 0.32, seats: 2, freq: 1.3, zeta: 0.42, lock: 42, tough: 3.5 }),
+  apressado: car('Apressado', 6400, 300, 128, 24, 6, 'r', 0.47, 0.9, 1.0, { price: 98000, cda: 4.0, red: 2800, idle: 580, cyl: 4, tone: 0.38, seats: 3, freq: 1.35, zeta: 0.42, lock: 44, tough: 3.2 }),
   duna: car('Duna', 640, 118, 156, 46, 4, 'r', 0.41, 1.02, 0.48, { price: 24000, cda: 0.8, off: 0.8, freq: 1.35, zeta: 0.42, travel: 0.32, red: 6200, tone: 1.1, seats: 2, tough: 1.5 }),
   ferrao: { ...car('Ferrão', 215, 96, 226, 84, 6, 'r', 0.5, 1.14, 0.56, { price: 26000, cda: 0.36, df: 0, freq: 2, zeta: 0.4, red: 11500, idle: 1300, cyl: 4, tone: 2, seats: 2, off: 0.35, travel: 0.15 }), kind: 'moto' },
   /** the mass includes the rider, whose legs are the engine */ magrela: { ...car('Magrela', 98, 0.62, 44, 44, 1, 'r', 0.44, 0.94, 0.6, { price: 480, cda: 0.44, df: 0, freq: 3.2, zeta: 0.5, red: 110, idle: 0, cyl: 0, tone: 1, seats: 2, off: 0.4, travel: 0.06, tough: 0.6 }), kind: 'moto' },

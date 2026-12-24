@@ -2,7 +2,7 @@
 import { KEYS, keyName, type Action } from '../core/input.ts';
 import { LANGS, lang, money, num, setLang, tr, type Lang, type Txt } from '../core/i18n.ts';
 import { exportGame, importGame, loadGame, storeGame, wipeGame, type Save } from '../core/save.ts';
-import { DEFAULTS, saveSettings, type Settings } from '../core/settings.ts';
+import { DEFAULTS, saveSettings, VISTAS, type Settings } from '../core/settings.ts';
 import { SIDES } from '../game/activities.ts';
 import { MISSIONS } from '../story/missions.ts';
 import type { FailInfo, Hud } from './hud.ts';
@@ -35,7 +35,7 @@ export function settingsPanel(H: Hud, again: () => void): HTMLElement {
       row(T('Mira assistida', 'Aim assist', 'Asistencia de mira'), pick([[0, T('Desligada', 'Off', 'Apagada')], [1, T('Suave', 'Light', 'Suave')], [2, T('Forte', 'Strong', 'Fuerte')]] as [number, Txt][], () => s.aimAssist, flip('aimAssist'))),
       row(T('Ajuda para dirigir', 'Driving help', 'Ayuda al conducir'), pick([[0, T('Desligada', 'Off', 'Apagada')], [1, T('Ligada', 'On', 'Encendida')]] as [number, Txt][], () => s.driveAssist, flip('driveAssist')), T('Freio ABS, controle de tração e de estabilidade.', 'ABS, traction and stability control.', 'Frenos ABS, control de tracción y estabilidad.')),
       row(T('Ajuda para voar', 'Flying help', 'Ayuda al volar'), pick(YES, () => s.flightAssist, flip('flightAssist')), T('O avião segue o ponto para onde você olha.', 'The plane follows the point you look at.', 'El avión sigue el punto que miras.')),
-      row(T('Câmera volta sozinha', 'Camera recentres itself', 'La cámara se recentra sola'), pick(YES, () => s.autoCam, flip('autoCam'))), row(T('Dicas na tela', 'On-screen tips', 'Consejos en pantalla'), pick(YES, () => s.hints, flip('hints'))),
+      row(T('Câmera', 'Camera', 'Cámara'), pick(VISTAS.map((v) => [v.id, v.name]) as [Settings['camera'], Txt][], () => s.camera, flip('camera')), T('Também muda no jogo, com a tecla da câmera.', 'Also changes during the game, with the camera key.', 'También cambia durante el juego, con la tecla de la cámara.')), row(T('Câmera volta sozinha', 'Camera recentres itself', 'La cámara se recentra sola'), pick(YES, () => s.autoCam, flip('autoCam'))), row(T('Dicas na tela', 'On-screen tips', 'Consejos en pantalla'), pick(YES, () => s.hints, flip('hints'))),
       row(T('Minimapa', 'Minimap', 'Minimapa'), pick([['gira', T('Gira com a câmera', 'Turns with the camera', 'Gira con la cámara')], ['norte', T('Norte para cima', 'North up', 'Norte arriba')]] as [Settings['minimap'], Txt][], () => s.minimap, flip('minimap'))), row(T('Velocidade', 'Speed', 'Velocidad'), pick([['kmh', 'km/h'], ['mph', 'mph']] as [Settings['units'], string][], () => s.units, flip('units')))]],
     [T('Controles', 'Controls', 'Controles'), () => [
       row(T('Sensibilidade do mouse', 'Mouse sensitivity', 'Sensibilidad del ratón'), range(0.2, 3, 0.05, () => s.sens, flip('sens'), (v) => v.toFixed(2))), row(T('Sensibilidade do controle', 'Gamepad sensitivity', 'Sensibilidad del mando'), range(0.3, 2.5, 0.05, () => s.padSens, flip('padSens'), (v) => v.toFixed(2))), row(T('Inverter eixo vertical', 'Invert vertical axis', 'Invertir eje vertical'), pick(YES, () => s.invertY, flip('invertY'))),

@@ -159,8 +159,22 @@ def crest(kind):
     elif kind == 'escudo': d.polygon(sh, fill=(205, 205, 205, 255)); d.polygon(k(.84, .85), fill=(18, 18, 20, 255)); d.polygon([(200, 90), (300, 250), (200, 340), (100, 250)], fill=(200, 48, 42, 255)); d.polygon([(200, 150), (252, 246), (200, 294), (148, 246)], fill=(18, 18, 20, 255))
     elif kind == 'asa': # the family's flying workshop
         d.ellipse([20, 40, 380, 400], fill=(244, 232, 208, 255)); d.ellipse([34, 54, 366, 386], fill=(24, 48, 72, 255)); d.polygon([(70, 236), (330, 150), (232, 262), (214, 318), (190, 262)], fill=(255, 138, 61, 255)); d.text((200, 110), 'AMARAL', font=font('barlow-condensed', 62, 700), fill=(244, 232, 208, 255), anchor='mm')
+    elif kind == 'raio': # power company
+        d.ellipse([20, 40, 380, 400], fill=(246, 244, 236, 255)); d.ellipse([34, 54, 366, 386], fill=(91, 42, 134, 255)); d.polygon([(224, 84), (120, 236), (190, 236), (164, 356), (286, 190), (212, 190)], fill=(243, 182, 31, 255))
+    elif kind == 'caixa': # a parcel in a hurry
+        d.ellipse([20, 40, 380, 400], fill=(250, 249, 244, 255)); d.ellipse([34, 54, 366, 386], fill=(34, 38, 52, 255)); parcel_icon(d, 214, 222, 92)
     else: d.ellipse([20, 40, 380, 400], fill=(244, 240, 230, 255)); d.ellipse([32, 52, 368, 388], fill=(244, 130, 40, 255)); d.polygon([(200, 92), (312, 286), (88, 286)], fill=(24, 48, 92, 255)); d.text((200, 326), 'SÃO TELMO', font=font('barlow-condensed', 52, 700), fill=(24, 48, 92, 255), anchor='mm')
     return im
+def parcel_icon(d, x, y, s, ink=(250, 249, 244, 255), low=(196, 198, 206, 255), dark=(120, 124, 138, 255)):
+    """Cardboard box seen from a corner, with lines of speed behind it."""
+    a, b = s * .86, s * .5; d.polygon([(x, y - s), (x + a, y - b), (x, y), (x - a, y - b)], fill=ink); d.polygon([(x - a, y - b), (x, y), (x, y + s), (x - a, y + b)], fill=low); d.polygon([(x + a, y - b), (x, y), (x, y + s), (x + a, y + b)], fill=dark); d.polygon([(x - a * .58, y - s * .79), (x - a * .30, y - s * .65), (x + a * .56, y - s * .16), (x + a * .56, y + s * .16), (x + a * .28, y + s * .02) if 0 else (x + a * .30, y + s * .02), (x + a * .30, y - s * .16)], fill=low)
+    for i, w in enumerate((.55, .85, .40)): yy = y - s * .35 + i * s * .42; d.line([(x - a * 1.12 - s * w, yy), (x - a * 1.12, yy)], fill=ink, width=max(3, int(s * .10)))
+def caixa():
+    """Back of the delivery shirt."""
+    im, d = canvas(840, 760); parcel_icon(d, 470, 270, 230, (250, 249, 244, 255), (30, 34, 48, 255), (30, 34, 48, 160)); d.text((420, 620), 'ENTREGAS', font=font('barlow-condensed', 200, 700), fill=(30, 34, 48, 255), anchor='mm'); return im
+def elen():
+    """Back of the vest of the power company."""
+    im = label([('energia  que vai e volta', .17, .84)], 1150, 560, 0xf4f1e8, 0x26282c); d = ImageDraw.Draw(im); f = font('archivo-black', 320); a, b = d.textlength('EL', font=f), d.textlength('EN', font=f); x = (1150 - a - b) / 2; d.text((x, 250), 'EL', font=f, fill=(91, 42, 134, 255), anchor='lm'); d.text((x + a, 250), 'EN', font=f, fill=(238, 125, 26, 255), anchor='lm'); return im
 def label(lines, w, h, ground, ink, frame=True, weight=700):
     """Sewn or rubber strip with one or more lines of text."""
     im = Image.new('RGBA', (w, h), tuple(int(v * 255) for v in hexc(ground)) + (255,)); d = ImageDraw.Draw(im); c = tuple(int(v * 255) for v in hexc(ink)) + (255,); m = int(h * .045)

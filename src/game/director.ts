@@ -72,7 +72,7 @@ export class Director {
   /** what the interface shows on behalf of the ladder */ private mine: object | null = null;
   /** The ladder is used wherever nothing else claims the key: also in the middle of a mission. */
   private ladder() {
-    const g = this.g, H = g.hud, I = g.input, o = H && H.ask !== this.mine && H.asking ? null : g.predios.offer() ?? g.escadas.offer(); if (!o) { if (this.mine && H?.ask === this.mine) H.prompt(null); this.mine = null; return; } H?.prompt(o.name, false, o.alt?.name ?? null); this.mine = H?.ask ?? null;
+    const g = this.g, H = g.hud, I = g.input, o = H && H.ask !== this.mine && H.asking ? null : g.predios.offer() ?? g.entregas.offer() ?? g.escadas.offer(); if (!o) { if (this.mine && H?.ask === this.mine) H.prompt(null); this.mine = null; return; } H?.prompt(o.name, false, o.alt?.name ?? null); this.mine = H?.ask ?? null;
     const use = o.name && I.hits('interagir') ? o.use : o.alt && I.hits('recarregar') ? o.alt.use : null; if (use) { H?.prompt(null); this.mine = null; use(); }
   }
   /** Everything that deserves a symbol on the map or in the world. */

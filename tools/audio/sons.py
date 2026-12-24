@@ -204,6 +204,60 @@ def escritorio():
 
 
 # ------------------------------------------------------------------ export
+# ------------------------------------------------------------------ deliveries
+def _box(big=1., seed=0):
+    """Cardboard hitting the ground: a dull drum, the flaps, whatever is loose inside."""
+    f = 118 / big; x = np.zeros(sec(.7)); put(x, modes(.22, [(f, 1, .030 * big), (f * 1.9, .55, .020), (f * 3.4, .25, .012)], .0012), 0, 1); put(x, env(lp(bp(white(.09), 900, .6), 2600), .0008, .012), 0, .9); put(x, env(bp(white(.12), 2400, .7), .002, .02), .012, .22)
+    for k in range(3): put(x, env(bp(white(.03), rr(700, 1500), 1.5), .0006, .006), rr(.05, .22), rr(.08, .22)); put(x, modes(.05, [(rr(300, 520), 1, .010)]), rr(.05, .25), rr(.08, .2))
+    return x
+
+
+@one('entrega')
+def pacote(): return [fin(wet(_box(rr(.85, 1.2)), room(.3, .012, 4200), .12), .8, 0, .1, 60) for _ in range(4)]
+
+
+@one('entrega')
+def pacote_quebra():
+    """The same with something inside that used to be whole."""
+    o = []
+    for v in range(3):
+        x = np.zeros(sec(1.25)); put(x, _box(1.15), 0, .9)
+        for k in range(16 + 5 * v): f = rr(2300, 7600); at = .008 + abs(np.random.default_rng(90 + v * 31 + k).normal(0, .11)); put(x, modes(.24, [(f, 1, rr(.012, .05)), (f * 1.53, .5, .015), (f * 2.31, .25, .008)]), min(.85, at), rr(.05, .26))
+        put(x, env(hp(white(.25), 5200), .001, .035), .006, .30); put(x, env(lp(hp(white(.4), 3000), 9000), .01, .10), .16, .07); o.append(fin(lp(wet(x, room(.3, .012, 6000), .14), 9500), .85, 0, .1, 60))
+    return o
+
+
+@one('entrega')
+def pacote_abre():
+    """Tape torn off, flaps pulled open."""
+    T = .62; t = tt(T); g = np.interp(t / T, [0, .06, .5, 1], [0, 1, .7, .9]); r = bp(white(T), 3100, .8) * (.35 + .65 * (np.sin(2 * np.pi * np.cumsum(np.interp(t / T, [0, 1], [70, 150])) / SR) > .2)) + hp(white(T), 6200) * .4; x = np.zeros(sec(1.25)); put(x, r * g / np.abs(r).max(), 0, .8); put(x, _box(.8) * .7, .70, .6); put(x, env(bp(white(.2), 1300, .7), .02, .05), .66, .5); return [fin(wet(x, room(.3, .012, 6500), .1), .6, 0, .1, 90)]
+
+
+@one('entrega')
+def bate_porta():
+    """Fist and foot on a door that stays shut."""
+    o = []
+    for v, n in enumerate((3, 4, 5)):
+        x = np.zeros(sec(.32 * n + .5)); m = [(88, 1, .055), (171, .7, .04), (263, .5, .03), (412, .35, .02), (655, .2, .012)] if v < 2 else [(131, 1, .11), (287, .8, .09), (498, .6, .07), (921, .4, .05), (1610, .25, .03)]
+        for k in range(n): at = k * rr(.17, .23) if v != 1 else k * .15; put(x, modes(.4, [(f * rr(.985, 1.015), a, d) for f, a, d in m], .0014), at, rr(.75, 1)); put(x, env(lp(bp(white(.05), 700, .6), 2200), .0006, .009), at, .7); put(x, modes(.06, [(rr(1700, 2300), 1, .008)]), at + .02, .12)
+        o.append(fin(wet(x, room(.5, .02, 4000), .2), .85, 0, .1, 45))
+    return o
+
+
+@one('entrega')
+def arremesso():
+    """An arm, a sleeve and a parcel leaving in a hurry."""
+    o = []
+    for v in range(3): T = .34; t = tt(T); f = np.interp(t / T, [0, .55, 1], [420, 1500 + 200 * v, 700]); w = bp(white(T), 900, .5) * np.sin(np.pi * t / T) ** 2; k = moving(pink(T), [(f, 3., 1.)]) * np.sin(np.pi * t / T) ** 2; o.append(fin(w * .35 / (np.abs(w).max() + 1e-9) + k * .8 / (np.abs(k).max() + 1e-9), .5, 0, .05, 160))
+    return o
+
+
+@one('entrega')
+def foto_clique():
+    """The pretend shutter of a telephone."""
+    x = np.zeros(sec(.32)); put(x, env(bp(white(.02), 3400, 1.2), .0003, .003), 0, 1); put(x, modes(.05, [(1900, 1, .006), (4200, .6, .004)]), .001, .5); put(x, env(bp(white(.03), 2300, 1), .001, .006), .085, .8); put(x, env(hp(white(.05), 5200), .004, .012), .03, .25); return [fin(x, .5, 0, .05, 500)]
+
+
 def _render(job):
     kind, name = job; S.seed(sum(ord(c) * (i + 1) for i, c in enumerate(name))); f, pack, br = (ONE if kind == 'one' else LOOP)[name]; r = f(); L = r if kind == 'one' else [r]; d = os.path.join(CACHE, name); os.makedirs(d, exist_ok=True); [os.remove(os.path.join(d, q)) for q in os.listdir(d)]; secs = []
     for i, x in enumerate(L):

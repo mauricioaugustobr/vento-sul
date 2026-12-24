@@ -122,6 +122,7 @@ badge('t_policia', _strip('POLÍCIA', .200, .054, 0x15181c, 0xf1efe8), .200, .05
 badge('t_escudo', _strip('ESCUDO', .200, .054, 0x141416, 0xe2473b), .200, .054, 1500); badge('t_escudo_g', _strip('SEGURANÇA', .270, .070, 0x141416, 0xf1efe8), .270, .070, 1150)
 badge('t_defesa_g', K.label([('DEFESA', .46, .29), ('CIVIL', .46, .73)], 1100, 520, 0x16284a, 0xf4f1e8), .220, .104, 1150)
 for _k in ('policia', 'escudo', 'defesa'): badge('b_' + _k, K.crest(_k), .066, .0726, 1800, K.crest_shape(_k), .4)
+badge('t_elen_g', K.elen(), .230, .112, 1150); badge('b_elen', K.crest('raio'), .070, .077, 1700, K.crest_shape('raio'), .4); badge('t_caixa_g', K.caixa(), .210, .190, 1050); badge('b_caixa', K.crest('caixa'), .070, .077, 1700, K.crest_shape('caixa'), .4)
 badge('b_asa', K.crest('asa'), .070, .077, 1700, K.crest_shape('asa'), .4)
 
 EXTRA = ('cap_liso', 'capacete', 'panama', 'colete_placa', 'colete_ref', *gear.BADGES) # put on by the functions of gear.py
