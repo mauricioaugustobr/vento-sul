@@ -32,6 +32,11 @@ export class Player {
   tumble(vx: number, vy: number, vz: number, spin = 2) { if (this.me.rag) return; if (this.auto) this.leave(true); this.enter = null; this.walker.enable(false); this.me.fall(vx, vy, vz, spin, 1); this.aiming = false; }
   revive(x: number, y: number, z: number, yaw: number) { const m = this.me; m.rag?.remove(); m.rag = null; m.frozen = false; m.dead = false; m.hp = m.max; m.armor = 0; m.riseT = 0; m.an.act = ''; m.an.loop = ''; this.breath = 1; this.warp(x, y, z, yaw); }
 
+  /** Goes on as somebody else, wherever that person is. */
+  adopt(p: Person) {
+    const o = this.me, w = this.walker, hook = o.onHurt; o.onHurt = null; o.an.aiming = false; o.an.crouch = 0; o.an.hold = ''; o.item = ''; o.watch(null); this.me = p; p.onHurt = hook; p.tag = 'jogador'; p.invincible = false; p.an.loop = ''; p.an.crouch = 0; p.an.aiming = false; p.an.hold = ''; p.item = ''; p.watch(null); this.g.crowd.hero = p.slot; this.aiming = false; this.crouched = false; this.near = null; this.reloadT = 0; this.combo = 0; this.auto = p.auto; if (p.auto) { p.auto.setHero(true); w.enable(false); } else { w.enable(true); w.place(p.p.x, p.p.y + 0.02, p.p.z, p.yaw); w.yaw = p.yaw; if (p.an.body === 'nado') w.mode = 'agua'; }
+  }
+
   // ---- vehicles
   private findAuto() {
     this.near = null; const w = this.walker; if (this.auto || this.enter || this.me.down || w.mode === 'queda' || w.mode === 'paraquedas' || w.mode === 'escada') return; let best = 2.6; for (const a of this.g.autos) { if (a.gone || a.v.dead || a.dist > 14 + a.v.model.L || a.locked || Math.abs(a.v.b.p.y - w.p.y) > 3.2) continue; if (a.v.b.u.y < 0.35 && a.kind === 'carro') continue; const n = a.kind === 'moto' ? 1 : Math.min(2, a.seats.length); for (let i = 0; i < n; i++) { a.door(i, t); const d = Math.hypot(t.x - w.p.x, t.z - w.p.z) - (a.kind === 'barco' || a.kind === 'aviao' || a.kind === 'heli' ? 1.6 : 0.2) - (w.groundCar === a.v ? 3 : 0); if (d < best) { best = d; this.near = { a, seat: 0 }; } } }

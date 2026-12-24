@@ -1,6 +1,6 @@
 # As vozes
 
-As 455 falas do jogo foram geradas com o [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), um modelo aberto (Apache 2.0), sempre em português do Brasil. As vozes são sintéticas e não imitam ninguém. O elenco e o tom de cada personagem estão em `tools/voz/voz.py`.
+As 501 falas do jogo foram geradas com o [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), um modelo aberto (Apache 2.0), sempre em português do Brasil. As vozes são sintéticas e não imitam ninguém. O elenco e o tom de cada personagem estão em `tools/voz/voz.py`.
 
 O jogo não precisa de nada disto para rodar: os arquivos prontos ficam em `public/vozes`. Este guia serve para quem quer mudar ou acrescentar falas.
 

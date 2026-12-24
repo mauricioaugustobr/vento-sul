@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..')
 await Promise.all([MeshoptEncoder.ready, S.ready]); mkdirSync(out, { recursive: true });
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 /** Per group: most triangles and largest error (metres) for each level. */
-const PLAN = { skin: [[7600, 0.0004], [1900, 0.004], [420, 0.02]], cloth: [[9000, 0.0006], [2300, 0.005], [620, 0.025]], hair: [[5600, 0.0008], [1100, 0.008], [300, 0.03]], eye: [[420, 0.0003], [72, 0.004], [16, 0.02]], lash: [[260, 0.0004], [56, 0.004], [0, 1]], gear: [[5200, 0.0003], [2100, 0.003], [420, 0.015]] };
+const PLAN = { skin: [[14000, 0.00012], [1900, 0.004], [420, 0.02]], cloth: [[9000, 0.0006], [2300, 0.005], [620, 0.025]], hair: [[8200, 0.0004], [1100, 0.008], [300, 0.03]], eye: [[420, 0.0003], [72, 0.004], [16, 0.02]], lash: [[340, 0.0003], [56, 0.004], [0, 1]], gear: [[5200, 0.0003], [2100, 0.003], [420, 0.015]] };
 /** What the simplified models do with a surface that lies under another one: how far it moves in (metres). */
 const TUCK = [0, 0.007, 0.014], REACH = 0.03, STRIP = 0.026;
 

@@ -1,7 +1,8 @@
 // Everything drawn over the game while playing. Built once, then only the parts that change are touched.
 import { Vector3 } from 'three';
 import { approach, clamp, sat, wrapPi } from '../core/math.ts';
-import { money, ordinal, tr, type Txt } from '../core/i18n.ts';
+import { fmt, money, ordinal, tr, type Txt } from '../core/i18n.ts';
+import { CAST } from '../story/cast.ts';
 import { SPEC } from '../physics/specs.ts';
 import type { Plane } from '../physics/air.ts';
 import type { Person } from '../actors/person.ts';
@@ -26,7 +27,7 @@ import { Touch } from './touch.ts';
 export interface FailInfo { title: string; why: string; retry: () => void; quit: () => void; skip: (() => void) | null }
 export interface ResultInfo { title: string; n: number; side: boolean; pay: number; medal: number; t: number; par: number; gift: string; first: boolean }
 const v = new Vector3(), E: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
-const TOAST: Record<string, [string, string]> = { arma: ['pistola', ''], item: ['item', ''], sabor: ['sabor', 'way'], bonus: ['dinheiro', 'way'], mensagem: ['mensagem', 'sky'], salvo: ['salvo', 'good'], hospital: ['hospital', 'bad'], preso: ['policia', 'bad'], entrega: ['entrega', 'way'], corrida: ['corrida', 'way'], recorde: ['medalha', 'way'], pipa: ['pipa', 'story'], carro: ['carro', 'good'], erro: ['erro', 'bad'], radio: ['radio', 'sky'], policia: ['policia', 'sky'] };
+const TOAST: Record<string, [string, string]> = { arma: ['pistola', ''], item: ['item', ''], sabor: ['sabor', 'way'], bonus: ['dinheiro', 'way'], mensagem: ['mensagem', 'sky'], salvo: ['salvo', 'good'], hospital: ['hospital', 'bad'], preso: ['policia', 'bad'], entrega: ['entrega', 'way'], corrida: ['corrida', 'way'], recorde: ['medalha', 'way'], pipa: ['pipa', 'story'], carro: ['carro', 'good'], erro: ['erro', 'bad'], radio: ['radio', 'sky'], policia: ['policia', 'sky'], casal: ['casal', 'story'] };
 
 export class Hud {
   g: Game; ui: HTMLElement; box: HTMLElement; mini: Minimap; gps = new Gps(); chart: Chart; pages: Pages; touch: Touch; markers: Markers; private e: Record<string, HTMLElement> = {}; private T = 0; private slow = 0;
@@ -38,11 +39,11 @@ export class Hud {
       h('div', 'tl', H('mis', 'mis'), H('obj', 'obj'), H('prog', 'prog'), H('bars', 'bars'), H('board', 'board'), H('hint', 'hint')),
       H('clock', 'countdown'),
       h('div', 'tr', H('cash', 'cash'), H('time', 'time'), H('law', 'law', ...[0, 1, 2, 3, 4].map(() => icon('sirene')), H('desc', 'desc')), H('toasts', 'toasts')),
-      h('div', 'bl', H('air', 'gauge air', h('i')), H('sta', 'gauge sta', h('i')), this.mini.cv, H('where', 'where')),
+      h('div', 'bl', H('air', 'gauge air', h('i')), H('sta', 'gauge sta', h('i')), this.mini.cv, H('duo', 'duo'), H('where', 'where')),
       h('div', 'br', H('car', 'car'), H('gun', 'gun')), H('act', 'act'), H('fps', 'fps'));
     H('sub', 'sub'); H('bars2', 'film', h('i'), h('i')); H('skip', 'skip'); H('banner', 'banner'); H('result', 'result'); H('fade', 'fade'); H('flash', 'flash'); ui.append(e.fade, this.box, e.bars2, e.sub, e.skip, e.banner, e.result, e.flash); e.result.hidden = e.banner.hidden = e.skip.hidden = e.act.hidden = e.hint.hidden = e.clock.hidden = e.board.hidden = e.prog.hidden = e.obj.hidden = e.mis.hidden = true;
     e.act.addEventListener('pointerdown', (q) => { q.preventDefault(); g.input.tap('interagir', true); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) e.act.addEventListener(k, () => g.input.tap('interagir', false)); e.gun.addEventListener('pointerdown', (q) => { if (g.input.device !== 'toque') return; q.preventDefault(); if (this.wheel) this.closeWheel(false); else this.openWheel(); }); e.skip.addEventListener('pointerdown', (q) => { q.preventDefault(); g.input.tap('pularcena', true); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) e.skip.addEventListener(k, () => g.input.tap('pularcena', false)); this.mini.cv.addEventListener('pointerdown', () => { if (g.input.device === 'toque') this.open('mapa'); });
-    this.markers = new Markers(g); this.pages = new Pages(this); this.touch = new Touch(this); addEventListener('resize', () => this.mini.resize()); this.mini.resize(); this.style(); this.weapon(); g.input.onLock = (on) => { if (!on && !this.pages.open && g.input.wantLock && !document.hidden && g.dir && !g.player.me.dead) this.open('pausa'); };
+    e.duo.addEventListener('pointerdown', (q) => { q.preventDefault(); g.par?.swap(); }); this.markers = new Markers(g); this.pages = new Pages(this); this.touch = new Touch(this); addEventListener('resize', () => this.mini.resize()); this.mini.resize(); this.style(); this.weapon(); g.input.onLock = (on) => { if (!on && !this.pages.open && g.input.wantLock && !document.hidden && g.dir && !g.player.me.dead) this.open('pausa'); };
   }
   /** Applies the settings that change the look of the interface. */
   style() { const s = this.g.set; this.ui.classList.toggle('big', s.bigText); this.ui.classList.toggle('alto', s.colour === 'alto'); this.ui.classList.toggle('nosub', !s.subtitles); show(this.e.fps, s.fps); this.touch.refresh(); this.device = ''; this.cash = -1; }
@@ -67,6 +68,11 @@ export class Hud {
   fade(k: number, secs = 0.5) { const e = this.e.fade; e.style.transition = secs > 0.02 ? `opacity ${secs}s linear` : 'none'; void e.offsetWidth; e.style.opacity = String(k); this.busyFade = k; }
   get dark() { return this.busyFade > 0.5; }
   toast(t: Txt | string, s: Txt | string = '', k = '') { const [ic, col] = TOAST[k] ?? ['biruta', 'story'], B = this.e.toasts, el = h('div', 'toast ' + col, icon(k === 'arma' ? this.g.player?.gun ?? ic : ic), h('div', '', h('b', '', rich(this.g.input, t)), s ? h('span', '', rich(this.g.input, s)) : null)); B.append(el); while (B.children.length > 4) B.firstElementChild!.remove(); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 350); }, 3600 + tr(s).length * 32); }
+  /** Shows who is being played now. */
+  hero(id: 'teo' | 'nando') { this.toast(fmt(['Você agora é {n}', 'You are {n} now', 'Ahora eres {n}'], { n: CAST[id].name }), ['{trocar} troca de novo', '{trocar} switches back', '{trocar} cambia otra vez'], 'casal'); this.duo(); this.weapon(); }
+  toastPar(stay: boolean) { const n = this.g.par ? CAST[this.g.par.id].name : ''; this.toast(n, stay ? ['Espero você aqui.', 'I’ll wait here.', 'Te espero aquí.'] : ['Tô indo com você.', 'Coming with you.', 'Voy contigo.'], 'casal'); this.duo(); }
+  /** The small portrait of the companion under the map: a click or tap changes over to them. */
+  duo() { const e = this.e.duo, p = this.g.par; show(e, !!p); if (!p) return; e.dataset.k = p.id + (p.stay ? '-' : ''); e.classList.toggle('stay', p.stay); e.replaceChildren(h('i', 'face ' + p.id), h('b', '', tr(CAST[p.id].name)), h('kbd', '', rich(this.g.input, '{trocar}'))); }
   banner(t: Txt | string, s: Txt | string = '', k = '') { const e = this.e.banner; e.className = 'banner ' + k; e.replaceChildren(...(k === 'missao' ? [h('div', 'bt', h('small', '', tr(s)), h('h2', '', tr(t)), h('i', 'stripes'))] : [h('h2', '', tr(t)), s ? h('small', '', tr(s)) : h('i')])); show(e, true); void e.offsetWidth; e.classList.add('on'); this.bannerT = k === 'contagem' ? 0.95 : k === 'missao' ? 4.4 : 3.2; }
   fail(f: FailInfo | null) { if (!f) { this.pages.shut('falha'); return; } this.line(null); this.pages.push(failPage(this, f)); }
   /** Opens a page on top of the current one. */

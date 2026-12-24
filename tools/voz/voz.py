@@ -49,6 +49,7 @@ def synth(t, mix, speed=1.0, acc=''):
 # ---- cast: blend of voices, speed, accent, pitch in semitones
 CAST = {
     'teo': ({'pf_dora': .6, 'af_heart': .4}, 1.07, '', 0), 'zefa': ({'pf_dora': .55, 'bf_emma': .45}, .95, 'n', -2.0), 'maresia': ({'pf_dora': .55, 'bf_emma': .45}, .95, 'n', -2.0), 'iara': ({'pf_dora': .5, 'ef_dora': .5}, 1.03, 'c', -.8),
+    'nando': ({'pm_alex': .5, 'im_nicola': .3, 'pm_santa': .2}, 1.05, 'n', -.9),
     'binho': ({'pm_alex': .55, 'am_puck': .45}, 1.14, 'c', .4), 'kenji': ({'pm_alex': .5, 'jm_kumo': .5}, .97, '', -1.2), 'valadares': ({'pm_santa': .5, 'im_nicola': .5}, .98, '', -1.4), 'brito': ({'pm_santa': .55, 'am_onyx': .45}, 1.03, 'r', -2.0),
     'guarda': ({'pm_alex': .45, 'am_fenrir': .55}, 1.08, '', -.8), 'piloto': ({'pf_dora': .5, 'af_bella': .5}, 1.08, '', .3), 'povo': ({'pm_alex': .6, 'am_michael': .4}, 1.08, 'c', .4), 'pai': ({'pm_santa': .5, 'bm_george': .5}, .96, '', -.6), 'contador': ({'pm_alex': .55, 'bm_daniel': .45}, 1.1, '', 1.0),
     'cobrador': ({'pm_santa': .5, 'am_fenrir': .5}, 1.04, 'c', -1.0), 'nico': ({'pm_alex': .5, 'am_eric': .5}, 1.06, 'r', .8), 'cliente': ({'pf_dora': .5, 'if_sara': .5}, 1.1, 'c', .6), 'torre': ({'pm_alex': .5, 'bm_lewis': .5}, 1.1, '', 0),

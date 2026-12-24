@@ -287,18 +287,24 @@ def strokes(p, zone, flow, per_cm2, long, wide=1., seed=1, curl=.35, over=2):
     I, X = p.pos(); S = p.src; g = rnd(seed); u = np.stack([ndi.sobel(X[..., k], 1) / 8 for k in range(3)], -1); v = np.stack([ndi.sobel(X[..., k], 0) / 8 for k in range(3)], -1); inner = ndi.binary_erosion(I >= 0, iterations=3); w = zone * inner; area = np.linalg.norm(np.cross(u, v), axis=-1) * 1e4 # cm2 per texel
     q = (w * area * per_cm2).ravel(); n = int(q.sum()); 
     if n < 1: return np.zeros((S, S), np.float32), np.ones((S, S), np.float32)
-    i = np.searchsorted(np.cumsum(q), g.random(n) * q.sum()); ys, xs = np.unravel_index(np.minimum(i, S * S - 1), (S, S)); U, V_ = u[ys, xs], v[ys, xs]; W_ = flow(X[ys, xs]); W_ = W_ / np.maximum(np.linalg.norm(W_, axis=1, keepdims=True), 1e-9); a, b, c = (U * U).sum(1), (U * V_).sum(1), (V_ * V_).sum(1); det = np.maximum(a * c - b * b, 1e-16); e, f = (U * W_).sum(1), (V_ * W_).sum(1); d = np.stack([(c * e - b * f) / det, (a * f - b * e) / det], 1); l = np.linalg.norm(d, axis=1, keepdims=True); d = d / np.maximum(l, 1e-9); px = 1 / np.sqrt(np.maximum(np.sqrt(a * c), 1e-14)); L = np.minimum(long * px * (.6 + .8 * g.random(n)), 160); t = g.normal(0, curl, n); d = np.stack([d[:, 0] * np.cos(t) - d[:, 1] * np.sin(t), d[:, 0] * np.sin(t) + d[:, 1] * np.cos(t)], 1); bend = g.normal(0, curl * .8, n); o = over; im = Image.new('L', (S * o, S * o), 0); tone = Image.new('L', (S * o, S * o), 128); D, T = ImageDraw.Draw(im), ImageDraw.Draw(tone); r0 = np.stack([xs + g.random(n), ys + g.random(n)], 1); nrm = np.stack([-d[:, 1], d[:, 0]], 1); m = r0 + d * (L * .5)[:, None]; end = r0 + (d + nrm * bend[:, None] * .5) * L[:, None]; al = (150 + 105 * g.random(n)).astype(int); to = np.clip(128 + g.normal(0, 34, n), 40, 235).astype(int); ww = max(1, int(round(wide * o)))
+    i = np.searchsorted(np.cumsum(q), g.random(n) * q.sum()); ys, xs = np.unravel_index(np.minimum(i, S * S - 1), (S, S)); U, V_ = u[ys, xs], v[ys, xs]; W_ = flow(X[ys, xs]); W_ = W_ / np.maximum(np.linalg.norm(W_, axis=1, keepdims=True), 1e-9); a, b, c = (U * U).sum(1), (U * V_).sum(1), (V_ * V_).sum(1); det = np.maximum(a * c - b * b, 1e-16); e, f = (U * W_).sum(1), (V_ * W_).sum(1); d = np.stack([(c * e - b * f) / det, (a * f - b * e) / det], 1); l = np.linalg.norm(d, axis=1, keepdims=True); d = d / np.maximum(l, 1e-9); px = 1 / np.sqrt(np.maximum(np.sqrt(a * c), 1e-14)); L = np.minimum(long * px * (.6 + .8 * g.random(n)), 160); t = g.normal(0, curl, n); d = np.stack([d[:, 0] * np.cos(t) - d[:, 1] * np.sin(t), d[:, 0] * np.sin(t) + d[:, 1] * np.cos(t)], 1); bend = g.normal(0, curl * .8, n); o = over; bx, by = np.nonzero(w.any(0))[0], np.nonzero(w.any(1))[0]; cx, cy = max(0, bx[0] - 60), max(0, by[0] - 60); cw, ch = min(S, bx[-1] + 61) - cx, min(S, by[-1] + 61) - cy; im = Image.new('L', (cw * o, ch * o), 0); tone = Image.new('L', (cw * o, ch * o), 128); D, T = ImageDraw.Draw(im), ImageDraw.Draw(tone); r0 = np.stack([xs - cx + g.random(n), ys - cy + g.random(n)], 1); nrm = np.stack([-d[:, 1], d[:, 0]], 1); m = r0 + d * (L * .5)[:, None]; end = r0 + (d + nrm * bend[:, None] * .5) * L[:, None]; al = (150 + 105 * g.random(n)).astype(int); to = np.clip(128 + g.normal(0, 34, n), 40, 235).astype(int); ww = max(1, int(round(wide * o)))
     for k in range(n): z = [tuple(r0[k] * o), tuple(m[k] * o), tuple(end[k] * o)]; D.line(z, fill=int(al[k]), width=ww); T.line(z, fill=int(to[k]), width=ww + 1)
-    f = lambda j: np.asarray(j.resize((S, S), Image.BOX), np.float32); return f(im) / 255, f(tone) / 128
+    def f(j, d): a = np.full((S, S), d, np.float32); a[cy:cy + ch, cx:cx + cw] = np.asarray(j.resize((cw, ch), Image.BOX), np.float32); return a
+    al, to = f(im, 0) / 255, f(tone, 128) / 128
+    if inner.any(): k = (I >= 0) & ~inner; d, (yy, xx) = ndi.distance_transform_edt(~inner, return_indices=True); k &= d < 7; al[k] = np.maximum(al[k], al[yy[k], xx[k]]); to[k] = to[yy[k], xx[k]] # up to the very edge of the piece: the next one goes on from there
+    return al, to
 def _lay(r, al, tone, gloss=.10):
     """Hair over skin: colour of the hair, small relief."""
     r['rgb'] = (r['rgb'] * (1 - al[..., None]) + (tone * al)[..., None]).astype(np.float32); r['acc'] = np.maximum(r['acc'], al).astype(np.float32); r['n'] = r['n'] * (1 - .5 * al[..., None]) + bump(al * tone, gloss)
+def soft(p, v, s):
+    """A value of the vertices on the texels, blurred without fading at the border of the piece."""
+    I, a = p.pos(np.asarray(v, float)[:, None]); return mblur(a[..., 0], I >= 0, s)
 def _face(V): P = V[:mh.NBODY]; return P, (mh.cube(V, 'l-eye') + mh.cube(V, 'r-eye')) / 2
 def beard(kind='cheia', dense=1., tone=.9, V=None, seed=11, long=None):
     """Beard drawn hair by hair: down the cheeks, forward on the chin, outwards on the upper lip."""
     def paint(r):
         import gear
-        p = r['p']; v = W.Vm if V is None else V; P, e = _face(v); z = gear.beard_zone(v, kind); k = np.clip(blur(p.pos(z[:, None])[1][..., 0], 4), 0, 1); mo = e[1] - .066
+        p = r['p']; v = W.Vm if V is None else V; P, e = _face(v); z = gear.beard_zone(v, kind); z[gear.EARC] = 0; k = np.clip(soft(p, z, 4), 0, 1); mo = e[1] - .066
         def flow(X): s = np.sign(X[:, 0]); lip = np.exp(-((X[:, 1] - mo - .010) / .010) ** 2) * (np.abs(X[:, 0]) < .042) * (X[:, 2] > e[2] - .02); return np.stack([s * (1.1 * lip - .10), -np.ones(len(X)) * (1 - .35 * lip), .25 - .3 * lip], 1)
         al, t = strokes(p, k ** 1.3, flow, 95 * dense, (.0085 if kind != 'bigode' else .0075) if long is None else long, 1.1, seed); b = step(.25, 1., k) * min(dense, 1.) * .55; a = np.clip(1 - (1 - al) * (1 - b), 0, 1) * step(.02, .10, k); _lay(r, a, tone * t)
     return paint
@@ -306,14 +312,14 @@ def stubble(amount=.5, seed=21, kind='cheia'):
     """Shaved skin a day or two later: fine short hairs over a faint shadow."""
     def paint(r):
         import gear
-        p = r['p']; z = gear.beard_zone(W.Vm, kind); k = np.clip(blur(p.pos(z[:, None])[1][..., 0], 9), 0, 1); al, t = strokes(p, k, lambda X: np.stack([np.zeros(len(X)), -np.ones(len(X)), np.zeros(len(X)) + .2], 1), 70, .0015 + .0012 * amount, .8, seed, .6); b = k * .20 * amount; r['rgb'] = (r['rgb'] * (1 - b[..., None] * np.array([1.05, .88, .70], np.float32))).astype(np.float32); a = al * (.25 + .45 * amount); r['rgb'] = (r['rgb'] * (1 - a[..., None]) + (.95 * t * a)[..., None]).astype(np.float32); r['acc'] = np.maximum(r['acc'], a).astype(np.float32)
+        p = r['p']; z = gear.beard_zone(W.Vm, kind); z[gear.EARC] = 0; k = np.clip(soft(p, z, 9), 0, 1); al, t = strokes(p, k, lambda X: np.stack([np.zeros(len(X)), -np.ones(len(X)), np.zeros(len(X)) + .2], 1), 70, .0015 + .0012 * amount, .8, seed, .6); b = k * .20 * amount; r['rgb'] = (r['rgb'] * (1 - b[..., None] * np.array([1.05, .88, .70], np.float32))).astype(np.float32); a = al * (.25 + .45 * amount); r['rgb'] = (r['rgb'] * (1 - a[..., None]) + (.95 * t * a)[..., None]).astype(np.float32); r['acc'] = np.maximum(r['acc'], a).astype(np.float32)
     return paint
 def buzz(tone=.9, line=.010, seed=31, amount=1., long=.0032, sides=1.):
     """Hair cut down to a few millimetres, stroke by stroke from the crown outwards, with a natural hairline and sideburns."""
     def paint(r):
         import gear
         p = r['p']; V = W.Vm if p.P[:, 1].max() > W.Vf[:mh.NBODY, 1].max() + .02 else W.Vf; P, e = _face(V); y = P[:, 1] - e[1]; ax = np.abs(P[:, 0]); zf = P[(ax < .02) & (y > .02) & (y < .06)][:, 2].max(); az = P[:, 2] - zf; ears = np.zeros(mh.NBODY); ears[gear.EARC] = 1; ed = ndi.gaussian_filter1d(np.interp(np.linspace(-.24, .02, 200), [-.24, -.20, -.150, -.120, -.105, -.088, -.070, -.058, -.040, -.020, .02], [-.085, -.085, -.070, -.030, .000, -.012, -.030, .012, .040, .058 + line, .062 + line]), 3); lim = np.interp(az, np.linspace(-.24, .02, 200), ed); wide = np.interp(az, [-.2, -.09, -.06, 0], [.030, .020, .010, .010]); k = step(-.3, 1., (y - lim) / wide); skull = np.unique(np.r_[np.nonzero((y > .030) | (az < -.10))[0]]); keep = np.zeros(mh.NBODY); keep[skull] = 1; tip = np.zeros(mh.NBODY); lob = P[gear.EARS]; k = np.where((ears > 0) & (y < .034) & (ax > np.interp(az, [-.13, -.08], [.066, .070])), 0, k) # the ears themselves stay bare
-        k = np.clip(blur(p.pos(k[:, None])[1][..., 0], 5), 0, 1) * amount; top = np.array([0, P[:, 1].max(), e[2] - .125]); flow = lambda X: (X - top) * [1., .8, 1.] + [0, 0, .02]; al, t = strokes(p, k, flow, 120, long, 1., seed, .3); b = step(.1, 1., k) * .62; a = np.clip(1 - (1 - al * .85) * (1 - b), 0, 1) * step(.02, .15, k) * .96; _lay(r, a, tone * t, .07)
+        k = np.clip(soft(p, k, 5), 0, 1) * amount; top = np.array([0, P[:, 1].max(), e[2] - .125]); flow = lambda X: (X - top) * [1., .8, 1.] + [0, 0, .02]; al, t = strokes(p, k, flow, 120, long, 1., seed, .3); b = step(.1, 1., k) * .62; a = np.clip(1 - (1 - al * .85) * (1 - b), 0, 1) * step(.02, .15, k) * .96; _lay(r, a, tone * t, .07)
     return paint
 def makeup(lips=None, amount=.5, shadow=0., liner=.0, V=None):
     """Lipstick (multiplied over the lips) and eye shadow."""
@@ -322,11 +328,13 @@ def makeup(lips=None, amount=.5, shadow=0., liner=.0, V=None):
         if lips is not None: i, d = mh.target('mouth/mouth-lowerlip-volume-incr'); j, f = mh.target('mouth/mouth-upperlip-volume-incr'); w = np.zeros(mh.NV); w[i] = np.linalg.norm(d, axis=1) / np.linalg.norm(d, axis=1).max(); q = np.zeros(mh.NV); q[j] = np.linalg.norm(f, axis=1) / np.linalg.norm(f, axis=1).max(); k = np.clip(np.maximum(w, q)[:mh.NBODY], 0, 1); k = blur(p.pos(k[:, None])[1][..., 0], 3); L = lum(r['rgb']); red = r['rgb'][..., 0] / np.maximum(r['rgb'][..., 1], .02); a = (step(.25, .6, k) * step(1.02, 1.28, red) * amount)[..., None]; r['rgb'] = (r['rgb'] * (1 - a) + a * r['rgb'] * (np.array(lips, np.float32))).astype(np.float32)
         if shadow: ex, ey = np.abs(P[:, 0]) - .031, P[:, 1] - e[1]; k = step(1.3, .6, np.hypot(ex / .021, (ey - .010) / .010)); k = blur(p.pos(k[:, None])[1][..., 0], 4)[..., None]; r['rgb'] = (r['rgb'] * (1 - k * shadow * np.array([.45, .55, .5], np.float32))).astype(np.float32)
     return paint
-def freckles(n=260, seed=5, strength=.22):
+def freckles(n=230, seed=5, strength=.17):
     def paint(r):
-        p = r['p']; I, X = p.pos(); V = W.Vf; e = (mh.cube(V, 'l-eye') + mh.cube(V, 'r-eye')) / 2; k = step(1.3, .5, np.hypot(X[..., 0] / .052, (X[..., 1] - e[1] + .022) / .020)) * (X[..., 2] > e[2] - .02) * (I >= 0); ys, xs = np.nonzero(k > .05); g = rnd(seed); i = g.choice(len(ys), n * 6, p=k[ys, xs] / k[ys, xs].sum()); a = np.zeros(I.shape, np.float32)
+        p = r['p']; I, X = p.pos(); V = W.Vf; e = (mh.cube(V, 'l-eye') + mh.cube(V, 'r-eye')) / 2; k = step(1.3, .5, np.hypot(X[..., 0] / .052, (X[..., 1] - e[1] + .022) / .020)) * (X[..., 2] > e[2] - .02) * (I >= 0); ys, xs = np.nonzero(k > .05); g = rnd(seed)
+        if len(ys) < n: return
+        i = g.choice(len(ys), n * 6, p=k[ys, xs] / k[ys, xs].sum()); a = np.zeros(I.shape, np.float32)
         for j in i[:n]: a[ys[j], xs[j]] += .4 + g.random()
-        a = np.clip(ndi.gaussian_filter(a, 1.7) * 16, 0, 1) * strength; r['rgb'] = (r['rgb'] * (1 - a[..., None] * np.array([.7, 1., 1.15], np.float32))).astype(np.float32)
+        a = np.clip(ndi.gaussian_filter(a, 1.05) * 6.5, 0, 1) * strength; r['rgb'] = (r['rgb'] * (1 - a[..., None] * np.array([.7, 1., 1.15], np.float32))).astype(np.float32)
     return paint
 def scar(a, b, width=.0011, V=None):
     """Thin pale scar between two points given from the eye line (x left, y up)."""

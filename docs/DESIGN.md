@@ -23,6 +23,7 @@ As ruas têm nomes de todos os estados e de datas nacionais (Av. São Paulo, Av.
 
 ## Elenco
 - **Téo (Teodora) Amaral**, 31, ex-piloto de linha rural e mecânica. Jaqueta laranja. Protagonista.
+- **Nando (Fernando) Siqueira**, 33, de Caruaru, motorista bom de mira. Jaqueta azul-petróleo. Protagonista, casal com a Téo. Já dirigiu para a Escudo e tem vergonha de contar.
 - **Binho Falcão**, 24, motoboy e corredor de rua.
 - **Dona Zefa Nogueira**, 67, dona do bar e voz da Rádio Maresia (pirata).
 - **Kenji Tanabe**, 45, pescador, dono da traineira Boa Hora.
@@ -31,12 +32,13 @@ As ruas têm nomes de todos os estados e de datas nacionais (Av. São Paulo, Av.
 - **Sargento Brito**, chefe da segurança privada Escudo.
 
 ## Trama
-Téo volta para a cerimônia do pai, piloto morto num "acidente". A Maré Nova manipula as sirenes de tempestade para esvaziar bairros e comprar tudo barato. A turma junta provas. A maior tempestade da história chega e as sirenes estão mudas. Téo voa para dentro dela para religar a torre, resgata gente e impede a fuga de Valadares. A queda do pai foi sabotagem.
+Téo e Nando chegam para a cerimônia do pai dela, piloto morto num "acidente". A Maré Nova manipula as sirenes de tempestade para esvaziar bairros e comprar tudo barato. A turma junta provas. A maior tempestade da história chega e as sirenes estão mudas. Téo voa para dentro dela para religar a torre, resgata gente e impede a fuga de Valadares. A queda do pai foi sabotagem. No meio do caminho, o passado do Nando com a Escudo aparece, os dois brigam, ele depõe no ar e pede a Téo em casamento antes da tempestade. Ela responde no píer, na última cena.
 
 ## Missões
 1 Volta pra Casa · 2 Entrega Expressa · 3 Cobrança Indevida · 4 Quem Tem Pressa · 5 Maré de Contrabando · 6 Asa Quebrada · 7 Arquivo Morto · 8 Carga Pesada · 9 Olho da Tempestade · 10 Vento Sul · epílogo livre
 
 ## Sistemas
+- **Casal** (`src/game/par.ts`): o jogador escolhe Téo ou Nando ao começar e troca quando quiser (tecla X). Quem não está sendo jogado anda junto, entra pela outra porta, atira de volta, espera quando pedem (tecla Z) e reaparece depois de um voo ou de uma queda. As cenas são as mesmas para os dois: `Run.put` coloca a Téo na marca e o Nando ao lado, fora da linha da câmera.
 - **Polícia por testemunhas**: crime visto vira ligação; a patrulha busca a *descrição* (roupa, veículo). Trocar roupa ou carro, ou pintar, derruba a busca. 1 a 5 sirenes.
 - **Clima que importa**: vento, chuva e tempestade mudam aderência, voo e mar.
 - **Física**: passo fixo; carro com suspensão, pneus por escorregamento, câmbio e deformação; avião com superfícies aerodinâmicas; helicóptero com coletivo/cíclico; barco com flutuação em vários pontos; moto com equilíbrio; ragdoll.

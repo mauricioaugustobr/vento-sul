@@ -6,7 +6,7 @@ import type { Person } from './person.ts';
 
 const SOLID = mask(0xffff, LAYER.world | LAYER.car | LAYER.prop | LAYER.loose), TRY = [0, 0.55, -0.55, 1.1, -1.1, 1.7, -1.7, 2.6, -2.6];
 export class Legs {
-  g: Game; p: Person; wx = 0; wz = 0; private side = 0; private sideT = 0; private feelT = 0; private head = 0; stuck = 0; private fy = 0; private floorT = 0; swim = false; /** turning speed */ turn = 6; private vy = 0; free = true;
+  g: Game; p: Person; wx = 0; wz = 0; private side = 0; private sideT = 0; private feelT = 0; private head = 0; stuck = 0; private fy = 0; private floorT = 0; swim = false; /** turning speed */ turn = 6; private vy = 0; private ly = NaN; free = true;
   constructor(g: Game, p: Person) { this.g = g; this.p = p; this.floorT = g.rnd() * 0.2; this.fy = p.p.y; }
   stop() { this.wx = this.wz = 0; }
   /** Straight-line wish, metres per second. */
@@ -21,7 +21,7 @@ export class Legs {
   /** Runs away from a point. */
   flee(x: number, z: number, speed: number, dt: number) { const p = this.p.p, a = Math.atan2(p.x - x, p.z - z); this.toward(p.x + Math.sin(a) * 9, p.z + Math.cos(a) * 9, speed, dt, 0); }
   step(dt: number) {
-    const q = this.p, p = q.p, v = q.v, g = this.g; if (q.down || q.auto || q.riseT > 0.25) { v.x = v.z = 0; this.stuck = 0; return; } const a = Math.min(1, dt * 7); v.x += (this.wx - v.x) * a; v.z += (this.wz - v.z) * a; const sp = Math.hypot(v.x, v.z), near = q.dist < 45; if (sp < 0.02) { v.x = v.z = 0; }
+    const q = this.p, p = q.p, v = q.v, g = this.g; if (q.down || q.auto || q.riseT > 0.25) { v.x = v.z = 0; this.stuck = 0; this.ly = NaN; return; } if (!(Math.abs(p.y - this.ly) < 0.6)) { /* put somewhere else in the meantime: the old idea of where the ground is no longer counts */ this.fy = g.phys.floor(p.x, p.z, Math.max(p.y + 1.2, g.ter.y(p.x, p.z) + 0.4)); this.vy = 0; if (p.y < this.fy - 1.5) p.y = this.fy; } const a = Math.min(1, dt * 7); v.x += (this.wx - v.x) * a; v.z += (this.wz - v.z) * a; const sp = Math.hypot(v.x, v.z), near = q.dist < 45; if (sp < 0.02) { v.x = v.z = 0; }
     if (sp > 0.25 && this.free) q.face(Math.atan2(v.x, v.z), dt, this.turn);
     if (sp > 0.05) {
       let mx = v.x * dt, mz = v.z * dt; const l = Math.hypot(mx, mz); if (near || sp > 2.5) { const r = g.phys.ray(p.x, p.y + 0.5, p.z, mx / l, 0, mz / l, l + 0.3, SOLID); if (r && Math.abs(r.ny) < 0.65) { const n = Math.hypot(r.nx, r.nz) || 1, nx = r.nx / n, nz = r.nz / n, k = mx * nx + mz * nz, gap = 0.3 - r.t; if (k < 0) { mx -= nx * k; mz -= nz * k; } if (gap > 0) { mx += nx * Math.min(gap, dt * 3); mz += nz * Math.min(gap, dt * 3); } } }
@@ -30,8 +30,8 @@ export class Legs {
     }
     this.floorT -= dt; if (this.floorT <= 0 && (sp > 0.05 || near)) { this.floorT = near ? 0.05 : 0.25; if (!near) this.fy = g.lay.ground(p.x, p.z); else if (sp <= 0.05) { const f = g.phys.floor(p.x, p.z, p.y + 0.9); if (f < p.y + 0.5) this.fy = f; } }
     // water: swim at the surface
-    if (this.fy < -0.9 && g.sea.isWater(p.x, p.z)) { const h = g.sea.height(p.x, p.z); if (h - this.fy > 1.35) { this.swim = true; q.an.body = 'nado'; p.y += (h - 1.42 - p.y) * Math.min(1, dt * 5); this.vy = 0; return; } } if (this.swim) { this.swim = false; q.an.body = 'pe'; }
-    if (p.y > this.fy + 0.35) { this.vy -= 12 * dt; p.y = Math.max(this.fy, p.y + this.vy * dt); if (this.vy < -9) q.fall(v.x, this.vy, v.z, 1); } else { this.vy = 0; p.y = approach(p.y, this.fy, dt * (1.2 + sp * 1.4 + Math.abs(this.fy - p.y) * 9)); }
+    if (this.fy < -0.9 && g.sea.isWater(p.x, p.z)) { const h = g.sea.height(p.x, p.z); if (h - this.fy > 1.35) { this.swim = true; q.an.body = 'nado'; p.y += (h - 1.42 - p.y) * Math.min(1, dt * 5); this.vy = 0; this.ly = p.y; return; } } if (this.swim) { this.swim = false; q.an.body = 'pe'; }
+    if (p.y > this.fy + 0.35) { this.vy -= 12 * dt; p.y = Math.max(this.fy, p.y + this.vy * dt); if (this.vy < -9) q.fall(v.x, this.vy, v.z, 1); } else { this.vy = 0; p.y = approach(p.y, this.fy, dt * (1.2 + sp * 1.4 + Math.abs(this.fy - p.y) * 9)); } this.ly = p.y;
   }
 }
 export const between = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);

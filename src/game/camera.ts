@@ -15,6 +15,10 @@ export class Cam {
   shake(k: number, at?: Vec) { if (at) k *= sat(1 - Math.hypot(at.x - this.pos.x, at.y - this.pos.y, at.z - this.pos.z) / 90); this.sh = Math.min(1.6, this.sh + k * this.g.set.shake); }
   /** Places the camera behind the player at once. */
   snap(yaw?: number) { if (yaw !== undefined) this.yaw = yaw; this.pitch = -0.1; this.snapT = 0.05; this.idle = 9; }
+  /** Flies over to wherever the next picture is taken from. */
+  glide(secs: number) { this.gp.copy(this.pos); this.gd.copy(this.dir); this.gT = this.gt = secs; }
+  private gp = new Vector3(); private gd = new Vector3(); private gt = 0; private gT = 1;
+  snapYaw(yaw: number) { this.yaw = yaw; this.idle = 9; }
   play(s: Shot | null) { this.shot = s; this.shotT = 0; }
 
   private block(x: number, y: number, z: number, dx: number, dy: number, dz: number, l: number): number { const P = this.g.phys, h = P.ray(x, y, z, dx, dy, dz, l + 0.3, SOLID); let r = h ? Math.max(0.25, h.t - 0.28) : l; const s = 0.22; for (const k of [1, -1]) { const q = P.ray(x + dz * s * k, y, z - dx * s * k, dx, dy, dz, l + 0.1, SOLID); if (q) r = Math.min(r, Math.max(0.25, q.t - 0.1)); } return Math.min(l, r); }
@@ -45,6 +49,7 @@ export class Cam {
   }
   private aimAt(yaw: number, pitch: number) { const c = Math.cos(pitch); this.dir.set(Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c); }
   private apply(fov: number, roll: number, dt: number) {
+    if (this.gt > 0) { this.gt -= dt; const k = smooth(0, 1, 1 - sat(this.gt / this.gT)); this.pos.lerpVectors(this.gp, this.pos, k); this.pos.y += Math.sin(k * Math.PI) * Math.min(1.4, this.gp.distanceTo(this.pos) * 0.12); this.dir.lerpVectors(this.gd, this.dir, k).normalize(); }
     const c = this.c, g = this.g; this.shT += dt * 31; const s = this.sh * this.sh; this.sh = Math.max(0, this.sh - dt * (1.1 + this.sh)); d.copy(this.pos); if (s > 1e-4) { const t = this.shT; d.x += Math.sin(t * 1.13) * s * 0.12; d.y += Math.sin(t * 1.71 + 2) * s * 0.12; d.z += Math.sin(t * 1.37 + 4) * s * 0.12; roll += Math.sin(t * 0.9) * s * 0.03; }
     { const S = U.uSee.value, a = g.player.me.auto, m = g.player.me.p; if (this.free || this.first) S.w = 0; else if (this.shot) { const t = this.look, l = t.distanceTo(this.pos); S.set(t.x, t.y, t.z, l < 14 ? 0.9 + l * 0.08 : 0); } else if (a) S.set(a.p.x, a.p.y + a.v.model.H * 0.5, a.p.z, a.v.model.L * 0.4 + 0.9); else S.set(m.x, m.y + 1.2, m.z, 1.35); }
     c.position.copy(d); c.up.set(0, 1, 0); if (Math.abs(this.dir.y) > 0.999) c.up.set(1, 0, 0); c.lookAt(e.copy(d).add(this.dir)); if (roll) c.rotateZ(-roll * -1); if (Math.abs(c.fov - fov) > 0.01) { c.fov = fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(); if (dt > 0) this.vel.copy(this.pos).sub(this.last).divideScalar(dt); if (this.vel.lengthSq() > 40000) this.vel.set(0, 0, 0); const w = g.sea.isWater(d.x, d.z) ? g.sea.height(d.x, d.z) - d.y : -1; this.under = w > 0 ? 1 : 0; g.eye.x = d.x; g.eye.y = d.y; g.eye.z = d.z;

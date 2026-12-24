@@ -4,6 +4,7 @@ import { Combat } from '../actors/combat.ts';
 import { Auto, type Role } from '../actors/auto.ts';
 import { Peds } from '../actors/peds.ts';
 import { Person } from '../actors/person.ts';
+import type { Par } from './par.ts';
 import { Player } from '../actors/player.ts';
 import type { Fighter } from '../actors/fighter.ts';
 import { Police } from '../actors/police.ts';
@@ -63,9 +64,10 @@ export class Game {
   hideInst(i: Inst, on: boolean) { const k = this.slotOf.get(i); if (k === undefined || !this.view.solid) return; this.view.solid.hidden[this.view.slot[k]] = on ? 1 : 0; this.view.signOff(i, on); }
 
   // ---- people and vehicles
+  /** the other half of the couple */ par: Par | null = null;
   spawnPlayer(id: string, x: number, y: number, z: number, yaw: number, outfit: Outfit = {}) { this.player = new Player(this, id, x, y, z, yaw, outfit); this.cam.snap(yaw); return this.player; }
   person(id: string, x: number, y: number, z: number, yaw = 0, outfit: Outfit = {}, tag = 'civil'): Person { if (this.crowd.left < 1) { const k = this.people.filter((p) => p.tag === 'civil' && !p.auto).sort((a, b) => b.dist - a.dist)[0]; if (k) this.dismiss(k); } const p = new Person(this, id, x, y, z, yaw, outfit); p.tag = tag; this.people.push(p); return p; }
-  dismiss(p: Person | null | undefined) { if (!p || p.gone) return; p.remove(); const i = this.people.indexOf(p); if (i >= 0) this.people.splice(i, 1); }
+  dismiss(p: Person | null | undefined) { if (!p || p.gone) return; if (this.par && p === this.par.p) { this.par.hide(); return; } p.remove(); const i = this.people.indexOf(p); if (i >= 0) this.people.splice(i, 1); }
   auto(id: string, x: number, y: number, z: number, yaw: number, o: { c1?: number; c2?: number; role?: Role; kit?: string; box?: boolean; asleep?: boolean; tag?: string } = {}): Auto { const a = new Auto(this, id, x, y, z, yaw, o); if (o.tag) a.tag = o.tag; this.autos.push(a); this.byVehicle.set(a.v, a); if (a.kit === 'escada') this.escadas.mount(a); return a; }
   scrap(a: Auto | null | undefined) { if (!a || a.gone) return; for (const p of a.people) if (p === this.player?.me) this.player.leave(true); else this.dismiss(p); a.remove(); const i = this.autos.indexOf(a); if (i >= 0) this.autos.splice(i, 1); this.byVehicle.delete(a.v); this.blame.delete(a); this.garage.delete(a); }
   autoOf(v: Vehicle | null | undefined): Auto | null { return v ? this.byVehicle.get(v) ?? null : null; }
@@ -119,7 +121,7 @@ export class Game {
 
   // ---- one frame
   update(real: number) {
-    const I = this.input, P = this.player, t0 = now(); I.poll(); this.frame++; if (this.paused) { this.cam.update(0); I.end(); return; } const dt = Math.min(real, 0.1) * this.speed; this.time += dt; this.fx.begin(); this.dir?.update(dt); for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
+    const I = this.input, P = this.player, t0 = now(); I.poll(); this.frame++; if (this.paused) { this.cam.update(0); I.end(); return; } const dt = Math.min(real, 0.1) * this.speed; this.time += dt; this.fx.begin(); this.dir?.update(dt); for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); if (this.par) { if (I.hits('trocar')) this.par.swap(); else if (I.hits('chamar') && !this.dir?.run?.film) this.par.call(); this.par.tick(dt); } this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
     const W = this.env, a = this.phys; a.wet = W.wet; const gust = 0.75 + 0.35 * Math.sin(this.time * 0.7) + 0.2 * Math.sin(this.time * 1.9 + 1), ws = Math.max(0, W.wind - 0.5) * 3.4 * gust; a.wind.x = -0.86 * ws; a.wind.z = 0.5 * ws; const t1 = now(); a.step(dt, this.preset.hz > 60 ? 12 : 7); const t2 = now(); this.timing.phys += (t2 - t1 - this.timing.phys) * 0.05;
     this.bodies(dt); this.combat.tick(dt); P.follow(dt); for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.tick(dt, a.alpha); for (let i = this.people.length - 1; i >= 0; i--) this.people[i]?.tick(dt); this.escadas.draw(dt); this.props.sync(this.debris, a.alpha); this.jet(dt); this.chute(); this.cam.update(dt); const e = this.eye; this.fx.cam.x = e.x; this.fx.cam.y = e.y; this.fx.cam.z = e.z;
     W.update(dt, this.time, this.rnd); for (let i = this.thunder.length - 1; i >= 0; i--) { const q = this.thunder[i]; if ((q.t -= dt) <= 0) { this.thunder.splice(i, 1); this.audio?.at('trovao', q.x, 60, q.z, 1, 0.8 + this.rnd() * 0.4, 1800); } } if (this.frame % 90 === 0) this.debris.tidy(e.x, e.z, 95); this.audio?.update(dt); this.hud?.update(dt); I.end(); this.timing.sim += (now() - t0 - this.timing.sim) * 0.05;

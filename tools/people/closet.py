@@ -125,3 +125,7 @@ for _k in ('policia', 'escudo', 'defesa'): badge('b_' + _k, K.crest(_k), .066, .
 badge('b_asa', K.crest('asa'), .070, .077, 1700, K.crest_shape('asa'), .4)
 
 EXTRA = ('cap_liso', 'capacete', 'panama', 'colete_placa', 'colete_ref', *gear.BADGES) # put on by the functions of gear.py
+
+def fade(side=.62, top=.22):
+    """A haircut: strands keep their volume on top and lie close to the skull at the sides and the neck."""
+    return lambda P, J: top + (side - top) * step(J['eyeL'][1] + .088, J['eyeL'][1] + .035, P[:, 1])

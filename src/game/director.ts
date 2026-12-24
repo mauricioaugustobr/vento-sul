@@ -12,6 +12,7 @@ import { SIDES, Pipas } from './activities.ts';
 import type { Game } from './game.ts';
 import { places, type Place } from './shops.ts';
 import { Sabores } from './sabores.ts';
+import { Par, other, type Hero } from './par.ts';
 
 const FEE = 0.08;
 export class Director {
@@ -24,10 +25,15 @@ export class Director {
   // ---- save game
   /** Applies a stored game to the freshly built city. */
   load(s: Save) {
-    const g = this.g, P = g.player; this.save = s; P.money = s.money; P.guns.clear(); for (const [k, v] of Object.entries(s.guns)) P.guns.set(k as 'punho', { ...v }); if (!P.guns.has('punho')) P.guns.set('punho', { mag: 0, ammo: 0 }); P.gun = P.guns.has(s.gun) ? s.gun : 'punho'; P.chute = s.chute; P.me.armor = s.armor; P.me.wear(OUTFITS[s.outfit]?.o ?? {}); Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); this.pipas.refresh(); this.sabores.reset();
+    const g = this.g, P = g.player; this.save = s; P.money = s.money; P.guns.clear(); for (const [k, v] of Object.entries(s.guns)) P.guns.set(k as 'punho', { ...v }); if (!P.guns.has('punho')) P.guns.set('punho', { mag: 0, ammo: 0 }); P.gun = P.guns.has(s.gun) ? s.gun : 'punho'; P.chute = s.chute; P.me.armor = s.armor;  Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else P.me.wear(OUTFITS[s.looks?.teo ?? s.outfit]?.o ?? {}); this.pipas.refresh(); this.sabores.reset();
+  }
+  /** Brings the couple of a saved game into the city: one to be played, the other one at their side. */
+  couple(hero: Hero) {
+    const g = this.g, P = g.player, look = (p: Person) => p.wear(OUTFITS[this.save.looks[p.id as Hero] ?? 0]?.o ?? {}), at = { x: P.x, y: P.y, z: P.z, yaw: P.me.yaw }; if (P.me.id !== hero) { if (g.par?.id === hero) { const a = g.par; g.par = null; const old = P.me; P.adopt(a.p); a.drop(); g.dismiss(old); } else { const old = P.me, p = g.person(hero, P.x, P.y, P.z, old.yaw); P.adopt(p); g.dismiss(old); } P.warp(at.x, at.y, at.z, at.yaw); P.me.show(!P.me.hidden); }
+    const id = other(hero); if (!g.par || g.par.id !== id || g.par.p.gone) { g.par?.remove(); g.par = new Par(g, id, P.x, P.y, P.z, P.me.yaw); } look(P.me); look(g.par.p); g.par.stay = false; g.par.join(); this.save.hero = hero; g.hud?.duo();
   }
   store(silent = true) {
-    const g = this.g, P = g.player, s = this.save; if (this.run || this.quiet) { s.money = P.money; } else { s.money = P.money; s.guns = Object.fromEntries([...P.guns].map(([k, v]) => [k, { ...v }])); s.gun = P.gun; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather; if (!P.auto && !P.me.down && P.walker.mode === 'chao') { s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw; } else if (P.auto && P.auto.kind !== 'barco') { const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } } if (storeGame(s) && !silent) g.hud?.toast(['Jogo salvo', 'Game saved', 'Partida guardada'], '', 'salvo');
+    const g = this.g, P = g.player, s = this.save; if (g.par) s.hero = P.me.id as Hero; if (this.run || this.quiet) { s.money = P.money; } else { s.money = P.money; s.guns = Object.fromEntries([...P.guns].map(([k, v]) => [k, { ...v }])); s.gun = P.gun; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather; if (!P.auto && !P.me.down && P.walker.mode === 'chao') { s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw; } else if (P.auto && P.auto.kind !== 'barco') { const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } } if (storeGame(s) && !silent) g.hud?.toast(['Jogo salvo', 'Game saved', 'Partida guardada'], '', 'salvo');
   }
 
   // ---- missions
@@ -51,7 +57,7 @@ export class Director {
 
   // ---- everyday
   update(dt: number) {
-    const g = this.g, P = g.player; this.t += dt; this.save.played += dt; this.tidy(dt); this.pipas.update(dt); this.sabores.update(dt); if (P.me.dead && !this.ending) { this.deadT += dt; if (this.deadT === dt) { g.audio?.ui('morte'); } g.speed = 0.45; if (this.deadT > 1.5) { g.speed = 1; this.deadT = 0; if (this.run) this.lose(this.run.failed ?? ['Téo foi parar no hospital.', 'Téo ended up in hospital.', 'Téo acabó en el hospital.']); else this.hospital(); } return; }
+    const g = this.g, P = g.player; this.t += dt; this.save.played += dt; this.tidy(dt); this.pipas.update(dt); this.sabores.update(dt); if (P.me.dead && !this.ending) { this.deadT += dt; if (this.deadT === dt) { g.audio?.ui('morte'); } g.speed = 0.45; if (this.deadT > 1.5) { g.speed = 1; this.deadT = 0; if (this.run) this.lose(this.run.failed ?? this.g.player.me.id === 'nando' ? ['Nando foi parar no hospital.', 'Nando ended up in hospital.', 'Nando acabó en el hospital.'] : ['Téo foi parar no hospital.', 'Téo ended up in hospital.', 'Téo acabó en el hospital.']); else this.hospital(); } return; }
     if (this.ending) return; const r = this.run; if (r) { r.tick(dt); if (r.failed) this.lose(r.failed); else if (r.passed) this.finish(); else if (!r.film) this.ladder(); return; } if (this.quiet) return; this.roam(); if ((this.savedT += dt) > 45 && !g.police?.level && !P.me.down) { this.savedT = 0; this.store(); }
   }
   private lose(why: Txt) { const g = this.g, r = this.run!; if (this.ending) return; this.ending = 'falhou'; r.failed = why; g.player.control = false; g.hud?.cinema(false); g.hud?.line(null); g.hud?.prompt(null); g.audio?.ui('falhou'); g.hud?.fail({ title: tr(r.def.title), why: tr(why), retry: () => this.retry(), quit: () => this.quit(), skip: r.stageFails >= 2 && !r.def.side ? () => this.skipStage() : null }); }

@@ -89,10 +89,13 @@ float lampSh(vec3 P,vec3 N){
   return 1.;
 #endif
 }
+#ifdef SKIN
+vec3 gT=vec3(0.); float gS=0.; // direction of the strand, how much this is hair
+#endif
 struct Surf{ vec3 a; vec3 n; float r; float m; float ao; vec3 e; float cc; float trans; };
 vec3 punct(Surf s,vec3 D,vec3 F0,vec3 V,vec3 L,vec3 c){ float nl=dot(s.n,L); nl=mix(max(nl,0.),max(nl*.5+.5,0.)*.7,s.trans); if(nl<=0.) return vec3(0.); vec3 H=normalize(L+V); float nh=max(dot(s.n,H),0.),a=max(s.r*s.r,.02); return c*nl*(D+F0*min(ggx(nh,a)*vis(nl,max(dot(s.n,V),.05),a),8.)); }
 vec3 shade(Surf s,vec3 P){
-  vec3 V=normalize(uCam-P), N=s.n; float nv=clamp(dot(N,V),.02,1.); vec3 F0=mix(vec3(.04),s.a,s.m), D=s.a*(1.-s.m), c=vec3(0.);
+  vec3 V=normalize(uCam-P), N=s.n; float nv=clamp(dot(N,V),.02,1.); vec3 F0=mix(vec3(s.trans>.5?.028:.04),s.a,s.m), D=s.a*(1.-s.m), c=vec3(0.);
 #ifdef SKIN
   // Skin lets light bleed past the terminator, red furthest; hair is lit as a bundle of strands.
   float sh=shadow(P,normalize(N+uSun*.5*s.trans)), a=max(s.r*s.r,.012), rl=dot(N,uSun), nl=max(rl,0.); vec3 wr=clamp((rl+vec3(.15,.085,.055)*s.trans)/(1.+vec3(.15,.085,.055)*s.trans),0.,1.); c+=uSunC*sh*D*max(wr*mix(vec3(1.),wr,.35*s.trans)-nl,vec3(-.2*nl));
@@ -103,15 +106,31 @@ vec3 shade(Surf s,vec3 P){
 #ifndef SKIN
   if(s.trans>0.) c+=uSunC*D*s.trans*max(dot(-N,uSun),0.)*.55*mix(1.,sh,.0);
 #endif
+#ifdef SKIN
+  if(gS>0.){ // two highlights along the hair: a clear one towards the tips, a coloured one towards the roots
+    vec3 H=normalize(uSun+V), t1=normalize(gT+N*(.05+gS*.07-.035)), t2=normalize(gT-N*(.11-gS*.05)); float a1=dot(t1,H), a2=dot(t2,H), e=smoothstep(-.25,.35,dot(N,uSun))*sh, k1=pow(max(1.-a1*a1,0.),70.), k2=pow(max(1.-a2*a2,0.),14.); c+=uSunC*e*(vec3(.030)*k1+D*k2*.85); float tl=dot(gT,uSun); c+=uSunC*sh*D*.30*max(sqrt(max(1.-tl*tl,0.))-nl,0.)*smoothstep(-.5,.4,dot(N,uSun)); }
+#endif
   float u=N.y*.5+.5; vec3 am=mix(mix(uAmbB,uAmbS,smoothstep(0.,.55,u)),uAmbT,smoothstep(.45,1.,u)); float ao=s.ao;
 #ifdef SKIN
   c+=D*am*mix(vec3(ao),pow(max(vec3(ao),0.),vec3(.8,.96,1.)),s.trans);
 #else
   c+=D*am*ao;
 #endif
-  vec3 R=reflect(-V,N); vec2 eb=envB(s.r,nv); float so=clamp(pow(max(nv+ao,0.),exp2(-16.*s.r-1.))-1.+ao,0.,1.);
+  vec3 R=reflect(-V,N);
+#ifdef SKIN
+  if(gS>0.){ vec3 b=cross(cross(gT,V),gT); R=reflect(-V,normalize(mix(N,b*sign(dot(b,N)+1e-4),.62)+gT*(gS-.5)*.22)); }
+  vec2 eb=envB(s.r,max(nv,.16)); // no bright seam along noses and cheeks
+#else
+  vec2 eb=envB(s.r,nv);
+#endif
+  float so=clamp(pow(max(nv+ao,0.),exp2(-16.*s.r-1.))-1.+ao,0.,1.);
 #ifdef SKIN
   if(s.m>.15&&s.m<.25) so*=.42; // strands shade each other from what they mirror
+#endif
+  #ifdef SKIN
+  if(s.cc>0.){ // wet eye: lids and brow keep most of the sky out, one soft window of light stays
+    vec3 up=normalize(vec3(0.,1.,0.)-V*V.y), rt=cross(V,up); float w=dot(N,normalize(V+up*.62+rt*.34)); c+=(uAmbT*1.2+uSunC*sh*.18)*smoothstep(.9915,.9955,w); c+=envCol(R,.10)*(.010+.4*pow(max(1.-nv,0.),5.))*so*mix(.5,.15,smoothstep(-.1,.5,R.y)); s.cc=0.; }
+  if(s.trans>.5) c+=D*am*ao*pow(max(1.-nv,0.),3.)*.45; // down on the cheeks
 #endif
   c+=envCol(R,s.r)*(F0*eb.x+eb.y)*so; if(s.cc>0.) c+=envCol(R,.02)*min(s.cc*(.04+.96*pow(max(1.-nv,0.),5.)),1.)*so;
   if(uAtm.w>.01){ // street lighting: a baked map, read on the side the surface faces, plus the nearest lamp with its true direction and shadow
@@ -288,9 +307,9 @@ void main(){
 #endif
 #ifdef SKIN
   float al=1.; vec4 tc=texture(uTA,vec3(vU,vL)), tn=texture(uTB,vec3(vU,vL)); vec2 nt=tn.rg*2.-1.; s.ao*=tn.b; bool hair=vK>10.5&&vK<11.5, eye=vK>15.5&&vK<16.5;
-  if(vK<10.5){ s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); s.trans=1.-tn.a*.8; s.r=mix(s.r,1.,tn.a); float w=smoothstep(4.,1.,dist); nt+=(det(vU*70.,2.).rg*2.-1.)*.05*w; }
-  else if(hair||vK>30.5){ al=tc.a; bool curl=hair&&vB.y>.004; if(curl) al-=vB.y; float w=max(fwidth(al)*1.3,tn.a>.5?.9:curl?.12:.34); al=clamp((al-(tn.a>.5?.5:.40))/w+.5+(h21(gl_FragCoord.xy)-.5)*.22,0.,1.); if(al<.1) discard; s.a=tc.rgb*(hair?2.*vC1:vec3(1.)); if(hair){ s.r=min(vB.x+.1,.9); s.m=.2; if(vB.x>.75){ s.m=0.; s.ao*=.5; s.a*=1.5; } } }
-  else if(eye){ s.a=tc.rgb*mix(vec3(1.),2.*vC1,tc.a); s.cc=1.; nt=vec2(0.); }
+  if(vK<10.5){ s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); s.trans=1.-tn.a*.8; s.r=mix(s.r,1.,tn.a); float w=smoothstep(3.6,.9,dist)*(1.-tn.a); if(w>0.){ vec4 d=texture(uDet,vec3(vU*46.,16.)); float bl=texture(uDet,vec3(vU*9.,16.)).a-.5; nt+=(d.rg*2.-1.)*.55*w; s.r=clamp(s.r+(.62-d.b)*.34*w,.2,1.); s.a*=(1.+(d.b-.62)*.22*w)*(1.+bl*w*vec3(.12,-.16,-.18)); } }
+  else if(hair||vK>30.5){ al=tc.a; bool curl=hair&&vB.y>.004; if(curl) al-=vB.y; float w=max(fwidth(al)*1.3,tn.a>.5?.9:curl?.12:.34); al=clamp((al-(tn.a>.5?.5:.40))/w+.5+(h21(gl_FragCoord.xy)-.5)*.22,0.,1.); if(al<.1) discard; bool st=hair&&tn.a>.1&&tn.a<.4; s.a=(st?vec3(tc.r):tc.rgb)*(hair?2.*vC1:vec3(1.)); if(st){ vec2 q=normalize(tc.gb*2.-1.+1e-4); float an=.5*atan(q.y,q.x); vec2 d=vec2(cos(an),sin(an)); vec3 p1=dFdx(vP), p2=dFdy(vP); vec2 u1=dFdx(vU), u2=dFdy(vU); vec3 W=(p1*u2.y-p2*u1.y)*d.x+(p2*u1.x-p1*u2.x)*d.y; float wl=length(W); if(wl>1e-12){ W/=wl; W=W-N*dot(W,N); gT=W/max(length(W),1e-3); gS=clamp(tc.r*1.1,.02,1.); } } if(hair){ s.r=min(vB.x+.1,.9); s.m=.2; if(vB.x>.75){ s.m=0.; s.ao*=.5; s.a*=1.5; } } }
+  else if(eye){ s.a=tc.rgb*mix(vec3(1.),2.*vC1,tc.a); s.cc=1.; nt=vec2(0.); float ly=ln.y; s.a*=mix(vec3(.30,.24,.22),vec3(1.),smoothstep(.52,.10,ly))*mix(vec3(.62,.50,.47),vec3(1.),smoothstep(-.60,-.22,ly))*mix(vec3(.80,.62,.58),vec3(1.),max(tc.a,smoothstep(.92,.55,abs(ln.x)))); if(tc.a<.5) s.a*=vec3(.90,.86,.84); s.ao*=.85; }
   else { s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); vec4 q=cube(vLp,ln,T,B); float w=smoothstep(7.,1.5,dist)*step(s.m,.5)*step(.45,s.r); vec3 d=det(q.xy*21.,15.); s.a*=1.+.26*(d.b-.5)*w; nt+=(d.rg*2.-1.)*.16*w; }
   s.a*=max(vC.rgb,0.); if(!eye) s.n=nmap(N,vP,vU,nt*(1.05-.25*length(nt)));
 #else

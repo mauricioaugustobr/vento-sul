@@ -3,7 +3,7 @@ Usage: python build.py [ids...]   (writes .cache/raw/<id>.json|bin and .cache/at
 import json, os, sys, time
 from multiprocessing import Pool
 import numpy as np
-import mh, pose, atlas, wardrobe as W, gear, closet
+import mh, pose, atlas, wardrobe as W, gear, closet, face as features
 from pose import BI, BONES, PARENT, four
 from wardrobe import PARTS, BODYF, SKIN, HAIR, step
 from cast import CAST
@@ -76,6 +76,12 @@ def _swell(D, F, n, it=6):
     e = np.stack([F, np.roll(F, -1, 1)], -1).reshape(-1, 2); A = csr_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)); A = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A; L = lambda q: np.linalg.norm(q, axis=1, keepdims=True); O = D
     for _ in range(it): m = .5 * D + .5 * (A @ D); D = np.where(L(O) >= L(m), O, m)
     return D
+def _along(P, D, r=.016):
+    """Layers of one garment move together: a lapel is lifted at least as much as the cloth right under it."""
+    from scipy.spatial import cKDTree
+    l = np.linalg.norm(D, axis=1); on = np.nonzero(l > 1e-5)[0]
+    if not len(on): return D
+    d, j = cKDTree(P[on]).query(P, 12, distance_upper_bound=r); ok = np.isfinite(d); jj = np.where(ok, j, 0); w = np.where(ok, l[on][jj] * np.clip(1.25 - d / r, 0, 1), 0); k = w.argmax(1); i = np.arange(len(P)); best = w[i, k]; E = D[on][jj[i, k]]; n = np.linalg.norm(E, axis=1, keepdims=True); return np.where((best > l)[:, None], E / np.maximum(n, 1e-9) * best[:, None], D)
 def over(P, F, inner, gap, reach=.05):
     """Lifts a garment so that it stays outside the one below it."""
     from mathutils import Vector
@@ -88,7 +94,7 @@ def over(P, F, inner, gap, reach=.05):
             h = (Vector(P[i]) - c).dot(n)
             if h < gap: D[i] = np.array(n) * (gap - h); hit += 1
         if not hit: break
-        P = P + _swell(D, F, len(P))
+        D = _along(P, D); P = P + _swell(D, F, len(P))
     return P
 
 class Mesh:
@@ -113,12 +119,19 @@ def person(id):
     for f in R.get('bare', []): hide[f(V)] = False
     PV = pose.dqs(V, pose.SW, M); used = {}; worn = {}; ctx = gear.Ctx(m, V, PV, J, R, X, used, worn); ctx.rest = M; ctx.crown = int(np.argmax(V[:mh.NBODY, 1])); ctx.hat = gear.Hat(ctx, **R['hat']) if 'hat' in R else None; skinT = (PV[:mh.NBODY], W.FB[np.concatenate([BODYF[q] for q in ('body', 'foot')])])
     # body: head, trunk, hands and feet share vertices, each with its own texture piece
-    N = normals(PV[:mh.NBODY], W.FB); alive = ~hide[W.FB].all(1)
+    N = normals(PV[:mh.NBODY], W.FB); throat = np.zeros(mh.NBODY, bool); throat[np.unique(features.rim('body'))] = True; alive = ~hide[W.FB].all(1)
     bare = W.FB[np.concatenate([BODYF[q] for q in ('body', 'foot')])]; bare = bare[alive[np.concatenate([BODYF[q] for q in ('body', 'foot')])]]
-    for part, piece in (('head', R['skin']), ('body', 'body' + X), ('hand', 'hand' + X), ('foot', 'foot' + X), ('mouth', 'mouth'), ('socket', 'socket')):
+    hf = BODYF['head']; HQ, HF, hc = features.refine(PV[:mh.NBODY], N, W.FB[hf], throat); HN = normals(HQ, HF); HN[np.nonzero(throat)[0]] = N[np.nonzero(throat)[0]]
+    for part, piece in (('face', R['skin']), ('skull', R['skin'] + '_b'), ('body', 'body' + X), ('hand', 'hand' + X), ('foot', 'foot' + X), ('mouth', 'mouth'), ('socket', 'socket')):
         f = BODYF[part]; f = f[alive[f]]
         if not len(f) or part == 'hand' and 'gloves' in R: continue
-        uv, lay = A.p[piece].map(W.TB[f], W._u); m.add(PV[:mh.NBODY], W.FB[f], W.TB[f], uv, lay, bw[:mh.NBODY], SKIN, R.get('gloss', .5) if part != 'mouth' else .3, 'skin', N=N); used[piece] = 1
+        uv, lay = A.p[piece].map(W.TB[f], W._u); used[piece] = 1; rough = R.get('gloss', .5) if part != 'mouth' else .3
+        if part in ('face', 'skull', 'mouth', 'socket'): # twice as fine as the rest of the body: profile, nose and lips stay round
+            _, FT2, t = features.refine(np.c_[W._u, np.zeros(len(W._u))], np.zeros((len(W._u), 3)), W.TB[f]); uv = features.carry(uv, t); lay = np.concatenate([lay, lay[t[0][:, 0]], lay[W.TB[f][:, 0]]]); on = part in ('face', 'skull')
+            if on: Q, F2, c, NQ = HQ, HF[np.tile(np.isin(hf, f), 4)], hc, HN
+            else: Q, F2, c = features.refine(PV[:mh.NBODY], N, W.FB[f], throat); NQ = features.carry(N, c)
+            m.add(Q, F2, FT2, uv, lay, features.carry(bw[:mh.NBODY], c), SKIN, features.carry(features.gloss(V, R.get('gloss', .5)), c) if on else .55 if part == 'mouth' else rough, 'skin', tint=features.throat(V, c) if part == 'mouth' else (1, 1, 1), N=NQ); continue
+        m.add(PV[:mh.NBODY], W.FB[f], W.TB[f], uv, lay, bw[:mh.NBODY], SKIN, rough, 'skin', N=N)
     hj = R.get('hairpin'); top = PV[:mh.NBODY, 1].max(); hp = np.array([0, J['head'][1] + .1, J['head'][2] - .09]) if hj is None else J['head'] + hj; J['hair'] = hp
     if 'gloves' in R: gear.gloves(ctx, R['gloves'])
     for n in R['wear']:
@@ -135,6 +148,8 @@ def person(id):
         if n in R.get('shape', {}): P = R['shape'][n](P, J, F)
         for q, gap in R.get('over', {}).get(n, {}).items(): P = over(P, F, worn[q], gap)
         if p.group == 'cloth' and len(bare): P = over(P, F, (PV[:mh.NBODY], bare), .0026, .03) # skin that is still drawn never comes through the cloth
+        if p.group == 'hair' and n != 'afro01' and len(F) < 4200: # rounder caps and locks
+            P, F2, c = features.refine(P, normals(P, F), F); _, FT, t = features.refine(np.c_[p.T, np.zeros(len(p.T))], np.zeros((len(p.T), 3)), FT); lay = np.concatenate([lay, lay[t[0][:, 0]], lay[t[2][:, 0]]]); uv = features.carry(uv, t); w = features.carry(w, c); F = F2
         worn[n] = (P, F); ctx.ww[n] = w; mat = (R.get('kinds', {}).get(n, p.kind), p.rough, p.group, p.metal, R.get('tints', {}).get(n, p.tint)); m.add(P, F, FT, uv, lay, w, *mat, blocks=p.group in ('cloth', 'hair', 'eye') and n != 'afro01')
         if len(par): m.add(pose.dqs(Q, sw[par], M) + (P - P1)[par], G, GT, uv, lay, w[par], *mat, blocks=False)
     for fn in R.get('extra', []): fn(ctx)
@@ -153,7 +168,7 @@ def _p(id): t = time.time(); r = person(id); return r + (round(time.time() - t, 
 if __name__ == '__main__':
     ids = [a for a in sys.argv[1:] if a in CAST] or list(CAST); full = len(ids) == len(CAST); t = time.time()
     need = {'mouth', 'socket', 'sw_white', 'sw_mid', 'sw_hair', *closet.EXTRA}; who = ids if '--fit' in sys.argv else list(CAST) # only pieces that somebody wears
-    for i in who: X = 'F' if CAST[i]['body']['gender'] < .5 else 'M'; need |= {CAST[i]['skin'], 'body' + X, 'hand' + X, 'foot' + X} | {PARTS[n].piece if n in PARTS else closet.SKIRTS[n]['piece'] for n in CAST[i]['wear']}
+    for i in who: X = 'F' if CAST[i]['body']['gender'] < .5 else 'M'; need |= {CAST[i]['skin'], CAST[i]['skin'] + '_b', 'body' + X, 'hand' + X, 'foot' + X} | {PARTS[n].piece if n in PARTS else closet.SKIRTS[n]['piece'] for n in CAST[i]['wear']}
     A.p = {k: v for k, v in A.p.items() if k in need}
     print('layers', *A.pack())
     with Pool(4) as pool:

@@ -100,3 +100,8 @@ Precisa só de Python com NumPy. No jogo, `src/actors/clips.ts` lê o pacote e `
 
 ## Portas dos carros
 `tools/blender/doors.py` separa as duas portas da frente da lataria pronta: casca, vidro, espelho, maçaneta e forro. O tamanho e a dobradiça vão para `src/physics/models.json`, e a coreografia de entrar e sair fica em `src/actors/embarque.ts` e `motion.ts` (`getIn`).
+
+## Rostos
+Cada personagem tem uma receita de rosto em `LOOK`, dentro de `tools/people/cast.py`: uma lista de traços e a força de cada um (`nose-hump .5`, `chin-cleft .3`). `tools/people/face.py` transforma a receita em malha, acrescenta a pequena assimetria que todo rosto tem, dobra a malha da cabeça e pinta o que é fino demais para ela: linhas dos lábios, margem e dobra das pálpebras, rugas conforme a idade, pintas, sobrancelha e raiz do cabelo fio a fio. A frente do rosto tem uma textura própria, mais nítida que a da nuca. Os poros vêm de uma camada calculada ao abrir o jogo (`pores` em `src/gfx/textures.ts`).
+
+O cabelo guarda na textura a direção de cada mecha, e o brilho corre por ela (`gT` em `src/gfx/glsl.ts`).

@@ -19,7 +19,8 @@ import { detailTexture, leafTexture, peopleTextures } from './gfx/textures.ts';
 import { MISSIONS } from './story/missions.ts';
 import { button, h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
-import { logo, titlePage } from './ui/menu.ts';
+import { logo, choicePage, titlePage } from './ui/menu.ts';
+import type { Hero } from './game/par.ts';
 import type { Weather } from './world/env.ts';
 import { Layout } from './world/layout.ts';
 import { RoadNet } from './world/roads.ts';
@@ -51,7 +52,16 @@ async function start() {
     { s: { from: V(418, 7.5, 214), from2: V(421, 9.5, 168), to: V(440, 30, 0), to2: V(444, 36, -20), fov: 52, dur: 17 }, at: [424, 130], hour: 20.4, sky: 'limpo' }, { s: { from: V(128, 26, 392), from2: V(160, 21, 372), to: V(120, 17, 340), to2: V(112, 16, 318), fov: 48, dur: 16 }, at: [140, 350], hour: 7.6, sky: 'limpo' },
   ];
   let title = false, vi = 0, vt = 0, swap = 0; const view1 = (i: number) => { const s = VIEWS[i], P = g.player, y = Math.max(ter.y(s.at[0], s.at[1]), 0) + 0.1; P.warp(s.at[0], g.phys.floor(s.at[0], s.at[1], y + 1.6) + 0.05, s.at[1], 0); P.me.hidden = true; g.env.setTime(s.hour); g.env.set(s.sky, true); g.cam.play(s.s); vt = 0; };
-  const showTitle = () => { title = true; dir.quiet = true; hud.pages.title = true; g.player.control = false; view1(vi); hud.fade(0, 1.2); g.audio?.music('abertura'); hud.pages.push(titlePage(hud, { save: loadGame(), go: () => enter(loadGame() ?? fresh(), false), fresh: () => enter(fresh(), true) })); };
+  const showTitle = () => { title = true; dir.quiet = true; hud.pages.title = true; g.player.control = false; view1(vi); hud.fade(0, 1.2); g.audio?.music('abertura'); hud.pages.push(titlePage(hud, { save: loadGame(), go: () => enter(loadGame() ?? fresh(), false), fresh: () => choose() })); };
+  // ---- both of them wait on the promenade while the player makes up their mind
+  let picking = false; const SPOT = { x: 829.2, z: 58, yaw: 0 };
+  const stage = (who: Hero | null, secs: number) => { const y = g.player.y, k = who === 'teo' ? -0.34 : who === 'nando' ? 0.34 : 0, x = SPOT.x + k * 0.6, z = SPOT.z + (who ? 2.5 : 3.1); if (secs) g.cam.glide(secs); g.cam.play({ from: V(x, y + 1.4, z), to: V(SPOT.x + k * 1.6, y + 1.18, SPOT.z - 3), from2: V(x, y + 1.41, z - 0.14), to2: V(SPOT.x + k * 1.6, y + 1.2, SPOT.z - 3), fov: 36, dur: 14 }); };
+  const choose = () => {
+    hud.fade(1, 0.35); setTimeout(() => {
+      if (!title) return; picking = true; const P = g.player, y = g.phys.floor(SPOT.x, SPOT.z, ter.y(SPOT.x, SPOT.z) + 2.4) + 0.03; dir.save = fresh(); P.warp(SPOT.x, y, SPOT.z, SPOT.yaw); dir.couple('teo'); P.warp(SPOT.x - 0.5, y, SPOT.z, 0.16); const q = g.par!; q.beside(SPOT.x + 0.5, y, SPOT.z, -0.16); q.stay = true; P.me.show(true); g.env.setTime(7.1); g.env.set('limpo', true); for (const p of [...g.people]) if (p !== P.me && p !== q.p && Math.hypot(p.p.x - SPOT.x, p.p.z - SPOT.z) < 14) g.dismiss(p); stage(null, 0);
+      hud.pages.push(choicePage(hud, { look: (id) => { stage(id, 0.55); const w = id === P.me.id ? P.me : q.p, o = w === P.me ? q.p : P.me, lens = V(SPOT.x + (w === P.me ? -0.2 : 0.2), y + 1.5, SPOT.z + 2.4), h = w.headPos(V(0, 0, 0)); w.an.mood = 0.6; o.an.mood = 0.15; q.eyes = w === q.p ? lens : h; P.me.watch(w === P.me ? lens : h); }, go: (id) => { picking = false; const s = fresh(); s.hero = id; enter(s, true); }, back: () => { picking = false; q.remove(); g.par = null; view1(vi); hud.fade(0, 0.8); } })); hud.fade(0, 0.9);
+    }, 380);
+  };
   const enter = (s: Save, isNew: boolean) => {
     if (!title) return; title = false; hud.pages.title = false; hud.pages.clear(); if (input.device === 'toque' && !document.fullscreenElement) { const r = document.documentElement.requestFullscreen?.() as Promise<void> | undefined; r?.then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => { /* not every phone allows it */ }); } hud.fade(1, 0.45); g.audio?.music(null); setTimeout(() => g.audio?.dub.prepare('rua'), 7000);
     setTimeout(() => { g.cam.play(null); g.player.me.hidden = false; g.player.control = true; dir.reset(); dir.quiet = false; dir.load(s); if (isNew) { storeGame(s); dir.start(MISSIONS[0]); } else { hud.fade(0, 1); dir.news(); } }, 520);
@@ -62,7 +72,7 @@ async function start() {
 
   // ---- frame loop, with resolution that follows the machine when quality is automatic
   let last = performance.now(), ms = 16, calm = 0; const full = preset.q.scale, auto = q.get('manual') === null, adapt = (dt: number) => { if (!pipe || set.quality !== 'auto' || q.get('q') || document.hidden || dt > 0.25) return; ms += (dt * 1000 - ms) * 0.04; if ((calm += dt) < 3.5) return; const s = preset.q.scale; if (ms > 27 && s > full * 0.55) preset.q.scale = Math.max(full * 0.55, s * Math.max(0.78, 20 / ms)); else if (ms < 17.6 && s < full) preset.q.scale = Math.min(full, s * 1.1); else return; calm = 0; pipe.resize(innerWidth, innerHeight, true); };
-  const loop = () => { requestAnimationFrame(loop); const t = performance.now(), dt = Math.min(0.5, (t - last) / 1000); last = t; if (!auto) return; hud.pages.tick(dt); if (g.paused) g.audio?.idle(); if (title && !g.paused) { vt += dt; if (swap > 0) { if ((swap -= dt) <= 0) { vi = (vi + 1) % VIEWS.length; view1(vi); hud.fade(0, 0.9); } } else if (vt > VIEWS[vi].s.dur - 0.7) { swap = 0.7; hud.fade(1, 0.65); } } g.update(dt); g.draw(dt); adapt(dt); }; requestAnimationFrame(loop);
+  const loop = () => { requestAnimationFrame(loop); const t = performance.now(), dt = Math.min(0.5, (t - last) / 1000); last = t; if (!auto) return; hud.pages.tick(dt); if (g.paused) g.audio?.idle(); if (title && !g.paused && !picking) { vt += dt; if (swap > 0) { if ((swap -= dt) <= 0) { vi = (vi + 1) % VIEWS.length; view1(vi); hud.fade(0, 0.9); } } else if (vt > VIEWS[vi].s.dur - 0.7) { swap = 0.7; hud.fade(1, 0.65); } } g.update(dt); g.draw(dt); adapt(dt); }; requestAnimationFrame(loop);
   document.addEventListener('visibilitychange', () => { if (document.hidden && !title && !hud.pages.open && !direct) hud.open('pausa'); });
   (window as unknown as { VS: object }).VS = { g, hud, dir, step: (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) { hud.pages.tick(dt); if (g.paused) g.audio?.idle(); g.update(dt); } }, draw: () => g.draw(1 / 30), title: (i: number) => { vi = i; view1(i); }, ready: true };
 }

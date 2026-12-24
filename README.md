@@ -8,13 +8,15 @@
 
 ![Téo dirige pela orla de São Telmo no fim da tarde](docs/imagens/capa.webp)
 
-São Telmo é uma cidade litorânea inventada, com um pedaço de cada canto do Brasil. Téo Amaral, piloto e mecânica, volta para casa três anos depois da queda do avião do pai e encontra as sirenes de tempestade mentindo para a população. Alguém está esvaziando os bairros para comprar tudo barato. E a maior tempestade da história está chegando.
+São Telmo é uma cidade litorânea inventada, com um pedaço de cada canto do Brasil. Téo Amaral, piloto e mecânica, volta para casa com o namorado, Nando Siqueira, três anos depois da queda do avião do pai, e encontra as sirenes de tempestade mentindo para a população. Alguém está esvaziando os bairros para comprar tudo barato. E a maior tempestade da história está chegando.
 
 Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 
 ## O que tem no jogo
 
+- **Jogue com ela ou com ele**: Téo e Nando vivem a mesma história, juntos. Escolha um ao começar e troque quando quiser; o outro anda junto, entra no carro e briga do seu lado.
 - **Uma história completa**: 10 missões dubladas em português do Brasil, com perseguições, voos, barcos e uma tempestade no final.
+- **Gente com cara de gente**: cada personagem tem um rosto próprio, e todos se mexem com movimentos gravados de pessoas reais.
 - **Cidade aberta**: orla, centro, cidade velha, morro, porto, mangue, serra, ilha e aeroclube, com dia, tarde, noite, chuva e temporal.
 - **20 veículos com física própria**: carros, moto, van, ônibus, caminhão, buggy, lancha, jet ski, traineira, avião, jato e helicóptero.
 - **O carrinho da firma com escada no teto**: pegue a escada extensível, estique, encoste num muro ou poste e suba nos telhados.
@@ -48,6 +50,7 @@ As falas são sempre em português do Brasil. Menus e legendas aparecem em **11 
 | Atacar, mirar | botões do mouse | `RT`, `LT` |
 | Recarregar, recolher a escada, trocar de rádio | `R` | `B` ou direcional |
 | Esticar a escada, trocar de arma | roda do mouse | `LB`, `RB` |
+| Trocar entre Téo e Nando, pedir para esperar | `X`, `Z` | |
 | Celular, mapa, pausa | `T`, `M`, `Esc` | direcional, `Back`, `Start` |
 | Helicóptero sobe e desce | `Espaço`, `Ctrl` | `RB`, `LB` |
 | Avião | mouse aponta, `W` acelera | analógico e gatilhos |

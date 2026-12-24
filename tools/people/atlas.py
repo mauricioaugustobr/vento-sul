@@ -147,13 +147,14 @@ class Atlas:
         """Finished texels of one piece, island by island. With a folder, unchanged pieces come from disk."""
         f = folder and f'{folder}/{name}.{key}.npz'
         if f and os.path.exists(f): z = np.load(f); return name, [{k: z[f'{i}{k}'].astype(np.float32) for k in ('rgb', 'n', 'ao', 'mask', 'acc')} for i in range(int(z['count']))]
-        p = self.p[name]; out = []; M = p.make(p); p._ras = p.ras(); sz = p.src; full = lambda v, d: np.broadcast_to(np.float32(d), (sz, sz)) if v is None else v; rgb = M['rgb']; nn = M.get('n'); ao = full(M.get('ao'), 1); mask = full(M.get('mask'), 1); acc = full(M.get('acc'), 0); cut = M.get('cut', False); ids = p.ids()
+        p = self.p[name]; out = []; M = p.make(p); p.strand = bool(M.get('strand')); p._ras = p.ras(); sz = p.src; full = lambda v, d: np.broadcast_to(np.float32(d), (sz, sz)) if v is None else v; rgb = M['rgb']; nn = M.get('n'); ao = full(M.get('ao'), 1); mask = full(M.get('mask'), 1); acc = full(M.get('acc'), 0); cut = M.get('cut', False); ids = p.ids()
         for num, k in enumerate(p.isl):
             if k.get('skip'): continue
             x0 = k['lo'][0] * sz - PAD / p.k; y0 = (1 - k['hi'][1]) * sz - PAD / p.k; X0, Y0 = int(np.floor(x0)), int(np.floor(y0)); X1, Y1 = int(np.ceil(x0 + k['w'] / p.k)), int(np.ceil(y0 + k['h'] / p.k)); w, h = X1 - X0, Y1 - Y0
             ys = np.clip(np.arange(Y0, Y1), 0, sz - 1); xs = np.clip(np.arange(X0, X1), 0, sz - 1); take = lambda a: a[np.ix_(ys, xs)]; I = take(ids) == num
             def go(a, fill=True): a = take(a); a = spread(a, I) if fill and not cut else a; return resize(a, k['w'], k['h']) if (w, h) != (k['w'], k['h']) else a
-            out.append(dict(rgb=go(rgb), n=go(nn) if nn is not None else np.zeros((k['h'], k['w'], 2), np.float32), ao=go(ao), mask=go(mask), acc=go(acc)))
+            c = go(rgb); c = enc(np.concatenate([lin(c[..., :1]), 1 - lin(c[..., 1:])], -1)) if M.get('strand') and k['rot'] else c # a turned island turns its strands
+            out.append(dict(rgb=c, n=go(nn) if nn is not None else np.zeros((k['h'], k['w'], 2), np.float32), ao=go(ao), mask=go(mask), acc=go(acc)))
         p._ras = None
         if f:
             for q in glob.glob(f'{folder}/{name}.*.npz'): os.remove(q)
@@ -167,6 +168,6 @@ class Atlas:
                 for q, v in m.items(): v = np.rot90(v, 1) if k['rot'] else v; L[q][y:y + H, x:x + W] = np.stack([v[..., 1], -v[..., 0]], -1) if q == 'n' and k['rot'] else v
         return self
     def save(self, folder):
-        os.makedirs(folder, exist_ok=True); u8 = lambda a: np.clip(a * 255 + .5, 0, 255).astype(np.uint8)
+        os.makedirs(folder, exist_ok=True); [os.remove(f) for f in glob.glob(f'{folder}/[0-9][0-9]_?.png') if int(os.path.basename(f)[:2]) >= len(self.layers)]; u8 = lambda a: np.clip(a * 255 + .5, 0, 255).astype(np.uint8)
         for i, L in enumerate(self.layers):
             r = spread(L['rgb'], L['on']); Image.fromarray(u8(r)).save(f'{folder}/{i:02d}_c.png'); pl = [L['n'][..., 0] * .5 + .5, L['n'][..., 1] * .5 + .5, L['ao'], L['mask'], L['acc']]; Image.fromarray(u8(np.concatenate(pl, 0))).save(f'{folder}/{i:02d}_n.png')

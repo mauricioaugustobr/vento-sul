@@ -81,7 +81,7 @@ def person(tall=None, **b):
         if y < tall: x0, y0 = x, y
         else: x1, y1 = x, y
     return V
-_PAIR = [('decr', 'incr'), ('down', 'up'), ('in', 'out'), ('backward', 'forward'), ('concave', 'convex'), ('compress', 'uncompress'), ('point-down', 'point-up')]
+_PAIR = [('decr', 'incr'), ('down', 'up'), ('in', 'out'), ('backward', 'forward'), ('concave', 'convex'), ('compress', 'uncompress'), ('point-down', 'point-up'), ('l', 'r')]
 def resolve(name, w):
     """'nose/nose-hump' with +.4 means the 'incr' target at .4, with -.4 the 'decr' one; 'eyes/eye-scale' moves both sides."""
     d, n = name.split('/'); out = []

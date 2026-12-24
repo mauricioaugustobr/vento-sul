@@ -6,7 +6,7 @@ import PREFABS from '../world/prefabs.json' with { type: 'json' };
 export const BASE = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
 export const url = (p: string) => BASE + 'assets/' + p;
 export const CARS = ['marujo', 'pipoca', 'hum', 'jangada', 'boiadeiro', 'vendaval', 'relampago', 'trovao', 'joaninha', 'carreto', 'circular', 'estradeiro', 'duna', 'ferrao', 'arraia', 'espuma', 'traineira', 'andorinha', 'carcara', 'beijaflor'];
-export const PEOPLE = ['teo', 'binho', 'zefa', 'kenji', 'iara', 'valadares', 'brito', 'cop_m', 'cop_f', 'guard', 'p_beach', 'p_blouse', 'p_crop', 'p_dress', 'p_florida', 'p_lady', 'p_moto', 'p_office', 'p_old', 'p_run', 'p_shirt', 'p_suit', 'p_tee', 'p_worker'];
+export const PEOPLE = ['teo', 'nando', 'binho', 'zefa', 'kenji', 'iara', 'valadares', 'brito', 'cop_m', 'cop_f', 'guard', 'p_beach', 'p_blouse', 'p_crop', 'p_dress', 'p_florida', 'p_lady', 'p_moto', 'p_office', 'p_old', 'p_run', 'p_shirt', 'p_suit', 'p_tee', 'p_worker'];
 export interface Assets { world: Map<string, Geo>; cars: Map<string, Geo>; people: Map<string, Geo> }
 export class Loader {
   done = 0; total = 0; onProgress: (f: number) => void = () => {};

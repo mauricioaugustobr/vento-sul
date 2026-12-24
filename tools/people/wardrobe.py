@@ -113,11 +113,18 @@ def under_hair(name, V):
     # a lone vertex under a stray strand would show as a spot on the forehead: keep only what its neighbours share
     f = FB[BODYF['head']]; E = np.concatenate([np.stack([f, np.roll(f, -1, 1)], -1).reshape(-1, 2), np.stack([np.roll(f, -1, 1), f], -1).reshape(-1, 2)]); a = o.copy(); np.minimum.at(a, E[:, 0], o[E[:, 1]]); b = a.copy(); np.maximum.at(b, E[:, 0], a[E[:, 1]]); return np.minimum(o, b)
 def scalp(name, V, dark=.55, soft=(.12, .8)):
-    """Paints the head under a hairstyle in the colour of the hair, so that the hairline is a fade and not a cut."""
+    """Paints the head under a hairstyle in the colour of the hair. The edge is made of single short hairs that run back from the face, so the hairline is never a cut."""
     def paint(r):
-        k = r['p'].pos(under_hair(name, V)[:, None])[1][..., 0]; k = blur(k, 5); g = rnd(5).random(k.shape).astype(np.float32); s = blur(g, (1., 5.)) if False else ndi.gaussian_filter(g, (5., .8)); s = (s - s.mean()) / s.std(); k = step(*soft, k + s * .12 * (k > .02) * (k < .98)); q = dark * (1 + .12 * s); r['rgb'] = r['rgb'] * (1 - k[..., None]) + (q * k)[..., None]; r['acc'] = np.maximum(r['acc'], k)
+        from paint import strokes, _lay
+        p = r['p']; I, k = p.pos(under_hair(name, V)[:, None]); k = mblur(k[..., 0], I >= 0, 6); s = ndi.gaussian_filter(rnd(5).random(k.shape).astype(np.float32), (5., .8)); s = (s - s.mean()) / s.std(); full = step(.50, .92, k + s * .06); e = (mh.cube(V, 'l-eye') + mh.cube(V, 'r-eye')) / 2
+        al, t = strokes(p, step(.03, .55, k) * (1 - .8 * full), lambda X: np.stack([np.sign(X[:, 0]) * .25, .35 + 6 * np.clip(X[:, 1] - e[1], 0, .09), -np.ones(len(X))], 1), 170, .0060, .7, 41, .30, 3)
+        a = np.clip(1 - (1 - al * step(.0, .5, k) ** .6 * .8) * (1 - step(.15, .75, k) * .45), 0, 1) * step(.01, .08, k); _lay(r, a, dark * 1.25 * t, .05); q = dark * (1 + .12 * s); r['rgb'] = r['rgb'] * (1 - full[..., None]) + (q * full)[..., None]; r['acc'] = np.maximum(r['acc'], full)
     return paint
 def chain(*f): return lambda r: [q(r) for q in f if q] and None
+def _split():
+    """The front of the head gets its own, sharper texture; ears, scalp and nape share a coarser one."""
+    f = BODYF['head']; e = (mh.cube(Vf, 'l-eye') + mh.cube(Vf, 'r-eye')) / 2; c = Vf[FB[f]].mean(1) - e; on = (c[:, 2] > -.052 + .25 * np.clip(-c[:, 1] - .06, 0, 1)) & (c[:, 1] > -.112) & (c[:, 1] < .088); BODYF['face'], BODYF['skull'] = f[on], f[~on]
+_split()
 def body_piece(name, part, src, dens, base=None, paint=None, V=Vm, mirror=(), relief=2.2, even=0.): f = BODYF[part]; A.add(Piece(name, FB[f], TB[f], _u, V[:mh.NBODY], dens, skin(src, base, paint, relief, even), 2048, mirror))
 SKF, SKM = 'young_lightskinned_female_diffuse2', 'young_lightskinned_male_diffuse2'
 for s, src, V in (('F', SKF, Vf), ('M', SKM, Vm)): body_piece('body' + s, 'body', src, .42, V=V); body_piece('hand' + s, 'hand', src, .8, V=V, mirror=[(0, 1)]); body_piece('foot' + s, 'foot', src, .4, V=V, mirror=[(0, 1)])
@@ -142,13 +149,13 @@ wear('lash', 'eyelashes/eyelashes02/eyelashes02', None, 1., alpha_tex('eyelashes
 for i in range(1, 13): wear(f'brow{i}', f'eyebrows/eyebrow{i:03d}/eyebrow{i:03d}', None, 1., alpha_tex(f'eyebrows/eyebrow{i:03d}/eyebrow{i:03d}.png', 512), HAIR, rough=.7, src=512, group='lash')
 
 # ---------------------------------------------------------------- hair
-def hair(name, path, dens, src=1024, rough=.46, contrast=1., strands=0.): f = os.path.basename(path); q = 'afro' if f == 'afro01' else f; wear(name, f'hair/{f}/{f}', None, dens, hair_tex(f'hair/{f}/{q}_diffuse.png', src, contrast, strands), HAIR, rough=rough, src=src, group='hair', hide=False, whole=True)
+def hair(name, path, dens, src=2048, rough=.46, contrast=1., strands=0.): f = os.path.basename(path); q = 'afro' if f == 'afro01' else f; wear(name, f'hair/{f}/{f}', None, dens, hair_tex(f'hair/{f}/{q}_diffuse.png', src, contrast, strands), HAIR, rough=rough, src=src, group='hair', hide=False, whole=True)
 def hair_tex(path, size, contrast, strands=0.):
     def make(p):
-        a = load(path, size, 'RGBA'); on = p.ids() >= 0; al = a[..., 3] * ndi.binary_dilation(on, iterations=2); L = lum(lin(a[..., :3])); m = (al > .35) & on; L = np.log(np.maximum(L, 1e-4) + (.004 if strands else 0)); lo = mblur(L, m, size / 40); h = L - lo; s = ndi.gaussian_filter(rnd(7).random(L.shape).astype(np.float32), (size / 14, .8)) if strands else None; h = h * .8 + strands * (s - s.mean()) / s.std() if strands else h; v = np.exp((h * contrast + (lo - np.median(lo[m])) * .5)); v = np.clip(v, .12, 2.); d = ndi.distance_transform_edt(~m, return_distances=False, return_indices=True); v = v[d[0], d[1]]; return dict(rgb=enc(np.repeat(v[..., None] * .5, 3, -1)), mask=al, n=bump(np.clip(h, -1, 1), 1.1), cut=True)
+        a = load(path, size, 'RGBA'); on = p.ids() >= 0; al = a[..., 3] * ndi.binary_dilation(on, iterations=2); L = lum(lin(a[..., :3])); m = (al > .35) & on; L = np.log(np.maximum(L, 1e-4) + (.004 if strands else 0)); lo = mblur(L, m, size / 40); h = L - lo; s = ndi.gaussian_filter(rnd(7).random(L.shape).astype(np.float32), (size / 14, .8)) if strands else None; h = h * .8 + strands * (s - s.mean()) / s.std() if strands else h; v = np.exp((h * contrast + (lo - np.median(lo[m])) * .5)); v = np.clip(v, .12, 2.); d = ndi.distance_transform_edt(~m, return_distances=False, return_indices=True); v = v[d[0], d[1]]; g = blur(np.where(m, h, 0), 1.); gx, gy = ndi.sobel(g, 1), ndi.sobel(g, 0); w = blur(m.astype(np.float32), 9) + 1e-4; q = lambda a: blur(a * m, 9) / w; xx, yy, xy = q(gx * gx), q(gy * gy), q(gx * gy); t = np.arctan2(2 * xy, xx - yy) + np.pi; rgb = np.stack([v * .5, .5 + .46 * np.cos(t), .5 + .46 * np.sin(t)], -1); rgb = rgb[d[0], d[1]]; return dict(rgb=enc(rgb), mask=al, n=bump(np.clip(h, -1, 1), 1.1), acc=np.full(L.shape, .25, np.float32), cut=True, strand=True)
     return make
-for n, d in (('ponytail01', .5), ('short01', .5), ('short02', .5), ('short03', .5), ('short04', .5), ('bob01', .5), ('bob02', .5)): hair(n, n, d)
-hair('long01', 'long01', .5, strands=.26)
+for n, d in (('ponytail01', .40), ('short01', .34), ('short02', .40), ('short03', .34), ('short04', .34), ('bob01', .34), ('bob02', .34)): hair(n, n, d)
+hair('long01', 'long01', .32, strands=.26)
 def _updo():
     """The combed-back hair of the ponytail without its tail: goes with a bun."""
     g = mh.garment('hair/ponytail01/ponytail01'); P = mh.fit(g, Vf); e = mh.cube(Vf, 'l-eye'); keep = []
