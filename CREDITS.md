@@ -1,6 +1,6 @@
 # Créditos e licenças de terceiros
 
-O que não está nesta lista foi criado para o Vento Sul e está sob a [licença MIT](LICENSE): cidade, prédios, veículos, objetos, roupas, texturas, animações, interface, ícones, história, músicas, efeitos sonoros e código.
+O que não está nesta lista foi criado para o Vento Sul e está sob a [licença MIT](LICENSE): cidade, prédios, veículos, objetos, roupas, texturas, animações, interface, ícones, história, letras das músicas, efeitos sonoros e código. As gravações das vozes e das músicas são a exceção: veja a tabela "Usado só para produzir".
 
 ## Vai junto com o jogo
 
@@ -28,6 +28,7 @@ As gravações foram feitas com pessoas de verdade no laboratório da Carnegie M
 | --- | --- | --- |
 | [Blender](https://www.blender.org) | modelagem | GPL (não se aplica ao que é criado com ele) |
 | [ElevenLabs](https://elevenlabs.io) (`eleven_v4` e vozes brasileiras da biblioteca) | gravações de `public/vozes` | [termos da ElevenLabs](https://elevenlabs.io/terms-of-use), fora da licença MIT |
+| [ElevenLabs Music](https://elevenlabs.io) (`music_v2_5`), com letras escritas para o jogo | gravações de `public/audio` | [termos de música da ElevenLabs](https://elevenlabs.io/music-terms), fora da licença MIT: só para jogar Vento Sul |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | caminho aberto para refazer as vozes | Apache 2.0 |
 | [eSpeak NG](https://github.com/espeak-ng/espeak-ng) | pronúncia das falas | GPL 3.0 |
 | [Whisper](https://github.com/openai/whisper) | conferência das falas | MIT |

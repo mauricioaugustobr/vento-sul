@@ -769,8 +769,6 @@
  "Jogo salvo.": "Gra zapisana.",
  "Baixar arquivo": "Pobierz plik",
  "Abrir arquivo": "Otwórz plik",
- "Vento Sul é um jogo original de código aberto. A cidade, os veículos, a história, as músicas e o código podem ser usados e modificados por qualquer pessoa, sob a licença MIT.": "Vento Sul to oryginalna gra o otwartym kodzie. Miasta, pojazdów, historii, muzyki i kodu może używać i zmieniać każdy, na licencji MIT.",
- "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0). As vozes foram geradas com o modelo aberto Kokoro (Apache 2.0) e as músicas foram compostas em código para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "Ciała postaci powstały na bazie siatki projektu MakeHuman, w domenie publicznej (CC0). Głosy wygenerował otwarty model Kokoro (Apache 2.0), a muzykę skomponowano w kodzie specjalnie dla gry. Kroje pisma mają wolną licencję OFL. Zrobione w three.js, Rapier i Blenderze.",
  "Pessoas, marcas e lugares são fictícios.": "Osoby, marki i miejsca są fikcyjne.",
  "Continuar": "Kontynuuj",
  "Voltar ao último ponto": "Wróć do ostatniego punktu",
@@ -1593,5 +1591,7 @@
  "Empinar": "Puść",
  "Um pouco atrás": "Tuż za pojazdem",
  "Mapa, visto de cima": "Mapa z góry",
- "Ao volante": "Za kierownicą"
+ "Ao volante": "Za kierownicą",
+ "Vento Sul é um jogo original de código aberto. A cidade, os veículos, a história e o código podem ser usados e modificados por qualquer pessoa, sob a licença MIT. As gravações das vozes e das músicas são só para este jogo.": "Vento Sul to oryginalna gra o otwartym kodzie. Miasta, pojazdów, fabuły i kodu może używać i zmieniać każdy na licencji MIT. Nagrania głosów i muzyki są przeznaczone tylko do tej gry.",
+ "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0), e os movimentos vêm de pessoas reais gravadas pela Carnegie Mellon University. As vozes e as músicas foram geradas na ElevenLabs, com falas e letras escritas para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "Ciała postaci powstały na bazie siatki projektu MakeHuman z domeny publicznej (CC0), a ich ruchy pochodzą od prawdziwych ludzi nagranych przez Carnegie Mellon University. Głosy i piosenki powstały w ElevenLabs, z kwestiami i tekstami napisanymi do gry. Czcionki mają wolną licencję OFL. Stworzono z użyciem three.js, Rapier i Blendera."
 }

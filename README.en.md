@@ -78,10 +78,10 @@ To host your own copy for free, fork the repository, choose **GitHub Actions** u
 
 ## How it is made
 
-TypeScript, [three.js](https://threejs.org) for drawing and [Rapier](https://rapier.rs) for physics, with no ready-made game engine underneath. The 3D models are written in Python for Blender; `node tools/unpack.mjs` turns them into plain GLB files for Blender, Unity or Godot. Engines, shots, rain and footsteps are calculated on the fly, and the music is composed in code.
+TypeScript, [three.js](https://threejs.org) for drawing and [Rapier](https://rapier.rs) for physics, with no ready-made game engine underneath. The 3D models are written in Python for Blender; `node tools/unpack.mjs` turns them into plain GLB files for Blender, Unity or Godot. Engines, shots, rain and footsteps are calculated on the fly. The 19 songs have words written for the game and were recorded with ElevenLabs.
 
 ## Licence and credits
 
-Code, models, music and texts are under the [MIT licence](LICENSE). Third-party parts are listed in [CREDITS.md](CREDITS.md). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Code, models and texts are under the [MIT licence](LICENSE). Third-party parts are listed in [CREDITS.md](CREDITS.md). The recordings in `public/vozes` and `public/audio` are the exception: they were made with ElevenLabs and follow its terms, so they are only for playing Vento Sul. For an all-MIT version, the project's tools can make open voices and music: see [docs/VOZES.md](docs/VOZES.md) and [docs/MUSICAS.md](docs/MUSICAS.md) (in Portuguese). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Vento Sul is an original game inspired by the open-world genre. It is not affiliated with Rockstar Games or Take-Two Interactive and uses none of their material. People, brands and places are fictional.

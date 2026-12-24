@@ -769,8 +769,6 @@
  "Jogo salvo.": "游戏已保存。",
  "Baixar arquivo": "下载文件",
  "Abrir arquivo": "打开文件",
- "Vento Sul é um jogo original de código aberto. A cidade, os veículos, a história, as músicas e o código podem ser usados e modificados por qualquer pessoa, sob a licença MIT.": "Vento Sul 是一款原创的开源游戏。城市、车辆、故事、音乐和代码均采用 MIT 许可证，任何人都可以使用和修改。",
- "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0). As vozes foram geradas com o modelo aberto Kokoro (Apache 2.0) e as músicas foram compostas em código para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "角色的身体源自 MakeHuman 项目的基础网格，属于公有领域（CC0）。语音由开放模型 Kokoro（Apache 2.0）生成，音乐是用代码为本游戏创作的。字体采用自由的 OFL 许可证。使用 three.js、Rapier 和 Blender 制作。",
  "Pessoas, marcas e lugares são fictícios.": "人物、品牌和地点均为虚构。",
  "Continuar": "继续",
  "Voltar ao último ponto": "回到上一个检查点",
@@ -1593,5 +1591,7 @@
  "Empinar": "放飞",
  "Um pouco atrás": "紧跟车后",
  "Mapa, visto de cima": "俯视地图",
- "Ao volante": "方向盘视角"
+ "Ao volante": "方向盘视角",
+ "Vento Sul é um jogo original de código aberto. A cidade, os veículos, a história e o código podem ser usados e modificados por qualquer pessoa, sob a licença MIT. As gravações das vozes e das músicas são só para este jogo.": "Vento Sul 是一款原创开源游戏。城市、载具、剧情和代码均以 MIT 许可证发布，任何人都可以使用和修改。配音和音乐录音仅供本游戏使用。",
+ "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0), e os movimentos vêm de pessoas reais gravadas pela Carnegie Mellon University. As vozes e as músicas foram geradas na ElevenLabs, com falas e letras escritas para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "角色身体以 MakeHuman 项目公有领域（CC0）的基础网格为起点，动作来自卡内基梅隆大学采集的真人动作。配音和歌曲使用 ElevenLabs 生成，台词和歌词均为本游戏而写。字体采用自由的 OFL 许可证。使用 three.js、Rapier 和 Blender 制作。"
 }

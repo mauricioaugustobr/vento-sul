@@ -1,0 +1,1154 @@
+{
+ "maresia1": {
+  "bpm": 126,
+  "estilo": [
+   "authentic Brazilian bossa nova",
+   "1960s Rio de Janeiro",
+   "nylon-string guitar with syncopated comping",
+   "brushed drums",
+   "upright bass",
+   "warm analog studio"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 6,
+    "e": [
+     "guitar and breathy flute",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "intimate relaxed male vocal, close microphone, Brazilian Portuguese, carioca accent"
+    ],
+    "l": "Botei a rede na varanda\nDeixei a pressa no portão\nO vento sul que vem e manda\nSoprar de leve o coração"
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "same male vocal",
+     "soft Rhodes"
+    ],
+    "l": "Tem um barquinho lá distante\nDesenhando o fim do mar\nE eu aqui, nesse balanço\nSem vontade de voltar"
+   },
+   {
+    "t": "Chorus",
+    "s": 15,
+    "e": [
+     "a little fuller, soft female harmony"
+    ],
+    "l": "Ai, rede na varanda\nMe balança devagar\nQue a saudade quando anda\nVem de noite me abraçar"
+   },
+   {
+    "t": "Interlude",
+    "s": 9,
+    "e": [
+     "flute solo",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Chorus",
+    "s": 15,
+    "e": [
+     "male vocal with soft female harmony"
+    ],
+    "l": "Ai, rede na varanda\nMe balança devagar\nQue a saudade quando anda\nVem de noite me abraçar"
+   },
+   {
+    "t": "Outro",
+    "s": 6,
+    "e": [
+     "guitar slows down",
+     "gentle ending"
+    ],
+    "l": "Devagar, devagar"
+   }
+  ]
+ },
+ "maresia2": {
+  "bpm": 88,
+  "estilo": [
+   "traditional Brazilian choro",
+   "Rio de Janeiro roda de choro",
+   "cavaquinho",
+   "seven-string guitar bass runs",
+   "pandeiro",
+   "live acoustic recording",
+   "instrumental"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 6,
+    "e": [
+     "cavaquinho and pandeiro"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme A",
+    "s": 18,
+    "e": [
+     "virtuoso playful clarinet melody"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme B",
+    "s": 18,
+    "e": [
+     "flute answers the clarinet"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme A",
+    "s": 17,
+    "e": [
+     "clarinet and flute together"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Outro",
+    "s": 7,
+    "e": [
+     "bright final cadence"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "batida1": {
+  "bpm": 130,
+  "estilo": [
+   "funk carioca",
+   "baile funk from Rio de Janeiro",
+   "heavy 808 kick with tamborzão rhythm",
+   "punchy claps",
+   "catchy synth hook",
+   "clean modern mix"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 7,
+    "e": [
+     "crowd shouts",
+     "build-up"
+    ],
+    "l": "Vem, vem, vem"
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "charismatic male MC, Brazilian Portuguese, carioca accent, rhythmic delivery"
+    ],
+    "l": "Luz de poste acendeu na ladeira\nA galera desceu, começou a zoeira\nTem churrasco na laje, tem som na calçada\nTem a tia dançando com a panela na escada"
+   },
+   {
+    "t": "Chorus",
+    "s": 14,
+    "e": [
+     "full beat",
+     "crowd sings along",
+     "very catchy"
+    ],
+    "l": "Luz de poste, luz de poste\nQuem não dança, que se encoste\nLuz de poste, brilha a rua\nHoje a noite é toda tua"
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "male MC, funny storytelling"
+    ],
+    "l": "O vizinho pediu pra baixar o volume\nCinco minutos depois já tava de costume\nA ELEN ligou, avisou da demora\nSe a luz for embora, a gente dança lá fora"
+   },
+   {
+    "t": "Chorus",
+    "s": 14,
+    "e": [
+     "full beat",
+     "crowd sings along"
+    ],
+    "l": "Luz de poste, luz de poste\nQuem não dança, que se encoste\nLuz de poste, brilha a rua\nHoje a noite é toda tua"
+   },
+   {
+    "t": "Outro",
+    "s": 6,
+    "e": [
+     "beat drops out, crowd shout"
+    ],
+    "l": "Vem, vem, vem"
+   }
+  ]
+ },
+ "batida2": {
+  "bpm": 160,
+  "estilo": [
+   "tecnobrega from Belém do Pará",
+   "fast electronic brega beat",
+   "bright synth leads",
+   "clean chorus guitar arpeggios",
+   "aparelhagem sound system party",
+   "polished modern production"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 6,
+    "e": [
+     "synth lead riff",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "passionate female vocal, Brazilian Portuguese, northern accent"
+    ],
+    "l": "Cheguei no trapiche, o rio subiu\nO som da aparelhagem ninguém resistiu\nVocê me olhou de lado, fingiu que não viu\nMeu coração disparou, meu amor, e caiu"
+   },
+   {
+    "t": "Chorus",
+    "s": 15,
+    "e": [
+     "explosive catchy chorus",
+     "backing vocals"
+    ],
+    "l": "Treme, treme no trapiche\nTreme até o sol raiar\nTreme, treme no trapiche\nVem comigo tremer, vem dançar"
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "passionate female vocal"
+    ],
+    "l": "O açaí na cuia, a noite a brilhar\nA maré tá cheia, não dá pra voltar\nMe leva na dança, me faz arrepiar\nQue amor de trapiche não quer se acabar"
+   },
+   {
+    "t": "Chorus",
+    "s": 15,
+    "e": [
+     "explosive catchy chorus"
+    ],
+    "l": "Treme, treme no trapiche\nTreme até o sol raiar\nTreme, treme no trapiche\nVem comigo tremer, vem dançar"
+   },
+   {
+    "t": "Outro",
+    "s": 6,
+    "e": [
+     "synth lead riff",
+     "clean ending"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "sertao1": {
+  "bpm": 104,
+  "estilo": [
+   "traditional forró baião from Northeast Brazil",
+   "lively accordion sanfona",
+   "zabumba",
+   "triangle",
+   "acoustic bass",
+   "São João party",
+   "organic live recording"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 7,
+    "e": [
+     "accordion melody",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "charismatic male singer, Brazilian Portuguese, northeastern accent, smiling"
+    ],
+    "l": "Levantou poeira lá no arraial\nA sanfona chorou, ninguém passou mal\nO zabumba bateu, o triângulo riu\nE até o meu jumento dançou e sorriu"
+   },
+   {
+    "t": "Chorus",
+    "s": 13,
+    "e": [
+     "call and response group chorus"
+    ],
+    "l": "Ê, poeira na sanfona\nÊ, forró no meu sertão\nQuem tem par não abandona\nQuem não tem, me dê a mão"
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "male singer, funny storytelling"
+    ],
+    "l": "Maria de Lourdes chegou de vestido\nPisou no meu pé e pediu um pedido\nEu disse \"Maria, não pise mais não\nQue o pé já tá murcho e o resto é paixão\""
+   },
+   {
+    "t": "Chorus",
+    "s": 13,
+    "e": [
+     "call and response group chorus",
+     "more energy"
+    ],
+    "l": "Ê, poeira na sanfona\nÊ, forró no meu sertão\nQuem tem par não abandona\nQuem não tem, me dê a mão"
+   },
+   {
+    "t": "Outro",
+    "s": 8,
+    "e": [
+     "accordion solo and final hit",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "sertao2": {
+  "bpm": 112,
+  "estilo": [
+   "banda de pífanos from Northeast Brazil",
+   "two bamboo fifes in parallel thirds",
+   "zabumba and snare drum",
+   "viola nordestina",
+   "marching folk rhythm",
+   "mixolydian melody",
+   "live recording",
+   "instrumental"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 6,
+    "e": [
+     "zabumba and snare"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme A",
+    "s": 17,
+    "e": [
+     "two fifes"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme B",
+    "s": 16,
+    "e": [
+     "viola nordestina answers"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme A",
+    "s": 17,
+    "e": [
+     "fifes, faster and livelier"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Outro",
+    "s": 6,
+    "e": [
+     "final drum hit"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "dub1": {
+  "bpm": 74,
+  "estilo": [
+   "romantic roots reggae from São Luís do Maranhão, Brazil",
+   "slow agarradinho dance reggae",
+   "deep round bass",
+   "offbeat guitar skank",
+   "Hammond organ bubble",
+   "one drop drums",
+   "warm analog mix"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 8,
+    "e": [
+     "organ and bass",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 18,
+    "e": [
+     "soulful tenor male vocal, Brazilian Portuguese"
+    ],
+    "l": "A maré baixou, o luar ficou\nDeitado na areia, esperando você\nA radiola tocou, ninguém mais falou\nSó os corpos colados, sem saber por quê"
+   },
+   {
+    "t": "Chorus",
+    "s": 17,
+    "e": [
+     "soft backing harmonies",
+     "tape echo"
+    ],
+    "l": "Maré mansa, maré mansa\nLeva embora a solidão\nMaré mansa, quem descansa\nÉ o meu no teu coração"
+   },
+   {
+    "t": "Verse",
+    "s": 17,
+    "e": [
+     "soulful tenor male vocal"
+    ],
+    "l": "Dança agarradinho, devagarinho\nQue a noite na ilha não tem hora, não\nO vento é carinho, o mar é caminho\nE eu sou só um barquinho na palma da mão"
+   },
+   {
+    "t": "Chorus",
+    "s": 17,
+    "e": [
+     "soft backing harmonies",
+     "tape echo"
+    ],
+    "l": "Maré mansa, maré mansa\nLeva embora a solidão\nMaré mansa, quem descansa\nÉ o meu no teu coração"
+   },
+   {
+    "t": "Outro",
+    "s": 6,
+    "e": [
+     "dub echoes, gentle ending",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "dub2": {
+  "bpm": 100,
+  "estilo": [
+   "mangue beat from Recife, Brazil",
+   "heavy maracatu alfaia drums",
+   "distorted electric guitar riffs",
+   "funky bass",
+   "scratching",
+   "1990s alternative rock fusion",
+   "gritty and powerful"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 9,
+    "e": [
+     "maracatu drums then guitar riff",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "raw energetic male vocal, half rapped half shouted, Brazilian Portuguese, Recife accent"
+    ],
+    "l": "Saí da lama com a antena na mão\nPeguei sinal de rádio, peguei o trovão\nCaranguejo ligado em cento e dez\nAndando pra frente com os quatro pares de pés"
+   },
+   {
+    "t": "Chorus",
+    "s": 12,
+    "e": [
+     "shouted gang vocals",
+     "huge riff"
+    ],
+    "l": "Caranguejo elétrico\nSobe a maré\nCaranguejo elétrico\nNinguém bota o pé"
+   },
+   {
+    "t": "Verse",
+    "s": 15,
+    "e": [
+     "raw male vocal, angry and ironic"
+    ],
+    "l": "Prometeram ponte, fizeram cartaz\nPrometeram tudo e um pouquinho mais\nO mangue não esquece, o mangue respira\nQuem pisa na raiz escuta a mentira"
+   },
+   {
+    "t": "Chorus",
+    "s": 12,
+    "e": [
+     "shouted gang vocals",
+     "huge riff"
+    ],
+    "l": "Caranguejo elétrico\nSobe a maré\nCaranguejo elétrico\nNinguém bota o pé"
+   },
+   {
+    "t": "Outro",
+    "s": 8,
+    "e": [
+     "guitar and drums, hard stop",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "festa1": {
+  "bpm": 146,
+  "estilo": [
+   "frevo de rua from Recife and Olinda",
+   "carnival brass band",
+   "blazing trumpets, trombones and saxophones",
+   "fast snare drum march",
+   "surdo",
+   "explosive joy",
+   "live street recording",
+   "instrumental"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 4,
+    "e": [
+     "snare roll and brass fanfare"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme A",
+    "s": 17,
+    "e": [
+     "trumpets and trombones lead"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme B",
+    "s": 17,
+    "e": [
+     "saxophones answer in fast call and response"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme A",
+    "s": 17,
+    "e": [
+     "full brass, maximum energy"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Outro",
+    "s": 7,
+    "e": [
+     "final unison brass hit, crowd cheers"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "festa2": {
+  "bpm": 92,
+  "estilo": [
+   "samba-reggae from Salvador, Bahia",
+   "massive Afro-Brazilian drum ensemble",
+   "surdos, timbau and repique",
+   "bright electric guitar",
+   "horns",
+   "carnival trio elétrico",
+   "uplifting",
+   "polished production"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 7,
+    "e": [
+     "drum ensemble call",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 12,
+    "e": [
+     "powerful female lead vocal, Brazilian Portuguese, Bahian accent"
+    ],
+    "l": "O tambor desceu a ladeira\nAcordou quem tava a dormir\nA cidade é uma fogueira\nE ninguém quer mais sair"
+   },
+   {
+    "t": "Pre-Chorus",
+    "s": 7,
+    "e": [
+     "building up"
+    ],
+    "l": "Bate, bate, coração\nNo compasso do meu chão"
+   },
+   {
+    "t": "Chorus",
+    "s": 14,
+    "e": [
+     "big crowd choir answers",
+     "horns"
+    ],
+    "l": "Ladeira do tambor, ô ô\nLadeira do tambor\nQuem subiu chorando, desceu cantando\nLadeira do tambor"
+   },
+   {
+    "t": "Verse",
+    "s": 12,
+    "e": [
+     "powerful female lead vocal"
+    ],
+    "l": "A baiana abriu a roda\nO menino abriu os braços\nE a rua virou moda\nDe alegria e de abraços"
+   },
+   {
+    "t": "Chorus",
+    "s": 14,
+    "e": [
+     "big crowd choir answers",
+     "horns"
+    ],
+    "l": "Ladeira do tambor, ô ô\nLadeira do tambor\nQuem subiu chorando, desceu cantando\nLadeira do tambor"
+   },
+   {
+    "t": "Outro",
+    "s": 7,
+    "e": [
+     "drum ensemble, final hit",
+     "crowd"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "festa3": {
+  "bpm": 132,
+  "estilo": [
+   "carimbó and guitarrada from Pará, Amazon, Brazil",
+   "twangy clean electric surf guitar",
+   "curimbó drums",
+   "maracas",
+   "banjo",
+   "saxophone",
+   "vintage warm tropical dance party"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 7,
+    "e": [
+     "electric guitar melody",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 13,
+    "e": [
+     "cheerful male lead vocal, Brazilian Portuguese, playful"
+    ],
+    "l": "Eu fui tomar banho de igarapé\nA água gelada subiu pelo pé\nO boto me viu e pediu um café\nEu disse \"seu boto, só se for de pé\""
+   },
+   {
+    "t": "Chorus",
+    "s": 12,
+    "e": [
+     "group chorus, clapping"
+    ],
+    "l": "Roda a saia, roda, roda\nBanho de igarapé\nRoda a saia, roda, roda\nBota o sapato no pé"
+   },
+   {
+    "t": "Interlude",
+    "s": 8,
+    "e": [
+     "guitar solo",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 13,
+    "e": [
+     "cheerful male lead vocal"
+    ],
+    "l": "A chuva das duas não falha, não, não\nCaiu na panela, caiu no pirão\nQuem tem guarda-chuva não tem emoção\nQuem dança na chuva não perde a razão"
+   },
+   {
+    "t": "Chorus",
+    "s": 12,
+    "e": [
+     "group chorus, clapping"
+    ],
+    "l": "Roda a saia, roda, roda\nBanho de igarapé\nRoda a saia, roda, roda\nBota o sapato no pé"
+   },
+   {
+    "t": "Outro",
+    "s": 5,
+    "e": [
+     "guitar lick and final hit",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "estrada1": {
+  "bpm": 96,
+  "estilo": [
+   "traditional Brazilian moda de viola",
+   "ten-string viola caipira picking",
+   "acoustic guitar",
+   "rustic and heartfelt",
+   "acoustic studio recording"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 8,
+    "e": [
+     "viola caipira picking",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 13,
+    "e": [
+     "two male voices singing in parallel thirds, Brazilian Portuguese, countryside accent"
+    ],
+    "l": "Deixei a porteira aberta\nPra saudade ir embora\nEla foi até a estrada\nOlhou o tempo e voltou na hora"
+   },
+   {
+    "t": "Verse",
+    "s": 13,
+    "e": [
+     "same duo"
+    ],
+    "l": "Tenho um cavalo cansado\nE um cachorro contador\nUm só pensa em ir pro pasto\nO outro late até pro amor"
+   },
+   {
+    "t": "Chorus",
+    "s": 14,
+    "e": [
+     "same duo, more emotion"
+    ],
+    "l": "Ai, porteira aberta\nQuem saiu que vá com Deus\nO caminho só tem volta\nPra quem não disse adeus"
+   },
+   {
+    "t": "Interlude",
+    "s": 8,
+    "e": [
+     "viola caipira solo",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Chorus",
+    "s": 14,
+    "e": [
+     "same duo"
+    ],
+    "l": "Ai, porteira aberta\nQuem saiu que vá com Deus\nO caminho só tem volta\nPra quem não disse adeus"
+   },
+   {
+    "t": "Outro",
+    "s": 5,
+    "e": [
+     "final chord",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "estrada2": {
+  "bpm": 138,
+  "estilo": [
+   "vanerão gaúcho from Rio Grande do Sul, southern Brazil",
+   "fast driving accordion gaita",
+   "acoustic guitar strums",
+   "electric bass",
+   "drums",
+   "ballroom fandango",
+   "energetic"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 6,
+    "e": [
+     "accordion riff",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Verse",
+    "s": 16,
+    "e": [
+     "proud robust male vocal, Brazilian Portuguese, gaúcho accent"
+    ],
+    "l": "Encilhei o meu cavalo\nBotei fogo no galpão\nAquentei o chimarrão\nE saí de madrugada\nA coxilha tava branca\nToda a geada cantava\nE o meu pala balançava\nNo galope pela estrada"
+   },
+   {
+    "t": "Chorus",
+    "s": 11,
+    "e": [
+     "group chorus, shouts"
+    ],
+    "l": "Galopeia, galopeia\nNa coxilha, meu irmão\nQuem tem frio que se achegue\nQuem tem par, pise no chão"
+   },
+   {
+    "t": "Verse",
+    "s": 10,
+    "e": [
+     "proud robust male vocal"
+    ],
+    "l": "A gaita roncou mais forte\nTremeu até o lampião\nA prenda me deu a mão\nE a sala virou rodeio"
+   },
+   {
+    "t": "Chorus",
+    "s": 11,
+    "e": [
+     "group chorus, shouts"
+    ],
+    "l": "Galopeia, galopeia\nNa coxilha, meu irmão\nQuem tem frio que se achegue\nQuem tem par, pise no chão"
+   },
+   {
+    "t": "Outro",
+    "s": 6,
+    "e": [
+     "accordion riff and final hit",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ]
+ },
+ "abertura": {
+  "bpm": 90,
+  "estilo": [
+   "cinematic Brazilian main theme for an adventure",
+   "ten-string viola caipira arpeggios",
+   "warm string orchestra",
+   "accordion countermelody",
+   "deep alfaia drums",
+   "hopeful, windy and wide",
+   "instrumental"
+  ],
+  "partes": [
+   {
+    "t": "Intro",
+    "s": 10.7,
+    "e": [
+     "solo viola caipira, sea breeze",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme",
+    "s": 21.3,
+    "e": [
+     "strings enter with a memorable singable melody",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Theme",
+    "s": 21.3,
+    "e": [
+     "full orchestra with alfaia drums and accordion, emotional peak",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "Outro",
+    "s": 10.7,
+    "e": [
+     "returns to the solo viola caipira, open ending",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ],
+  "loop": true
+ },
+ "acao": {
+  "bpm": 126,
+  "estilo": [
+   "intense action score",
+   "heavy Brazilian maracatu drums",
+   "distorted electric guitar riff",
+   "agogô and caixa",
+   "low brass stabs",
+   "driving and dangerous",
+   "instrumental"
+  ],
+  "partes": [
+   {
+    "t": "A",
+    "s": 15.3,
+    "e": [
+     "drums and bass riff",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 15.3,
+    "e": [
+     "guitar riff enters",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "A",
+    "s": 15.3,
+    "e": [
+     "brass stabs, more percussion",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 15.3,
+    "e": [
+     "full energy, keeps driving, no ending",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ],
+  "loop": true
+ },
+ "corrida": {
+  "bpm": 140,
+  "estilo": [
+   "high-speed racing score",
+   "funk carioca beat meets electronic drum and bass",
+   "cuíca accents",
+   "surf guitar lick",
+   "pulsing synth bass",
+   "instrumental"
+  ],
+  "partes": [
+   {
+    "t": "A",
+    "s": 13.7,
+    "e": [
+     "beat and synth bass",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 13.7,
+    "e": [
+     "surf guitar lick on top",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "A",
+    "s": 13.7,
+    "e": [
+     "cuíca and claps",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 13.7,
+    "e": [
+     "full energy, keeps driving, no ending",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ],
+  "loop": true
+ },
+ "tensao": {
+  "bpm": 96,
+  "estilo": [
+   "stealth and suspense score",
+   "berimbau ostinato",
+   "deep sub bass pulse",
+   "soft shakers and ganzá",
+   "low clarinet",
+   "dark tropical night",
+   "minimal",
+   "instrumental"
+  ],
+  "partes": [
+   {
+    "t": "A",
+    "s": 15,
+    "e": [
+     "berimbau and pulse, very quiet",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 15,
+    "e": [
+     "low clarinet motif",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "A",
+    "s": 15,
+    "e": [
+     "shakers and distant drums",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 15,
+    "e": [
+     "tension grows but never releases, no ending",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ],
+  "loop": true
+ },
+ "voo": {
+  "bpm": 110,
+  "estilo": [
+   "soaring flight score",
+   "nylon guitar arpeggios",
+   "warm strings",
+   "light pandeiro and shaker",
+   "French horn melody",
+   "freedom above the ocean at sunrise",
+   "instrumental"
+  ],
+  "partes": [
+   {
+    "t": "A",
+    "s": 17.5,
+    "e": [
+     "guitar arpeggios and light percussion",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 17.5,
+    "e": [
+     "strings and horn melody take off",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "A",
+    "s": 17.5,
+    "e": [
+     "open and airy",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 17.5,
+    "e": [
+     "full melody again, keeps flowing, no ending",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ],
+  "loop": true
+ },
+ "chefe": {
+  "bpm": 132,
+  "estilo": [
+   "epic final confrontation score",
+   "massive maracatu nation drums",
+   "dark brass",
+   "wordless male choir chanting ô ô",
+   "distorted bass",
+   "storm at sea",
+   "instrumental with wordless choir"
+  ],
+  "partes": [
+   {
+    "t": "A",
+    "s": 14.5,
+    "e": [
+     "drums and dark brass",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 14.5,
+    "e": [
+     "choir chants",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "A",
+    "s": 14.5,
+    "e": [
+     "strings race, brass hits",
+     "instrumental"
+    ],
+    "l": ""
+   },
+   {
+    "t": "B",
+    "s": 14.5,
+    "e": [
+     "everything together, keeps driving, no ending",
+     "instrumental"
+    ],
+    "l": ""
+   }
+  ],
+  "loop": true
+ }
+}

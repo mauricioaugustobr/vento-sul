@@ -113,7 +113,7 @@ TypeScript, [three.js](https://threejs.org) para desenhar e [Rapier](https://rap
 
 - **Modelos 3D**: criados por código em Python com o Blender. Dá para abrir todos em Blender, Unity ou Godot com `node tools/unpack.mjs`. Detalhes em [docs/ASSETS.md](docs/ASSETS.md).
 - **Física**: suspensão, pneus que escorregam, câmbio, lataria que amassa, asa e leme, rotor, casco que flutua, corpo que cai de verdade.
-- **Som**: motores, tiros, chuva e passos são calculados na hora, sem gravações. As músicas também foram compostas em código.
+- **Som**: motores, tiros, chuva e passos são calculados na hora, sem gravações. As 19 músicas têm letra escrita para o jogo e foram gravadas na ElevenLabs.
 - **Vozes**: 714 falas em português do Brasil, com vozes brasileiras geradas na ElevenLabs. Também dá para refazer tudo com um modelo aberto. Veja [docs/VOZES.md](docs/VOZES.md).
 
 | Pasta | O que tem |
@@ -133,6 +133,6 @@ Correções, traduções, missões, veículos e ideias são bem-vindos. Comece p
 
 ## Licença e créditos
 
-O código, os modelos, as músicas e os textos estão sob a [licença MIT](LICENSE): use, mude e distribua, inclusive comercialmente. Componentes de terceiros estão em [CREDITS.md](CREDITS.md). As gravações em `public/vozes` são a exceção: foram geradas na ElevenLabs e seguem os termos dela, não a licença MIT.
+O código, os modelos e os textos estão sob a [licença MIT](LICENSE): use, mude e distribua, inclusive comercialmente. Componentes de terceiros estão em [CREDITS.md](CREDITS.md). As gravações em `public/vozes` e `public/audio` são a exceção: foram geradas na ElevenLabs e seguem os termos dela, não a licença MIT. Quem quiser uma versão toda MIT pode gerar vozes e músicas abertas com as ferramentas do projeto: [docs/VOZES.md](docs/VOZES.md) e [docs/MUSICAS.md](docs/MUSICAS.md).
 
 Vento Sul é um jogo original, inspirado no gênero de mundo aberto. Não tem vínculo com a Rockstar Games nem com a Take-Two Interactive, e não usa nenhum material delas. Pessoas, marcas e lugares são fictícios. As pesquisas que orientaram o projeto estão em [docs/REFERENCIAS.md](docs/REFERENCIAS.md).

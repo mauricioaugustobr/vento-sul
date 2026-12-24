@@ -769,8 +769,6 @@
  "Jogo salvo.": "Игра сохранена.",
  "Baixar arquivo": "Скачать файл",
  "Abrir arquivo": "Открыть файл",
- "Vento Sul é um jogo original de código aberto. A cidade, os veículos, a história, as músicas e o código podem ser usados e modificados por qualquer pessoa, sob a licença MIT.": "Vento Sul — оригинальная игра с открытым кодом. Город, транспорт, историю, музыку и код может использовать и менять кто угодно по лицензии MIT.",
- "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0). As vozes foram geradas com o modelo aberto Kokoro (Apache 2.0) e as músicas foram compostas em código para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "Тела персонажей созданы на основе базовой модели проекта MakeHuman, общественное достояние (CC0). Голоса созданы открытой моделью Kokoro (Apache 2.0), а музыка написана кодом специально для игры. Шрифты под свободной лицензией OFL. Сделано с three.js, Rapier и Blender.",
  "Pessoas, marcas e lugares são fictícios.": "Люди, марки и места вымышлены.",
  "Continuar": "Продолжить",
  "Voltar ao último ponto": "Вернуться к последней точке",
@@ -1593,5 +1591,7 @@
  "Empinar": "Запустить",
  "Um pouco atrás": "Чуть позади",
  "Mapa, visto de cima": "Карта сверху",
- "Ao volante": "За рулём"
+ "Ao volante": "За рулём",
+ "Vento Sul é um jogo original de código aberto. A cidade, os veículos, a história e o código podem ser usados e modificados por qualquer pessoa, sob a licença MIT. As gravações das vozes e das músicas são só para este jogo.": "Vento Sul — оригинальная игра с открытым исходным кодом. Город, транспорт, сюжет и код может использовать и изменять кто угодно по лицензии MIT. Записи голосов и музыки предназначены только для этой игры.",
+ "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0), e os movimentos vêm de pessoas reais gravadas pela Carnegie Mellon University. As vozes e as músicas foram geradas na ElevenLabs, com falas e letras escritas para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "Тела персонажей созданы на основе базовой сетки проекта MakeHuman, находящейся в общественном достоянии (CC0), а движения записаны с реальных людей в Университете Карнеги — Меллона. Голоса и песни сделаны в ElevenLabs по репликам и текстам, написанным для игры. Шрифты распространяются по свободной лицензии OFL. Сделано с помощью three.js, Rapier и Blender."
 }

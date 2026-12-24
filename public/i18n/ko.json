@@ -769,8 +769,6 @@
  "Jogo salvo.": "게임이 저장되었습니다.",
  "Baixar arquivo": "파일 내려받기",
  "Abrir arquivo": "파일 열기",
- "Vento Sul é um jogo original de código aberto. A cidade, os veículos, a história, as músicas e o código podem ser usados e modificados por qualquer pessoa, sob a licença MIT.": "Vento Sul은 오픈 소스로 만든 독창적인 게임입니다. 도시, 차량, 이야기, 음악, 코드는 MIT 라이선스에 따라 누구나 사용하고 수정할 수 있습니다.",
- "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0). As vozes foram geradas com o modelo aberto Kokoro (Apache 2.0) e as músicas foram compostas em código para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "캐릭터의 몸은 퍼블릭 도메인(CC0)인 MakeHuman 프로젝트의 기본 메시에서 출발했습니다. 음성은 공개 모델 Kokoro(Apache 2.0)로 만들었고, 음악은 이 게임을 위해 코드로 작곡했습니다. 글꼴은 자유 라이선스 OFL입니다. three.js, Rapier, Blender로 만들었습니다.",
  "Pessoas, marcas e lugares são fictícios.": "인물, 상표, 장소는 모두 허구입니다.",
  "Continuar": "계속하기",
  "Voltar ao último ponto": "마지막 지점으로 돌아가기",
@@ -1593,5 +1591,7 @@
  "Empinar": "날리기",
  "Um pouco atrás": "바로 뒤",
  "Mapa, visto de cima": "위에서 본 지도",
- "Ao volante": "운전석"
+ "Ao volante": "운전석",
+ "Vento Sul é um jogo original de código aberto. A cidade, os veículos, a história e o código podem ser usados e modificados por qualquer pessoa, sob a licença MIT. As gravações das vozes e das músicas são só para este jogo.": "Vento Sul은 오리지널 오픈 소스 게임입니다. 도시, 탈것, 이야기, 코드는 MIT 라이선스에 따라 누구나 사용하고 수정할 수 있습니다. 음성과 음악 녹음은 이 게임 전용입니다.",
+ "Os corpos dos personagens partem da malha base do projeto MakeHuman, em domínio público (CC0), e os movimentos vêm de pessoas reais gravadas pela Carnegie Mellon University. As vozes e as músicas foram geradas na ElevenLabs, com falas e letras escritas para o jogo. As fontes têm licença livre OFL. Feito com three.js, Rapier e Blender.": "캐릭터의 몸은 퍼블릭 도메인(CC0)인 MakeHuman 프로젝트의 기본 메시에서 출발했고, 움직임은 카네기 멜런 대학교가 실제 사람을 촬영해 기록한 것입니다. 음성과 노래는 이 게임을 위해 쓴 대사와 가사로 ElevenLabs에서 만들었습니다. 글꼴은 자유 라이선스 OFL을 따릅니다. three.js, Rapier, Blender로 제작했습니다."
 }

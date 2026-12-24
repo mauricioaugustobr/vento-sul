@@ -1,0 +1,7 @@
+As gravações desta pasta foram geradas na ElevenLabs (ElevenLabs Music) com letras escritas para o Vento Sul.
+Elas NÃO estão sob a licença MIT do projeto: servem só para tocar dentro do jogo e seguem https://elevenlabs.io/music-terms.
+Não extraia, não redistribua e não use em outro projeto. Para uma trilha aberta (MIT), veja docs/MUSICAS.md.
+
+The recordings in this folder were made with ElevenLabs Music, with words written for Vento Sul.
+They are NOT under the project's MIT licence: they are only for playing the game and follow https://elevenlabs.io/music-terms.
+Do not extract, redistribute or reuse them. For an open soundtrack (MIT), see docs/MUSICAS.md.
