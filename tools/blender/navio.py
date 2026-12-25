@@ -33,7 +33,7 @@ def janelas(F, at, z0, z1, y0, y1, n, L, ty='casa', nx=1, g=GLT, fr=1, w=None, d
 
 def casco(b, L):
     """The hull as rows of plates; the gangway door on the port side is left open."""
-    ys = [-3.6, -1.4, 0, 1.0, 2.4, 4.2, 6.9, 7.5] if L < 2 else [-2, 1.0, 7.5]; zs = sorted({*np.linspace(-93, -76, [9, 6, 3][L]), *np.linspace(-76, 36, [15, 8, 2][L]), 2.6, 5.4, *np.linspace(36, 92.9, [30, 16, 6][L])})
+    ys = [-3.6, -1.4, 0, 1.0, 2.4, 4.2, 6.9, 7.5] if L < 2 else [-2, 1.0, 7.5]; zs = sorted({*np.linspace(-93, -76, [9, 6, 3][L]), *np.linspace(-76, 36, [15, 8, 2][L]), 2.6, 5.4, 58., *np.linspace(36, 92.9, [30, 16, 6][L])})
     mat = lambda i: BOOT if ys[i + 1] <= 1.01 else NAVY if ys[i + 1] <= 2.41 else WH
     for s in (1, -1):
         for i in range(len(ys) - 1):
@@ -50,11 +50,12 @@ def casco(b, L):
             for z in zz: V += [V3(s * hb(z, top[i]), z, top[i]), V3(s * hb(z, top[i + 1]), z, top[i + 1])]
             for j in range(len(zz) - 1): q = (2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1); F.append(q if s < 0 else q[::-1])
             b.add(V, F, WH)
+        q = [V3(s * PASS, 58, 7.5)] + [V3(s * hb(58, y), 58, y) for y in (7.5, 9.2, 10.8)] + [V3(s * PASS, 58, 10.8)]; b.add(q, [tuple(range(5))], WH); b.add([v + V3(0, .02, 0) for v in q], [tuple(range(5))[::-1]], WH) # end wall of the promenade
         if L < 2: b.grid(np.array([[V3(s * (hb(z, 12.) - d), z, y) for z in zz] for d, y in ((0, 12.), (.16, 12.), (.22, 10.8))]), WH, flip=s > 0)
         # ribbons of sea, sun and forest along the bow
         if L < 2:
-            for m, y0, y1, ph, z0 in ((SEA, 4.6, 6.2, .0, 14), (SUN, 5.6, 6.5, .5, 26), (LEAF_, 3.0, 4.2, 1.1, 22)):
-                S = np.linspace(z0, 84, [44, 20][L]); u = (S - z0) / (84 - z0); lo = y0 + 1.1 * np.sin(u * 7 + ph) * (.4 + u) + 2.2 * u ** 2; hi = lo + (y1 - y0) * np.sin(np.pi * np.clip(u * 1.02, 0, 1)) ** .6 + .02; G = np.array([[V3(s * (hb(z, y) + .035), z, y) for z, y in zip(S, lo + (hi - lo) * k)] for k in (0, .5, 1)]); b.grid(G, m, flip=s > 0)
+            for m, y0, y1, ph, z0, fora in ((SEA, 4.6, 6.2, .0, 14, .035), (SUN, 5.6, 6.5, .5, 26, .085), (LEAF_, 3.0, 4.2, 1.1, 22, .06)): # each a finger's breadth in front of the other
+                S = np.array(sorted({z0, *np.linspace(z0, 84, [40, 18][L]), *[z for z in zs if z0 < z < 84]})); u = (S - z0) / (84 - z0); lo = y0 + 1.1 * np.sin(u * 7 + ph) * (.4 + u) + 2.2 * u ** 2; hi = lo + (y1 - y0) * np.sin(np.pi * np.clip(u * 1.02, 0, 1)) ** .6 + .02; G = np.array([[V3(s * (hb(z, y) + fora), z, y) for z, y in zip(S, lo + (hi - lo) * k)] for k in (0, .5, 1)]); b.grid(G, m, flip=s > 0)
     # transom
     ST = [(s * hb(-93, y), y) for s in (1,) for y in ys]; V = [V3(x, -93, y) for x, y in ST] + [V3(-x, -93, y) for x, y in ST]; n = len(ST); b.add(V, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)], WH); b.add([V3(hb(-93, 2.4), -93.02, 1.), V3(hb(-93, 2.4), -93.02, 2.4), V3(-hb(-93, 2.4), -93.02, 2.4), V3(-hb(-93, 2.4), -93.02, 1.)], [(0, 1, 2, 3)], NAVY)
     if L == 0:
@@ -101,6 +102,9 @@ def bote(b, M, L, k=0):
     b.merge(q, M)
 
 
+MINHA = 15 # balcony of the couple's cabin, counted from the bow on the port side (the same number as in src/world/navio.ts)
+
+
 def cabines(b, L):
     """Decks 3 and 4: windows behind the boats, then balconies one beside the other."""
     for s in (1, -1):
@@ -108,11 +112,14 @@ def cabines(b, L):
         x0, x1 = sorted((s * 10.4, s * HALF)); b.grid(np.array([[V3(x, z, D[2] + .10) for z in (-84, 58)] for x in (x0, x1)]), DECKG); b.grid(np.array([[V3(x, z, D[3] - .16) for z in (-84, 58)] for x in (x0, x1)]), WH2, flip=True)
         for i in range(9): z = -74 + i * 15.2; bote(b, M4(np.c_[[s, 0, 0], [0, s, 0], [0, 0, 1]], V3(s * 11.95, z, D[2] + .45)), L, 2 * i + (1 if s > 0 else 2))
         # deck 4: 45 balconies on each side
-        G, ag = lado(b, s, L, HALF, -84, 58); G.rect(0, D[3] - .2, 142, D[3] + .06, WH); W, aw = lado(b, s, L, 11.4, -84, 58); W.rect(0, D[3], 142, D[4] - .2, WH2); G.rect(0, D[4] - .26, 142, D[4] + .02, WH); b.grid(np.array([[V3(x, z, D[3]) for z in (-84, 58)] for x in sorted((s * 11.4, s * HALF))]), TEAK); b.grid(np.array([[V3(x, z, D[4] - .22) for z in (-84, 58)] for x in sorted((s * 11.4, s * HALF))]), WH, flip=True); n = 45; p = 142 / n
+        G, ag = lado(b, s, L, HALF, -84, 58); G.rect(0, D[3] - .2, 142, D[3] + .06, WH); W, aw = lado(b, s, L, 11.4, -84, 58); meu = s > 0 and L < 2; v0, v1 = MINHA * 142 / 45 + .45, (MINHA + 1) * 142 / 45 - .55; [W.rect(*q, WH2) for q in (((0, D[3], v0, D[4] - .2), (v1, D[3], 142, D[4] - .2), (v0, D[3] + 2.45, v1, D[4] - .2)) if meu else ((0, D[3], 142, D[4] - .2),))]; G.rect(0, D[4] - .26, 142, D[4] + .02, WH); b.grid(np.array([[V3(x, z, D[3]) for z in (-84, 58)] for x in sorted((s * 11.4, s * HALF))]), TEAK); b.grid(np.array([[V3(x, z, D[4] - .22) for z in (-84, 58)] for x in sorted((s * 11.4, s * HALF))]), WH, flip=True); n = 45; p = 142 / n
         if L == 2: G.glass(0, D[3] + .1, 142, D[3] + 1.1, 0, GLB, 'liso', 1); W.glass(0, D[3] + .1, 142, D[4] - .5, .01, ty='faixa', nx=31, gap=.4)
         else:
             for i in range(n):
-                a = i * p; W.glass(a + .45, D[3] + .04, a + p - .55, D[3] + 2.45, .02, GLT, 'casa', 2, 0, 2); G.glass(a + .06, D[3] + .12, a + p - .06, D[3] + 1.06, -.02, GLT, 'liso', 1, 0, 2 if L == 0 else 0); G.box(a - .04, D[3], a + .04, D[4] - .2, -1.6, -.02, WH)
+                a = i * p
+                if meu and i == MINHA: [W.glass(v0 + 1.02, D[3] + .04, v1, D[3] + 2.42, d, GLT, 'liso', 1, 0, 2) for d in (.02, .06)] # the sliding door of the couple's cabin stands open
+                else: W.glass(a + .45, D[3] + .04, a + p - .55, D[3] + 2.45, .02, GLT, 'casa', 2, 0, 2)
+                G.glass(a + .06, D[3] + .12, a + p - .06, D[3] + 1.06, -.02, GLT, 'liso', 1, 0, 2 if L == 0 else 0); G.box(a - .04, D[3], a + .04, D[4] - .2, -1.6, -.02, WH)
                 if L == 0: b.tube([G.p(a, D[3] + 1.1, -.02), G.p(a + p, D[3] + 1.1, -.02)], .025, STEEL_, 5)
     for d in (2, 3): # the ends of the block
         for sg, z in ((1, 58), (-1, -84)): x = 10.4 if d == 2 else 11.4; F = Face(b, V3(-x if sg > 0 else x, z, 0), (sg, 0, 0), L); F.rect(0, D[d], 2 * x, D[d + 1], WH); [F.glass(1 + i * (2 * x - 2) / 6 + .4, D[d] + .7, 1 + (i + 1) * (2 * x - 2) / 6 - .4, D[d] + 2.3, .02, GLT, 'casa', 2, 0, 3) for i in range(6)] if L < 2 else F.glass(1, D[d] + .7, 2 * x - 1, D[d] + 2.3, .02, ty='faixa', nx=6)
@@ -128,20 +135,23 @@ def furo(b, x0, x1, z0, z1, y, m, H, passo=6.):
             b.add([V3(xs[i], zs[j], y), V3(xs[i], zs[j + 1], y), V3(xs[i + 1], zs[j + 1], y), V3(xs[i + 1], zs[j], y)], [(0, 1, 2, 3)], m)
 
 
-PISCINA = (-4.2, 4.2, -9., 9.); OFURO = ((7.4, -14.), (-7.4, -14.))
+PISCINA = (-3.65, 3.65, -9., 9.); # no wider: the corridors of the cabins run on both sides of the basin, one deck below
+OFURO = ((7.4, -14.), (-7.4, -14.))
 def lido(b, L):
     """Deck 5: pool, whirlpools, bar, stage; buffet aft and gym forward behind glass."""
     P = PISCINA; furo(b, -HALF, HALF, -26, 24, D[4], TEAK, [P], 5 if L == 0 else 25); [b.grid(np.array([[V3(x, z, D[4]) for z in (z0, z1)] for x in (-HALF, HALF)]), DECKG) for z0, z1 in ((-84, -26), (24, 58))]
     # the basin, its coping and the water
     for F, w in ((Face(b, V3(P[0], P[3], D[4] - 1.6), (0, 1, 0), L), P[3] - P[2]), (Face(b, V3(P[1], P[2], D[4] - 1.6), (0, -1, 0), L), P[3] - P[2]), (Face(b, V3(P[1], P[3], D[4] - 1.6), (-1, 0, 0), L), P[1] - P[0]), (Face(b, V3(P[0], P[2], D[4] - 1.6), (1, 0, 0), L), P[1] - P[0])): F.rect(0, 0, w, 1.6, TILEP)
     b.add([V3(P[0], P[2], D[4] - 1.6), V3(P[0], P[3], D[4] - 1.6), V3(P[1], P[3], D[4] - 1.6), V3(P[1], P[2], D[4] - 1.6)], [(0, 1, 2, 3)], TILEP); b.add([V3(P[0], P[2], D[4] - .22), V3(P[0], P[3], D[4] - .22), V3(P[1], P[3], D[4] - .22), V3(P[1], P[2], D[4] - .22)], [(0, 1, 2, 3)], POOL)
+    if L < 2: # broad steps at the stern end to walk in and out
+        for k in range(5): z0, top = P[2] + .32 * k, D[4] - .28 - .32 * k; b.box((0, -(z0 + .16), (top + D[4] - 1.6) / 2), (3.0, .32, max(.02, top - D[4] + 1.6)), TILEP, .015 if L == 0 else 0, 1)
     if L < 2:
         for x0, x1, z0, z1 in ((P[0] - .5, P[0], P[2] - .5, P[3] + .5), (P[1], P[1] + .5, P[2] - .5, P[3] + .5), (P[0], P[1], P[2] - .5, P[2]), (P[0], P[1], P[3], P[3] + .5)): b.box(((x0 + x1) / 2, -(z0 + z1) / 2, D[4] + .05), (x1 - x0, z1 - z0, .12), TILEP, .02 if L == 0 else 0, 1)
         for x, z in OFURO: R_ = [(1.0, .0), (1.62, .0), (1.62, .62), (1.50, .70), (1.30, .70), (1.22, .60), (1.18, .30), (.0, .28)]; b.revolve([(1.62, 0), (1.62, .62), (1.52, .70), (1.30, .70), (1.22, .62), (1.20, .45)], TILEP, [28, 14][L], 'z', V3(x, z, D[4])); b.revolve([(1.21, .52), (.0, .52)], POOL, [28, 14][L], 'z', V3(x, z, D[4]))
         if L == 0: # ladders of the pool and stripes on its floor
             for s in (1, -1):
-                for z in (-7.4, 7.4): [b.tube(catmull([V3(s * (4.2 - .28), z + e, D[4] - 1.0), V3(s * (4.2 - .28), z + e, D[4] + .55), V3(s * (4.2 + .10), z + e, D[4] + .78), V3(s * (4.2 + .38), z + e, D[4] + .5), V3(s * (4.2 + .38), z + e, D[4] + .1)], 3), .024, STEEL_, 6) for e in (-.25, .25)]
-            [b.box((x, 0, D[4] - 1.592), (.22, 15.5, .006), SEA) for x in (-2.1, 0, 2.1)]
+                for z in (-6.4, 7.4): [b.tube(catmull([V3(s * (P[1] - .28), z + e, D[4] - 1.0), V3(s * (P[1] - .28), z + e, D[4] + .55), V3(s * (P[1] + .10), z + e, D[4] + .78), V3(s * (P[1] + .38), z + e, D[4] + .5), V3(s * (P[1] + .38), z + e, D[4] + .1)], 3), .024, STEEL_, 6) for e in (-.25, .25)]
+            [b.box((x, 0, D[4] - 1.592), (.22, 15.5, .006), SEA) for x in (-1.85, 0, 1.85)]
     # glass wind screens at the sides, posts, the gallery of deck 6 above
     for s in (1, -1):
         F, at = lado(b, s, L, HALF - .04, -26, 24); n = 20
@@ -220,15 +230,25 @@ def nome(b, L):
         z = 47.; x = hb(z, 9.6); t = np.array(V3(s * hb(z + 9, 9.6), z + 9, 0)) - np.array(V3(s * hb(z - 9, 9.6), z - 9, 0)); t /= np.linalg.norm(t); u = -t if s > 0 else t; F, at = lado(b, s, L, HALF, -84, 58)
         text(b, 'Rainha do Atlântico', 1.05, NAVY, M4(np.c_[F.u, [0, 0, 1], F.n], F.p(at(-60), 5.1, .04)), f='barlow-condensed-latin-700')
         # on the bow, letter by letter along the curve of the plates
-        W_ = 'RAINHA DO ATLÂNTICO'; q = 60.5 if s > 0 else 60.5; step = 1.02
+        W_ = 'RAINHA DO ATLÂNTICO'; q = 69.6; step = 1.02 # all of it on the high plates of the bow, above the anchor
         for i, c in enumerate(W_):
             if c == ' ': continue
-            zc = q + (len(W_) / 2 - i) * step * (1 if s > 0 else -1); y = 8.6; e = .3; a, d = np.array(V3(s * hb(zc + e, y), zc + e, y)), np.array(V3(s * hb(zc - e, y), zc - e, y)); u = (d - a) if s > 0 else (a - d); u /= np.linalg.norm(u); up = np.array(V3(s * hb(zc, y + .5), zc, y + .5)) - np.array(V3(s * hb(zc, y - .5), zc, y - .5)); up /= np.linalg.norm(up); nn = np.cross(u, up); nn /= np.linalg.norm(nn); text(b, c, 1.0, NAVY, M4(np.c_[u, np.cross(nn, u), nn], (a + d) / 2 + nn * .05), res=1)
+            zc = q + (len(W_) / 2 - i) * step * (1 if s > 0 else -1); y = 9.65 + max(0., zc - 68.) * .05; e = .3; a, d = np.array(V3(s * hb(zc + e, y), zc + e, y)), np.array(V3(s * hb(zc - e, y), zc - e, y)); u = (d - a) if s > 0 else (a - d); u /= np.linalg.norm(u); up = np.array(V3(s * hb(zc, y + .5), zc, y + .5)) - np.array(V3(s * hb(zc, y - .5), zc, y - .5)); up /= np.linalg.norm(up); nn = np.cross(u, up); nn /= np.linalg.norm(nn); text(b, c, 1.0, NAVY, M4(np.c_[u, np.cross(nn, u), nn], (a + d) / 2 + nn * .05), res=1)
     F = Face(b, V3(12, -93.03, 0), (-1, 0, 0), L); text(b, 'Rainha do Atlântico', .85, NAVY, M4(np.c_[F.u, [0, 0, 1], F.n], F.p(12, 5.6, .03))); text(b, 'SÃO TELMO', .42, NAVY, M4(np.c_[F.u, [0, 0, 1], F.n], F.p(12, 4.5, .03)))
 
 
+def prancha(b, L):
+    """Gangway from the quay to the door of deck 1, with its canopy."""
+    x0, x1, y0, y1 = 12.96, 16.1, D[0], 3.44; at = lambda t, z, h=0.: V3(x0 + (x1 - x0) * t, z, y0 + (y1 - y0) * t + h); n = [9, 4, 1][L]
+    b.grid(np.array([[at(t, z) for t in np.linspace(0, 1, n + 1)] for z in (2.8, 5.2)]), DECKG); b.grid(np.array([[at(t, z, -.14) for t in (0, 1)] for z in (2.8, 5.2)]), NAVY, flip=True); [b.box((V3(*[(p + q) / 2 for p, q in zip(at(0, z, -.06), at(1, z, -.06))])), (3.24, .07, .20), NAVY, 0, 1, rot=mv(ry=math.degrees(math.atan2(y0 - y1, x1 - x0)))[:3, :3]) for z in (2.8, 5.2)]
+    if L == 2: return
+    [b.box(at((i + .5) / 9, 4., .012), (.05, 2.3, .022), WH2) for i in range(9)] if L == 0 else None
+    for z in (2.82, 5.18): [b.tube([at(t, z), at(t, z, 1.02)], .022, STEEL_, 6 if L == 0 else 4) for t in (.04, .35, .66, .97)]; [b.tube([at(.02, z, h), at(.99, z, h)], r, STEEL_, 7 if L == 0 else 4) for h, r in ((1.02, .026), (.55, .014))]
+    k = [10, 5][L]; A = np.linspace(0, math.pi, k + 1); b.grid(np.array([[V3(x, 4. - 1.42 * math.cos(a), y0 + 2.25 + .42 * math.sin(a)) for a in A] for x in (12.98, 14.6)]), SEA); b.grid(np.array([[V3(x, 4. - 1.40 * math.cos(a), y0 + 2.24 + .41 * math.sin(a)) for a in A] for x in (12.98, 14.6)]), WH, flip=True); [b.tube([V3(14.55, z, y1 + .45), V3(14.55, z, y0 + 2.26)], .03, WH, 6) for z in (2.6, 5.4)]
+
+
 def navio(L):
-    P, b = new(28, 188, 36); casco(b, L); janelas_casco(b, L); passeio(b, L); cabines(b, L); lido(b, L); topo(b, L); proa(b, L); nome(b, L); P.solid(0, 0, -4, 26, 150, 21.4); return P
+    P, b = new(28, 188, 36); casco(b, L); janelas_casco(b, L); passeio(b, L); cabines(b, L); lido(b, L); topo(b, L); proa(b, L); nome(b, L); prancha(b, L); P.solid(0, 0, -4, 26, 150, 21.4); return P
 
 
 NAVIO = dict(navio=navio)

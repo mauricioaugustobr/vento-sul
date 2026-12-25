@@ -31,6 +31,8 @@ Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`
 | `build_vehicles.py` | exporta um veículo com os três níveis de detalhe |
 | `builds.py`, `arch.py` | prédios |
 | `casa.py` | móveis e peças dos interiores: sofá, cozinha, filtro de barro, camas, portaria, escritório, elevador; e na rua o transformador e o poste de concreto |
+| `navio.py` | o casco, os conveses, as sacadas, a piscina, a chaminé e a ponte do navio de cruzeiro; os ambientes de dentro são montados pelo jogo em `src/world/navio.ts`, com as mesmas medidas |
+| `mobilia.py` | móveis de lugares grandes: fliperama, sinuca, restaurante, cozinha, teatro, piano, academia, piscina, terminal de embarque |
 | `voo.py` | velames com estampas, asa-delta e rampa, urubu, alvo, barraca da escola, caixa que cai do céu |
 | `aero.py` | aeroporto: saguão, pontes de embarque, escada, caminhão-tanque, bagagem |
 | `props.py`, `feira.py`, `escada.py` | objetos de rua, barracas de comida, a escada |

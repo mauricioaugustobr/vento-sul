@@ -3,12 +3,12 @@ import { Rng } from '../core/math.ts';
 import { Obra, PISO, mt, type Lado, type Mt, type Vao } from './obra.ts';
 import { janelas, piso, planta, sacada, teto, type Caixa, type Predio } from './predios.ts';
 
-export type Papel = 'porteiro' | 'recepcao' | 'morador' | 'hospede' | 'firma' | 'cafe';
+export type Papel = 'porteiro' | 'recepcao' | 'morador' | 'hospede' | 'firma' | 'cafe' | 'marujo' | 'capitao' | 'maquinista' | 'garcom' | 'cozinheiro' | 'pianista' | 'cantora' | 'danca' | 'plateia' | 'crianca' | 'vendedor' | 'camareira' | 'atleta' | 'massagista' | 'banhista' | 'dj';
 export interface Gente { papel: Papel; x: number; y: number; z: number; r: number; loop: string }
-export type Acao = 'cafe' | 'agua' | 'cama' | 'campainha' | 'paraquedas';
+export type Acao = 'cafe' | 'agua' | 'cama' | 'campainha' | 'paraquedas' | 'prato' | 'drinque' | 'fliper' | 'cantar' | 'massagem' | 'roupas' | 'lembranca' | 'viagem' | 'leme';
 export interface Ponto { a: Acao; x: number; y: number; z: number; r: number }
 /** One storey ready to be drawn, walked on and lived in. */
-export interface Nivel { k: number; o: Obra; /** floor and clear height */ y: number; h: number; /** outline of the rooms: x0 z0 x1 z1 */ sala: [number, number, number, number]; /** what is cut out of the model of the building: x0 x1 y0 y1 z0 z1 */ furos: number[][]; gente: Gente[]; pontos: Ponto[]; /** the rest of the building, as boxes */ casca: Caixa[]; /** middle of the front door */ xd: number; /** open half of a balcony door: the camera stays on the same side as the player */ vidraca: Caixa | null; /** number shown on the doors */ nome: string }
+export interface Nivel { k: number; o: Obra; /** floor and clear height */ y: number; h: number; /** outline of the rooms: x0 z0 x1 z1 */ sala: [number, number, number, number]; /** what is cut out of the model of the building: x0 x1 y0 y1 z0 z1 */ furos: number[][]; gente: Gente[]; pontos: Ponto[]; /** the rest of the building, as boxes */ casca: Caixa[]; /** middle of the front door */ xd: number; /** open half of a balcony door: the camera stays on the same side as the player */ vidraca: Caixa | null; /** number shown on the doors */ nome: string; /** a level with several houses, as on the ship: outline of every room (like `sala`), its floor and height */ salas?: number[][] }
 
 export const CAB = { w: 0.8, d: 0.75, h: 2.3, /** half the doorway */ v: 0.46, /** from the wall of the lift door to the middle of the cabin */ r: 0.96, porta: 2.1 };
 type Vs = (Vao & { s: Lado })[];
@@ -26,14 +26,14 @@ export class Planta {
 
   // ---- parts used everywhere
   /** Openings of the wall the lift is in: the lift, its twin that never works, and the stairs. */
-  private elevador(N: Nivel, moldura: Mt = INOX): Vs {
+  protected elevador(N: Nivel, moldura: Mt = INOX): Vs {
     const { o, y } = N, { xk, zk } = this.p, v = CAB.v; o.bloco(xk - v - 0.24, y + 1.12, zk + 0.008, 0.1, 0.24, 0.016, ACO); o.bloco(xk - v - 0.24, y + 1.16, zk + 0.018, 0.034, 0.034, 0.01, LARANJA); o.bloco(xk - v - 0.24, y + 1.08, zk + 0.018, 0.034, 0.034, 0.01, LARANJA); o.bloco(xk, y + CAB.porta + 0.2, zk + 0.012, 0.36, 0.14, 0.024, PRETO);
     return [{ s: 1, a: xk - v, b: xk + v, y0: 0, y1: CAB.porta, fundo: 0.21, moldura, borda: INOX, soleira: ACO }];
   }
   private escada(N: Nivel, x: number, z: number): Vs { const { o, y } = N; o.portas.push({ n: 'porta_i', tipo: 'trancada', x: x - 0.41, y, z: z - 0.03, r: 0, ate: 0, c1: 0xffffff, c2: 0xffffff, mx: x, mz: z, w: 0.86, h: 2.1, ax: 0, az: 1 }); o.placa('ESCADA', x, y + 2.3, z + 0.012, 0, 0.42, 0.15, 'verde'); return [{ s: 1, a: x - 0.43, b: x + 0.43, y0: 0, y1: 2.1, fundo: 0.06, moldura: ACO, tapa: true }]; }
   private servico(N: Nivel, x: number, z: number): Vs { const { o, y } = N; for (const s of [-1, 1]) o.movel('elev_folha', x + s * 0.23, y, z - 0.06, 0, { livre: true, s: 0.99 }); o.placa('SERVIÇO', x, y + 2.29, z + 0.012, 0, 0.42, 0.14, 'aco'); if ((this.seed * 97 + N.k) % 3 < 2) o.placa('EM MANUTENÇÃO', x, y + 1.45, z - 0.025, 0, 0.42, 0.3, 'papel'); return [{ s: 1, a: x - 0.45, b: x + 0.45, y0: 0, y1: 2.1, fundo: 0.06, moldura: INOX, tapa: true }]; }
   /** Dark walls around the shaft, seen only from inside, with a lamp and a number at every storey. */
-  private poco(N: Nivel) {
+  protected poco(N: Nivel) {
     const { p } = this, { o } = N, { xk, zk } = p, W = Math.min(1.94, p.mw - 0.06), z1 = zk - 0.128, z0 = zk - Math.min(3.3, p.md - 0.1), top = teto(p) + p.mh - 0.12, y0 = Math.min(this.y0, 0) - 0.6, H = top - y0; o.atual = ++o.salas; const doors: Vao[] = [], at = (x: number) => xk + W - x; for (let k = 0; k <= this.topo; k++) { const y = this.y(k) - y0; if (k === N.k) doors.push({ a: at(xk + CAB.v), b: at(xk - CAB.v), y0: y, y1: y + CAB.porta }); else o.bloco(xk, y0 + y + CAB.porta / 2, z1 + 0.02, 2 * CAB.v + 0.1, CAB.porta, 0.03, ACO, 0.4); for (const s of [-1, 1]) { o.bloco(xk + s * (W - 0.03), y0 + y + 2.45, zk - 1.1, 0.05, 0.09, 0.5, LUZ); o.placa(this.rotulo(k), xk + s * (W - 0.012), y0 + y + 1.5, zk - 1.35, (-s * Math.PI) / 2, 0.52, 0.42, 'numero'); } o.bloco(xk, y0 + y - 0.06, z1 - 0.012, 2 * W, 0.12, 0.024, CONC, 0.45); }
     const q = { solido: false, vaos: doors, sombra: [1, 1, 0, 0] as [number, number, number, number] }, wide = (ax: number, az: number, bx: number, bz: number, e = {}) => { const a = o.pbr.length; o.muro(ax, az, bx, bz, y0, H, CONC, { solido: false, sombra: [1, 1, 0, 0], ...e }); void a; }; wide(xk + W, z1, xk - W, z1, q); wide(xk - W, z0, xk + W, z0); wide(xk + W, z0, xk + W, z1); wide(xk - W, z1, xk - W, z0); o.laje(xk - W, z0, xk + W, z1, y0, CONC); o.laje(xk - W, z0, xk + W, z1, top, CONC, false); for (let k = 0; k <= this.topo; k++) o.lampada(xk, this.y(k) + 2.3, zk - 1.1, 3.2, 1, undefined, o.atual);
   }

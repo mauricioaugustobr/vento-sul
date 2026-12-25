@@ -628,11 +628,14 @@ void main(){ vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u=
 export const SPR_FRAG = /* glsl */ `
 precision highp float;
 ${COMMON}
-uniform highp sampler2DArray uDet; uniform float uAdd; varying vec2 vU; varying vec4 vC; varying vec3 vP; flat varying float vT;
+uniform highp sampler2DArray uDet; uniform sampler2D uLamp; uniform vec4 uMap; uniform float uAdd; varying vec2 vU; varying vec4 vC; varying vec3 vP; flat varying float vT;
 void main(){ float r=length(vU); if(r>1.) discard; float n=vT<0.?.5:texture(uDet,vec3(vU*.23+vT*.37,5.)).b*.6+texture(uDet,vec3(vU*.55+vT*.71,1.)).b*.5;
   if(uAdd>.5){ float f=1.-clamp(fogAmt(vP),0.,1.); if(vT<0.){ float a=pow(max(1.-r,0.),1.6); gl_FragColor=vec4(vC.rgb*vC.a*a*(1.+2.*smoothstep(.5,0.,r))*f,0.); return; }
     float a=smoothstep(1.,.1,r+(n-.5)*1.25), k=smoothstep(.35,1.,a*(.55+n*.9)); vec3 c=vC.rgb*mix(vec3(.55,.3,.22),vec3(1.,1.15,1.6),k)*(.35+1.9*k*k)*a*vC.a; gl_FragColor=vec4(c*f,a*vC.a*.5); return; }
-  float a=smoothstep(1.,.25,r+(n-.5)*.7)*vC.a; float l=.62+.38*vU.y; vec3 c=toLin(vC.rgb)*(uAmbT*.9+uAmbS*.5+uSunC*.42*l); gl_FragColor=vec4(applyFog(c,vP)*a,a); }`;
+  float a=smoothstep(1.,.25,r+(n-.5)*.7)*vC.a; float l=.62+.38*vU.y;
+  // by night smoke is grey, not sky blue, and takes the light of the street lamps
+  vec3 am=uAmbT*.9+uAmbS*.5; am=mix(am,vec3(dot(am,vec3(.3,.5,.2))),.78*uAtm.w); vec4 lm=texture(uLamp,(vP.xz-uMap.xy)*uMap.z); am+=lm.rgb*lm.rgb*uMap.w*uAtm.w*.5*smoothstep(11.,3.,vP.y-lm.a*255.)*luz(vP.xz);
+  vec3 c=toLin(vC.rgb)*(am+uSunC*.42*l); gl_FragColor=vec4(applyFog(c,vP)*a,a); }`;
 export const SIGN_VERT = /* glsl */ `
 ${COMMON}
 varying vec3 vP,vN; varying vec2 vU; attribute float aE; varying float vE; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; vN=mat3(modelMatrix)*normal; vU=uv; vE=aE; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;

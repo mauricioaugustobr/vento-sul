@@ -21,6 +21,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **23 veículos com física própria**: carros, moto, bicicleta, van, ônibus, caminhão, buggy, lancha, jet ski, traineira, avião, jato, avião de passageiros e helicóptero. A moto deita 45° na curva, empina, aguenta salto e leva garupa: o par sobe pelo outro lado e a moto espera. Avião e helicóptero voam com ajuda: seguram a altura, viram para onde você olha, decolam e pousam sem drama e desviam de prédios e do chão (dá para desligar nas opções).
 - **Aeroporto que funciona**: jatos de três companhias pousam, taxiam até o portão, são empurrados de volta e decolam. Aviões e helicópteros ficam no pátio, prontos para você pilotar.
 - **Prédios de verdade por dentro**: 374 prédios têm porta que abre. Fale com o porteiro, chame o elevador, escolha o andar, entre no apartamento, no quarto de hotel ou no escritório, deite os olhos no mar pela varanda e suba até a cobertura. De lá dá para pular de paraquedas.
+- **Um navio de cruzeiro inteiro**: o *Rainha do Atlântico*, de 186 metros, está atracado no Cais do Norte com a rampa baixada. Suba e ande por seis conveses, de escada ou elevador: saguão de dois andares com pianista, teatro com show, fliperama, bar com karaokê, cozinha, casa de máquinas, lojas, restaurante, corredores de cabines (a sua tem varanda), piscina para nadar, academia, spa e a ponte de comando, onde dá para tocar a buzina.
 - **Mercado Liso e Xepee**: os caminhões das duas lojas rodam a cidade com entregadores que tocam, contam até três e jogam o pacote por cima do muro. Dá para perguntar pela sua encomenda (não tem), abrir os pacotes e levar o caminhão: eles agradecem.
 - **Falta de luz**: em dias que ninguém escolhe, um transformador estoura e o bairro inteiro apaga: postes, janelas, vitrines, letreiros, semáforos e o elevador com você dentro. Abra o celular, ligue para 0800 SEM LUZ, digite um, espere na fila ouvindo Beethoven, anote o protocolo e espere mais. Um dia o Seu Valdir e o Cleiton chegam de Hum Mil, encostam a escada no poste e a rua grita “Aêêê! Voltou!”.
 - **Paraquedas para tudo**: a Escola Cai-Cai leva você de avião a 1.200 m, de helicóptero sobre a praia ou direto ao topo de torres, guindaste e pedra. Dá cambalhota e parafuso, abre o macacão com asas, solta fumaça colorida e mira no alvo. O casal salta junto. Há velames com bandeira, calçadão, São João, onça e frevo, asa-delta na rampa do morro (siga os urubus), caixas que caem do céu e paraquedas até para o carro.
@@ -53,6 +54,8 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 | ![A câmera ao volante](docs/imagens/camera-volante.webp) | ![A câmera do mapa vivo](docs/imagens/camera-mapa.webp) |
 | ![As 45 camisas de torcida na mochila](docs/imagens/torcidas-mochila.webp) | ![As trinta pipas na mochila](docs/imagens/pipas-mochila.webp) |
 | ![A mochila com a estampa de sacola de feira](docs/imagens/mochila.webp) | ![Experimentando uma arma pintada de dourado na loja](docs/imagens/loja-armas.webp) |
+| ![O navio Rainha do Atlântico atracado no Cais do Norte](docs/imagens/navio.webp) | ![A piscina do navio, no convés 5](docs/imagens/navio-piscina.webp) |
+| ![O saguão do navio, com escadaria e pianista](docs/imagens/navio-saguao.webp) | ![Show no Teatro Boto Rosa, a bordo](docs/imagens/navio-teatro.webp) |
 | ![Helicóptero sobre a cidade](docs/imagens/helicoptero.webp) | ![Avião sobre a ponte estaiada](docs/imagens/aviao.webp) |
 
 ## Idiomas
@@ -146,7 +149,6 @@ Correções, traduções, missões, veículos e ideias são bem-vindos. Comece p
 - UPA 24 horas, com fila para o médico e o raio X quebrado
 - Abertura e diário que deixem a história mais clara
 - Mais leveza em computadores e celulares simples
-- Navio de cruzeiro inteiro por dentro
 - Dez cidades no mapa
 
 ## Licença e créditos

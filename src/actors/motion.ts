@@ -5,7 +5,7 @@ import type { Teto } from '../physics/specs.ts';
 import { B, NB, Rig, qAxis, qEuler, qMul, qRot, type Arr, type RigDef } from './rig.ts';
 
 export type Hold = '' | 'pistola' | 'fuzil' | 'taco' | 'sinal' | 'celular' | 'ligar' | 'filmar' | 'sacola' | 'caixa' | 'lanterna' | 'escada' | 'trilhos' | 'joga' | 'pipa';
-export type Loop = '' | 'conversa' | 'explica' | 'discute' | 'ouve' | 'bracos' | 'cintura' | 'maos' | 'medo' | 'danca' | 'lambada' | 'salsa' | 'twist' | 'macarena' | 'sentado' | 'chao' | 'deitado' | 'encostado' | 'fuma' | 'acena' | 'trabalha' | 'aperta' | 'pinta' | 'varre' | 'chora' | 'ri' | 'pesca' | 'amarrado' | 'guarda';
+export type Loop = '' | 'conversa' | 'explica' | 'discute' | 'ouve' | 'bracos' | 'cintura' | 'maos' | 'medo' | 'danca' | 'lambada' | 'salsa' | 'twist' | 'macarena' | 'sentado' | 'chao' | 'deitado' | 'encostado' | 'fuma' | 'acena' | 'trabalha' | 'aperta' | 'pinta' | 'varre' | 'chora' | 'ri' | 'pesca' | 'amarrado' | 'guarda' | 'toca';
 export type Act = '' | 'soco1' | 'soco2' | 'soco3' | 'chute' | 'taco' | 'atira' | 'recarrega' | 'lanca' | 'pega' | 'entrega' | 'dano' | 'aponta' | 'festeja' | 'conserta' | 'empurra' | 'sim' | 'nao' | 'porta' | 'come' | 'bebe' | 'bola' | 'pouso' | 'rola' | 'levanta_f' | 'levanta_c' | 'golpe' | 'chinelada';
 /** Single actions. d: seconds in the game; c: recording, a..b: the part of it that is played; all: the whole body even while walking; up: only from the waist up; free: the feet are not pinned. */
 interface ActDef { d: number; c?: string; a?: number; b?: number; all?: boolean; up?: boolean; free?: boolean; in?: number; out?: number; mirror?: boolean }
@@ -93,7 +93,7 @@ export class Anim {
     for (let i = 0; i < 2; i++) this.con[i] = planted(fc, ff, i, fm); for (let i = 0; i < 3; i++) H[i] *= kk;
     // legs that point where the body goes while the chest keeps facing ahead; leaning into turns, starts and stops
     if (turn) { r.add(hips, 0, turn * 0.86, 0); r.add(spine, 0, -turn * 0.4, 0); r.add(chest, 0, -turn * 0.4, 0); } this.bank += (clamp(this.yr * s * 0.045, -0.26, 0.26) - this.bank) * damp(6, dt); const lean = clamp(this.acc * (this.acc > 0 ? 0.014 : 0.012), -0.15, 0.15) * smooth(0.4, 2.5, s + Math.abs(this.acc) * 0.1); r.add(hips, lean, 0, -this.bank); r.add(head, -lean * 0.6, 0, this.bank * 0.6); if (!go) r.add(chest, 0, clamp(this.yr * 0.05, -0.2, 0.2), 0); const sp = this.style.stoop; if (sp) { r.add(spine, sp * 0.45); r.add(chest, sp * 0.65); r.add(neck, -sp * 0.3); r.add(head, -sp * 0.55); } const dip = this.land * smooth(0, 0.07, this.lt) * (this.act === 'pouso' ? 0.05 : 0.2); H[1] -= dip; if (dip > 0.02) r.add(spine, dip * 0.8);
-    for (let i = 0; i < 2; i++) r.grip(i, lerp(lerp(0.34, 0.72, this.g) + this.gd * 0.6 * (1 - this.g), 0.17, this.ps)); this.legs = true; this.gw = this.lw * (1 - mv); if (this.loop && !lc && this.lw > 0) this.gesture(this.lw * (this.loop === 'sentado' || this.loop === 'deitado' ? 1 : 1 - mv * 0.8)); this.action(mv);
+    for (let i = 0; i < 2; i++) r.grip(i, lerp(lerp(0.34, 0.72, this.g) + this.gd * 0.6 * (1 - this.g), 0.17, this.ps)); this.legs = true; this.gw = this.lw * (1 - mv); if (this.loop && !lc && this.lw > 0) this.gesture(this.lw * (this.loop === 'sentado' || this.loop === 'toca' || this.loop === 'deitado' ? 1 : 1 - mv * 0.8)); this.action(mv);
   }
   /** The hands of somebody who speaks go along with the words; a listener stands still and nods now and then. Legs and hips stay with the pose underneath. */
   private papo(dt: number, mv: number) {
@@ -212,10 +212,11 @@ export class Anim {
         case 'amarrado': for (let i = 0; i < 2; i++) { r.arm(i, -0.55, 0.1, -0.2); r.elbow(i, 0.5); r.grip(i, 0.8); } r.set(head, 0.2); break;
         case 'encostado': r.set(chest, -0.02); r.arm(0, 0.72, 0.02, 0.75); r.elbow(0, 1.95); r.arm(1, 0.62, 0.02, 0.8); r.elbow(1, 1.9); break;
         case 'sentado': r.arm(0, 0.35, 0.12); r.elbow(0, 0.85); r.arm(1, 0.35, 0.12); r.elbow(1, 0.85); r.set(chest, 0.06, 0.1 * Math.sin(t * 0.4), 0); break;
+        case 'toca': { const f = Math.sin(t * 1.3); r.set(chest, 0.16 + 0.03 * f, 0.08 * f, 0); r.set(head, 0.18, -0.06 * f, 0); for (let i = 0; i < 2; i++) { const e = i ? -1 : 1, b = Math.max(0, Math.sin(t * (6.1 + i * 1.7) + i * 2)); r.arm(i, 0.72 + 0.05 * b, 0.16 + 0.1 * f * e, 0.06 * e * f); r.elbow(i, 1.02 - 0.1 * b); r.grip(i, 0.28 + 0.12 * b); } break; }
         case 'deitado': for (let i = 0; i < 2; i++) { r.arm(i, 0.1, i ? 0.35 : 2.4); r.elbow(i, i ? 0.25 : 1.7); r.grip(i, 0.2); } break;
       }
     });
-    if (L === 'sentado') { const c = clip('sentado'), d = r.d; lay(c, t * c.fps * 0.5, w, r.q, null, LOW); r.hip[1] = lerp(r.hip[1], -d.hipY + 0.5, w); r.hip[2] = lerp(r.hip[2], -0.1, w); if (w > 0.5) this.con[0] = this.con[1] = true; }
+    if (L === 'sentado' || L === 'toca') { const c = clip('sentado'), d = r.d; lay(c, t * c.fps * 0.5, w, r.q, null, LOW); r.hip[1] = lerp(r.hip[1], -d.hipY + 0.5, w); r.hip[2] = lerp(r.hip[2], -0.1, w); if (w > 0.5) this.con[0] = this.con[1] = true; }
     if (L === 'deitado') { this.legs = false; r.hip[1] = -r.d.hipY + 0.13; r.set(hips, -Math.PI / 2 + 0.02, 0, 0); r.set(spine, 0); r.set(chest, 0.04); r.set(head, 0.25, 0.3 * Math.sin(this.wob), 0); r.set(thighL, -0.05, 0, 0.06); r.set(shinL, 0.05); r.set(thighR, -0.75, 0, -0.05); r.set(shinR, 1.35); r.set(footL, 0.5); r.set(footR, 0.15); }
     if (L === 'medo' && this.crouch < 0.5) this.crouch = 0.8;
   }

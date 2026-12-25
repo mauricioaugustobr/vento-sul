@@ -49,6 +49,8 @@ export class Obra {
     const x = sx / 2, y = sy / 2, z = sz / 2, A = Math.round(ao * 255), c = Math.cos(yaw), s = Math.sin(yaw), T = (q: V): V => [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c], F: [V, V, V, V, V][] = [[[-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z], [0, 0, 1]], [[x, -y, -z], [-x, -y, -z], [-x, y, -z], [x, y, -z], [0, 0, -1]], [[x, -y, z], [x, -y, -z], [x, y, -z], [x, y, z], [1, 0, 0]], [[-x, -y, -z], [-x, -y, z], [-x, y, z], [-x, y, -z], [-1, 0, 0]], [[-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z], [0, 1, 0]], [[-x, -y, -z], [x, -y, -z], [x, -y, z], [-x, -y, z], [0, -1, 0]]];
     for (const [a, b, e, d, n] of F) { const N = T(n), v = [a, b, e, d].map((q) => { const w = T(q); return this.vert(cx + w[0], cy + w[1], cz + w[2], N, m, A); }); this.idx.push(v[0], v[1], v[2], v[0], v[2], v[3]); } if (solid) this.caixa(cx, cy, cz, x, y, z, yaw);
   }
+  /** Single triangle seen from above. */
+  tri(a: V, b: V, c: V, m: Mt) { const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0, v = (up ? [a, b, c] : [a, c, b]).map((q) => this.vert(q[0], q[1], q[2], [0, 1, 0], m, 240)); this.idx.push(v[0], v[1], v[2]); }
   caixa(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, yaw = 0) { this.caixas.push([cx, cy, cz, hx, hy, hz, yaw]); }
   /** Pane of see-through glass standing on the line from o along U. */
   vidro(o: V, U: V, W: number, H: number) { const i = this.vp.length / 3; for (const [u, v] of [[0, 0], [W, 0], [W, H], [0, H]]) { this.vp.push(o[0] + U[0] * u, o[1] + v, o[2] + U[2] * u); this.vn.push(Math.round(-U[2] * 127), 0, Math.round(U[0] * 127), 0); } this.vi.push(i, i + 1, i + 2, i, i + 2, i + 3); }

@@ -1,7 +1,7 @@
 // The buildings one can enter: measures of the models in tools/blender/builds.py (checked against the packed models by tests/predios.test.ts), their windows, balconies and roofs.
 import { PREFABS } from './prefabs.ts';
 
-export type Uso = 'lar' | 'hotel' | 'firma';
+export type Uso = 'lar' | 'hotel' | 'firma' | 'navio';
 export type Caixa = [number, number, number, number, number, number, number]; // centre, half size, yaw
 /** Window seen from inside a storey: from a to b along the wall, y0 to y1 above the floor. */
 export type Janela = [number, number, number, number];
@@ -61,7 +61,7 @@ for (const n of Object.keys(PREDIOS)) if (PREFABS[n]) PREFABS[n].col = casco(n);
 /** Trees, rivers, peoples and places of the 26 states and the Federal District: names on the doors of São Telmo. */
 export const NOMES: Record<Uso, string[]> = {
   lar: ['Araucária', 'Ipê Amarelo', 'Jalapão', 'Marajó', 'Mandacaru', 'Buriti', 'Jacarandá', 'Lençóis', 'Pantanal', 'Itacaré', 'Tapajós', 'Seringueira', 'Caraíva', 'Diamantina', 'Chapada', 'Sertaneja', 'Cambará', 'Tambaú', 'Guaporé', 'Canoa Quebrada', 'Veredas', 'Aroeira', 'Umbuzeiro', 'Igarapé', 'Monte Roraima', 'Pampa', 'Curumim', 'Dona Zefinha', 'Vila Rica', 'Juazeiro', 'Cataratas', 'Boa Esperança', 'Dona Iracema', 'Velho Chico', 'Maria Bonita', 'Oiapoque', 'Solar do Cerrado', 'Paranoá', 'Mirante da Serra', 'Jangadeiro'],
-  hotel: ['Copa Azul', 'Miramar', 'Duna Palace', 'Aurora', 'Sol Poente', 'Costa Salitre'], firma: ['Torre Carcará', 'Torre Candeia', 'Torre Atlântica', 'Torre São Telmo', 'Torre Vitória-Régia'],
+  hotel: ['Copa Azul', 'Miramar', 'Duna Palace', 'Aurora', 'Sol Poente', 'Costa Salitre'], navio: ['Rainha do Atlântico'], firma: ['Torre Carcará', 'Torre Candeia', 'Torre Atlântica', 'Torre São Telmo', 'Torre Vitória-Régia'],
 };
 /** The name is on the building for good: the same place always gives the same one. */
 export function nomeDe(n: string, x: number, z: number, seed: number): string { const u = PREDIOS[n].uso, L = NOMES[u]; if (u === 'hotel') return L[Math.floor(seed * 6)] ?? L[0]; if (u === 'firma') return L['abcde'.indexOf(n[4])]; return L[Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17) % L.length]; }

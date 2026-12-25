@@ -18,6 +18,7 @@ Nothing to install, no account, no download page. Open the link and play.
 - **An open city**: seafront, downtown, old town, hillside, port, mangrove, mountains, island and airfield, with day, evening, night, rain and storms.
 - **20 vehicles with their own physics**: cars, motorbike, van, bus, truck, buggy, speedboat, jet ski, trawler, plane, jet and helicopter.
 - **The works car with a ladder on the roof**: take the extension ladder, slide it out, lean it on a wall or a pole and climb on to the roofs.
+- **A whole cruise ship**: the *Rainha do Atlântico*, 186 metres long, lies at the Northern Quay with her gangway down. Six decks to walk, by stairs or lift: a lobby two decks high with a pianist, a theatre with a show, an arcade, a karaoke bar, the galley, the engine room, shops, a restaurant, corridors of cabins (yours has a balcony), a pool you can swim in, a gym, a spa and the bridge, where you may sound the horn.
 - **A real wardrobe**: 23 cuts of tops, trousers and shoes, from tank top to suit jacket and from rubber boots to flip-flops, each in several colours and put on one by one, for both leads. Long trousers hide the shaft of a boot, and a vest shows on the body.
 - **Police that rely on witnesses**: they look for the clothes and the car somebody saw. Change either one and slip away.
 - **Eight cameras** on one key: free with the mouse, first person, at the wheel (your hands turn a real steering wheel), just behind, close, far, from above and a living map with street names and your route.
@@ -31,6 +32,7 @@ Nothing to install, no account, no download page. Open the link and play.
 | --- | --- |
 | ![The works car with the ladder on its roof](docs/imagens/carrinho.webp) | ![On a roof above the old town](docs/imagens/telhado.webp) |
 | ![The cast in the church square](docs/imagens/elenco.webp) | ![Driving in the rain at night](docs/imagens/noite.webp) |
+| ![The cruise ship Rainha do Atlântico at the Northern Quay](docs/imagens/navio.webp) | ![The pool on deck 5](docs/imagens/navio-piscina.webp) |
 | ![Helicopter over the city](docs/imagens/helicoptero.webp) | ![Plane above the cable-stayed bridge](docs/imagens/aviao.webp) |
 
 ## Languages

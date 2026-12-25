@@ -13,6 +13,7 @@ import type { Game } from '../game/game.ts';
 import { GUNS, MUNI, atira, picture, reserva } from '../game/weapons.ts';
 import { bagPage, type Aba } from './mochila.ts';
 import { district } from '../world/map.ts';
+import { NOMES_CONVES } from '../world/navio.ts';
 import { Markers } from '../gfx/marker.ts';
 import { Chart } from './chart.ts';
 import { cap, clock, h, icon, put, rich, show, span } from './dom.ts';
@@ -111,7 +112,7 @@ export class Hud {
   goal(): { x: number; y: number; z: number } | null { const D = this.g.dir; if (!D) return null; if (D.run) { for (const m of D.run.marks) if (m.kind !== 'inimigo' && !m.next) return m.at(); return null; } return D.way ? { x: D.way.x, y: 0, z: D.way.z } : null; }
   private gaugeOf(e: HTMLElement, k: number, full: number) { const on = k < full; e.classList.toggle('on', on); if (on) (e.firstElementChild as HTMLElement).style.transform = `scaleX(${clamp(k, 0, 1).toFixed(3)})`; }
   private calm(_dt: number) {
-    const g = this.g, e = this.e, P = g.player, D = g.dir, night = g.env.night > 0.5, w = night && g.env.weather === 'limpo' ? 'noite' : g.env.weather, t = clock(g.env.time); if (e.time.dataset.k !== t + w) { e.time.dataset.k = t + w; e.time.replaceChildren(t, icon(w)); } const p = P.pos, d = district(p.x, p.z), n = P.auto && P.auto.kind !== 'barco' ? g.net.nearestLane(p.x, p.z, undefined, 14) : null, s = n ? g.net.edges[g.net.lanes[n.lane].edge].name : '', k = d; if (k !== this.place) { this.place = k; this.placeT = 5; } this.placeT -= 0.25; e.where.classList.toggle('on', this.placeT > 0 || !!P.auto); const kk = d + '|' + s; if (e.where.dataset.k !== kk) { e.where.dataset.k = kk; e.where.replaceChildren(h('b', '', d), h('span', '', s)); }
+    const g = this.g, e = this.e, P = g.player, D = g.dir, night = g.env.night > 0.5, w = night && g.env.weather === 'limpo' ? 'noite' : g.env.weather, t = clock(g.env.time); if (e.time.dataset.k !== t + w) { e.time.dataset.k = t + w; e.time.replaceChildren(t, icon(w)); } const p = P.pos, nv = g.predios.conves, d = nv < 0 ? district(p.x, p.z) : 'Rainha do Atlântico', n = P.auto && P.auto.kind !== 'barco' ? g.net.nearestLane(p.x, p.z, undefined, 14) : null, s = nv >= 0 ? `${tr(T('Convés', 'Deck', 'Cubierta'))} ${nv + 1} · ${tr(NOMES_CONVES[nv])}` : n ? g.net.edges[g.net.lanes[n.lane].edge].name : '', k = d + nv; if (k !== this.place) { this.place = k; this.placeT = 5; } this.placeT -= 0.25; e.where.classList.toggle('on', this.placeT > 0 || !!P.auto); const kk = d + '|' + s; if (e.where.dataset.k !== kk) { e.where.dataset.k = kk; e.where.replaceChildren(h('b', '', d), h('span', '', s)); }
     if (D?.way && Math.hypot(D.way.x - p.x, D.way.z - p.z) < 14) { D.way = null; g.audio?.ui('chegada'); }
   }
   private cashier(dt: number) {

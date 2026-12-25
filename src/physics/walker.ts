@@ -44,7 +44,7 @@ export class Walker implements Sim {
   }
   pre(h: number) {
     Object.assign(this.p0, this.p); if (!this.enabled || this.mode === 'preso') return; const { p, v, P } = this, sea = this.sea; this.jumpBuf -= h; if (this.jump) { this.jump = false; this.jumpBuf = 0.14; }
-    this.water = sea && p.y < 5 && sea.isWater(p.x, p.z) ? sea.height(p.x, p.z) : -99; this.depth = this.water - p.y;
+    const tq = sea?.tanque?.(p.x, p.y, p.z); this.water = tq ? tq.y : sea && p.y < 5 && sea.isWater(p.x, p.z) ? sea.height(p.x, p.z) : -99; this.depth = this.water - p.y;
     if (this.mode === 'escalando') { const c = this.climb; c.t += h; const k = sat(c.t / c.dur), a = smooth(0, 0.68, k), b = smooth(0.45, 1, k); p.x = lerp(c.x0, c.x1, b); p.z = lerp(c.z0, c.z1, b); p.y = c.over > Math.max(c.y0, c.y1) ? (k < 0.58 ? lerp(c.y0, c.over, smooth(0, 0.58, k)) : lerp(c.over, c.y1, smooth(0.62, 1, k))) : lerp(c.y0, c.y1, a); v.x = v.y = v.z = 0; if (k >= 1) { this.mode = 'chao'; this.airT = 0; } this.sync(); return; }
     if (this.mode === 'escada') { this.rungs(h); return; }
     if (this.depth > 1.3 && this.mode !== 'agua') { this.onSplash?.(-v.y); this.mode = 'agua'; this.chute = 0; v.y *= 0.35; } if (this.mode === 'agua') { this.swim(h); return; }

@@ -4,6 +4,7 @@ import { SABORES } from './brasil.ts';
 import { ZONAS, zonaDe, HILLS, ISLE, PLACES, RUNWAY, SIZE, X0, Z0, coastline, warp } from './map.ts';
 import type { Face, RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
+import { CAIS } from './casco.ts';
 import { PREDIOS } from './predios.ts';
 import { PREFABS, type PrefabMeta, type SignDef } from './prefabs.ts';
 
@@ -37,7 +38,7 @@ export class Layout {
   constructor(net: RoadNet, ter: Terrain) {
     this.net = net; this.ter = ter;
     for (const e of net.edges) for (let i = 0; i + 1 < e.p.length; i++) { const a = e.p[i], b = e.p[i + 1], w = e.hw + Math.max(...e.walk) + 6; this.segs.addBox(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, [e.id, i]); }
-    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre();
+    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre(); this.navio();
   }
 
   // ---- helpers
@@ -206,6 +207,15 @@ export class Layout {
   /** The jumping school beside the airfield, and the wooden ramp of the hang glider on the hill. */
   private vooLivre() {
     const keep = this.rng; this.rng = new Rng(81177); const e = { x: 440, z: -709.5, r: 0 }; if (this.isFree([e.x, e.z, 3.6, 2.8, e.r], 0)) { const i = this.put('escola_salto', e.x, e.z, e.r); this.spots.escola = { x: i.x - 1.5, y: i.y, z: i.z + 3.1, r: Math.PI }; this.spots.escolaT = { x: i.x, y: i.y, z: i.z, r: i.r }; } const a = { x: -328, z: -200, r: Math.PI / 2 }, y = this.ter.y(a.x + 4.4, a.z); this.put('rampa_voo', a.x, a.z, a.r, { y }); this.spots.rampa = { x: a.x, y: y + 0.9, z: a.z, r: a.r }; const limpa = (p: Inst) => { const dx = p.x - a.x, dz = p.z - a.z; return !(dx > -7 && dx < 70 && Math.abs(dz) < 5 + dx * 0.16 && p.y + 9 * p.s > y - 2 - dx * 0.35); }; this.plants = this.plants.filter(limpa); this.rng = keep;
+  }
+  /** The cruise ship "Rainha do Atlântico", port side to the quay, and what stands around its gangway. */
+  private navio() {
+    const keep = this.rng, y = 3.4; this.rng = new Rng(60531); this.put('navio', CAIS.x, CAIS.z, CAIS.r, { y: 0 });
+    this.spots.navio = { x: CAIS.x + 4, y, z: 636.5, r: 0 }; this.strips.push({ kind: 'patio', p: [[-112, 612], [18, 612]], w: 55, y });
+    // cruise terminal: a tent over the queue, the sign, flower boxes, benches, lamps, palms, taxis waiting
+    const P = (n: string, x: number, z: number, a: number, o: Parameters<Layout['put']>[4] = {}) => this.tryPut(n, x, z, a, 0, { y, ...o }), G = CAIS.x + 4, Q = Math.PI / 2; P('tenda', G, 629.2, 0); for (const [x, z, a] of [[-1.45, 636.4, Q], [1.45, 636.4, Q], [-1.45, 634.2, Q], [1.45, 634.2, Q], [-1.45, 632, Q], [1.45, 632, Q], [0.4, 630.6, 0], [-1.45, 628.6, 0], [0.5, 626.6, 0]]) this.put('fila', G + x, z, a, { y, solid: false }); P('totem', G + 7.6, 627, Math.PI); P('totem', -64, 634.5, Math.PI);
+    for (const x of [-96, -84, -72, -52, -40, -28, 4, 14]) P('jardineira', x, 633.2, 0); for (const x of [-90, -46, -34, -20, 9]) P('banco', x, 633.4, Math.PI); for (let x = -100; x <= 12; x += 14) { P('lanterna', x, 630.4, 0); P(x % 28 ? 'palm_b' : 'coq_c', x + 7, 629.6, x, { list: this.plants, s: 1.15 }); } for (const [x, z] of [[-17, 629], [-15.6, 630], [6.4, 631.6], [-11.4, 631.4]]) P('malas', x, z, x); for (const [x, z] of [[-24, 628], [-76, 628]]) P('lixeira', x, z, 0);
+    for (let i = 0; i < 5; i++) this.parked.push({ x: -30 - i * 6.4, y, z: 624.4, r: Q, k: i < 3 ? 'taxi' : 'lot' }); for (let i = 0; i < 8; i++) this.parked.push({ x: -36 + i * 3.1, y, z: 603, r: Math.PI, k: 'lot' }); this.reserve([-43, 624.4, 17, 1.4, 0]); this.reserve([-25, 603, 13, 2.8, 0]); this.rng = keep;
   }
   private bicicletario() {
     const put = (x: number, z: number, r: number, n: number) => { const c = Math.cos(r), s = Math.sin(r); for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.82, u = x + c * a, v = z - s * a; if (this.isFree([u, v, 0.35, 0.9, r], 0.05)) this.bikes.push({ x: u, y: this.ground(u, v), z: v, r }); } };

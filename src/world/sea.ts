@@ -15,6 +15,9 @@ export class Sea {
   height(x: number, z: number, n?: { x: number; z: number }): number {
     const t = this.time, w = this.wv, m = this.mask(x, z); let h = 0, gx = 0, gz = 0; for (let i = 0; i < 24; i += 4) { const a = x * w[i] + z * w[i + 1] - w[i + 2] * t + this.wp[i], e = Math.exp(Math.sin(a) - 1), c = w[i + 3] * e * Math.cos(a); h += w[i + 3] * (e - 0.4658); gx += c * w[i]; gz += c * w[i + 1]; } if (n) { n.x = gx * m; n.z = gz * m; } return h * m;
   }
+  /** Swimming pools: centre, turn, half size, height of the water. */ tanques: { x: number; z: number; r: number; hx: number; hz: number; y: number }[] = [];
+  /** The pool a body is in, if any. */
+  tanque(x: number, y: number, z: number) { for (const t of this.tanques) { if (y > t.y + 0.4 || y < t.y - 3) continue; const c = Math.cos(t.r), s = Math.sin(t.r), a = x - t.x, b = z - t.z; if (Math.abs(a * c - b * s) < t.hx && Math.abs(a * s + b * c) < t.hz) return t; } return null; }
   isWater(x: number, z: number): boolean { return this.ter.y(x, z) < -0.05; }
 }
 /** Polar grid: dense near the camera, reaching the horizon. */

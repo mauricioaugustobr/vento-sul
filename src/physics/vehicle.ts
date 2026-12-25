@@ -6,7 +6,7 @@ import { Body, GRAV, LAYER, RAPIER, mask, yawQ, type Phys, type Sim, type Vec } 
 /** Pilot input, shared by the player and by the AI. */
 export interface Ctl { gas: number; rev: number; steer: number; hand: boolean; pitch: number; roll: number; yaw: number; lift: number }
 export const ctl = (): Ctl => ({ gas: 0, rev: 0, steer: 0, hand: false, pitch: 0, roll: 0, yaw: 0, lift: 0 });
-export interface SeaLike { height(x: number, z: number, n?: { x: number; z: number }): number; isWater(x: number, z: number): boolean }
+export interface SeaLike { height(x: number, z: number, n?: { x: number; z: number }): number; isWater(x: number, z: number): boolean; /** the swimming pool a body is in */ tanque?(x: number, y: number, z: number): { y: number } | null }
 export interface Crash { dv: number; p: Vec; dir: Vec; other: Sim | null }
 const tmp: Vec = { x: 0, y: 0, z: 0 }, tv: Vec = { x: 0, y: 0, z: 0 };
 
