@@ -1,5 +1,6 @@
 // Wardrobe of the city: who lives where, what they wear and what colour their cars are.
 import type { Outfit } from '../gfx/crowd.ts';
+import { CIDADE } from '../world/map.ts';
 type Rnd = () => number;
 const pick = <T,>(l: readonly T[], r: Rnd): T => l[(r() * l.length) | 0];
 export const SKIN = [0x4a2e1f, 0x5f3b27, 0x744a31, 0x8a5a3b, 0xa06c48, 0xb57f59, 0xc6916b, 0xd6a581, 0xe2b896, 0xe9c6a8];
@@ -16,7 +17,7 @@ const M: Record<string, Mix> = {
   praia: [['p_beach', 6], ['p_run', 2], ['p_crop', 4], ['p_tee', 2], ['p_dress', 2], ['p_florida', 2]], orla: [['p_beach', 3], ['p_run', 3], ['p_crop', 3], ['p_dress', 3], ['p_florida', 3], ['p_tee', 2], ['p_blouse', 1], ['p_shirt', 1]], centro: [['p_suit', 4], ['p_office', 4], ['p_blouse', 4], ['p_dress', 2], ['p_shirt', 3], ['p_tee', 2], ['p_lady', 1], ['p_old', 1]], velha: [['p_old', 3], ['p_lady', 3], ['p_dress', 3], ['p_shirt', 3], ['p_tee', 3], ['p_florida', 2], ['p_blouse', 2], ['p_crop', 2]], morro: [['p_tee', 4], ['p_crop', 3], ['p_worker', 2], ['p_lady', 2], ['p_shirt', 3], ['p_old', 1], ['p_blouse', 2]], porto: [['p_worker', 8], ['p_shirt', 2], ['p_tee', 2]], vila: [['p_tee', 3], ['p_shirt', 3], ['p_dress', 2], ['p_run', 2], ['p_old', 2], ['p_lady', 2], ['p_blouse', 2], ['p_crop', 2]],
 };
 const ZONE: Record<string, string> = { 'Orla Dourada': 'orla', 'Marina': 'orla', 'Centro Novo': 'centro', 'Cidade Velha': 'velha', 'Morro da Candeia': 'morro', 'Sopé': 'morro', 'Cais do Norte': 'porto', 'Campo dos Ventos': 'porto', 'Vila das Dunas': 'vila', 'Ilha do Forte': 'orla' };
-export const zoneOf = (district: string) => ZONE[district] ?? 'vila';
+export const zoneOf = (district: string) => CIDADE.povo?.[district] ?? ZONE[district] ?? 'vila';
 export function weighted<T>(l: readonly (readonly [T, number])[], r: Rnd): T { let s = 0; for (const q of l) s += q[1]; let u = r() * s; for (const q of l) if ((u -= q[1]) <= 0) return q[0]; return l[0][0]; }
 export const someone = (zone: string, r: Rnd): string => weighted(M[zone] ?? M.vila, r);
 

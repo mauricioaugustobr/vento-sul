@@ -1,6 +1,7 @@
 // Builds the meshes of roads, junctions, pavements, plazas, bridge, piers and stairs, plus the matching collision triangles.
 import { clamp, clipAxis, hypot, inPoly, lerp, polyArea, type V2 } from '../core/math.ts';
 import { PITCH, type Block, type Inst, type Layout, type Zone } from './layout.ts';
+import { CIDADE } from './map.ts';
 import type { RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 
@@ -8,7 +9,7 @@ export const KERB = 0.15;
 export const CHUNK = 200;
 /** Surface ids understood by the ground shader. */
 export const T = { plain: 0, av: 1, rua: 2, rod: 3, est: 4, cross: 5, bridge: 6, runway: 7, taxi: 8, yard: 9, kerb: 10, wave: 11, paver: 12, sett: 13, lawn: 14, concrete: 15, plaza: 16, wood: 17, stairs: 18, helipad: 19, court: 20, dirt: 21, shoulder: 22, lime: 23 };
-const ROAD: Record<string, number> = { av: T.av, rua: T.rua, rod: T.rod, est: T.est, terra: T.dirt };
+const ROAD: Record<string, number> = { av: T.av, rua: T.rua, rod: T.rod, est: T.est, terra: T.dirt, pedra: T.sett };
 const WALK: Record<Zone, number> = { centro: T.paver, velha: T.sett, vila: T.concrete, orla: T.wave, sope: T.concrete, marina: T.paver, parque: T.paver, praca: T.plaza };
 const YARD: Record<Zone, number> = { centro: T.concrete, velha: T.sett, vila: T.lawn, orla: T.paver, sope: T.concrete, marina: T.paver, parque: T.lawn, praca: T.plaza };
 
@@ -26,7 +27,7 @@ export class Ground {
   chunks = new Map<number, Chunk>(); solid = { pos: [] as number[], idx: [] as number[], typ: [] as number[] }; private net: RoadNet; private ter: Terrain; private lay: Layout;
   /** Solid boxes that belong to generated structures: [x, y, z, hx, hy, hz, yaw]. */
   boxes: number[][] = [];
-  constructor(net: RoadNet, ter: Terrain, lay: Layout) { this.net = net; this.ter = ter; this.lay = lay; this.roads(); this.junctions(); this.blocks(); this.yards(); this.edges(); this.strips(); this.bridge(); this.piers(); }
+  constructor(net: RoadNet, ter: Terrain, lay: Layout) { this.net = net; this.ter = ter; this.lay = lay; this.roads(); this.junctions(); this.blocks(); this.yards(); this.edges(); this.strips(); this.bridge(); this.piers(); this.bases(); }
 
   /** Stands things on the surface as it really is, junctions and slopes included: the height of the middle and how much it leans, from the ground under the four feet (half sizes w, d). */
   settle(list: Inst[], w: number, d: number) {
@@ -52,7 +53,7 @@ export class Ground {
 
   private roads() {
     for (const e of this.net.edges) {
-      const h = e.id * 2, s0 = e.trim[0], s1 = e.len - e.trim[1]; if (s1 - s0 < 0.2) continue; const S = [s0]; for (let i = 0; i < e.s.length; i++) if (e.s[i] > s0 + 0.6 && e.s[i] < s1 - 0.6) S.push(e.s[i]); S.push(s1); const t = (e.bridge ? T.bridge : ROAD[e.cls]) + 32 * ((e.cw[0] ? 1 : 0) + (e.cw[1] ? 2 : 0));
+      const h = e.id * 2, s0 = e.trim[0], s1 = e.len - e.trim[1]; if (s1 - s0 < 0.2) continue; const S = [s0]; for (let i = 0; i < e.s.length; i++) if (e.s[i] > s0 + 0.6 && e.s[i] < s1 - 0.6) S.push(e.s[i]); S.push(s1); const t = (e.ponte ? (e.ponte === 'arco' ? T.sett : T.wood) : e.bridge ? T.bridge : ROAD[e.cls]) + 32 * ((e.cw[0] ? 1 : 0) + (e.cw[1] ? 2 : 0));
       let pl: number[] | null = null, pr: number[] = [], pc: number[] = []; for (const s of S) { const l = this.net.at(h, s, -e.hw), r = this.net.at(h, s, e.hw), c = this.net.at(h, s, 0), a = [l[0], l[2], l[1], -e.hw, s - s0, s1 - s], b = [r[0], r[2], r[1], e.hw, s - s0, s1 - s], m = [c[0], c[2] + 0.02, c[1], 0, s - s0, s1 - s]; if (pl) { this.quad(pl, a, m, pc, t, { up: true }); this.quad(pc, m, b, pr, t, { up: true }); } pl = a; pr = b; pc = m; }
     }
   }
@@ -66,7 +67,7 @@ export class Ground {
         const c = this.net.corners[h], e = this.net.edges[h >> 1], f = this.net.edges[c.nx >> 1], A = this.net.at(h, e.len - c.s1, e.hw), B = this.net.at(c.nx, c.s2, f.hw), K = c.arc.length;
         P(this.net.at(h, e.len - this.net.trimEnd(h), e.hw)); if (c.s1 < this.net.trimEnd(h) - 0.05) P(A); c.arc.forEach((v, k) => { const y = lerp(A[2], B[2], K > 1 ? k / (K - 1) : 0.5); this.corner.set(`${v[0].toFixed(2)},${v[1].toFixed(2)}`, y); poly.push([v[0], v[1], y]); }); if (c.s2 < this.net.trimStart(c.nx) - 0.05) P(B); P(this.net.at(c.nx, this.net.trimStart(c.nx), f.hw)); P(this.net.at(c.nx, this.net.trimStart(c.nx), 0), 0.02); h = c.nx ^ 1;
       }
-      const dirt = n.out.every((o) => this.net.edges[o.he >> 1].cls === 'terra'), d = this.net.dir(n.out[0].he, 1), big = n.sig && n.out.length > 3 && n.out.every((o) => this.net.edges[o.he >> 1].cls === 'av'), t = (dirt ? T.shoulder : T.cross) + (big ? 32 : 0), hs = 6.6;
+      const dirt = n.out.every((o) => this.net.edges[o.he >> 1].cls === 'terra'), pedra = n.out.some((o) => this.net.edges[o.he >> 1].cls === 'pedra'), d = this.net.dir(n.out[0].he, 1), big = n.sig && n.out.length > 3 && n.out.every((o) => this.net.edges[o.he >> 1].cls === 'av'), t = (dirt ? T.shoulder : pedra ? T.sett : T.cross) + (big ? 32 : 0), hs = 6.6;
       if (poly.length < 3) continue; const m = this.at(n.x, n.z), V = (x: number, y: number, z: number) => m.v(x, y, z, 0, 1, 0, (x - n.x) * d[0] + (z - n.z) * d[1], -(x - n.x) * d[1] + (z - n.z) * d[0], hs, t), vc = V(n.x, n.y + 0.02, n.z), vs = poly.map((p) => V(p[0], p[2], p[1])), so = this.solid, o = so.pos.length / 3; so.pos.push(n.x, n.y + 0.02, n.z); for (const p of poly) so.pos.push(p[0], p[2], p[1]);
       for (let i = 0; i < poly.length; i++) { const j = (i + 1) % poly.length, a = (poly[i][0] - n.x) * (poly[j][1] - n.z) - (poly[i][1] - n.z) * (poly[j][0] - n.x); if (Math.abs(a) < 1e-4) continue; const [u, w] = a > 0 ? [j, i] : [i, j]; m.tri(vc, vs[u], vs[w]); so.idx.push(o, o + 1 + u, o + 1 + w); so.typ.push(t & 31); }
     }
@@ -86,8 +87,8 @@ export class Ground {
 
   private blocks() {
     for (const b of this.lay.blocks) {
-      const w = WALK[b.zone]; let front = new Set<number>(); if (b.zone === 'orla') for (const he of b.f.loop) if (this.net.edges[he >> 1].name === 'Av. Beira-Mar') front.add(he); const orla = b.zone === 'orla';
-      this.ring(b.poly, b.inner, b.poly.map((p) => this.kerbY(p)), (i) => (orla && !front.has(b.f.he[i]) ? T.paver : w), true, false); this.fillPoly(b.inner, YARD[b.zone], KERB, 0xffffff);
+      const P = CIDADE.pisos?.[b.zone], N = T as Record<string, number>, w = P ? N[P[0]] : WALK[b.zone], quintal = P ? N[P[1]] : YARD[b.zone]; let front = new Set<number>(); if (b.zone === 'orla') for (const he of b.f.loop) if (this.net.edges[he >> 1].name === 'Av. Beira-Mar') front.add(he); const orla = b.zone === 'orla';
+      this.ring(b.poly, b.inner, b.poly.map((p) => this.kerbY(p)), (i) => (orla && !front.has(b.f.he[i]) ? T.paver : w), true, false); this.fillPoly(b.inner, quintal, KERB, 0xffffff);
       if (b.zone === 'parque') { const X = b.inner.map((p) => p[0]), Z = b.inner.map((p) => p[1]), pa: V2[] = [], pb: V2[] = []; for (let x = Math.min(...X); x <= Math.max(...X); x += 5) { const p: V2 = [x, b.cz + Math.sin(x / 21) * 9]; if (inPoly(b.inner, p[0], p[1])) pa.push(p); } for (let z = Math.min(...Z); z <= Math.max(...Z); z += 5) { const p: V2 = [b.cx + Math.sin(z / 18) * 7, z]; if (inPoly(b.inner, p[0], p[1])) pb.push(p); } this.ribbon(pa, 3.6, T.plaza, KERB + 0.025, false); this.ribbon(pb, 3.6, T.plaza, KERB + 0.03, false); const q = this.lay.spots.quadra; if (q && inPoly(b.inner, q.x, q.z)) this.drape([[q.x - 9, q.z - 15.5], [q.x + 9, q.z - 15.5], [q.x + 9, q.z + 15.5], [q.x - 9, q.z + 15.5]], b, T.court + 32, KERB + 0.04, 0xffffff, q); }
     }
   }
@@ -129,7 +130,7 @@ export class Ground {
     }
   }
   private strips() {
-    const K = { escada: T.stairs, taxi: T.taxi, pista: T.runway, patio: T.yard, trilha: T.dirt } as const;
+    const K = { escada: T.stairs, taxi: T.taxi, pista: T.runway, patio: T.yard, trilha: T.dirt, trilho: T.shoulder, calcada: (T as Record<string, number>)[CIDADE.pisos?.praca?.[0] ?? 'plaza'], madeira: T.wood } as const; for (const s of this.lay.strips) if (s.kind === 'trilho') this.trilhos(s.p, s.y ?? 0);
     for (const s of this.lay.strips) { const p: V2[] = []; for (let i = 0; i + 1 < s.p.length; i++) { const a = s.p[i], b = s.p[i + 1], L = hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / (s.kind === 'escada' ? 3 : 60))); for (let j = i ? 1 : 0; j <= m; j++) p.push([lerp(a[0], b[0], j / m), lerp(a[1], b[1], j / m)]); } if (s.kind === 'escada') { const q = p.filter((v) => this.lay.roadDist(v[0], v[1]) > 0.4); let run: V2[] = []; for (let i = 0; i < q.length; i++) { if (run.length && hypot(q[i][0] - run[run.length - 1][0], q[i][1] - run[run.length - 1][1]) > 5) { this.ribbon(run, s.w, T.stairs, 0.1, true); run = []; } run.push(q[i]); } if (run.length > 1) this.ribbon(run, s.w, T.stairs, 0.1, true); } else this.ribbon(p, s.w, K[s.kind], s.kind === 'pista' ? 0.06 : s.kind === 'patio' ? 0.035 : 0.05, false, s.y); }
     const h = this.lay.spots.helipad; if (h) { const P = (a: number, c: number) => [h.x + a, h.y + 0.08, h.z + c, a, c, 0]; this.quad(P(-11, -11), P(11, -11), P(11, 11), P(-11, 11), T.helipad, { up: true, solid: false }); } for (const l of this.lay.guias) this.ribbon(l, 0.42, T.taxi, 0.075, false, this.lay.spots.pista?.y); for (const k of ['heli0', 'heli1', 'heli2', 'heli3']) { const q = this.lay.spots[k], P = (a: number, c: number) => [q.x + a, q.y + 0.07, q.z + c, a, c, 0]; if (q) this.quad(P(-10.5, -10.5), P(10.5, -10.5), P(10.5, 10.5), P(-10.5, 10.5), T.helipad, { up: true, solid: false }); }
     // lime lines of the pitch on the hill
@@ -150,7 +151,7 @@ export class Ground {
     // where a bridge meets the road, its parapet follows the rounded corner of the junction
     this.net.corners.forEach((c, h) => { const e = this.net.edges[h >> 1], f = this.net.edges[c.nx >> 1]; if (!e.bridge && !f.bridge) return; const A = this.net.at(h, e.len - this.net.trimEnd(h), e.hw), B = this.net.at(h, e.len - c.s1, e.hw), C = this.net.at(c.nx, c.s2, f.hw), D = this.net.at(c.nx, this.net.trimStart(c.nx), f.hw), K = c.arc.length, L = [A, B, ...c.arc.map((v, k) => [v[0], v[1], lerp(B[2], C[2], K > 1 ? k / (K - 1) : 0.5)]), C, D].filter((p, i, r) => !i || hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) > 0.05); if (L.length > 1) this.parapet(L); });
     for (const e of this.net.edges) {
-      if (!e.bridge) continue; const h = e.id * 2, W = e.hw, st: number[][] = [], S: number[] = []; for (let s = e.trim[0]; s < e.len - e.trim[1] - 0.5; s += 8) S.push(s); S.push(e.len - e.trim[1]); const at = (s: number, o: number, dy: number, u = 0): number[] => { const p = this.net.at(h, s, o); return [p[0], p[2] + dy, p[1], u, s, 0]; };
+      if (!e.bridge) continue; if (e.ponte) { this.ponteBaixa(e); continue; } const h = e.id * 2, W = e.hw, st: number[][] = [], S: number[] = []; for (let s = e.trim[0]; s < e.len - e.trim[1] - 0.5; s += 8) S.push(s); S.push(e.len - e.trim[1]); const at = (s: number, o: number, dy: number, u = 0): number[] => { const p = this.net.at(h, s, o); return [p[0], p[2] + dy, p[1], u, s, 0]; };
       for (let i = 0; i + 1 < S.length; i++) { const a = S[i], b = S[i + 1]; for (const k of [-1, 1]) { const A = (o: number, y: number) => at(a, k * o, y), B = (o: number, y: number) => at(b, k * o, y), f = (p: number[], q: number[], r: number[], s: number[]) => (k > 0 ? this.quad(p, q, r, s, T.concrete) : this.quad(s, r, q, p, T.concrete)); f(A(W, 0), B(W, 0), B(W, 0.95), A(W, 0.95)); f(A(W, 0.95), B(W, 0.95), B(W + 0.35, 0.95), A(W + 0.35, 0.95)); f(A(W + 0.35, 0.95), B(W + 0.35, 0.95), B(W + 0.35, -1), A(W + 0.35, -1)); f(A(W + 0.35, -1), B(W + 0.35, -1), B(W * 0.55, -2.1), A(W * 0.55, -2.1)); } this.quad(at(a, -W * 0.55, -2.1), at(a, W * 0.55, -2.1), at(b, W * 0.55, -2.1), at(b, -W * 0.55, -2.1), T.concrete); }
       const py = [0.32, 0.68]; for (const f of py) { const s = f * e.len, p = this.net.at(h, s, 0), d = this.net.dir(h, s), yaw = Math.atan2(d[0], d[1]), top = p[2] + 44, bed = -14; for (const k of [-1, 1]) { const q = this.net.at(h, s, k * (W + 1.6)); this.box(q[0], (top + bed) / 2, q[1], 1.05, (top - bed) / 2, 1.7, yaw, T.concrete, { tint: 0xf4f1ea }); } this.box(p[0], p[2] - 3.4, p[1], W + 2.4, 1.1, 1.6, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], top - 4, p[1], W + 0.6, 1.2, 1.1, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], p[2] + 22, p[1], W + 0.6, 0.8, 0.9, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], -1.5, p[1], W + 6, 2.6, 5, yaw, T.concrete, {});
         for (let i = 1; i <= 9; i++) for (const g of [-1, 1]) for (const k of [-1, 1]) { const s2 = clamp(s + g * i * (e.len * 0.0195 + 1.4), 3, e.len - 3), a = this.net.at(h, s, k * (W + 1.6)), b = this.net.at(h, s2, k * (W + 0.2)); st.push([a[0], top - 3 - i * 1.5 + 1, a[1], b[0], b[2] + 0.9, b[1]]); } }
@@ -158,6 +159,28 @@ export class Ground {
       this.lay.spots.ponte = (() => { const p = this.net.at(h, e.len / 2, 3); return { x: p[0], y: p[2], z: p[1], r: 0 }; })();
     }
   }
+  /** Sleepers and rails on the ballast. */
+  private trilhos(p: V2[], y: number) {
+    let resto = 0; for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1], L = hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, yaw = Math.atan2(dx, dz); for (let s = resto; s < L; s += 0.72) { this.box(a[0] + dx * s, y + 0.1, a[1] + dz * s, 1.05, 0.07, 0.12, yaw, T.wood, { solid: false, tint: 0x8d7458, bottom: false }); resto = s + 0.72 - L; } for (const k of [-0.53, 0.53]) this.box((a[0] + b[0]) / 2 + dz * k, y + 0.22, (a[1] + b[1]) / 2 - dx * k, 0.035, 0.06, L / 2 + 0.03, yaw, T.concrete, { solid: false, tint: 0x6d6a68, bottom: false }); }
+  }
+  /** A low bridge: arches of stone with a solid parapet, or posts, beams and rails of timber. */
+  private ponteBaixa(e: RoadNet['edges'][0]) {
+    const h = e.id * 2, W = e.hw, s0 = e.trim[0], s1 = e.len - e.trim[1], pedra = e.ponte === 'arco', tint = pedra ? 0xd9ccb4 : 0xb59672, at = (s: number, o: number, y: number, u = 0, v = 0): number[] => { const p = this.net.at(h, s, o); return [p[0], y, p[1], u, v, 0]; }, deck = (s: number) => this.net.at(h, s, 0)[2], chao = (s: number, o: number) => { const p = this.net.at(h, s, o); return this.ter.y(p[0], p[1]); };
+    if (pedra) {
+      const n = Math.max(1, Math.round((s1 - s0) / 9)), L = (s1 - s0) / n; for (const k of [-1, 1]) {
+        for (let a = 0; a < n; a++) { // the wall of each span, cut out along half a circle
+          const m = 12, x0 = s0 + a * L, r = L * 0.39, c = x0 + L / 2, y0 = Math.min(deck(x0), deck(x0 + L)) - 0.55 - r; for (let i = 0; i <= m + 1; i++) { const q = (i === 0 ? x0 : c - r * Math.cos((Math.PI * (i - 1)) / m)), w = i === m + 1 ? x0 + L : c - r * Math.cos((Math.PI * i) / m), yq = i === 0 ? -1.5 : Math.max(-1.5, y0 + r * Math.sin((Math.PI * (i - 1)) / m)), yw = i === m + 1 ? -1.5 : Math.max(-1.5, y0 + r * Math.sin((Math.PI * i) / m)), A = at(q, k * (W + 0.3), yq, q, yq), B = at(w, k * (W + 0.3), i === 0 ? -1.5 : yw, w, 0), C = at(w, k * (W + 0.3), deck(w), w, 3), D = at(q, k * (W + 0.3), deck(q), q, 3); if (k > 0) this.quad(A, B, C, D, T.sett, { tint, solid: false }); else this.quad(B, A, D, C, T.sett, { tint, solid: false }); if (i > 0 && i <= m && k > 0) this.quad(at(q, -W - 0.3, yq, 0, q), at(w, -W - 0.3, yw, 0, w), at(w, W + 0.3, yw, 4, w), at(q, W + 0.3, yq, 4, q), T.sett, { tint, solid: false }); }
+          if (a) { const p = this.net.at(h, x0, 0), d = this.net.dir(h, x0); this.box(p[0], (deck(x0) - 2.4) / 2, p[1], W + 0.5, (deck(x0) + 0.4) / 2, L * 0.11, Math.atan2(d[0], d[1]), T.sett, { tint }); }
+        }
+        for (let i = 0, m = Math.max(1, Math.round((s1 - s0) / 4)); i < m; i++) { const a = s0 + ((s1 - s0) * i) / m, b = s0 + ((s1 - s0) * (i + 1)) / m, p = this.net.at(h, (a + b) / 2, k * (W + 0.17)), d = this.net.dir(h, (a + b) / 2), y = (deck(a) + deck(b)) / 2; this.box(p[0], y + 0.42, p[1], 0.17, 0.5, (b - a) / 2 + 0.06, Math.atan2(d[0], d[1]), T.sett, { tint }); this.box(p[0], y + 0.95, p[1], 0.23, 0.06, (b - a) / 2 + 0.06, Math.atan2(d[0], d[1]), T.concrete, { tint, solid: false }); }
+      }
+      return;
+    }
+    for (let s = s0, i = 0; s <= s1 + 0.1; s += 4, i++) { const q = Math.min(s, s1), y = deck(q), d = this.net.dir(h, q), yaw = Math.atan2(d[0], d[1]); for (const k of [-1, 1]) { const p = this.net.at(h, q, k * (W - 0.1)), g = Math.min(chao(q, k * W), y - 0.6) - 1.2; this.box(p[0], (y + 1.05 + g) / 2, p[1], 0.13, (y + 1.05 - g) / 2, 0.13, yaw, T.wood, { tint, solid: true }); } const c = this.net.at(h, q, 0); this.box(c[0], y - 0.42, c[1], W + 0.35, 0.14, 0.14, yaw, T.wood, { tint, solid: false }); if (i % 2 === 0) for (const k of [-1, 1]) { const a = at(q, k * (W - 0.3), y - 0.6), b = at(q, -k * (W - 0.3), Math.min(chao(q, -k * W), y - 1.6) - 0.2); this.cable([...a.slice(0, 3), ...b.slice(0, 3)], 0.07, tint); } }
+    for (const k of [-1, 1]) for (let i = 0, m = Math.max(1, Math.round((s1 - s0) / 4)); i < m; i++) { const a = s0 + ((s1 - s0) * i) / m, b = s0 + ((s1 - s0) * (i + 1)) / m, p = this.net.at(h, (a + b) / 2, k * (W - 0.1)), d = this.net.dir(h, (a + b) / 2), y = (deck(a) + deck(b)) / 2, yaw = Math.atan2(d[0], d[1]); for (const u of [0.5, 0.98]) this.box(p[0], y + u, p[1], 0.05, 0.08, (b - a) / 2 + 0.05, yaw, T.wood, { tint, solid: false }); this.box(p[0], y - 0.3, p[1], 0.12, 0.2, (b - a) / 2 + 0.05, yaw, T.wood, { tint, solid: false }); this.boxes.push([p[0], y + 0.55, p[1], 0.1, 0.55, (b - a) / 2, yaw]); }
+  }
+  /** Below houses on a slope: a wall down to the lowest corner. */
+  private bases() { for (const b of this.lay.bases) this.box(b.x, b.y, b.z, b.hx, b.hy, b.hz, b.r, b.pedra ? T.sett : T.concrete, { tint: b.pedra ? 0xcfc0a6 : 0xe6e0d4, bottom: false }); }
   cable(c: number[], r: number, tint = 0xf2f2ee) { const d = [c[3] - c[0], c[4] - c[1], c[5] - c[2]], l = Math.hypot(d[0], d[1], d[2]), u = [d[2] / hypot(d[0], d[2]), 0, -d[0] / hypot(d[0], d[2])], w = [(d[1] * u[2]) / l, (d[2] * u[0] - d[0] * u[2]) / l, (-d[1] * u[0]) / l], P = (k: number, e: number) => { const a = (k * Math.PI) / 2 + 0.785, x = Math.cos(a) * r, y = Math.sin(a) * r; return [c[e * 3] + u[0] * x + w[0] * y, c[e * 3 + 1] + u[1] * x + w[1] * y, c[e * 3 + 2] + u[2] * x + w[2] * y, 0, e * l, 0]; }; for (let k = 0; k < 4; k++) this.quad(P(k, 0), P(k + 1, 0), P(k + 1, 1), P(k, 1), T.concrete, { solid: false, tint }); }
   /** Ramp from the quay down to a pier, with painted handrails. */
   private gangway(p: { w: number; y: number; r: number }, Q: (a: number, b: number) => V2) {

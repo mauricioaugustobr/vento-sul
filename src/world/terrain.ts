@@ -1,6 +1,6 @@
 // Height field: natural relief plus carved roads. The physics, the mesh and every placement read the same grid.
 import { clamp, hypot, lerp, sat, segDist2, segT, smooth } from '../core/math.ts';
-import { CELL, N, X0, Z0, baseHeight, coastDist, shore } from './map.ts';
+import { CELL, CIDADE, N, SIZE, X0, Z0, baseHeight, coastDist, shore } from './map.ts';
 import type { RoadNet } from './roads.ts';
 
 const M = N + 1;
@@ -40,9 +40,12 @@ export class Terrain {
 
   /** Height on the exact triangle used by the physics height field (diagonal from the north-west to the south-east corner). */
   y(x: number, z: number): number {
+    if (CIDADE.longe && (x < X0 || z < Z0 || x > X0 + SIZE || z > Z0 + SIZE)) return this.longe(x, z);
     const u = clamp((x - X0) / CELL, 0, N - 1e-4), v = clamp((z - Z0) / CELL, 0, N - 1e-4), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * M + i, h = this.h, p = h[o], q = h[o + M + 1];
     return a > b ? p + (h[o + 1] - p) * a + (q - h[o + 1]) * b : p + (h[o + M] - p) * b + (q - h[o + M]) * a;
   }
+  /** Beyond the edge the country goes on: from the height at the edge over to the distant relief. */
+  longe(x: number, z: number): number { const a = clamp(x, X0, X0 + SIZE), b = clamp(z, Z0, Z0 + SIZE), d = hypot(x - a, z - b); return lerp(this.y(a, b), CIDADE.longe!(x, z), smooth(0, 380, d)); }
   /** Unnormalised slope: out = [dh/dx, dh/dz]. */
   slope(x: number, z: number): number { const e = 3, a = (this.y(x + e, z) - this.y(x - e, z)) / (2 * e), b = (this.y(x, z + e) - this.y(x, z - e)) / (2 * e); return hypot(a, b); }
   shore(x: number, z: number): number { const i = clamp(Math.round((x - X0) / CELL), 0, N), j = clamp(Math.round((z - Z0) / CELL), 0, N); return this.d[j * M + i]; }

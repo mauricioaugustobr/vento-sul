@@ -85,7 +85,7 @@ export class Police {
   private gunT = 0; private gunN = 0;
   /** Everyday presence: officers by the station and the odd patrol car in traffic. */
   private beat(dt: number) {
-    const g = this.g; if ((this.beatT -= dt) > 0) return; this.beatT = 2.5; const s = g.lay.spots.delegacia, d = Math.hypot(s.x - g.player.x, s.z - g.player.z); if (d < 85 && d > 22 && this.foot.filter((f) => !f.p.auto).length < 2 && !this.level && g.unseen(s.x, s.y + 1, s.z, 2)) { const f = this.cop(s.x + (g.rnd() - 0.5) * 8, s.y, s.z + 2 + g.rnd() * 3, s.r); f.p.p.y = g.phys.floor(f.p.p.x, f.p.p.z, s.y + 1.5); this.foot.push(f); g.fighters.push(f); }
+    const g = this.g; if ((this.beatT -= dt) > 0) return; this.beatT = 2.5; const s = g.lay.spots.delegacia; if (!s) return; const d = Math.hypot(s.x - g.player.x, s.z - g.player.z); if (d < 85 && d > 22 && this.foot.filter((f) => !f.p.auto).length < 2 && !this.level && g.unseen(s.x, s.y + 1, s.z, 2)) { const f = this.cop(s.x + (g.rnd() - 0.5) * 8, s.y, s.z + 2 + g.rnd() * 3, s.r); f.p.p.y = g.phys.floor(f.p.p.x, f.p.p.z, s.y + 1.5); this.foot.push(f); g.fighters.push(f); }
     if (!this.level && this.units.length < 1 && g.rnd() < 0.16 && g.player.y - Math.max(0, g.ter.y(g.player.x, g.player.z)) < 30) { this.last = { ...g.player.pos }; const u = this.send(); if (u) { u.a.siren = false; (u.a.brain as Driver).set('transito'); } } for (const u of this.units) if (!this.level && between(u.a.v.b.p, g.player.pos) > 230) this.dismiss(u);
   }
   private beatT = 3;

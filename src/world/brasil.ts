@@ -1,4 +1,5 @@
 // Brazil inside São Telmo: streets named after the 26 states and the Federal District, and one food stall for each of them.
+import { CIDADE } from './map.ts';
 
 type T = readonly [string, string, string];
 export interface Sabor {
@@ -96,6 +97,7 @@ export const SABORES: Sabor[] = [
 
 /** Streets of the grid carry the names of the states, as in Belo Horizonte; the old town keeps the names every Brazilian town has. */
 export function streetName(n: string, x: number, z: number): string {
+  if (CIDADE.monta) return n;
   switch (n) {
     case 'Av. da Candeia': return z < -300 ? 'Av. Brasília' : 'Av. Goiás';
     case 'Rua das Mangueiras': return z < -350 ? 'Rua Paraíba' : 'Rua Pernambuco';

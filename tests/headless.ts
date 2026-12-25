@@ -10,6 +10,7 @@ import { Layout } from '../src/world/layout.ts';
 import { RoadNet } from '../src/world/roads.ts';
 import { Terrain } from '../src/world/terrain.ts';
 import { WorldView } from '../src/world/view.ts';
+import { abreCidade } from '../src/world/cidades/index.ts';
 import PREFABS from '../src/world/prefabs.json' with { type: 'json' };
 
 /** The same luck in every run: animations and small effects draw from Math.random, and a test must not pass or fail by chance. */
@@ -24,8 +25,8 @@ export function assets(): Promise<Assets> {
     for (const v of [...CARS, 'wheels']) for (const q of await glb(`v/${v}.glb`)) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); for (const v of PEOPLE) for (const q of await glb(`p/${v}.glb`)) people.set(`${v}/${q.name}.${q.lod}`, q); { const b = readFileSync(ROOT + 'mov.bin'); await readMoves(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); } return { world, cars, people };
   })());
 }
-export async function newGame(o: Partial<Settings> = {}, hz = 60): Promise<Game> {
-  const net = new RoadNet(), ter = new Terrain(net), lay = new Layout(net, ter), view = new WorldView(net, ter, lay), set: Settings = { ...DEFAULTS, lang: 'pt', shake: 0, ...o }, input = new Input({} as HTMLElement, set); return Game.create({ net, ter, lay, view, assets: await assets() }, null, set, input, { ...PRESETS.media, hz });
+export async function newGame(o: Partial<Settings> = {}, hz = 60, cidade = 'saotelmo'): Promise<Game> {
+  await abreCidade(cidade); const net = new RoadNet(), ter = new Terrain(net), lay = new Layout(net, ter), view = new WorldView(net, ter, lay), set: Settings = { ...DEFAULTS, lang: 'pt', shake: 0, ...o }, input = new Input({} as HTMLElement, set); return Game.create({ net, ter, lay, view, assets: await assets() }, null, set, input, { ...PRESETS.media, hz });
 }
 /** Runs the game for some seconds; stops early when `until` turns true and says whether it did. */
 export function run(g: Game, seconds: number, until?: () => boolean, dt = 1 / 30): boolean { for (let t = 0; t < seconds; t += dt) { g.update(dt); if (until?.()) return true; } return !until; }

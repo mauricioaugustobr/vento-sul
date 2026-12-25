@@ -33,6 +33,7 @@ Nothing to install, no account, no download page. Open the link and play.
 | ![The works car with the ladder on its roof](docs/imagens/carrinho.webp) | ![On a roof above the old town](docs/imagens/telhado.webp) |
 | ![The cast in the church square](docs/imagens/elenco.webp) | ![Driving in the rain at night](docs/imagens/noite.webp) |
 | ![The cruise ship Rainha do Atlântico at the Northern Quay](docs/imagens/navio.webp) | ![The pool on deck 5](docs/imagens/navio-piscina.webp) |
+| ![Stone street in Ouro Alto, the second city](docs/imagens/ouroalto-ladeira.webp) | ![The steam train at Ouro Alto station](docs/imagens/ouroalto-trem.webp) |
 | ![Helicopter over the city](docs/imagens/helicoptero.webp) | ![Plane above the cable-stayed bridge](docs/imagens/aviao.webp) |
 
 ## Languages

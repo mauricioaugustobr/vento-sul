@@ -9,6 +9,8 @@ import { SPEC, priceOf } from '../physics/specs.ts';
 import { CAST } from '../story/cast.ts';
 import { vestir } from './roupas.ts';
 import type { Colete } from './weapons.ts';
+import { CIDADE } from '../world/map.ts';
+import { desembarca } from './viagem.ts';
 import { MISSIONS } from '../story/missions.ts';
 import { Run, type Def, type Mark, type MarkKind } from '../story/run.ts';
 import { SIDES, Pipas } from './activities.ts';
@@ -28,7 +30,7 @@ export class Director {
   // ---- save game
   /** Applies a stored game to the freshly built city. */
   load(s: Save) {
-    const g = this.g, P = g.player; this.save = s; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset();
+    const g = this.g, P = g.player; this.save = s; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); const aqui = !s.chega && s.cidade === CIDADE.id; if (aqui) P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); if (!aqui) desembarca.saida(g, s);
   }
   /** Dresses one of the couple in what the saved game says. Whoever is being played also shows the vest, or the one being tried on. */
   arruma(p: Person = this.g.player.me, colete: Colete | '' = p === this.g.player.me ? this.g.player.colete : '') { const q = p.id as Hero, s = this.save; if (s.veste[q]) vestir(p, s.veste[q], s.camisas[q], colete); }
@@ -44,7 +46,8 @@ export class Director {
   }
 
   // ---- missions
-  get offers(): Def[] { const d = this.save.done; return MISSIONS.filter((m) => !d.includes(m.id) && m.need.every((n) => d.includes(n))); }
+  /** The story, its side jobs and its kites belong to São Telmo. */ get casa() { return CIDADE.id === 'saotelmo'; }
+  get offers(): Def[] { if (!this.casa) return []; const d = this.save.done; return MISSIONS.filter((m) => !d.includes(m.id) && m.need.every((n) => d.includes(n))); }
   spotOf(d: Def): { x: number; y: number; z: number } { const g = this.g; if (typeof d.at === 'string') { const s = g.lay.spots[d.at]; return { x: s.x, y: s.y, z: s.z }; } return { x: d.at[0], y: g.lay.ground(d.at[0], d.at[1]), z: d.at[1] }; }
   start(d: Def, replay = false, stage = 0) {
     const g = this.g; if (this.run) return; g.empina.fim(); if (replay) this.back = { x: g.player.x, y: g.player.y, z: g.player.z, yaw: g.player.me.yaw, time: g.env.time }; g.police?.clear(true); this.ending = null; this.near = null; g.hud?.prompt(null); this.way = null; if (!d.side) { g.hud?.banner(d.title, fmt(['Missão {n}', 'Mission {n}', 'Misión {n}'], { n: d.n }), 'missao'); g.audio?.ui('missao'); } g.audio?.dub.prepare(d.side ? 'atividades' : d.n < 5 ? 'ato1' : d.n < 8 ? 'ato2' : 'ato3'); const r = new Run(g, d); r.replay = replay; this.run = r; if (g.player.me.dead) g.player.revive(g.player.x, g.player.y, g.player.z, g.player.me.yaw); if (d.hour !== undefined) g.env.setTime(d.hour); if (d.weather) g.env.set(d.weather, true); if (!d.side && g.player.me.hp < 100) g.player.me.hp = 100; r.begin(stage);
@@ -70,8 +73,8 @@ export class Director {
   private lose(why: Txt) { const g = this.g, r = this.run!; if (this.ending) return; this.ending = 'falhou'; r.failed = why; g.player.control = false; g.hud?.cinema(false); g.hud?.line(null); g.hud?.prompt(null); g.audio?.ui('falhou'); g.hud?.fail({ title: tr(r.def.title), why: tr(why), retry: () => this.retry(), quit: () => this.quit(), skip: r.stageFails >= 2 && !r.def.side ? () => this.skipStage() : null }); }
   /** What can be used within reach while roaming free. */
   private roam() {
-    const g = this.g, P = g.player, p = P.pos, me = P.me; let best: { name: Txt; use: () => void } | null = null, bd = 1e9; if (!me.down && !g.cam.free && !(g.police && g.police.level > 0 && P.auto)) {
-      const sp = P.auto ? P.auto.v.speedAbs : 0; if (!g.police?.level && sp < 3) for (const d of [...this.offers, ...SIDES.filter((q) => q.need.every((n) => this.save.done.includes(n)))]) { const s = this.spotOf(d), l = Math.hypot(s.x - p.x, s.z - p.z); if (l < (P.auto ? 5.5 : 2.8) && l < bd && Math.abs(s.y - p.y) < 4) { bd = l; best = { name: d.side ? d.title : fmt(['Missão: {t}', 'Mission: {t}', 'Misión: {t}'], { t: d.title }), use: () => this.start(d) }; } }
+    const g = this.g, P = g.player, p = P.pos, me = P.me; let best: { name: Txt; use: () => void } | null = null, bd = 1e9; if (!me.down && !g.cam.free && !g.trem?.vou && !(g.police && g.police.level > 0 && P.auto)) {
+      const sp = P.auto ? P.auto.v.speedAbs : 0; if (!g.police?.level && sp < 3) for (const d of [...this.offers, ...(this.casa ? SIDES : []).filter((q) => q.need.every((n) => this.save.done.includes(n)))]) { const s = this.spotOf(d), l = Math.hypot(s.x - p.x, s.z - p.z); if (l < (P.auto ? 5.5 : 2.8) && l < bd && Math.abs(s.y - p.y) < 4) { bd = l; best = { name: d.side ? d.title : fmt(['Missão: {t}', 'Mission: {t}', 'Misión: {t}'], { t: d.title }), use: () => this.start(d) }; } }
       for (const q of this.places) { if (q.car ? !P.auto || sp > 2.5 : !!P.auto) continue; const l = Math.hypot(q.x - p.x, q.z - p.z); if (l < q.r && l < bd && Math.abs(q.y - p.y) < 3.5 && (!q.when || q.when())) { bd = l; best = { name: typeof q.verb === 'function' ? q.verb() : q.verb, use: q.use }; } }
     }
     this.near = best; if (best) { g.hud?.prompt(best.name); this.prompting = true; if (g.input.hits('interagir') && P.control && !P.locked && !g.cam.free) { g.hud?.prompt(null); best.use(); } } else if (this.prompting) { this.prompting = false; g.hud?.prompt(null); } if (!best) this.ladder();
@@ -79,12 +82,12 @@ export class Director {
   /** what the interface shows on behalf of the ladder */ private mine: object | null = null;
   /** The ladder is used wherever nothing else claims the key: also in the middle of a mission. */
   private ladder() {
-    const g = this.g, H = g.hud, I = g.input, o = H && H.ask !== this.mine && H.asking ? null : g.predios.offer() ?? g.arsenal.offer() ?? g.voo.offer() ?? g.entregas.offer() ?? g.escadas.offer(); if (!o) { if (this.mine && H?.ask === this.mine) H.prompt(null); this.mine = null; return; } H?.prompt(o.name, false, o.alt?.name ?? null); this.mine = H?.ask ?? null;
+    const g = this.g, H = g.hud, I = g.input, o = H && H.ask !== this.mine && H.asking ? null : g.trem?.offer() ?? g.predios.offer() ?? g.arsenal.offer() ?? g.voo.offer() ?? g.entregas.offer() ?? g.escadas.offer(); if (!o) { if (this.mine && H?.ask === this.mine) H.prompt(null); this.mine = null; return; } H?.prompt(o.name, false, o.alt?.name ?? null); this.mine = H?.ask ?? null;
     const use = o.name && I.hits('interagir') ? o.use : o.alt && I.hits('recarregar') ? o.alt.use : null; if (use) { H?.prompt(null); this.mine = null; use(); }
   }
   /** Everything that deserves a symbol on the map or in the world. */
   marks(): { x: number; y: number; z: number; kind: MarkKind; far: boolean; r: number; beam: boolean; name: Txt | null; m: Mark | null }[] {
-    const o: ReturnType<Director['marks']> = [], r = this.run; if (r) { for (const m of r.marks) { const p = m.at(); o.push({ x: p.x, y: p.y, z: p.z, kind: m.kind, far: true, r: m.r, beam: m.beam, name: null, m }); } return o; } if (this.quiet) return o; for (const q of this.g.empina.marks()) o.push({ ...q, kind: 'pipa', far: true, r: 1.6, beam: false, m: null }); if (!this.g.police?.level) for (const d of this.offers) { const s = this.spotOf(d); o.push({ ...s, kind: 'missao', far: true, r: 1.6, beam: true, name: d.title, m: null }); } for (const d of SIDES) { if (!d.need.every((n) => this.save.done.includes(n))) continue; const s = this.spotOf(d); o.push({ ...s, kind: d.id.startsWith('entrega') ? 'entrega' : 'corrida', far: false, r: 1.4, beam: true, name: d.title, m: null }); } return o;
+    const o: ReturnType<Director['marks']> = [], r = this.run; if (r) { for (const m of r.marks) { const p = m.at(); o.push({ x: p.x, y: p.y, z: p.z, kind: m.kind, far: true, r: m.r, beam: m.beam, name: null, m }); } return o; } if (this.quiet) return o; for (const q of this.g.empina.marks()) o.push({ ...q, kind: 'pipa', far: true, r: 1.6, beam: false, m: null }); if (!this.g.police?.level) for (const d of this.offers) { const s = this.spotOf(d); o.push({ ...s, kind: 'missao', far: true, r: 1.6, beam: true, name: d.title, m: null }); } for (const d of this.casa ? SIDES : []) { if (!d.need.every((n) => this.save.done.includes(n))) continue; const s = this.spotOf(d); o.push({ ...s, kind: d.id.startsWith('entrega') ? 'entrega' : 'corrida', far: false, r: 1.4, beam: true, name: d.title, m: null }); } return o;
   }
   private tidy(dt: number) { const g = this.g; for (let i = this.left.length - 1; i >= 0; i--) { const l = this.left[i]; l.t -= dt; const q = l.p ? l.p.p : l.a!.v.b.p, gone = l.p ? l.p.gone : l.a!.gone; if (gone || (l.a && l.a === g.player.auto)) { this.left.splice(i, 1); continue; } const d = Math.hypot(q.x - g.player.x, q.z - g.player.z); if (l.t < 0 && (d > 90 || (d > 25 && !g.onScreen(q.x, q.y + 1, q.z, 2)))) { this.left.splice(i, 1); if (l.p) g.dismiss(l.p); else g.scrap(l.a); } } }
 

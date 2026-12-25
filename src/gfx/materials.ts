@@ -4,12 +4,13 @@ import * as G from './glsl.ts';
 
 export const MAXPL = 8, MAXSL = 6;
 const v3 = (x = 0, y = 0, z = 0): IUniform<Vector3> => ({ value: new Vector3(x, y, z) }), v4 = (x = 0, y = 0, z = 0, w = 0): IUniform<Vector4> => ({ value: new Vector4(x, y, z, w) }), tex = (): IUniform<Texture | null> => ({ value: null });
+export const TOM: [number, number, number][] = [[0.052, 0.088, 0.02], [0.175, 0.215, 0.062], [0.27, 0.235, 0.1], [0.14, 0.085, 0.045], [0.36, 0.235, 0.135], [0.5, 0.4, 0.26], [0.74, 0.62, 0.44], [0.004, 0.03, 0.046], [0.045, 0.29, 0.27], [1, 0, 0], [0.004, 0.03, 0.046], [0.045, 0.29, 0.27]];
 export const U = {
   uSun: v3(0.4, 0.8, 0.3), uSunC: v3(3.4, 3.1, 2.6), uZen: v3(0.13, 0.33, 0.8), uHor: v3(0.58, 0.74, 0.92), uGlow: v3(1, 0.9, 0.7), uAmbT: v3(0.4, 0.55, 0.85), uAmbS: v3(0.4, 0.45, 0.5), uAmbB: v3(0.18, 0.17, 0.15), uCam: v3(),
   uAtm: v4(0.0006, 0.01, 0, 0), /** part of town without electricity */ uApg: v4(0, 0, 0, 0), uApgK: { value: 0 } as IUniform<number>, uWind: v4(0.8, 0.6, 1, 0.5), uTime: { value: 0 } as IUniform<number>, uS0: tex(), uS1: tex(), uSM0: { value: new Matrix4() }, uSM1: { value: new Matrix4() }, uSh: v4(1 / 2048, 1 / 2048, 1, 0),
   uLamp: tex(), uHL: v4(), uHC: v4(0, 0, 0, 1), uHH: { value: 1 } as IUniform<number>, uMap: v4(), uMapS: v4(), uDet: tex(), uBio: tex(), uLeaf: tex(), uDepth: tex(), uEnv: tex(), uAtlas: tex(), uBones: tex(), uDent: tex(), uTA: tex(), uTB: tex(), uTC: tex(), /** whose head is left out (x, y, z: base of the skull at rest, w: row), for the view from inside a vehicle */ uSemC: v4(0, 0, 0, -1),
   uPL: { value: new Float32Array(MAXPL * 4) }, uPLC: { value: new Float32Array(MAXPL * 3) }, uSL: { value: new Float32Array(MAXSL * 4) }, uSLD: { value: new Float32Array(MAXSL * 4) }, uSLC: { value: new Float32Array(MAXSL * 3) },
-  uInP: v4(), uInQ: v4(), uInA: v3(0.7, 0.62, 0.5), uHoP: { value: new Float32Array(8) }, uHoQ: { value: new Float32Array(8) }, /** plane of the mirror in the lift */ uEsp: v4(0, 0, 1, 0), uFlash: v4(), uC1: v3(1, 1, 1), uC2: v3(1, 1, 1), uState: { value: 0 }, uWv: { value: new Float32Array(24) }, uWp: { value: new Float32Array(24) }, uSeaAmp: { value: 0.6 }, uCloud: v4(0.35, 0.6, 1, 0), uMoon: v3(0, 1, 0), uIVP: { value: new Matrix4() }, uGr: v4(0.9, 60, 0.7, 1), uHalo: v4(0.001, 1, 1, 0), uAdd: { value: 0 }, uSee: v4(),
+  uInP: v4(), uInQ: v4(), uInA: v3(0.7, 0.62, 0.5), uHoP: { value: new Float32Array(8) }, uHoQ: { value: new Float32Array(8) }, /** plane of the mirror in the lift */ uEsp: v4(0, 0, 1, 0), uFlash: v4(), uC1: v3(1, 1, 1), uC2: v3(1, 1, 1), uState: { value: 0 }, uWv: { value: new Float32Array(24) }, uWp: { value: new Float32Array(24) }, uSeaAmp: { value: 0.6 }, uCloud: v4(0.35, 0.6, 1, 0), uMoon: v3(0, 1, 0), uIVP: { value: new Matrix4() }, uGr: v4(0.9, 60, 0.7, 1), uHalo: v4(0.001, 1, 1, 0), uAdd: { value: 0 }, uSee: v4(), /** colours of the land being played: grass dark, light, dry; earth dark, light; sand dark, light; water deep, shallow; (muddiness of the water, share of the distant land covered by forest); water beyond the meeting line deep, shallow */ uTom: { value: TOM.map((c) => new Vector3(...c)) } as IUniform<Vector3[]>, /** line where two waters meet: a point and the direction of the second one */ uEnc: v4(), /** tint of the leaves */ uFolha: v3(1, 1, 1),
 };
 /** Quality-dependent defines, shared by all lit materials. */
 export const Q = { SHQ: 2, NPL: 6, NSL: 4, env: true };
@@ -30,7 +31,7 @@ export const mats = {
   plain: (extra: Record<string, IUniform> = {}) => make(G.OBJ_VERT, G.OBJ_FRAG, ['PROP', 'CLOTHW'], {}, extra),
   leaf: (a2c: boolean) => make(G.LEAF_VERT, G.LEAF_FRAG, [], { side: DoubleSide, alphaToCoverage: a2c }),
   grass: (a2c: boolean) => make(G.GRASS_VERT, G.GRASS_FRAG, [], { side: DoubleSide, alphaToCoverage: a2c }),
-  terrain: () => make(G.TERRAIN_VERT, G.TERRAIN_FRAG), ground: () => make(G.GROUND_VERT, G.GROUND_FRAG),
+  terrain: (...own: string[]) => make(G.TERRAIN_VERT, G.TERRAIN_FRAG, own), ground: () => make(G.GROUND_VERT, G.GROUND_FRAG),
   water: () => make(G.WATER_VERT, G.WATER_FRAG, [], { transparent: true, depthWrite: true, side: DoubleSide }),
   sky: () => make(G.SKY_VERT, G.SKY_FRAG, [], { depthWrite: false }), sign: (extra: Record<string, IUniform> = {}) => make(G.SIGN_VERT, G.SIGN_FRAG, [], {}, extra),
   smoke: () => make(G.SPR_VERT, G.SPR_FRAG, [], premul, { uAdd: { value: 0 } }), spark: () => make(G.SPR_VERT, G.SPR_FRAG, [], premul, { uAdd: { value: 1 } }), halo: (night: number, gain: number, pull = 0.6) => make(G.HALO_VERT, G.HALO_FRAG, [], premul, { uHalo: { value: new Vector4(0.001, gain, night, pull) } }),

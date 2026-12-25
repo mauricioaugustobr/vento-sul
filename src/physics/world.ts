@@ -1,6 +1,7 @@
 // Fixed-step Rapier world shared by vehicles, people and loose objects. Runs in the browser and in Node.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Buckets } from '../core/math.ts';
+import { horizonte } from '../world/horizonte.ts';
 import type { Ground } from '../world/ground.ts';
 import { PREFABS, type Inst, type Layout } from '../world/layout.ts';
 import { CELL, N, SIZE, X0, Z0 } from '../world/map.ts';
@@ -81,7 +82,7 @@ export class Phys {
     const add = (p: Inst, o: Cell, l: Loose | null) => { const m = PREFABS[p.n], c = Math.cos(p.r), s = Math.sin(p.r), k = p.s; for (const [cx, cy, cz, hx, hy, hz, yaw] of m.col ?? []) { const round = hx === hz && hx < 0.6 && hy > hx; o.s.push(round ? new RAPIER.Cylinder(hy * k, hx * k) : new RAPIER.Cuboid(hx * k, hy * k, hz * k)); o.p.push({ x: p.x + (cx * c + cz * s) * k, y: p.y + cy * k, z: p.z + (-cx * s + cz * c) * k }); o.q.push(yawQ(p.r + (yaw ?? 0))); if (l) o.l.push(l); } };
     lay.inst.forEach((p, i) => { if (looseNames.has(p.n) && !p.firme && PREFABS[p.n].col?.length) { const m = PREFABS[p.n], o = at(free, p.x, p.z), l: Loose = { i, inst: p, cell: o, r: Math.max(m.w, m.d) * 0.5 * p.s, h: m.h * p.s, down: false }; P.loose[i] = l; P.looseGrid.add(p.x, p.z, l); add(p, o, l); } else { const fino = !(p.n in PREDIOS) && !!PREFABS[p.n].col?.length && PREFABS[p.n].col!.every((b) => b[3] === b[5] && b[3] < 0.6 && b[4] > b[3]), o = at(fino ? mato : cells, p.x, p.z), n = o.s.length; add(p, o, null); if (p.n in PREDIOS) P.partes.set(p, { o, s: o.s.slice(n), p: o.p.slice(n), q: o.q.slice(n) }); } });
     for (const p of lay.plants) add(p, at(mato, p.x, p.z), null); for (const o of mato.values()) if (o.s.length) o.col = w.createCollider(D.compound(o.s, o.p, o.q).setCollisionGroups(mask(LAYER.world | LAYER.tronco, 0xffff)).setFriction(0.7));
-    for (const o of cells.values()) if (o.s.length) o.col = w.createCollider(D.compound(o.s, o.p, o.q).setCollisionGroups(G).setFriction(0.7)); for (const o of free.values()) P.bake(o); for (const k of P.kinds.keys()) P.terra.add(k); P.terra.add(P.field.handle); w.step(P.ev); return P;
+    for (const o of cells.values()) if (o.s.length) o.col = w.createCollider(D.compound(o.s, o.p, o.q).setCollisionGroups(G).setFriction(0.7)); for (const o of free.values()) P.bake(o); for (const k of P.kinds.keys()) P.terra.add(k); P.terra.add(P.field.handle); const hz = horizonte(ter); if (hz) P.terra.add(w.createCollider(D.trimesh(hz.pos, hz.idx).setCollisionGroups(G).setFriction(0.8)).handle); w.step(P.ev); return P;
   }
   /** Takes the boxes of a building out of the static world, or puts them back. */
   abre(i: Inst, on: boolean) {

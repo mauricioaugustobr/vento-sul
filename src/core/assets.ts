@@ -8,13 +8,15 @@ export const url = (p: string) => BASE + 'assets/' + p;
 export const CARS = ['marujo', 'pipoca', 'hum', 'jangada', 'boiadeiro', 'vendaval', 'relampago', 'trovao', 'joaninha', 'carreto', 'circular', 'estradeiro', 'apressado', 'duna', 'ferrao', 'magrela', 'arraia', 'espuma', 'traineira', 'andorinha', 'carcara', 'tuiuiu', 'beijaflor'];
 /** The clothes of the two heroes are not here: they are fetched one by one when somebody wears them (src/gfx/guarda.ts). */
 export const PEOPLE = ['teo', 'nando', 'cavalo', 'binho', 'zefa', 'kenji', 'iara', 'valadares', 'brito', 'cop_m', 'cop_f', 'guard', 'p_beach', 'p_blouse', 'p_crop', 'p_dress', 'p_eletrica', 'p_entrega', 'p_florida', 'p_lady', 'p_moto', 'p_office', 'p_old', 'p_run', 'p_shirt', 'p_suit', 'p_tee', 'p_worker'];
+/** Groups named x_<city> belong to that city alone. */
+export const grupos = (id: string, dispensa: string[] = [], traz: string[] = []) => [...new Set(Object.values(PREFABS as Record<string, { g: string }>).map((m) => m.g))].filter((g) => (g.startsWith('x_') ? g === 'x_' + id || traz.includes(g) : !dispensa.includes(g)));
 export interface Assets { world: Map<string, Geo>; cars: Map<string, Geo>; people: Map<string, Geo> }
 export class Loader {
   done = 0; total = 0; onProgress: (f: number) => void = () => {};
   async track<T>(p: Promise<T>): Promise<T> { this.total++; const r = await p; this.done++; this.onProgress(this.done / this.total); return r; }
   private async glb(path: string): Promise<Geo[]> { const r = await fetch(url(path)); if (!r.ok) throw new Error(`${path}: ${r.status}`); return parseGLB(await r.arrayBuffer()); }
-  async all(): Promise<Assets> {
-    const world = new Map<string, Geo>(), cars = new Map<string, Geo>(), people = new Map<string, Geo>(), groups = [...new Set(Object.values(PREFABS as Record<string, { g: string }>).map((m) => m.g))]; const J: Promise<void>[] = [];
+  async all(groups: string[]): Promise<Assets> {
+    const world = new Map<string, Geo>(), cars = new Map<string, Geo>(), people = new Map<string, Geo>(); const J: Promise<void>[] = [];
     for (const g of groups) J.push(this.track(this.glb(`b/${g}.glb`)).then((l) => { for (const q of l) world.set(`${q.name}.${q.lod}`, q); })); for (const v of [...CARS, 'wheels']) J.push(this.track(this.glb(`v/${v}.glb`)).then((l) => { for (const q of l) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); })); for (const v of PEOPLE) J.push(this.track(this.glb(`p/${v}.glb`)).then((l) => { for (const q of l) people.set(`${v}/${q.name}.${q.lod}`, q); }));
     J.push(this.track(loadMoves())); await Promise.all(J); return { world, cars, people };
   }

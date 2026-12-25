@@ -1,4 +1,5 @@
 // The buildings one can enter: measures of the models in tools/blender/builds.py (checked against the packed models by tests/predios.test.ts), their windows, balconies and roofs.
+import { CIDADE } from './map.ts';
 import { PREFABS } from './prefabs.ts';
 
 export type Uso = 'lar' | 'hotel' | 'firma' | 'navio';
@@ -8,7 +9,7 @@ export type Janela = [number, number, number, number];
 export interface Predio {
   uso: Uso; /** width, depth, where the middle of the body lies */ w: number; d: number; zc: number; /** height of the ground floor and of each storey above it */ h0: number; fh: number; n: number;
   /** middle of the lift door and the wall it is in; the shaft lies behind (towards -z) */ xk: number; zk: number; /** machine room on the roof: half width, depth, height */ mw: number; md: number; mh: number;
-  /** opening in the front of the ground floor, x0 x1 y1, and where its glass stands */ porta: [number, number, number, number]; est: 'sacada' | 'curvo' | 'brise' | 'pilotis' | 'tijolinho' | 'onda' | 'deco' | 'reto' | 'vidro' | 'degraus' | 'redonda' | 'aletas'; /** air conditioners on the roof */ ar: [number, number][]; /** metres per second of the lift */ v: number;
+  /** opening in the front of the ground floor, x0 x1 y1, and where its glass stands */ porta: [number, number, number, number]; est: 'colonial' | 'sacada' | 'curvo' | 'brise' | 'pilotis' | 'tijolinho' | 'onda' | 'deco' | 'reto' | 'vidro' | 'degraus' | 'redonda' | 'aletas'; /** air conditioners on the roof */ ar: [number, number][]; /** metres per second of the lift */ v: number;
 }
 const lar = (w: number, d: number, n: number, est: Predio['est'], xk: number, zk: number, porta: Predio['porta'], ar: Predio['ar']): Predio => ({ uso: 'lar', w, d, zc: 0, h0: 4.2, fh: 3.05, n, xk, zk, mw: 2, md: 3.4, mh: 2.86, porta, est, ar, v: 2.5 });
 const hot = (w: number, d: number, n: number, est: Predio['est'], xk: number, zk: number, porta: Predio['porta'], ar: Predio['ar']): Predio => ({ uso: 'hotel', w, d, zc: -1.2, h0: 5, fh: 3.15, n, xk, zk, mw: 2, md: 3.4, mh: 2.86, porta, est, ar, v: 3.4 });
@@ -17,6 +18,7 @@ export const PREDIOS: Record<string, Predio> = {
   pre_a: lar(17, 14, 9, 'sacada', 0.63, -0.82, [0.35, 3.9, 3, 6.8], [[3.39, 3.2], [5.11, 0.47], [0.35, 2.47], [-5.36, 3.33]]), pre_b: lar(21, 14, 11, 'brise', -1.97, -0.82, [-1.75, 1.75, 3, 6.8], [[-6.73, 1.59], [2.38, 2.96], [-5.29, 2.34], [2.56, 2.29], [2.01, 4.88]]), pre_c: lar(24, 13, 8, 'pilotis', -2.92, -0.64, [-4.37, 4.37, 3.2, 2.53], [[-1.16, 2.38], [-5.88, 3.51], [-6.68, 1.99], [0.29, 2.16], [1.5, 3.52]]),
   pre_d: lar(14, 14, 7, 'tijolinho', 0.45, -0.82, [-1.98, 1.98, 3, 6.8], [[-1.24, 4.1], [-3.28, 4.43], [0.44, 4.57], [-0.23, 2.33]]), pre_e: lar(15, 15, 14, 'curvo', 0.64, -1, [0.35, 3.4, 3, 7.3], [[-4.24, 3.83], [1.46, 2.22], [3.22, 1.29], [-1.18, 4.37]]), pre_f: lar(18, 13, 5, 'tijolinho', -0.68, -0.64, [0.35, 4.15, 3, 6.3], [[6.32, 3.06], [2.26, 1.72], [2.33, 0.8], [-5.81, 4.02]]),
   hot_a: hot(38, 15, 12, 'onda', 0.13, -2.2, [-2.32, 2.32, 3.9, 6.05], [[12.32, -0.17], [12.27, 0.69], [-2.1, 3.32], [-2.49, 1.9], [-12.93, 2.94], [1.04, 0.78], [7.89, 0.65], [-1.27, -0.22]]), hot_b: hot(32, 15, 9, 'deco', -2.29, -2.2, [-1.89, 1.89, 3.9, 6.05], [[-4.64, 3.25], [-9.4, 2.16], [5.27, 0.06], [-10.25, 0.5], [3.63, 1.97], [-8.06, 1.31], [3.9, 1.26]]), hot_c: hot(28, 14, 15, 'reto', -3.48, -2.02, [-1.6, 1.6, 3.9, 5.55], [[-5.31, 2.9], [1.66, -0.47], [-1.35, 1.36], [-6.86, 2.58], [-7.79, 0.94], [0.34, 1.13]]),
+  sol_a: hot(32, 15, 3, 'colonial', -2.29, -2.2, [-1.89, 1.89, 3.9, 6.05], []),
   tor_a: tor(26, 26, 27, 'vidro', 6.5, 6.5), tor_b: tor(30, 28, 24, 'degraus', 4.5, 4.2), tor_c: tor(25, 25, 21, 'redonda', 6.25, 6.25), tor_d: tor(28, 22, 18, 'aletas', 7, 5.5), tor_e: tor(22, 30, 33, 'vidro', 5.5, 7.5),
 };
 /** Height of a level above the base: 0 = ground floor, n + 1 = the roof. */
@@ -31,14 +33,14 @@ const bays = (p: Predio) => (p.uso === 'hotel' ? Math.round(p.w / 3.8) : Math.ma
 /** Windows of a storey above the ground: front, back, left (+x) and right walls, and how far behind the wall face the glass stands. */
 export function janelas(p: Predio): { F: Janela[]; T: Janela[]; L: Janela[]; f: number; faixa: boolean } {
   const n = bays(p), b = p.w / n, F: Janela[] = [], T: Janela[] = [], L: Janela[] = [], hotel = p.uso === 'hotel', ribbon = p.est === 'brise' || p.est === 'pilotis';
-  for (let i = 0; i < n; i++) { const c = -p.w / 2 + b * (i + 0.5); if (ribbon) F.push([c - b / 2 + (i ? 0.04 : 0.12), c + b / 2 - (i < n - 1 ? 0.04 : 0.12), p.est === 'brise' ? 0.97 : 0.92, p.est === 'brise' ? 2.6 : 2.48]); else { const w = hotel ? b * 0.8 : p.est === 'tijolinho' ? 1.7 : b * 0.74; F.push([c - w / 2, c + w / 2, hotel ? 0.06 : p.est === 'tijolinho' ? 0.88 : 0.08, hotel ? 2.36 : 2.33]); } T.push([c - (hotel ? 0.65 : 0.625), c + (hotel ? 0.65 : 0.625), 0.98, hotel ? 2.28 : 2.18]); }
+  for (let i = 0; i < n; i++) { const c = -p.w / 2 + b * (i + 0.5); if (ribbon) F.push([c - b / 2 + (i ? 0.04 : 0.12), c + b / 2 - (i < n - 1 ? 0.04 : 0.12), p.est === 'brise' ? 0.97 : 0.92, p.est === 'brise' ? 2.6 : 2.48]); else { const w = p.est === 'colonial' ? 1.5 : hotel ? b * 0.8 : p.est === 'tijolinho' ? 1.7 : b * 0.74; F.push([c - w / 2, c + w / 2, hotel ? 0.06 : p.est === 'tijolinho' ? 0.88 : 0.08, p.est === 'colonial' ? 2.5 : hotel ? 2.36 : 2.33]); } T.push([c - (hotel ? 0.65 : 0.625), c + (hotel ? 0.65 : 0.625), 0.98, hotel ? 2.28 : 2.18]); }
   const m = hotel ? 3 : Math.max(2, Math.round(p.d / 3.6)), e = hotel ? 1 : 0.8, w = hotel ? 0.55 : 0.65, q = (p.d - 2 * e) / m; for (let i = 0; i < m; i++) { const c = p.zc - p.d / 2 + e + q * (i + 0.5); L.push([c - w, c + w, 0.98, hotel ? 2.28 : 2.23]); }
   return { F, T, L, f: p.est === 'brise' ? 0.05 : p.est === 'pilotis' ? 0.1 : 0.13, faixa: ribbon };
 }
 /** Balcony in front of window i of storey k (1 = first above the ground): from a to b, how deep, glass or solid. */
 export function sacada(p: Predio, i: number, k: number): { a: number; b: number; e: (x: number) => number } | null {
   const n = bays(p), b = p.w / n, a0 = -p.w / 2 + b * i; if (p.est === 'curvo' || (p.est === 'sacada' && !(n > 3 && i % 3 === 1))) return { a: a0 + 0.15, b: a0 + b - 0.15, e: () => 1.35 };
-  if (p.uso !== 'hotel') return null; const f = k - 1; return { a: a0 + 0.07, b: a0 + b - 0.07, e: p.est === 'onda' ? (x) => 1.45 + 0.75 * Math.sin(((x + p.w / 2) / p.w) * 4 * Math.PI + f * 0.55) : p.est === 'deco' ? (x) => (Math.abs(x) < p.w * 0.14 ? 2 : 1.2) : () => 1.5 };
+  if (p.uso !== 'hotel') return null; if (p.est === 'colonial') { const c = a0 + b / 2; return { a: c - 0.97, b: c + 0.97, e: () => 0.62 }; } const f = k - 1; return { a: a0 + 0.07, b: a0 + b - 0.07, e: p.est === 'onda' ? (x) => 1.45 + 0.75 * Math.sin(((x + p.w / 2) / p.w) * 4 * Math.PI + f * 0.55) : p.est === 'deco' ? (x) => (Math.abs(x) < p.w * 0.14 ? 2 : 1.2) : () => 1.5 };
 }
 export const vaos = bays;
 
@@ -64,4 +66,4 @@ export const NOMES: Record<Uso, string[]> = {
   hotel: ['Copa Azul', 'Miramar', 'Duna Palace', 'Aurora', 'Sol Poente', 'Costa Salitre'], navio: ['Rainha do Atlântico'], firma: ['Torre Carcará', 'Torre Candeia', 'Torre Atlântica', 'Torre São Telmo', 'Torre Vitória-Régia'],
 };
 /** The name is on the building for good: the same place always gives the same one. */
-export function nomeDe(n: string, x: number, z: number, seed: number): string { const u = PREDIOS[n].uso, L = NOMES[u]; if (u === 'hotel') return L[Math.floor(seed * 6)] ?? L[0]; if (u === 'firma') return L['abcde'.indexOf(n[4])]; return L[Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17) % L.length]; }
+export function nomeDe(n: string, x: number, z: number, seed: number): string { const u = PREDIOS[n].uso, L = u === 'hotel' && CIDADE.placas?.hotel ? CIDADE.placas.hotel : NOMES[u]; if (n.startsWith('sol')) return CIDADE.placas?.grande ?? 'Grande Hotel'; if (u === 'hotel') return L[Math.floor(seed * 6)] ?? L[0]; if (u === 'firma') return L['abcde'.indexOf(n[4])]; return L[Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17) % L.length]; }

@@ -23,7 +23,7 @@ export class Sabores {
   open(i: number) { const p = this.who.get(i); return !!p && !p.gone && !p.dead && !p.down && this.g.peds?.map.get(p)?.st === 'parado'; }
   reset() { for (const p of this.who.values()) if (!p.gone) this.g.dismiss(p); this.who.clear(); this.back.fill(0); this.said.fill(-999); }
 
-  update(dt: number) {
+  update(dt: number) { if (!this.g.lay.sabores.length) return; /* the stalls of the 27 states stand in São Telmo */
     const g = this.g, P = g.player.pos; if ((this.t += dt) > 0.3) {
       this.t = 0; for (let i = 0; i < N; i++) {
         const s = g.lay.sabores[i], d = Math.hypot(s.x - P.x, s.z - P.z), p = this.who.get(i); if (p) { const e = p.gone ? null : g.peds?.map.get(p); if (!e || p.dead || e.st !== 'parado') { this.who.delete(i); this.back[i] = p.gone && !p.dead && d > 60 ? 0 : g.time + (p.dead ? 400 : e ? 100 : 6); if (e) e.stay = false; } else if (d > 105) { g.dismiss(p); this.who.delete(i); } continue; }

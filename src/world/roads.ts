@@ -1,9 +1,9 @@
 // Turns the authored polylines into a planar road graph: junctions, curbs, city blocks, driving lanes and footpaths.
 import { clamp, hash2, hypot, polyArea, spline, wrapPi, type V2 } from '../core/math.ts';
 import { streetName } from './brasil.ts';
-import { CLS, ROADS, baseHeight, coastDist, shore, warp, type RoadClass } from './map.ts';
+import { CIDADE, CLS, ROADS, baseHeight, coastDist, shore, warp, type RoadClass } from './map.ts';
 
-export interface Edge { id: number; a: number; b: number; cls: string; c: RoadClass; name: string; p: V2[]; s: number[]; y: number[]; len: number; hw: number; trim: [number, number]; bridge: boolean; cw: [boolean, boolean]; /** Pavement width on the right of each direction. */ walk: [number, number] }
+export interface Edge { id: number; a: number; b: number; cls: string; c: RoadClass; name: string; p: V2[]; s: number[]; y: number[]; len: number; hw: number; trim: [number, number]; bridge: boolean; /** what a low bridge is made of */ ponte?: 'arco' | 'madeira'; cw: [boolean, boolean]; /** Pavement width on the right of each direction. */ walk: [number, number] }
 export interface Node { id: number; x: number; z: number; y: number; out: { he: number; a: number }[]; sig: boolean; city: boolean; off: number; phase: Map<number, number> }
 /** Corner of the curb between an incoming half-edge and the next one around the face. */
 export interface Corner { nx: number; s1: number; s2: number; arc: V2[]; node: number }
@@ -45,7 +45,7 @@ export class RoadNet {
         // split long spans so that the surface can follow the ground
         const d: V2[] = [pts[0]]; for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], L = hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / 10)); for (let j = 1; j <= m; j++) d.push([a[0] + ((b[0] - a[0]) * j) / m, a[1] + ((b[1] - a[1]) * j) / m]); }
         const s = [0]; for (let k = 1; k < d.length; k++) s.push(s[k - 1] + hypot(d[k][0] - d[k - 1][0], d[k][1] - d[k - 1][1]));
-        const cl = CLS[r.c]; this.edges.push({ id: this.edges.length, a: A.n, b: B.n, cls: r.c as string, c: cl, name: streetName(r.n, (na.x + nb.x) / 2, (na.z + nb.z) / 2), p: d, s, y: [], len: s[s.length - 1], hw: cl.w / 2, trim: [0, 0], bridge: !!r.bridge, cw: [false, false], walk: r.walk ?? [cl.walk, cl.walk] });
+        const cl = CLS[r.c]; this.edges.push({ id: this.edges.length, a: A.n, b: B.n, cls: r.c as string, c: cl, name: streetName(r.n, (na.x + nb.x) / 2, (na.z + nb.z) / 2), p: d, s, y: [], len: s[s.length - 1], hw: cl.w / 2, trim: [0, 0], bridge: !!r.bridge, ponte: typeof r.bridge === 'string' ? r.bridge : undefined, cw: [false, false], walk: r.walk ?? [cl.walk, cl.walk] });
       }
     });
     for (const e of this.edges) for (const d of [0, 1]) { const he = e.id * 2 + d, n = this.nodes[d ? e.b : e.a], t = this.dir(he, 0.5); n.out.push({ he, a: Math.atan2(t[1], t[0]) }); }
@@ -61,7 +61,7 @@ export class RoadNet {
     for (let it = 0; it < 60; it++) for (const e of this.edges) { if (e.bridge) continue; const fl = flat(e), a = this.nodes[e.a], b = this.nodes[e.b], m = e.c.grade * (e.len - fl[0] - fl[1]) * 0.9, d = b.y - a.y; if (Math.abs(d) > m) { const k = (Math.abs(d) - m) * 0.5 * Math.sign(d); a.y += k * 0.6; b.y -= k * 0.6; } }
     for (const e of this.edges) {
       const y0 = this.nodes[e.a].y, y1 = this.nodes[e.b].y, n = e.p.length, [f0, f1] = flat(e), run = e.len - f0 - f1, S = e.s.map((s) => clamp(s - f0, 0, run));
-      if (e.bridge) { e.y = S.map((s) => { const t = s / run, q = t * t * (3 - 2 * t); return y0 + (y1 - y0) * q + 26 * Math.sin(Math.PI * q) ** 1.0; }); continue; }
+      if (e.bridge) { e.y = S.map((s) => { const t = s / run, q = t * t * (3 - 2 * t); return y0 + (y1 - y0) * q + (e.ponte ? Math.min(1.1, run * 0.02) : 26) * Math.sin(Math.PI * q); }); continue; }
       const y = e.p.map((q, i) => (S[i] <= 0 ? y0 : S[i] >= run ? y1 : Math.max(2.4, base(q[0], q[1])))), free = (i: number) => S[i] > 0 && S[i] < run;
       const relax = (k: number) => { for (let it = 0; it < k; it++) { let pv = y[0]; for (let i = 1; i < n - 1; i++) { const c = y[i]; if (free(i)) y[i] = (pv + 2 * c + y[i + 1]) / 4; pv = c; } } };
       relax(24);
@@ -124,7 +124,7 @@ export class RoadNet {
       if (seen[h0]) continue; const loop: number[] = []; let h = h0; while (!seen[h]) { seen[h] = 1; loop.push(h); h = this.corners[h].nx; }
       const poly: V2[] = [], walk: number[] = [], he: number[] = [];
       for (const q of loop) { const e = this.edges[q >> 1], c = this.corners[q]; for (const v of this.curb(q, start.get(q)!, e.len - c.s1)) { poly.push(v); walk.push(e.walk[q & 1]); he.push(q); } const w1 = e.walk[q & 1], w2 = this.edges[c.nx >> 1].walk[c.nx & 1]; c.arc.forEach((v, k) => { poly.push(v); walk.push(w1 + ((w2 - w1) * (k + 1)) / (c.arc.length + 1)); he.push(-1); }); }
-      const area = polyArea(poly), block = area > 300 && area < 30000 && loop.every((q) => this.edges[q >> 1].c.city);
+      const area = polyArea(poly), block = area > 300 && area < (CIDADE.quadraMax ?? 30000) && loop.every((q) => this.edges[q >> 1].c.city);
       this.faces.push({ loop, poly, walk, he, area, block, inner: block ? insetPoly(poly, walk) : [] });
     }
   }

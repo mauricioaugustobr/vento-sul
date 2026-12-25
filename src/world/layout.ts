@@ -1,36 +1,36 @@
 // Fills the map: buildings on street fronts, furniture on pavements, port, airfield, beach, hillside homes and vegetation.
 import { Buckets, Rng, TAU, clamp, fbm2, hypot, inPoly, noise2, obbHit, segDist2, segT, type Obb, type V2 } from '../core/math.ts';
 import { SABORES } from './brasil.ts';
-import { ZONAS, zonaDe, HILLS, ISLE, PLACES, RUNWAY, SIZE, X0, Z0, coastline, warp } from './map.ts';
+import { rodoviaria, trevo } from './cidades/comum.ts';
+import { CIDADE, PITCH, ZONAS, zonaDe, HILLS, ISLE, PLACES, RUNWAY, SIZE, X0, Z0, coastline, warp } from './map.ts';
 import type { Face, RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 import { CAIS } from './casco.ts';
 import { PREDIOS } from './predios.ts';
 import { PREFABS, type PrefabMeta, type SignDef } from './prefabs.ts';
 
-export { PREFABS, type PrefabMeta, type SignDef };
+export { PITCH, PREFABS, type PrefabMeta, type SignDef };
 export interface Inst { n: string; x: number; y: number; z: number; r: number; s: number; c1: number; c2: number; seed: number; /** picks one board of the sign atlas */ k?: number; /** does not fall over when a car hits it */ firme?: boolean; /** slope of the ground it stands on, for things that lean with it: rise per metre towards +x and +z */ gx?: number; gz?: number }
 export interface Spot { x: number; y: number; z: number; r: number; k?: string }
 export interface Block { id: number; f: Face; poly: V2[]; inner: V2[]; y: number[]; zone: Zone; cx: number; cz: number }
 export type Zone = 'centro' | 'velha' | 'vila' | 'orla' | 'sope' | 'marina' | 'parque' | 'praca';
-export interface Strip { p: V2[]; w: number; kind: 'escada' | 'taxi' | 'pista' | 'patio' | 'trilha'; y?: number }
+export interface Strip { p: V2[]; w: number; kind: 'escada' | 'taxi' | 'pista' | 'patio' | 'trilha' | 'trilho' | 'calcada' | 'madeira'; y?: number }
 /** A piece of ground inside a block with its own surface. */
 export interface Patch { poly: V2[]; k: 'jardim' | 'asfalto' | 'quadra' | 'terreiro' | 'patio'; x: number; z: number; r: number; tint: number }
 export interface Pier { x: number; z: number; r: number; len: number; w: number; y: number }
 export interface Signal { x: number; y: number; z: number; r: number; he: number }
 
 const C = (s: string) => parseInt(s, 16), pal = (s: string) => s.split(' ').map(C);
-export const PAL = {
+const PADRAO = {
   velha: pal('e8a33d d9624b 5aa3a8 e9d8a6 8fb56b c8678c f0efe6 6c8ebf e2835b f3c969 b5838d 4f9d8a'), trim: pal('f7f3e8 fdfaf0 2f5d62 e9e2cf 7a3e2e'),
   centro: pal('d8d3c8 c9c4b8 b9a58c e6e1d6 a8b0b5 cfa98a d9c7a8 8f9aa3 bfae98'), hotel: pal('f6f4ee f3e3d3 e7f0f0 f7ead0 fbe9e4'), hotel2: pal('2a9d8f e9c46a f4a261 e76f51 457b9d b56576'),
   casa: pal('f4f1e8 e9c9a0 d6e2d3 f0d5c6 cfe0e8 e8d9b5 d9b8a4 b9cdbb'), morro: pal('c98663 c07a58 d39a6f b8725a cf8f6a e2b04a 6fa8a0 d86f55 8fb1cc e8d7b0 b96a86 9dbb7a'), gal: pal('8fa3a8 a8533e 6d7f86 b9b3a4 4f6d7a c2894b'), cont: pal('b23a2e 2f5f8a 2f7a55 d98e2b 8a8f94 5a3f73 c9c4b8 1f6f78'),
 };
+export const PAL = PADRAO;
 const NO = 0xffffff;
 
-/** The football pitch on the hill: beaten earth with lime lines. `l` and `w` are half sizes. */
-export const PITCH = { x: -178, y: 58, z: -203, l: 23.4, w: 14.6 };
 export class Layout {
-  inst: Inst[] = []; plants: Inst[] = []; blocks: Block[] = []; parked: Spot[] = []; strips: Strip[] = []; patches: Patch[] = []; piers: Pier[] = []; signals: Signal[] = []; spots: Record<string, Spot> = {}; /** painted lines that lead aircraft to their stands */ guias: V2[][] = []; /** places of the bicycles in the racks */ bikes: Spot[] = []; /** Food stalls, in the order of SABORES. */ sabores: Spot[] = [];
+  inst: Inst[] = []; plants: Inst[] = []; blocks: Block[] = []; parked: Spot[] = []; strips: Strip[] = []; patches: Patch[] = []; piers: Pier[] = []; signals: Signal[] = []; /** stone or concrete below houses on a slope: middle, half sizes, turn, stone */ bases: { x: number; y: number; z: number; hx: number; hy: number; hz: number; r: number; pedra: boolean }[] = []; spots: Record<string, Spot> = {}; /** painted lines that lead aircraft to their stands */ guias: V2[][] = []; /** places of the bicycles in the racks */ bikes: Spot[] = []; /** Food stalls, in the order of SABORES. */ sabores: Spot[] = [];
   occ = new Buckets<Obb>(40); private segs = new Buckets<[number, number]>(40); rng = new Rng(20261222);
   /** Street furniture that vehicles can knock over is listed in the same array and flagged by prefab name. */
   net: RoadNet; ter: Terrain;
@@ -38,7 +38,8 @@ export class Layout {
   constructor(net: RoadNet, ter: Terrain) {
     this.net = net; this.ter = ter;
     for (const e of net.edges) for (let i = 0; i + 1 < e.p.length; i++) { const a = e.p[i], b = e.p[i + 1], w = e.hw + Math.max(...e.walk) + 6; this.segs.addBox(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, [e.id, i]); }
-    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre(); this.navio();
+    if (CIDADE.monta) { this.zones(); CIDADE.monta(this); return; }
+    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre(); this.navio(); this.saidas();
   }
 
   // ---- helpers
@@ -56,7 +57,7 @@ export class Layout {
   }
   tryPut(n: string, x: number, z: number, r: number, pad: number, o: Parameters<Layout['put']>[4] = {}): Inst | null { const m = PREFABS[n], s = o.s ?? 1; return this.isFree([x, z, (m.w * s) / 2, (m.d * s) / 2, r], pad) ? this.put(n, x, z, r, o) : null; }
   colours(n: string): [number, number] {
-    const r = this.rng; if (n.startsWith('sob') || n === 'bar') return [n === 'bar' ? C('2f8f8a') : r.pick(PAL.velha), r.pick(PAL.trim)]; if (n.startsWith('pre')) return [r.pick(PAL.centro), r.pick(PAL.trim)]; if (n.startsWith('hot')) return [r.pick(PAL.hotel), r.pick(PAL.hotel2)]; if (n.startsWith('cas')) return [r.pick(PAL.casa), r.pick(PAL.trim)];
+    const r = this.rng, PAL = CIDADE.cores ? { ...PADRAO, ...CIDADE.cores } : PADRAO; if (n.startsWith('sob') || n === 'bar') return [n === 'bar' ? C('2f8f8a') : r.pick(PAL.velha), r.pick(PAL.trim)]; if (n.startsWith('pre')) return [r.pick(PAL.centro), r.pick(PAL.trim)]; if (n.startsWith('hot')) return [r.pick(PAL.hotel), r.pick(PAL.hotel2)]; if (n.startsWith('cas')) return [r.pick(PAL.casa), r.pick(PAL.trim)];
     if (n.startsWith('mor')) return [r.pick(PAL.morro), r.pick(PAL.velha)]; if (n.startsWith('loj')) return [r.pick(PAL.velha), r.pick(PAL.hotel2)]; if (n.startsWith('gal') || n.startsWith('han')) return [r.pick(PAL.gal), r.pick(PAL.trim)]; if (n.startsWith('pal')) return [r.pick(PAL.velha), r.pick(PAL.trim)]; if (n.startsWith('tor')) return [r.pick(PAL.centro), r.pick(PAL.centro)]; return [NO, NO];
   }
   building(n: string, x: number, z: number, r: number, s = 1, dy = 0): Inst {
@@ -68,10 +69,10 @@ export class Layout {
   local(i: { x: number; z: number; r: number }, a: number, b: number): V2 { const c = Math.cos(i.r), s = Math.sin(i.r); return [i.x + a * c + b * s, i.z - a * s + b * c]; }
 
   // ---- blocks and zones
-  private zones() {
+  zones() {
     for (const f of this.net.faces) {
       if (!f.block) continue; let cx = 0, cz = 0; for (const p of f.poly) { cx += p[0]; cz += p[1]; } cx /= f.poly.length; cz /= f.poly.length;
-      const zone: Zone = cz > 245 && cx < 385 ? 'velha' : cz > 245 ? 'marina' : cx > 695 ? 'orla' : cz < -310 ? 'vila' : cx < 150 ? 'sope' : 'centro';
+      const zone: Zone = CIDADE.quadra ? CIDADE.quadra(cx, cz) : cz > 245 && cx < 385 ? 'velha' : cz > 245 ? 'marina' : cx > 695 ? 'orla' : cz < -310 ? 'vila' : cx < 150 ? 'sope' : 'centro';
       this.blocks.push({ id: this.blocks.length, f, poly: f.poly, inner: f.inner, y: f.poly.map((p) => this.ter.y(p[0], p[1])), zone, cx, cz });
     }
   }
@@ -79,10 +80,10 @@ export class Layout {
   front(b: Block, dx: number, dz: number): number { let best = -1, bs = -1e9; for (const he of b.f.loop) { const e = this.net.edges[he >> 1], m = this.net.at(he, e.len / 2, e.hw), l = hypot(m[0] - b.cx, m[1] - b.cz), s = ((m[0] - b.cx) * dx + (m[1] - b.cz) * dz) / l; if (s > bs) { bs = s; best = he; } } return best; }
   /** Pose of a building of size w x d on a street front at distance s, set back from the pavement. */
   pose(he: number, s: number, d: number, back: number): [number, number, number] { const e = this.net.edges[he >> 1], p = this.net.at(he, s, e.hw + e.walk[he & 1] + back + d / 2), t = this.net.dir(he, s); return [p[0], p[1], Math.atan2(t[1], -t[0])]; }
-  private fits(b: Block, n: string, x: number, z: number, r: number, s: number, pad: number): boolean { const m = PREFABS[n], w = (m.w * s) / 2 - 0.35, d = (m.d * s) / 2 - 0.35; for (const [a, q] of [[-w, d], [w, d], [-w, -d], [w, -d], [0, d], [w, 0], [-w, 0]]) { const p = this.local({ x, z, r }, a, q); if (!inPoly(b.inner, p[0], p[1])) return false; } return this.isFree([x, z, (m.w * s) / 2, (m.d * s) / 2, r], pad); }
+  fits(b: Block, n: string, x: number, z: number, r: number, s: number, pad: number): boolean { const m = PREFABS[n], w = (m.w * s) / 2 - 0.35, d = (m.d * s) / 2 - 0.35; for (const [a, q] of [[-w, d], [w, d], [-w, -d], [w, -d], [0, d], [w, 0], [-w, 0]]) { const p = this.local({ x, z, r }, a, q); if (!inPoly(b.inner, p[0], p[1])) return false; } return this.isFree([x, z, (m.w * s) / 2, (m.d * s) / 2, r], pad); }
   /** Places one named building on a front, as close as possible to a fraction of its length. */
   onFront(b: Block, n: string, he: number, at = 0.5, back = 0.2, pad = 0.3): Inst { const e = this.net.edges[he >> 1], m = PREFABS[n]; for (let q = 0; q < 60; q++) { const s = clamp(e.len * at + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * 1.5, m.w / 2, e.len - m.w / 2), p = this.pose(he, s, m.d, back); if (this.fits(b, n, p[0], p[1], p[2], 1, pad)) return this.building(n, p[0], p[1], p[2]); } const p = this.pose(he, e.len * at, m.d, back); return this.building(n, p[0], p[1], p[2]); }
-  private at(x: number, z: number): Block { const w = warp([x, z]); const b = this.blockAt(w[0], w[1]); if (!b) throw new Error(`no block at ${x},${z}`); return b; }
+  at(x: number, z: number): Block { const w = warp([x, z]); const b = this.blockAt(w[0], w[1]); if (!b) throw new Error(`no block at ${x},${z}`); return b; }
 
   private landmarks() {
     // administrative and story buildings first, so that everything else grows around them
@@ -99,13 +100,13 @@ export class Layout {
     b = this.at(448, -250); this.door('radio', this.onFront(b, 'loj_e', this.front(b, 0, 1), 0.02));
   }
   /** Paved square with trees and benches around one main building. */
-  private plaza(b: Block, _z: Zone) { this.ring(b, 6, 11, (x, z, r, i) => { if (i % 3 === 1) this.tryPut('banco', x, z, r, 0.4); else if (i % 3 === 0) this.tryPut('vaso', x, z, r, 0.4, { s: 1.3 }); else this.tryPut('palm_b', x, z, r, 1, { list: this.plants }); }); this.ring(b, 13, 19, (x, z) => this.tryPut('coq_c', x, z, this.rng.next() * TAU, 1, { list: this.plants })); }
-  private ring(b: Block, off: number, step: number, f: (x: number, z: number, r: number, i: number) => void) { let i = 0; for (const he of b.f.loop) { const e = this.net.edges[he >> 1]; for (let s = 10; s < e.len - 9; s += step) { const p = this.pose(he, s, 0, off); if (inPoly(b.inner, p[0], p[1])) f(p[0], p[1], p[2], i++); } } }
-  private square(b: Block) {
+  plaza(b: Block, _z: Zone) { this.ring(b, 6, 11, (x, z, r, i) => { if (i % 3 === 1) this.tryPut('banco', x, z, r, 0.4); else if (i % 3 === 0) this.tryPut('vaso', x, z, r, 0.4, { s: 1.3 }); else this.tryPut('palm_b', x, z, r, 1, { list: this.plants }); }); this.ring(b, 13, 19, (x, z) => this.tryPut('coq_c', x, z, this.rng.next() * TAU, 1, { list: this.plants })); }
+  ring(b: Block, off: number, step: number, f: (x: number, z: number, r: number, i: number) => void) { let i = 0; for (const he of b.f.loop) { const e = this.net.edges[he >> 1]; for (let s = 10; s < e.len - 9; s += step) { const p = this.pose(he, s, 0, off); if (inPoly(b.inner, p[0], p[1])) f(p[0], p[1], p[2], i++); } } }
+  square(b: Block) {
     const r = this.rng; for (let k = 0; k < 26; k++) { const a = (k / 26) * TAU, q = k % 2 ? 15 : 23, x = b.cx + 14 + Math.cos(a) * q, z = b.cz + Math.sin(a) * q * 0.9; if (!inPoly(b.inner, x, z)) continue; if (k % 2) this.tryPut(k % 4 === 1 ? 'banco' : 'vaso', x, z, Math.PI / 2 - a, 0.3); else this.tryPut(k % 4 ? 'arv_f' : 'coq_c', x, z, r.next() * TAU, 0.5, { list: this.plants }); }
     for (const [a, q] of [[-13, 20], [30, 22], [33, -20], [-6, -24]]) this.tryPut('lanterna', b.cx + a, b.cz + q, 0, 0.3); this.tryPut('banca', b.cx + 38, b.cz + 8, Math.PI / 2, 0.5); for (let k = 0; k < 4; k++) this.tryPut('mesa', b.cx + 30 + (k % 2) * 4, b.cz - 12 + (k >> 1) * 4.4, r.next(), 0.3); this.tryPut('orelhao', b.cx + 36, b.cz + 16, 1.6, 0.3); this.tryPut('barraca', b.cx + 8, b.cz + 27, Math.PI, 0.5, { c1: C('d9624b') }); this.tryPut('barraca', b.cx + 13, b.cz + 27, Math.PI, 0.4, { c1: C('2a9d8f') });
   }
-  private park(b: Block) {
+  park(b: Block) {
     const r = this.rng, X = b.inner.map((p) => p[0]), Z = b.inner.map((p) => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z), big = b.cz > 0;
     if (big) { for (const s of [-1, 1]) this.put('cesta', b.cx - 58 + s * 11 * 0, b.cz + s * 12, s > 0 ? Math.PI : 0); this.reserve([b.cx - 58, b.cz, 8, 14, 0]); this.spots.quadra = { x: b.cx - 58, y: this.ground(b.cx - 58, b.cz), z: b.cz, r: 0 }; this.put('kiosk', b.cx + 46, b.cz - 30, 0, { c1: C('e76f51') }); this.put('rampa', b.cx + 62, b.cz + 30, 0.4, { solid: true }); this.put('rampa', b.cx + 62 + 6, b.cz + 43, 0.4 + Math.PI, {}); }
     for (let k = 0; k < (big ? 120 : 80); k++) { const x = r.range(x0, x1), z = r.range(z0, z1), a = Math.abs(z - b.cz - Math.sin(x / 21) * 9), q = Math.abs(x - b.cx - Math.sin(z / 18) * 7); if (!inPoly(b.inner, x, z) || a < 4 || q < 4) continue; const n = r.weighted([['arv_a', 3], ['arv_b', 2], ['arv_d', 2], ['arv_f', 3], ['palm_a', 2], ['flor_a', 5], ['flor_b', 5], ['mato_a', 3], ['banana', 1]] as const); if (n === 'flor_a' || n === 'flor_b' || n === 'mato_a') this.tryPut(n, x, z, r.next() * TAU, 0, { list: this.plants, s: r.range(0.7, 1.1) }); else this.tryPut(n, x, z, r.next() * TAU, 0.6, { list: this.plants, s: r.range(0.85, 1.25) }); }
@@ -133,20 +134,20 @@ export class Layout {
       this.yard(b);
     }
   }
-  private rank(he: number) { const e = this.net.edges[he >> 1]; return (e.name === 'Av. Beira-Mar' ? 4 : e.cls === 'av' ? 2 : 1) + e.len * 0.001; }
+  rank(he: number) { const e = this.net.edges[he >> 1]; return (e.name === 'Av. Beira-Mar' ? 4 : e.cls === 'av' ? 2 : 1) + e.len * 0.001; }
   /** Courtyards: parked cars, trees and clutter behind the buildings. */
-  private yard(b: Block) {
+  yard(b: Block) {
     const r = this.rng, X = b.inner.map((p) => p[0]), Z = b.inner.map((p) => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z), lot = (b.zone === 'centro' || b.zone === 'orla' || b.zone === 'marina') && r.chance(0.7), a = Math.atan2(-(this.net.dir(b.f.loop[0], 20)[1]), this.net.dir(b.f.loop[0], 20)[0]);
     if (lot) for (let i = -8; i <= 8; i++) for (let j = -3; j <= 3; j++) { const p = this.local({ x: b.cx, z: b.cz, r: a }, i * 2.8, j * 8.5); if (inPoly(b.inner, p[0], p[1]) && this.isFree([p[0], p[1], 1.3, 2.6, a], 0.5)) { if (r.chance(0.5)) this.parked.push({ x: p[0], y: this.ground(p[0], p[1]), z: p[1], r: a + (j % 2 ? Math.PI : 0), k: 'lot' }); this.reserve([p[0], p[1], 1.3, 2.6, a]); } }
     for (let k = 0; k < 46; k++) { const x = r.range(x0, x1), z = r.range(z0, z1); if (!inPoly(b.inner, x, z)) continue; const n = b.zone === 'vila' ? r.weighted([['arv_a', 2], ['arv_f', 3], ['palm_a', 2], ['banana', 2], ['flor_a', 2], ['mato_a', 2], ['coq_b', 1]] as const) : r.weighted([['arv_f', 2], ['arv_c', 1], ['palm_b', 1], ['cacamba', 0.7], ['caixa', 1], ['pallet', 0.8], ['barril', 0.6], ['mato_a', 1.5], ['banana', 0.6]] as const); const plant = PREFABS[n].g === 'flora'; if (this.isFree([x, z, PREFABS[n].w * (plant ? 0.32 : 0.5), PREFABS[n].d * (plant ? 0.32 : 0.5), 0], 0.4)) this.put(n, x, z, r.next() * TAU, { list: plant ? this.plants : undefined, s: plant ? r.range(0.8, 1.15) : 1 }); }
   }
 
   /** What lies behind the street fronts: gardens, tiled patios, vegetable plots, car parks and a football court here and there. Runs last and with its own dice, so that nothing else in the city moves. */
-  private courtyards() {
+  courtyards() {
     const big = new Buckets<Obb>(40); for (const i of this.inst) { const m = PREFABS[i.n], q: Obb = [i.x, i.z, (m.w * i.s) / 2, (m.d * i.s) / 2, i.r]; if (m.w * m.d * i.s * i.s > 30) big.add(i.x, i.z, q); }
     const courts: Obb[] = [], TILE = pal('d8a58c c9b79c b7c0b2 d9c08e c98f7a e0d4bd');
     for (const b of this.blocks) {
-      if (b.zone === 'parque' || b.zone === 'praca' || (b.cx > 380 && b.cx < 520 && b.cz > -110 && b.cz < 5)) continue;
+      if (b.zone === 'parque' || b.zone === 'praca' || (!CIDADE.monta && b.cx > 380 && b.cx < 520 && b.cz > -110 && b.cz < 5)) continue;
       const r = new Rng(9000 + b.id * 31), d = this.net.dir(b.f.loop[0], 20), a = Math.atan2(-d[1], d[0]), O = { x: b.cx, z: b.cz, r: a }, used: Obb[] = [];
       const rect = (o: Obb): V2[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => this.local({ x: o[0], z: o[1], r: o[4] }, p * o[2], q * o[3])), inside = (o: Obb) => rect(o).every((p) => inPoly(b.inner, p[0], p[1]));
       const clear = (o: Obb, pad: number) => { if (used.some((q) => obbHit(o, q, 1))) return false; let ok = true; big.near(o[0], o[1], 44, (q) => { if (ok && obbHit(o, q, pad)) ok = false; }); return ok; };
@@ -170,7 +171,7 @@ export class Layout {
   }
 
   // ---- districts outside the grid
-  private airfield() {
+  airfield() {
     const y = RUNWAY.y, H = (n: string, x: number, z: number, r: number) => { const [c1, c2] = this.colours(n); return this.put(n, x, z, r, { y, c1, c2 }); };
     this.strips.push({ kind: 'pista', p: [[RUNWAY.x0, RUNWAY.z], [RUNWAY.x1, RUNWAY.z]], w: RUNWAY.w, y }, { kind: 'taxi', p: [[60, -802], [640, -802]], w: 15, y }, { kind: 'taxi', p: [[80, -802], [80, -856]], w: 13, y }, { kind: 'taxi', p: [[420, -802], [420, -856]], w: 13, y }, { kind: 'taxi', p: [[620, -802], [620, -856]], w: 13, y }, { kind: 'patio', p: [[330, -770], [660, -770]], w: 50, y });
     this.reserve([270, -870, 460, 30, 0]); this.reserve([350, -802, 300, 12, 0]); this.reserve([495, -770, 168, 27, 0]); for (const x of [80, 420, 620]) this.reserve([x, -828, 9, 30, 0]);
@@ -181,7 +182,7 @@ export class Layout {
     for (const [x, z] of [[455, -745], [612, -742], [622, -742]]) this.tryPut('barril', x, z, 0, 0.2, { y }); for (let i = 0; i < 8; i++) this.parked.push({ x: 366 + i * 2.9 + (i > 3 ? 26 : 0), y: this.ter.y(390, -712), z: -712, r: 0, k: 'lot' });
   }
   /** The commercial side of the airport. It is added last and draws its own lots, so that nothing else in the city moves. */
-  private aeroporto() {
+  aeroporto() {
     const keep = this.rng, r = (this.rng = new Rng(1906)), y = RUNWAY.y, A = 52, B = 374, put = (n: string, x: number, z: number, a = 0, o: Parameters<Layout['put']>[4] = {}) => this.put(n, x, z, a, { y, ...o }); this.inst = this.inst.filter((i) => !(i.n === 'cerca' && i.x > 108 && i.x < B && i.z < -700)); this.plants = this.plants.filter((i) => !(i.x > A - 4 && i.x < 666 && i.z > -811 && i.z < -742) && !(i.x > 104 && i.x < B + 6 && i.z >= -745 && i.z < -711) && !(Math.abs(i.z - RUNWAY.z) < RUNWAY.w / 2 + 2 && i.x > RUNWAY.x0 && i.x < RUNWAY.x1) && !(/* nothing tall below the approach */ i.x > 640 && Math.abs(i.z - RUNWAY.z) < 46 && /^(arv|palm|coq|arauc|banana)/.test(i.n)));
     this.strips.push({ kind: 'patio', p: [[A, -770], [330, -770]], w: 50, y }, { kind: 'patio', p: [[108, -735], [306, -735]], w: 20, y }, { kind: 'patio', p: [[108, -719], [382, -719]], w: 12, y }); for (let x = 108; x < B; x += 3.05) this.put('cerca', x, -712.4, 0, { y: this.ter.y(x, -712.4), solid: false }); this.put('cerca', 108, -714.2, Math.PI / 2, { y, solid: false });
     for (let i = 0; i < 5; i++) { const c = 139 + i * 34; put('saguao', c, -735.5); put('ponte', c, -743.5); this.guias.push([[c, -794], [c, -751.5]], [[c - 1.6, -752.2], [c + 1.6, -752.2]]); put('gerador_av', c - 4.6, -750.6, 0.25 + r.next() * 0.3); put('bagagem', c - 4.2, -774.2, r.range(-0.08, 0.08)); if (i % 2 === 0) put('tanque_av', c - 12.2, -756.8, Math.PI / 2 + r.range(-0.04, 0.04)); else put('rebocador', c - 11.5, -755.6, Math.PI / 2 + r.range(-0.1, 0.1)); for (const [a, b] of [[-13.4, -765.5], [13.4, -765.5], [-4.35, -757.6], [4.35, -757.2], [0, -778.4]]) put('cone', c + a, b); }
@@ -192,14 +193,15 @@ export class Layout {
   }
   /** Bicycles to borrow: racks along the promenade, at the square and at the park. */
   /** Nobody puts a bench or plants a tree right in front of a door that opens. */
-  private entradas() {
+  entradas() {
     const tira = new Set(['banco', 'hidrante', 'lixeira', 'orelhao', 'banca', 'rede', 'caixa', 'cesta', 'mesa', 'cadeira', 'cone', 'barreira']), fora = new Set<Inst>(), G = new Buckets<{ p: Inst; r: number }>(24); for (const p of this.inst) if (tira.has(p.n)) G.add(p.x, p.z, { p, r: Math.min(1.8, Math.max(PREFABS[p.n].w, PREFABS[p.n].d) / 2) }); for (const p of this.plants) G.add(p.x, p.z, { p, r: 0.35 });
     for (const i of this.inst) { const p = PREDIOS[i.n]; if (!p) continue; const xd = (p.porta[0] + p.porta[1]) / 2, face = p.est === 'pilotis' ? 2.535 : p.zc + p.d / 2 + (p.uso === 'firma' ? 1.5 : 0), c = Math.cos(i.r), s = Math.sin(i.r), x = i.x + (xd * c + face * s) * i.s, z = i.z + (-xd * s + face * c) * i.s; G.near(x, z, 6, (q) => { const X = q.p.x - x, Z = q.p.z - z, a = X * c - Z * s, b = X * s + Z * c; if (Math.abs(a) < 1 + q.r && b > -0.3 - q.r && b < 2.6 + q.r) fora.add(q.p); }); }
     this.inst = this.inst.filter((p) => !fora.has(p)); this.plants = this.plants.filter((p) => !fora.has(p));
   }
   /** The posts of the traffic lights, and the poles that carry a transformer: every few street lamps, never two close together. They come last and move nothing. */
+  /** buildings that did not find enough room: for the tests */ apertos: string[] = [];
   trafos: { x: number; y: number; z: number; r: number; raio: number }[] = [];
-  private transformadores() {
+  transformadores() {
     const keep = this.rng, r = (this.rng = new Rng(90417)), T = this.trafos; for (const q of this.signals) this.put('semaforo', q.x, q.z, q.r, { y: q.y, solid: false }); for (const p of [...this.inst]) { if ((p.n !== 'poste' && p.n !== 'poste_s') || r.next() < 0.45 || T.some((q) => hypot(q.x - p.x, q.z - p.z) < 74)) continue; const e = this.roadDist(p.x, p.z, false); if (e > 3.5 || this.net.nearestLane(p.x, p.z, undefined, 12) === null) continue; T.push({ x: p.x, y: p.y, z: p.z, r: p.r, raio: p.n === 'poste' ? 0.15 : 0.13 }); p.firme = true; this.put('trafo', p.x, p.z, p.r + Math.PI / 2, { y: p.y + 5.05, solid: false }); } // the old town with its lanterns and the hill have poles of concrete instead
     for (const z of ZONAS) { let n = T.filter((t) => Math.abs(t.x - z.x) < z.hx && Math.abs(t.z - z.z) < z.hz).length; if (n > 5) continue; for (const e of this.net.edges) for (const d of [0, 1]) { const he = e.id * 2 + d; if (n > 8 || e.bridge || e.cls === 'rod') continue; const s0 = Math.max(8, this.net.trimStart(he) + 6), s1 = e.len - this.net.trimEnd(he) - 9; for (let k = 0; k < 380 && n < 9; k++) { const s = s0 + (s1 - s0) * 0.55 + (k & 1 ? -1 : 1) * Math.ceil(k / 2) * 4.3; if (s < s0 || s > s1) { if (k > (s1 - s0) / 2.1 + 2) break; continue; } const p = this.net.at(he, s, e.hw + 0.8), t = this.net.dir(he, s); if (zonaDe(p[0], p[1]) !== z || T.some((q) => hypot(q.x - p[0], q.z - p[1]) < 78) || !this.isFree([p[0], p[1], 0.3, 0.3, 0], 0.25)) continue; const R = Math.atan2(t[0], t[1]), i = this.put('poste_c', p[0], p[1], R - Math.PI / 2); T.push({ x: i.x, y: i.y, z: i.z, r: R + Math.PI / 2, raio: 0.17 }); this.put('trafo', i.x, i.z, R + Math.PI, { y: i.y + 5.05, solid: false }); n++; } } }
     this.rng = keep;
@@ -209,7 +211,7 @@ export class Layout {
     const keep = this.rng; this.rng = new Rng(81177); const e = { x: 440, z: -709.5, r: 0 }; if (this.isFree([e.x, e.z, 3.6, 2.8, e.r], 0)) { const i = this.put('escola_salto', e.x, e.z, e.r); this.spots.escola = { x: i.x - 1.5, y: i.y, z: i.z + 3.1, r: Math.PI }; this.spots.escolaT = { x: i.x, y: i.y, z: i.z, r: i.r }; } const a = { x: -328, z: -200, r: Math.PI / 2 }, y = this.ter.y(a.x + 4.4, a.z); this.put('rampa_voo', a.x, a.z, a.r, { y }); this.spots.rampa = { x: a.x, y: y + 0.9, z: a.z, r: a.r }; const limpa = (p: Inst) => { const dx = p.x - a.x, dz = p.z - a.z; return !(dx > -7 && dx < 70 && Math.abs(dz) < 5 + dx * 0.16 && p.y + 9 * p.s > y - 2 - dx * 0.35); }; this.plants = this.plants.filter(limpa); this.rng = keep;
   }
   /** The cruise ship "Rainha do Atlântico", port side to the quay, and what stands around its gangway. */
-  private navio() {
+  navio() {
     const keep = this.rng, y = 3.4; this.rng = new Rng(60531); this.put('navio', CAIS.x, CAIS.z, CAIS.r, { y: 0 });
     this.spots.navio = { x: CAIS.x + 4, y, z: 636.5, r: 0 }; this.strips.push({ kind: 'patio', p: [[-112, 612], [18, 612]], w: 55, y });
     // cruise terminal: a tent over the queue, the sign, flower boxes, benches, lamps, palms, taxis waiting
@@ -217,11 +219,13 @@ export class Layout {
     for (const x of [-96, -84, -72, -52, -40, -28, 4, 14]) P('jardineira', x, 633.2, 0); for (const x of [-90, -46, -34, -20, 9]) P('banco', x, 633.4, Math.PI); for (let x = -100; x <= 12; x += 14) { P('lanterna', x, 630.4, 0); P(x % 28 ? 'palm_b' : 'coq_c', x + 7, 629.6, x, { list: this.plants, s: 1.15 }); } for (const [x, z] of [[-17, 629], [-15.6, 630], [6.4, 631.6], [-11.4, 631.4]]) P('malas', x, z, x); for (const [x, z] of [[-24, 628], [-76, 628]]) P('lixeira', x, z, 0);
     for (let i = 0; i < 5; i++) this.parked.push({ x: -30 - i * 6.4, y, z: 624.4, r: Q, k: i < 3 ? 'taxi' : 'lot' }); for (let i = 0; i < 8; i++) this.parked.push({ x: -36 + i * 3.1, y, z: 603, r: Math.PI, k: 'lot' }); this.reserve([-43, 624.4, 17, 1.4, 0]); this.reserve([-25, 603, 13, 2.8, 0]); this.rng = keep;
   }
-  private bicicletario() {
+  /** Where trips to other cities begin: the gantry over the highway and the bus station beside the airfield. */
+  private saidas() { const keep = this.rng, y = RUNWAY.y; this.rng = new Rng(4040); trevo(this, -430, -583, [-1, 0.3]); rodoviaria(this, -20, -696, 0, y); this.rng = keep; }
+  bicicletario() {
     const put = (x: number, z: number, r: number, n: number) => { const c = Math.cos(r), s = Math.sin(r); for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.82, u = x + c * a, v = z - s * a; if (this.isFree([u, v, 0.35, 0.9, r], 0.05)) this.bikes.push({ x: u, y: this.ground(u, v), z: v, r }); } };
     for (const e of this.net.edges) if (e.name === 'Av. Beira-Mar' && e.len > 40 && e.id % 2 === 0) { const h = e.id * 2 + (this.ter.shore(...(this.net.at(e.id * 2, e.len / 2, 30).slice(0, 2) as [number, number])) < this.ter.shore(...(this.net.at(e.id * 2 + 1, e.len / 2, 30).slice(0, 2) as [number, number])) ? 0 : 1), p = this.net.at(h, e.len * 0.62, e.hw + 5.2), t = this.net.dir(h, e.len * 0.62); put(p[0], p[1], Math.atan2(-t[1], t[0]), 4); } const q = this.spots.praca; if (q) put(q.x + 3, q.z + 7, 0.3, 3); const f = this.spots.embarque; if (f) put(f.x + 22, f.z - 2.4, 0, 3);
   }
-  private harbour() {
+  harbour() {
     const r = this.rng, y = 3.4, H = (n: string, x: number, z: number, a: number, s = 1) => { const [c1, c2] = this.colours(n); return this.put(n, x, z, a, { y, c1, c2, s }); };
     for (const x of [130, 262, 394]) H('guindaste', x, 621, 0); this.door('galpao', H('gal_a', 46, 520, 0), 4); H('gal_a', 92, 520, 0); H('gal_b', 470, 519, 0); H('silo', 440, 512, 0); H('silo', 440, 526, 0); H('gal_b', -60, 604, Math.PI / 2 * 3); this.spots.porto = { x: 120, y, z: 575, r: 0 };
     for (let row = 0; row < 4; row++) for (let i = 0; i < 40; i++) { const x = 136 + i * 7.1, z = 512 + row * 21.5; if (i % 9 === 8 || r.chance(0.12) || (row === 3 && i % 9 > 5)) continue; if (!this.isFree([x, z, 3.05, 2.6, 0], 0.1)) continue; const h = 1 + r.int(3 - (row === 3 ? 1 : 0)); for (const k of [-1, 1]) for (let q = 0; q < h; q++) this.put('container', x, z + k * 1.28, Math.PI / 2, { y: y + q * 2.6, c1: r.pick(PAL.cont), solid: q === 0 }); }
@@ -245,7 +249,7 @@ export class Layout {
     this.spots.mangue = { x: -470, y: this.ter.y(-470, 372), z: 372, r: 0 }; this.reserve([-470, 372, 5.5, 5, 0]);
   }
   /** Highest free spot near a point. */
-  private spotNear(x: number, z: number, n: string, clear = 3): V2 { const m = PREFABS[n]; let best: V2 = [x, z], bs = -1e9; for (let k = 0; k < 120; k++) { const a = k * 2.4, q = Math.sqrt(k) * 3.4, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; if (this.roadDist(px, pz) < Math.max(m.w, m.d) / 2 + clear || !this.isFree([px, pz, m.w / 2, m.d / 2, 0], 1)) continue; const s = this.ter.y(px, pz) - q * 0.12 - this.ter.slope(px, pz) * 14; if (s > bs) { bs = s; best = [px, pz]; } } return best; }
+  spotNear(x: number, z: number, n: string, clear = 3): V2 { const m = PREFABS[n]; let best: V2 = [x, z], bs = -1e9; for (let k = 0; k < 120; k++) { const a = k * 2.4, q = Math.sqrt(k) * 3.4, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q; if (this.roadDist(px, pz) < Math.max(m.w, m.d) / 2 + clear || !this.isFree([px, pz, m.w / 2, m.d / 2, 0], 1)) continue; const s = this.ter.y(px, pz) - q * 0.12 - this.ter.slope(px, pz) * 14; if (s > bs) { bs = s; best = [px, pz]; } } return best; }
   private outskirts() {
     const r = this.rng, f = this.put('farol', -932, 912, Math.PI * 0.8, { y: 32 }); this.door('farol', f, 3); let p = this.spotNear(-1040, -30, 'sirene'); const s = this.put('sirene', p[0], p[1], 0.7, { y: this.ter.y(p[0], p[1]) - 0.3 }); this.door('sirene', s, 4);
     for (const [k, x, z] of [['sirene2', 745, 500], ['sirene3', -20, 512], ['sirene4', -640, -560], ['sirene5', 175, -640]] as const) { p = this.spotNear(x, z, 'sirene', 2); this.door(k, this.put('sirene', p[0], p[1], 0, { y: this.ter.y(p[0], p[1]) - 0.2 }), 4); }
@@ -270,28 +274,28 @@ export class Layout {
   }
 
   // ---- pavements
-  private furniture() {
+  furniture() {
     const r = this.rng, KEEP = /orelhao|hidrante|banca|cacamba|cavalete|cone/, doors = Object.values(this.spots); // nothing bulky in front of doors and story places
     for (let he = 0; he < this.net.edges.length * 2; he++) {
       const e = this.net.edges[he >> 1], wk = e.walk[he & 1], y = (p: number[]) => p[2] + (wk ? 0.15 : 0), t0 = this.net.trimStart(he) + 1, t1 = e.len - this.net.trimEnd(he) - 1, yaw = (s: number) => { const t = this.net.dir(he, s); return Math.atan2(t[1], -t[0]); }; if (e.bridge) continue;
-      const mid = this.net.at(he, e.len / 2, e.hw + 2), old = mid[1] > 245 && mid[0] < 385;
+      const mid = this.net.at(he, e.len / 2, e.hw + 2), est = CIDADE.rua?.(mid[0], mid[1]), old = est ? est.antiga : mid[1] > 245 && mid[0] < 385;
       if (!wk) { // guard rails on the drop side of open roads
         for (let s = Math.max(3, this.net.trimStart(he) + 3); s < e.len - this.net.trimEnd(he) - 3; s += 4) { const p = this.net.at(he, s, e.hw + 0.7), q = this.net.at(he, s, e.hw + 9); if (p[2] - this.ter.y(q[0], q[1]) > 2 && this.roadDist(q[0], q[1]) > 2) this.put('guardrail', p[0], p[1], yaw(s) + Math.PI, { y: p[2] - 0.05, solid: false }); } if (e.cls === 'rod') for (let s = 20 + (he & 1) * 25; s < e.len - 10; s += 50) { const p = this.net.at(he, s, e.hw + 1.7); this.tryPut('poste_s', p[0], p[1], yaw(s), 0, { y: p[2] - 0.1 }); } continue; }
       // lamps: both sides of avenues, alternating on streets, lanterns in the old town
       const gap = e.cls === 'av' ? 28 : 34, off = e.hw + 0.75; for (let s = t0 + 5 + (e.cls === 'av' ? 0 : (he & 1) * 15); s < t1 - 3; s += old ? 21 : gap) { const p = this.net.at(he, s, off); this.put(old ? 'lanterna' : 'poste_s', p[0], p[1], yaw(s), { y: y(p) }); }
       const item = (n: string, s: number, o: number, turn = 0, opt = {}) => { if (s < t0 + 2 || s > t1 - 2) return null; const p = this.net.at(he, s, o); if (KEEP.test(n) && doors.some((d) => Math.hypot(d.x - p[0], d.z - p[1]) < 11)) { r.next(); return null; } return this.tryPut(n, p[0], p[1], yaw(s) + turn, 0.15, { y: y(p), ...opt }); };
-      const trees = old ? 0.25 : e.cls === 'av' ? 0.95 : 0.7, kinds = mid[0] > 640 ? ['coq_a', 'coq_c', 'palm_a'] : mid[1] < -300 ? ['arv_f', 'arv_c', 'arv_e', 'arv_e', 'arv_a'] : ['arv_c', 'arv_e', 'arv_e', 'arv_f', 'palm_a', 'arv_a']; if (wk < 8) for (let s = t0 + 12; s < t1 - 6; s += 14) if (r.chance(trees)) { const n = r.pick(kinds), p = this.net.at(he, s, e.hw + 0.95), m = 0.45; if (this.isFree([p[0], p[1], m, m, 0], 0.5)) { this.put(n, p[0], p[1], r.next() * TAU, { y: y(p), list: this.plants, solid: false, s: r.range(0.72, 0.95) }); this.reserve([p[0], p[1], m, m, 0]); } }
+      const trees = est?.quanto ?? (old ? 0.25 : e.cls === 'av' ? 0.95 : 0.7), kinds = est ? est.arvores : mid[0] > 640 ? ['coq_a', 'coq_c', 'palm_a'] : mid[1] < -300 ? ['arv_f', 'arv_c', 'arv_e', 'arv_e', 'arv_a'] : ['arv_c', 'arv_e', 'arv_e', 'arv_f', 'palm_a', 'arv_a']; if (wk < 8) for (let s = t0 + 12; s < t1 - 6; s += 14) if (r.chance(trees)) { const n = r.pick(kinds), p = this.net.at(he, s, e.hw + 0.95), m = 0.45; if (this.isFree([p[0], p[1], m, m, 0], 0.5)) { this.put(n, p[0], p[1], r.next() * TAU, { y: y(p), list: this.plants, solid: false, s: r.range(0.72, 0.95) }); this.reserve([p[0], p[1], m, m, 0]); } }
       item('lixeira', t0 + r.range(6, 9), off); if (r.chance(0.5)) item('hidrante', r.range(t0, t1), off); if (r.chance(0.35)) item('orelhao', r.range(t0, t1), off + 0.3, Math.PI); if (r.chance(0.25)) item('banca', r.range(t0 + 8, t1 - 8), e.hw + 1.4, Math.PI, { c1: r.pick(PAL.hotel2) }); if (r.chance(0.6)) item('banco', r.range(t0, t1), off + 0.2, Math.PI); if (r.chance(0.18) && e.cls !== 'av') { const s = r.range(t0 + 6, t1 - 6); item('cacamba', s, e.hw - 1.05, 0, { y: this.net.at(he, s)[2] }); /* Ground.settle puts its feet on the road */ } if (e.cls === 'av' && r.chance(0.55)) { const q = item('ponto', clamp(e.len * 0.62, t0 + 8, t1 - 8), e.hw + 1.5, Math.PI); if (q) this.spots['ponto' + he] = { x: q.x, y: q.y, z: q.z, r: q.r }; } if (r.chance(0.4)) for (let k = 0; k < 3; k++) item('fradinho', t0 + 1.6 + k * 1.5, e.hw + 0.4); if (!old && r.chance(0.16) && e.cls !== 'av') { const s = r.range(t0 + 10, t1 - 10); for (const k of [0, 1, 2]) item(k === 1 ? 'cavalete' : 'cone', s + k * 1.7, e.hw - 1.4, 0, { y: this.net.at(he, s)[2], c1: C('e76f51') }); }
       // sign posts and signals at the far corner
       const n = this.net.nodes[this.net.target(he)]; if (n.sig) { const s = e.len - this.net.trimEnd(he) + 0.3, p = this.net.at(he, s, e.hw + 0.55), t = this.net.dir(he, s); this.signals.push({ x: p[0], y: y(p), z: p[1], r: Math.atan2(t[0], t[1]), he }); this.reserve([p[0], p[1], 0.3, 0.3, 0]); } else if (n.out.length > 2) { const s = e.len - this.net.trimEnd(he) - 5.2, p = this.net.at(he, s, e.hw + 0.5), t = this.net.dir(he, s); this.tryPut('pare', p[0], p[1], Math.atan2(-t[0], -t[1]), 0, { y: y(p) }); } if (n.out.length > 2 && r.chance(0.5)) { const p = this.net.at(he, t1 - 3, e.hw + 0.6); this.tryPut('rua', p[0], p[1], yaw(t1 - 3), 0, { y: y(p) }); }
       // kerbside parking on two-lane streets
       if (e.cls === 'rua') for (let s = t0 + 9; s < t1 - 9; s += 6.3) if (r.chance(old ? 0.35 : 0.5)) { const p = this.net.at(he, s, e.hw - 1.15), t = this.net.dir(he, s); if (this.isFree([p[0], p[1], 1, 2.4, Math.atan2(t[0], t[1])], 0.2)) this.parked.push({ x: p[0], y: p[2], z: p[1], r: Math.atan2(t[0], t[1]), k: 'rua' }); }
-      if (e.cls === 'rua' && !old && mid[0] < 160) for (let s = t0 + 15; s < t1; s += 36) { const p = this.net.at(he, s, e.hw + 0.6); if ((he & 1) === 0) this.tryPut('rede', p[0], p[1], yaw(s) + Math.PI / 2, 0, { y: y(p) }); }
+      if (e.cls === 'rua' && (est ? est.rede : !old && mid[0] < 160)) for (let s = t0 + 15; s < t1; s += 36) { const p = this.net.at(he, s, e.hw + 0.6); if ((he & 1) === 0) this.tryPut('rede', p[0], p[1], yaw(s) + Math.PI / 2, 0, { y: y(p) }); }
     }
   }
 
   // ---- open country
-  private wild() {
+  wild() {
     const r = this.rng, step = 9.5; for (let z = Z0 + 40; z < Z0 + SIZE - 40; z += step) for (let x = X0 + 40; x < X0 + SIZE - 40; x += step) {
       const px = x + r.range(-4, 4), pz = z + r.range(-4, 4), d = this.ter.shore(px, pz); if (d < 7) continue; const h = this.ter.y(px, pz), kind = this.ter.kindAt(px, pz); if (h < 1.2 || (kind === 0 && d < 58) || (kind === 2 && pz > 488 && px > -300)) continue; const rd = this.roadDist(px, pz); if (rd < 2.2) continue;
       if (px > 150 && px < 830 && pz > -606 && pz < 490) { if (this.blockAt(px, pz)) continue; } else if (px > -72 && px < 170 && pz > -300 && pz < 490 && this.blockAt(px, pz)) continue; if (pz < -716 && px > -200 && px < 735 && pz > -1000 && !(pz < -915 && r.chance(0.15))) { if (r.chance(0.2) && this.isFree([px, pz, 1, 1, 0], 1)) this.put('capim', px, pz, r.next() * 6, { list: this.plants, solid: false, y: this.ter.y(px, pz), s: r.range(0.8, 1.5) }); continue; }
@@ -328,6 +332,6 @@ export class Layout {
     for (const [x, z, r] of [[190, 372, 1.2], [70, 324, 0.4], [612, 470, 2.4], [252, 392, 3.6], [-44, 340, 5], [330, 470, 0.9]] as const) this.dog(x, z, r); for (const [x, z, r] of [[-452, 392, 0.6], [-449, 394, 2.2], [-456, 395, 4], [-505, 386, 1], [-502, 388, 3.4], [-540, 372, 5.2]] as const) at('capivara', x, z, r, { near: 0.9, pad: 0.05, s: 0.92 + 0.12 * Math.abs(Math.sin(x + z)) });
   }
   /** A dog asleep against the wall side of a pavement. */
-  private dog(x: number, z: number, r: number) { let b: [number, number, number, number] | null = null, bd = 1e9; for (const w of this.net.walks) { if (w.cross >= 0) continue; for (const p of w.p) { const q = hypot(p[0] - x, p[1] - z); if (q < bd) { const e = this.net.edges[w.he >> 1], s = clamp(this.along(e.p, p[0], p[1]), 8, e.len - 8), he = w.he, u = he & 1 ? e.len - s : s, a = this.net.at(he, u, e.hw + e.walk[he & 1] - 0.5); if (!this.isFree([a[0], a[1], 0.45, 0.55, 0], 0.02)) continue; bd = q; b = [a[0], a[1], a[2] + 0.15, r]; } } } if (b) this.put('caramelo', b[0], b[1], b[3], { y: b[2] }); }
+  dog(x: number, z: number, r: number) { let b: [number, number, number, number] | null = null, bd = 1e9; for (const w of this.net.walks) { if (w.cross >= 0) continue; for (const p of w.p) { const q = hypot(p[0] - x, p[1] - z); if (q < bd) { const e = this.net.edges[w.he >> 1], s = clamp(this.along(e.p, p[0], p[1]), 8, e.len - 8), he = w.he, u = he & 1 ? e.len - s : s, a = this.net.at(he, u, e.hw + e.walk[he & 1] - 0.5); if (!this.isFree([a[0], a[1], 0.45, 0.55, 0], 0.02)) continue; bd = q; b = [a[0], a[1], a[2] + 0.15, r]; } } } if (b) this.put('caramelo', b[0], b[1], b[3], { y: b[2] }); }
   private along(p: V2[], x: number, z: number) { let s = 0, b = 0, d = 1e9; for (let i = 0; i + 1 < p.length; i++) { const l = hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]), t = clamp(((x - p[i][0]) * (p[i + 1][0] - p[i][0]) + (z - p[i][1]) * (p[i + 1][1] - p[i][1])) / (l * l), 0, 1), q = hypot(p[i][0] + (p[i + 1][0] - p[i][0]) * t - x, p[i][1] + (p[i + 1][1] - p[i][1]) * t - z); if (q < d) { d = q; b = s + l * t; } s += l; } return b; }
 }

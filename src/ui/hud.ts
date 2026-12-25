@@ -26,6 +26,8 @@ import { mapPage } from './mapa.ts';
 import { pausePage } from './menu.ts';
 import { phonePage } from './phone.ts';
 import { photoPage } from './photo.ts';
+import { viagemPage } from './viagem.ts';
+import type { Modo } from '../world/cidades/index.ts';
 import { shopPage } from './shop.ts';
 import type { Shop } from '../game/shops.ts';
 import { Touch } from './touch.ts';
@@ -88,7 +90,9 @@ export class Hud {
   fail(f: FailInfo | null) { if (!f) { this.pages.shut('falha'); return; } this.line(null); this.pages.push(failPage(this, f)); }
   /** Opens a page on top of the current one. */
   open2(p: string) { if (p === 'mapa') { this.pages.remember(); this.pages.push(mapPage(this)); } }
-  open(p: string, a?: unknown) { if (this.pages.open && p !== 'loja') return; if (p === 'loja') this.pages.push(shopPage(this, a as Shop)); else if (p === 'pausa') this.pages.push(pausePage(this)); else if (p === 'mapa') this.pages.push(mapPage(this)); else if (p === 'mochila') this.pages.push(bagPage(this, a as Aba | undefined)); else if (p === 'celular') this.pages.push(phonePage(this)); else if (p === 'foto') this.pages.push(photoPage(this)); else if (p === 'elevador') this.pages.push(liftPage(this)); else if (p === 'escada') this.pages.push(liftPage(this, true)); else if (p === 'elen') this.pages.push(callPage(this)); }
+  open(p: string, a?: unknown) { if (this.pages.open && p !== 'loja') return; if (p === 'loja') this.pages.push(shopPage(this, a as Shop)); else if (p === 'pausa') this.pages.push(pausePage(this)); else if (p === 'mapa') this.pages.push(mapPage(this)); else if (p === 'mochila') this.pages.push(bagPage(this, a as Aba | undefined)); else if (p === 'celular') this.pages.push(phonePage(this)); else if (p === 'foto') this.pages.push(photoPage(this)); else if (p === 'elevador') this.pages.push(liftPage(this)); else if (p === 'escada') this.pages.push(liftPage(this, true)); else if (p === 'elen') this.pages.push(callPage(this)); else if (p === 'viagem') this.pages.push(viagemPage(this, a as Modo)); }
+  /** The game is stored: the page starts again with the map of the other city. */
+  viaja(id: string) { this.fade(1, 0.5); try { sessionStorage.setItem('vento-sul.viagem', id); } catch { /* the title screen will do */ } setTimeout(() => { const u = new URL(location.href); if (u.searchParams.has('cidade')) { u.searchParams.delete('cidade'); location.replace(u); } else location.reload(); }, 620); }
   result(r: ResultInfo) {
     const e = this.e.result, M = [['', '', ''], ['Bronze', 'Bronze', 'Bronce'], ['Prata', 'Silver', 'Plata'], ['Ouro', 'Gold', 'Oro']] as Txt[]; const rows: HTMLElement[] = [h('div', 'rw', h('span', '', tr(['Pagamento', 'Payment', 'Pago'])), h('b', 'way', '+ ' + money(r.pay)))]; if (!r.side) { rows.push(h('div', 'rw', h('span', '', tr(['Tempo', 'Time', 'Tiempo'])), h('b', '', span(r.t), h('small', '', ' / ' + span(r.par))))); rows.push(h('div', 'rw', h('span', '', tr(['Medalha', 'Medal', 'Medalla'])), h('b', 'md m' + r.medal, icon('medalha'), tr(M[r.medal])))); } if (r.gift && r.first) rows.push(h('div', 'rw', h('span', '', tr(['Você ganhou', 'You got', 'Ganaste'])), h('b', '', r.gift)));
     e.replaceChildren(h('small', '', tr(r.side ? ['Atividade concluída', 'Activity complete', 'Actividad completada'] : ['Missão cumprida', 'Mission complete', 'Misión cumplida'])), h('h2', '', r.title), h('i', 'stripes'), ...rows); show(e, true); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); this.resultT = r.side ? 5 : 7;

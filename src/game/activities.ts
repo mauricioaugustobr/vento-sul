@@ -73,7 +73,7 @@ export class Pipas {
   constructor(g: Game, dir: Director) {
     this.g = g; this.dir = dir; const L = g.lay, f = (x: number, z: number, from = 420) => g.phys.floor(x, z, from), top = (n: string, x: number, z: number, a = 0, b = 0): [number, number] => { let q: { x: number; z: number; r: number } | null = null, d = 1e9; for (const i of L.inst) if (i.n === n) { const e = Math.hypot(i.x - x, i.z - z); if (e < d) { d = e; q = i; } } if (!q) return [x, z]; return [q.x + a * Math.cos(q.r) + b * Math.sin(q.r), q.z - a * Math.sin(q.r) + b * Math.cos(q.r)]; };
     const P: ([number, number] | [number, number, number])[] = [[470, -24], top('hospital', 332, -119, 8, -2), top('delegacia', 460, 44, 4, 0), top('farol', -932, 912, 0, -8.2), [-1057, 14], top('bar', 190, 354, -2, -3), top('estacao', -345, -150, 0, 0), [-209, -234], [-1050, 164], [-982, -405], [-1021, 70], [700, 934], top('mansao', 645, 922, 4, -4), [713, 571, 4], [-150, 683, 5], top('controle', 335, -733, 0, 0), top('han_a', 476, -731, 5, 0), top('terminal', 390, -733, 10, 0), top('silo', 440, 512, 0, 0), top('guindaste', 262, 621, 0, 0), top('hot_a', 740, 40, 3, 0), top('hot_b', 740, -160, 0, 3), top('tor_a', 420, 60, 4, 4), top('tor_c', 300, 40, 3, 3), [867, 214], [468, 196], top('pal_a', -410, 473, 0, 0), top('posto', 660, -440, 0, 0), [636, 745, 4], [-349, 726, 45]];
-    this.list = P.map((p) => [p[0], p[1], f(p[0], p[1], p[2] ?? 420) + 1.25] as Spot);
+    this.list = dir.casa ? P.map((p) => [p[0], p[1], f(p[0], p[1], p[2] ?? 420) + 1.25] as Spot) : [];
   }
   get found() { return this.dir.save.pipas.length; }
   refresh() { for (const h of this.on.values()) this.g.props.free(h); this.on.clear(); }
