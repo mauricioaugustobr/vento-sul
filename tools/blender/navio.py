@@ -54,8 +54,8 @@ def casco(b, L):
         if L < 2: b.grid(np.array([[V3(s * (hb(z, 12.) - d), z, y) for z in zz] for d, y in ((0, 12.), (.16, 12.), (.22, 10.8))]), WH, flip=s > 0)
         # ribbons of sea, sun and forest along the bow
         if L < 2:
-            for m, y0, y1, ph, z0, fora in ((SEA, 4.6, 6.2, .0, 14, .035), (SUN, 5.6, 6.5, .5, 26, .085), (LEAF_, 3.0, 4.2, 1.1, 22, .06)): # each a finger's breadth in front of the other
-                S = np.array(sorted({z0, *np.linspace(z0, 84, [40, 18][L]), *[z for z in zs if z0 < z < 84]})); u = (S - z0) / (84 - z0); lo = y0 + 1.1 * np.sin(u * 7 + ph) * (.4 + u) + 2.2 * u ** 2; hi = lo + (y1 - y0) * np.sin(np.pi * np.clip(u * 1.02, 0, 1)) ** .6 + .02; G = np.array([[V3(s * (hb(z, y) + fora), z, y) for z, y in zip(S, lo + (hi - lo) * k)] for k in (0, .5, 1)]); b.grid(G, m, flip=s > 0)
+            for m, y0, y1, ph, z0, fora in ((SEA, 4.6, 6.2, .0, 14, .035), (SUN, 5.6, 6.5, .5, 26, .085), (LEAF_, 3.0, 4.2, 1.1, 22, .06)): # each a finger's breadth in front of the other, all of them below the anchor and the name
+                S = np.array(sorted({z0, *np.linspace(z0, 84, [40, 18][L]), *[z for z in zs if z0 < z < 84]})); u = (S - z0) / (84 - z0); lo = y0 + 1.1 * np.sin(u * 7 + ph) * (.4 + .6 * u); hi = lo + (y1 - y0) * np.sin(np.pi * np.clip(u * 1.02, 0, 1)) ** .6 + .02; G = np.array([[V3(s * (hb(z, y) + fora), z, y) for z, y in zip(S, lo + (hi - lo) * k)] for k in (0, .5, 1)]); b.grid(G, m, flip=s > 0)
     # transom
     ST = [(s * hb(-93, y), y) for s in (1,) for y in ys]; V = [V3(x, -93, y) for x, y in ST] + [V3(-x, -93, y) for x, y in ST]; n = len(ST); b.add(V, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)], WH); b.add([V3(hb(-93, 2.4), -93.02, 1.), V3(hb(-93, 2.4), -93.02, 2.4), V3(-hb(-93, 2.4), -93.02, 2.4), V3(-hb(-93, 2.4), -93.02, 1.)], [(0, 1, 2, 3)], NAVY)
     if L == 0:
