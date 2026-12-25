@@ -26,6 +26,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
   - **Candangópolis (DF)**: a capital em forma de avião, com o Congresso dos Dois Pratos e suas torres abertas até a cobertura, a catedral de vitrais, os ministérios (o da Fila, o do Carimbo, o da Segunda Via), a torre de TV com mirante, superquadras, cerrado e a Ponte dos Três Saltos sobre o lago.
   - **São Garoa (SP)**: a metrópole com 700 prédios que abrem, a Avenida Garoista, o Museu do Vão com os quadros em placas de vidro, o Mercadão de vitrais (suba para o sanduíche de mortadela), o Minhocão fechado para os carros, o Beco do Morcego todo grafitado, a Liberdade, a torre com mirante e a Ponte Xis.
   - **Santa Ladeira (BA)**: a primeira capital, em dois andares. Embaixo, o porto, o navio, o Mercado do Artesanato e a moqueca; em cima, o casario colorido, o Largo do Colorido e a igreja toda dourada por dentro. No meio, um elevador que funciona e uma ponte até o mirante. E ainda o farol listrado, o forte redondo dentro do mar e o trio elétrico tocando na praia.
+  - **Barra do Boto (AM)**: o porto no meio da floresta. O Teatro da Floresta aberto por dentro, com camarotes dourados e cúpula de mosaico, o Largo das Duas Águas em pedra portuguesa, o Mercado de Ferro, barcos cheios de redes, uma cidade que flutua, o encontro da água preta com a barrenta, a torre acima das copas, os bois da festa e os botos que saltam de verdade.
 - **Um navio de cruzeiro inteiro**: o *Rainha do Atlântico*, de 186 metros, está atracado no Cais do Norte com a rampa baixada. Suba e ande por seis conveses, de escada ou elevador: saguão de dois andares com pianista, teatro com show, fliperama, bar com karaokê, cozinha, casa de máquinas, lojas, restaurante, corredores de cabines (a sua tem varanda), piscina para nadar, academia, spa e a ponte de comando, onde dá para tocar a buzina.
 - **Mercado Liso e Xepee**: os caminhões das duas lojas rodam a cidade com entregadores que tocam, contam até três e jogam o pacote por cima do muro. Dá para perguntar pela sua encomenda (não tem), abrir os pacotes e levar o caminhão: eles agradecem.
 - **Falta de luz**: em dias que ninguém escolhe, um transformador estoura e o bairro inteiro apaga: postes, janelas, vitrines, letreiros, semáforos e o elevador com você dentro. Abra o celular, ligue para 0800 SEM LUZ, digite um, espere na fila ouvindo Beethoven, anote o protocolo e espere mais. Um dia o Seu Valdir e o Cleiton chegam de Hum Mil, encostam a escada no poste e a rua grita “Aêêê! Voltou!”.
@@ -61,6 +62,9 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 | ![A mochila com a estampa de sacola de feira](docs/imagens/mochila.webp) | ![Experimentando uma arma pintada de dourado na loja](docs/imagens/loja-armas.webp) |
 | ![O navio Rainha do Atlântico atracado no Cais do Norte](docs/imagens/navio.webp) | ![A piscina do navio, no convés 5](docs/imagens/navio-piscina.webp) |
 | ![O saguão do navio, com escadaria e pianista](docs/imagens/navio-saguao.webp) | ![Show no Teatro Boto Rosa, a bordo](docs/imagens/navio-teatro.webp) |
+| ![O Largo das Duas Águas e o Teatro da Floresta, em Barra do Boto](docs/imagens/barradoboto-largo.webp) | ![O encontro das águas](docs/imagens/barradoboto-aguas.webp) |
+| ![O Teatro da Floresta por dentro](docs/imagens/barradoboto-teatro.webp) | ![A cidade flutuante e o Mercado de Ferro](docs/imagens/barradoboto-flutuantes.webp) |
+| ![O igarapé das palafitas](docs/imagens/barradoboto-igarape.webp) | ![A Ponte Rio Escuro no fim da tarde](docs/imagens/barradoboto-ponte.webp) |
 | ![O Largo do Colorido, em Santa Ladeira](docs/imagens/santaladeira-largo.webp) | ![A igreja dourada de Santa Ladeira por dentro](docs/imagens/santaladeira-igreja.webp) |
 | ![O navio no porto de Santa Ladeira, com o elevador na encosta](docs/imagens/santaladeira-elevador.webp) | ![Rua de sobrados coloridos na cidade alta](docs/imagens/santaladeira-rua.webp) |
 | ![A Ponte Xis de São Garoa no fim da tarde](docs/imagens/saogaroa-ponte.webp) | ![A Avenida Garoista na chuva](docs/imagens/saogaroa-chuva.webp) |
@@ -160,7 +164,7 @@ Correções, traduções, missões, veículos e ideias são bem-vindos. Comece p
 - UPA 24 horas, com fila para o médico e o raio X quebrado
 - Abertura e diário que deixem a história mais clara
 - Mais leveza em computadores e celulares simples
-- As outras cinco cidades do mapa
+- As outras quatro cidades do mapa
 
 ## Licença e créditos
 

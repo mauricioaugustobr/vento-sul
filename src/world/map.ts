@@ -28,6 +28,7 @@ export interface Cidade {
   /** food stalls of the region: state and wished place; tables where one can eat: spot, name, greeting, dishes with price and health */ sabores?: [string, V2][]; mesas?: { em: string; nome: readonly [string, string, string]; fala: readonly [string, string, string]; pratos: readonly { nome: readonly [string, string, string]; preco: number; vida: number }[] }[];
   /** music in the open: at which spot, which tracks, how far it carries */ palco?: { em: string; faixas: string[]; raio: number };
   /** paved grounds by the water: x0, z0, x1, z1, height (or 0: laid over the ground as it is), kind */ lajes?: [number, number, number, number, number, 'patio' | 'calcada'][];
+  /** animals that move about */ bichos?: import('../game/bichos.ts').Bando[];
   /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha;
   /** Fills the map: called by Layout in place of the steps of São Telmo. */ monta?: (L: import('./layout.ts').Layout) => void;
 }
@@ -70,7 +71,7 @@ export const shore = { d: 0, kind: 0 };
 export function coastDist(x: number, z: number): number {
   let best = 1e12, kind = 1; const p = coastPts, n = p.length;
   for (let i = 0; i < n; i++) { const a = p[i], b = p[i + 1 === n ? 0 : i + 1]; const d = segDist2(x, z, a[0], a[1], b[0], b[1]); if (d < best) { best = d; kind = coastKind[i]; } }
-  let d = n ? Math.sqrt(best) * (inPoly(p, x, z) ? 1 : -1) : 5000; if (!n) kind = 5; // no coast: the plain has no end
+  let d = n ? Math.sqrt(best) * (best < 1e-4 /* on the very edge of a quay */ || inPoly(p, x, z) ? 1 : -1) : 5000; if (!n) kind = 5; // no coast: the plain has no end
   const di = hypot(x - ISLE.x, z - ISLE.z);
   if (di < 420) { let b2 = 1e12; for (let i = 0; i < isle.length; i++) { const a = isle[i], b = isle[(i + 1) % isle.length]; b2 = Math.min(b2, segDist2(x, z, a[0], a[1], b[0], b[1])); } const e = Math.sqrt(b2) * (inPoly(isle, x, z) ? 1 : -1); if (e > d) { d = e; kind = 4; } }
   // rivers and lakes: a shore on both sides of them
@@ -112,7 +113,7 @@ export const CLS: Record<string, RoadClass> = {
   terra: { w: 6, lanes: 2, walk: 0, speed: 9, grade: 0.14, lane: 2.7, city: false },
   /** steep and narrow, paved with stones */ pedra: { w: 7.4, lanes: 2, walk: 1.7, speed: 7, grade: 0.17, lane: 2.5, city: true },
 };
-export interface RoadDef { n: string; c: keyof typeof CLS; p: V2[]; curve?: boolean; /** cable-stayed, a low one of stone arches or of planks, hung from three leaping arches, or from one mast like an X */ bridge?: boolean | 'arco' | 'madeira' | 'saltos' | 'xis'; walk?: [number, number] }
+export interface RoadDef { n: string; c: keyof typeof CLS; p: V2[]; curve?: boolean; /** cable-stayed, a low one of stone arches or of planks, hung from three leaping arches, from one mast like an X or from one like a diamond, or carried by iron trusses */ bridge?: boolean | 'arco' | 'madeira' | 'saltos' | 'xis' | 'losango' | 'ferro'; walk?: [number, number] }
 /** Gentle bend applied to the street grid so that avenues curve like a real city. */
 export const warp = (p: V2): V2 => (CIDADE.dobra ? CIDADE.dobra(p) : p);
 function dobra(p: V2): V2 { const [x, z] = p, m = smooth(-640, -540, z) * smooth(500, 420, z) * smooth(-150, 20, x) * (1 - 0.55 * smooth(640, 800, x)); return [x + m * 27 * Math.sin((z + 90) / 175), z + m * 20 * Math.sin((x - 250) / 165)]; }

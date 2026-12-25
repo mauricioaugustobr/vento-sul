@@ -20,7 +20,7 @@ export const SURF: Record<SurfName, { mu: number; wet: number; roll: number; bum
   terra: { mu: 0.76, wet: 0.16, roll: 0.035, bump: 0.8, dust: 1 }, grama: { mu: 0.7, wet: 0.2, roll: 0.05, bump: 0.7, dust: 0.25 }, areia: { mu: 0.62, wet: 0, roll: 0.085, bump: 0.4, dust: 0.9 },
 };
 /** Ground shader ids (see T in world/ground.ts) to physical surfaces. */
-const BY_TYPE: SurfName[] = ['calcada', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'calcada', 'calcada', 'calcada', 'calcada', 'pedra', 'grama', 'calcada', 'calcada', 'madeira', 'calcada', 'calcada', 'asfalto', 'terra', 'terra'];
+const BY_TYPE: SurfName[] = ['calcada', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'asfalto', 'calcada', 'calcada', 'calcada', 'calcada', 'pedra', 'grama', 'calcada', 'calcada', 'madeira', 'calcada', 'calcada', 'asfalto', 'terra', 'terra', 'grama', 'calcada'];
 export const SAND = 0, V0 = { x: 0, y: 0, z: 0 }, Q0 = { x: 0, y: 0, z: 0, w: 1 };
 export interface Vec { x: number; y: number; z: number }
 export interface Hit { t: number; x: number; y: number; z: number; nx: number; ny: number; nz: number; col: RAPIER.Collider; tri: number }

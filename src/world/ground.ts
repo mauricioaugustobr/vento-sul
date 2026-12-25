@@ -8,13 +8,13 @@ import type { Terrain } from './terrain.ts';
 export const KERB = 0.15;
 export const CHUNK = 200;
 /** Surface ids understood by the ground shader. */
-export const T = { plain: 0, av: 1, rua: 2, rod: 3, est: 4, cross: 5, bridge: 6, runway: 7, taxi: 8, yard: 9, kerb: 10, wave: 11, paver: 12, sett: 13, lawn: 14, concrete: 15, plaza: 16, wood: 17, stairs: 18, helipad: 19, court: 20, dirt: 21, shoulder: 22, lime: 23 };
+export const T = { plain: 0, av: 1, rua: 2, rod: 3, est: 4, cross: 5, bridge: 6, runway: 7, taxi: 8, yard: 9, kerb: 10, wave: 11, paver: 12, sett: 13, lawn: 14, concrete: 15, plaza: 16, wood: 17, stairs: 18, helipad: 19, court: 20, dirt: 21, shoulder: 22, lime: 23, ondas: 24 };
 const ROAD: Record<string, number> = { av: T.av, rua: T.rua, rod: T.rod, est: T.est, terra: T.dirt, pedra: T.sett };
 const WALK: Record<Zone, number> = { centro: T.paver, velha: T.sett, vila: T.concrete, orla: T.wave, sope: T.concrete, marina: T.paver, parque: T.paver, praca: T.plaza };
 const YARD: Record<Zone, number> = { centro: T.concrete, velha: T.sett, vila: T.lawn, orla: T.paver, sope: T.concrete, marina: T.paver, parque: T.lawn, praca: T.plaza };
 
 /** bridges with their deck close to the water */
-const BAIXA = new Set(['arco', 'madeira']);
+const BAIXA = new Set(['arco', 'madeira', 'ferro']);
 export class Mesher {
   pos: number[] = []; nor: number[] = []; g: number[] = []; col: number[] = []; idx: number[] = [];
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, a: number, b: number, c: number, t: number, tint = 0xffffff, ao = 255): number { this.pos.push(x, y, z); this.nor.push(nx * 127, ny * 127, nz * 127, 0); this.g.push(a, b, c, t); this.col.push((tint >> 16) & 255, (tint >> 8) & 255, tint & 255, ao); return this.pos.length / 3 - 1; }
@@ -55,7 +55,7 @@ export class Ground {
 
   private roads() {
     for (const e of this.net.edges) {
-      const h = e.id * 2, s0 = e.trim[0], s1 = e.len - e.trim[1]; if (s1 - s0 < 0.2) continue; const S = [s0]; for (let i = 0; i < e.s.length; i++) if (e.s[i] > s0 + 0.6 && e.s[i] < s1 - 0.6) S.push(e.s[i]); S.push(s1); const t = (BAIXA.has(e.ponte ?? '') ? (e.ponte === 'arco' ? T.sett : T.wood) : e.bridge ? T.bridge : ROAD[e.cls]) + 32 * ((e.cw[0] ? 1 : 0) + (e.cw[1] ? 2 : 0));
+      const h = e.id * 2, s0 = e.trim[0], s1 = e.len - e.trim[1]; if (s1 - s0 < 0.2) continue; const S = [s0]; for (let i = 0; i < e.s.length; i++) if (e.s[i] > s0 + 0.6 && e.s[i] < s1 - 0.6) S.push(e.s[i]); S.push(s1); const t = (BAIXA.has(e.ponte ?? '') ? (e.ponte === 'arco' ? T.sett : e.ponte === 'ferro' ? T.bridge : T.wood) : e.bridge ? T.bridge : ROAD[e.cls]) + 32 * ((e.cw[0] ? 1 : 0) + (e.cw[1] ? 2 : 0));
       let pl: number[] | null = null, pr: number[] = [], pc: number[] = []; for (const s of S) { const l = this.net.at(h, s, -e.hw), r = this.net.at(h, s, e.hw), c = this.net.at(h, s, 0), a = [l[0], l[2], l[1], -e.hw, s - s0, s1 - s], b = [r[0], r[2], r[1], e.hw, s - s0, s1 - s], m = [c[0], c[2] + 0.02, c[1], 0, s - s0, s1 - s]; if (pl) { this.quad(pl, a, m, pc, t, { up: true }); this.quad(pc, m, b, pr, t, { up: true }); } pl = a; pr = b; pc = m; }
     }
   }
@@ -162,6 +162,7 @@ export class Ground {
       for (let i = 0; i + 1 < S.length; i++) { const a = S[i], b = S[i + 1]; for (const k of [-1, 1]) { const A = (o: number, y: number) => at(a, k * o, y), B = (o: number, y: number) => at(b, k * o, y), f = (p: number[], q: number[], r: number[], s: number[]) => (k > 0 ? this.quad(p, q, r, s, T.concrete) : this.quad(s, r, q, p, T.concrete)); f(A(W, 0), B(W, 0), B(W, 0.95), A(W, 0.95)); f(A(W, 0.95), B(W, 0.95), B(W + 0.35, 0.95), A(W + 0.35, 0.95)); f(A(W + 0.35, 0.95), B(W + 0.35, 0.95), B(W + 0.35, -1), A(W + 0.35, -1)); f(A(W + 0.35, -1), B(W + 0.35, -1), B(W * 0.55, -2.1), A(W * 0.55, -2.1)); } this.quad(at(a, -W * 0.55, -2.1), at(a, W * 0.55, -2.1), at(b, W * 0.55, -2.1), at(b, -W * 0.55, -2.1), T.concrete); }
       if (e.ponte === 'saltos') { this.saltos(e, st); for (const c of st) this.cable(c, 0.07); continue; }
       if (e.ponte === 'xis') { this.xis(e, st); for (const c of st) this.cable(c, 0.09, 0xffc21a); continue; }
+      if (e.ponte === 'losango') { this.losango(e, st); for (const c of st) this.cable(c, 0.1, 0xf6f4ee); continue; }
       const py = [0.32, 0.68]; for (const f of py) { const s = f * e.len, p = this.net.at(h, s, 0), d = this.net.dir(h, s), yaw = Math.atan2(d[0], d[1]), top = p[2] + 44, bed = -14; for (const k of [-1, 1]) { const q = this.net.at(h, s, k * (W + 1.6)); this.box(q[0], (top + bed) / 2, q[1], 1.05, (top - bed) / 2, 1.7, yaw, T.concrete, { tint: 0xf4f1ea }); } this.box(p[0], p[2] - 3.4, p[1], W + 2.4, 1.1, 1.6, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], top - 4, p[1], W + 0.6, 1.2, 1.1, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], p[2] + 22, p[1], W + 0.6, 0.8, 0.9, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], -1.5, p[1], W + 6, 2.6, 5, yaw, T.concrete, {});
         for (let i = 1; i <= 9; i++) for (const g of [-1, 1]) for (const k of [-1, 1]) { const s2 = clamp(s + g * i * (e.len * 0.0195 + 1.4), 3, e.len - 3), a = this.net.at(h, s, k * (W + 1.6)), b = this.net.at(h, s2, k * (W + 0.2)); st.push([a[0], top - 3 - i * 1.5 + 1, a[1], b[0], b[2] + 0.9, b[1]]); } }
       for (const c of st) this.cable(c, 0.09); for (const f of [0.06, 0.16, 0.84, 0.94]) { const p = this.net.at(h, f * e.len, 0), d = this.net.dir(h, f * e.len), g = Math.min(this.ter.y(p[0], p[1]), 0) - 1, y1 = p[2] - 2.1; if (y1 - g > 2) this.box(p[0], (y1 + g) / 2, p[1], 3.4, (y1 - g) / 2, 1, Math.atan2(d[0], d[1]), T.concrete, {}); }
@@ -184,6 +185,21 @@ export class Ground {
     }
     this.box(c[0], c[2] - 3.1, c[1], W + 5.4, 0.9, 1.6, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); for (const f of [0.06, 0.2, 0.8, 0.94]) { const p = this.net.at(h, f * e.len, 0), v = this.net.dir(h, f * e.len), g = Math.min(this.ter.y(p[0], p[1]), 0) - 1, y1 = p[2] - 2.1; if (y1 - g > 2) this.box(p[0], (y1 + g) / 2, p[1], 3.4, (y1 - g) / 2, 1, Math.atan2(v[0], v[1]), T.concrete, {}); }
   }
+  /** One mast like a cut diamond: two legs that lean out as far as the deck and meet again high above it, with a fan of stays to both sides. */
+  private losango(e: RoadNet['edges'][0], st: number[][]) {
+    const h = e.id * 2, W = e.hw, s = e.len / 2, c = this.net.at(h, s, 0), y0 = c[2], H = y0 + 86, P = (o: number, y: number): number[] => { const q = this.net.at(h, s, o); return [q[0], y, q[1]]; }, d = this.net.dir(h, s), yaw = Math.atan2(d[0], d[1]), mix = (a: number[], b: number[], t: number) => [0, 1, 2].map((i) => lerp(a[i], b[i], t)); const C = P(0, H - 22);
+    for (const k of [-1, 1]) { const a = P(k * 3.4, -5), m = P(k * (W + 6.2), y0 - 2), b = P(k * 1.1, H - 22); for (let i = 0; i < 3; i++) this.viga(mix(a, m, i / 3), mix(a, m, (i + 1) / 3), 2.5); for (let i = 0; i < 6; i++) this.viga(mix(m, b, i / 6), mix(m, b, (i + 1) / 6), 2.4 - i * 0.16); const q = this.net.at(h, s, k * (W + 5.4)); this.boxes.push([q[0], y0 + 4, q[1], 1.7, 7, 2.4, yaw]); }
+    for (const [y, a, w, t] of [[H - 16.5, 7, 1.75, 0xf6f4ee], [H - 5, 5.2, 1.35, 0xf6f4ee], [H + 2.4, 2.6, 0.3, 0xc8322b]]) this.box(c[0], y, c[1], w, a, w, yaw, T.concrete, { tint: t, solid: false }); void C; this.box(c[0], -1.4, c[1], 7.5, 3.4, 9, yaw, T.concrete, {}); this.box(c[0], y0 - 3.2, c[1], W + 6, 1, 1.8, yaw, T.concrete, { tint: 0xf6f4ee, solid: false });
+    const n = 15; for (let i = 1; i <= n; i++) for (const g of [-1, 1]) for (const k of [-1, 1]) { const y = H - 21 + 19 * (i / n), z = this.net.at(h, clamp(s + g * (10 + (i * (e.len / 2 - 18)) / n), 3, e.len - 3), k * (W + 0.2)), p = P(k * 0.9, y); st.push([p[0], p[1], p[2], z[0], z[2] + 0.9, z[1]]); }
+    for (const f of [0.05, 0.16, 0.27, 0.73, 0.84, 0.95]) { const p = this.net.at(h, f * e.len, 0), v = this.net.dir(h, f * e.len), g = Math.min(this.ter.y(p[0], p[1]), 0) - 1, y1 = p[2] - 2.1; if (y1 - g > 2) this.box(p[0], (y1 + g) / 2, p[1], 3.4, (y1 - g) / 2, 1, Math.atan2(v[0], v[1]), T.concrete, {}); } this.lay.spots.ponte = (() => { const p = this.net.at(h, e.len * 0.4, 3); return { x: p[0], y: p[2], z: p[1], r: 0 }; })();
+  }
+  /** Riveted trusses on both sides of the deck, tied together overhead, on piers of stone. */
+  private ferro(e: RoadNet['edges'][0]) {
+    const h = e.id * 2, W = e.hw + e.walk[0] + 0.3, s0 = e.trim[0], s1 = e.len - e.trim[1], n = Math.max(2, Math.round((s1 - s0) / 5)), S = (i: number) => s0 + ((s1 - s0) * i) / n, V = 0x3f6f5c, A = (i: number, k: number, dy: number): number[] => { const p = this.net.at(h, S(i), k * W); return [p[0], this.net.at(h, S(i), 0)[2] + dy, p[1]]; }, alto = 5.3;
+    for (const k of [-1, 1]) for (let i = 0; i < n; i++) { this.viga(A(i, k, -0.35), A(i + 1, k, -0.35), 0.26, V); if (i > 0 && i < n - 1) this.viga(A(i, k, alto), A(i + 1, k, alto), 0.2, V); if (i > 0) this.viga(A(i, k, -0.3), A(i, k, alto), 0.14, V); const p = i < n / 2; if (i === 0) this.viga(A(0, k, -0.2), A(1, k, alto), 0.2, V); else if (i === n - 1) this.viga(A(i, k, alto), A(i + 1, k, -0.2), 0.2, V); else this.viga(A(i + (p ? 0 : 1), k, alto), A(i + (p ? 1 : 0), k, -0.2), 0.1, V); for (const u of [0.5, 1.05]) this.viga(A(i, k * 0.985, u), A(i + 1, k * 0.985, u), 0.05, V); const a = A(i, k, 0), b = A(i + 1, k, 0); this.boxes.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.55, (a[2] + b[2]) / 2, 0.2, 0.62, hypot(b[0] - a[0], b[2] - a[2]) / 2 + 0.05, Math.atan2(b[0] - a[0], b[2] - a[2])]); }
+    for (let i = 1; i < n; i++) { this.viga(A(i, -1, alto), A(i, 1, alto), 0.13, V); if (i < n - 1) this.viga(A(i, -1, alto), A(i + 1, 1, alto), 0.07, V); } for (let i = 0; i <= n; i++) { const c = this.net.at(h, S(i), 0), d = this.net.dir(h, S(i)), yaw = Math.atan2(d[0], d[1]); this.box(c[0], c[2] - 0.45, c[1], W + 0.1, 0.18, 0.16, yaw, T.concrete, { tint: V, solid: false }); }
+    const q = Math.max(1, Math.round((s1 - s0) / 34)); for (let i = 0; i <= q; i++) { const s = s0 + ((s1 - s0) * i) / q, c = this.net.at(h, s, 0), d = this.net.dir(h, s), g = Math.min(this.ter.y(c[0], c[1]), 0) - 1.4, y1 = c[2] - 0.65; if (y1 > g + 0.4) this.box(c[0], (y1 + g) / 2, c[1], W + 0.5, (y1 - g) / 2, 1.1, Math.atan2(d[0], d[1]), T.sett, { tint: 0xd9ccb4 }); }
+  }
   /** Elevated ways over a street: deck, parapets, T-shaped pillars, a ramp at each end. */
   private elevados() {
     for (const v of this.lay.elevados) {
@@ -203,7 +219,7 @@ export class Ground {
   }
   /** A low bridge: arches of stone with a solid parapet, or posts, beams and rails of timber. */
   private ponteBaixa(e: RoadNet['edges'][0]) {
-    const h = e.id * 2, W = e.hw, s0 = e.trim[0], s1 = e.len - e.trim[1], pedra = e.ponte === 'arco', tint = pedra ? 0xd9ccb4 : 0xb59672, at = (s: number, o: number, y: number, u = 0, v = 0): number[] => { const p = this.net.at(h, s, o); return [p[0], y, p[1], u, v, 0]; }, deck = (s: number) => this.net.at(h, s, 0)[2], chao = (s: number, o: number) => { const p = this.net.at(h, s, o); return this.ter.y(p[0], p[1]); };
+    if (e.ponte === 'ferro') { this.ferro(e); return; } const h = e.id * 2, W = e.hw, s0 = e.trim[0], s1 = e.len - e.trim[1], pedra = e.ponte === 'arco', tint = pedra ? 0xd9ccb4 : 0xb59672, at = (s: number, o: number, y: number, u = 0, v = 0): number[] => { const p = this.net.at(h, s, o); return [p[0], y, p[1], u, v, 0]; }, deck = (s: number) => this.net.at(h, s, 0)[2], chao = (s: number, o: number) => { const p = this.net.at(h, s, o); return this.ter.y(p[0], p[1]); };
     if (pedra) {
       const n = Math.max(1, Math.round((s1 - s0) / 9)), L = (s1 - s0) / n; for (const k of [-1, 1]) {
         for (let a = 0; a < n; a++) { // the wall of each span, cut out along half a circle
