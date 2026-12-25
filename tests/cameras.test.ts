@@ -13,7 +13,7 @@ const senta = (id: string, yaw = 0): Auto => { P().leave(true); g.scrap(meu); me
 /** The camera in the frame of the vehicle: left, up, forward. */
 const local = (a: Auto) => { const b = a.v.b, x = C().pos.x - a.p.x, y = C().pos.y - a.p.y, z = C().pos.z - a.p.z; return [x * b.l.x + y * b.l.y + z * b.l.z, x * b.u.x + y * b.u.y + z * b.u.z, x * b.f.x + y * b.f.y + z * b.f.z]; };
 beforeEach(() => { if (g) I().down.clear(); });
-beforeAll(async () => { g = await newGame(); X = level(g); g.spawnPlayer('teo', X[0], X[1] + 0.1, X[2], 0); I().device = 'teclado'; g.set.camera = 'livre'; run(g, 0.5); }, 60000);
+beforeAll(async () => { g = await newGame(); X = level(g); g.spawnPlayer('teo', X[0], X[1] + 0.1, X[2], 0); I().device = 'teclado'; g.set.camera = 'livre'; /* a street of one's own: nobody drives into the picture */ g.traffic!.density = 0; g.traffic!.paused = true; run(g, 0.5); for (const a of [...g.autos]) if (a.role === 'transito') g.scrap(a); }, 60000);
 
 it('a tecla da câmera passa pelas oito e volta para a livre', () => { const v: string[] = []; g.set.camera = 'livre'; for (let i = 0; i < VISTAS.length; i++) { g.input.tap('camera', true); run(g, 0.05); g.input.tap('camera', false); run(g, 0.05); v.push(g.set.camera); } expect(VISTAS.length).toBe(8); expect(v).toEqual(['olhos', 'volante', 'traseira', 'perto', 'longe', 'cima', 'mapa', 'livre']); });
 
