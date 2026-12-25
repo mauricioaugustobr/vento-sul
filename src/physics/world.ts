@@ -66,7 +66,9 @@ export class Phys {
   /** boxes of the buildings one can enter */ private partes = new Map<Inst, Parte>(); private terra = new Set<number>(); /** set while the player is about to enter or inside */ oco: Oco | null = null; private semTerra = (c: RAPIER.Collider) => !this.terra.has(c.handle);
   /** Fraction of a step left over: used to interpolate what is drawn. */
   alpha = 0; steps = 0;
-  private constructor(ter: Terrain, gnd: Ground) { this.ter = ter; this.gnd = gnd; this.w = new RAPIER.World({ x: 0, y: -GRAV, z: 0 }); this.w.timestep = this.h; this.ev = new RAPIER.EventQueue(true); }
+  private constructor(ter: Terrain, gnd: Ground) { this.ter = ter; this.gnd = gnd; this.w = new RAPIER.World({ x: 0, y: -GRAV, z: 0 }); this.w.timestep = this.h; this.ev = new RAPIER.EventQueue(true);
+    // after every step the library looks through all shapes twice for ones that soft bodies made or broke: there are none here, and what the game itself adds or takes away is noted at once
+    if (!Phys.revisa) (this.w as unknown as { mapNewSoftBodies: () => void }).mapNewSoftBodies = () => {}; } /** for a comparison only */ static revisa = false;
 
   static async create(ter: Terrain, gnd: Ground, lay: Layout, looseNames: Set<string>): Promise<Phys> {
     await RAPIER.init(); const P = new Phys(ter, gnd), w = P.w, D = RAPIER.ColliderDesc, G = mask(LAYER.world, 0xffff), M = N + 1, hs = new Float32Array(M * M);
