@@ -15,16 +15,18 @@ export class Wheel {
   steer = 0; om = 0; ang = 0; hub = 0; touch = false; fz = 0; fx = 0; fy = 0; vx = 0; vy = 0; slip = 0; sx = 0; sy = 0; surf: SurfName = 'asfalto'; flat = false; travel = 0;
   drive = 0; brake = 0; lock = false; abs = true; extraI = 0; grip = 1;
   p: Vec = { x: 0, y: 0, z: 0 }; n: Vec = { x: 0, y: 1, z: 0 }; t: Vec = { x: 0, y: 0, z: 1 }; s: Vec = { x: 1, y: 0, z: 0 };
-  private u = 0; private v = 0; private g = 1;
+  private u = 0; private v = 0; private g = 1; /** steps for which the ground found last still does */ private ainda = 0;
   constructor(d: WheelDef) { this.d = d; const w0 = Math.PI * 2 * d.freq; this.k = d.load * w0 * w0; this.rest = (d.load * 9.81) / this.k; const c = 2 * Math.sqrt(this.k * d.load); this.cb = c * d.zeta * 0.8; this.cr = c * d.zeta * 1.35; }
   reset() { this.om = this.u = this.v = this.hub = 0; this.g = 1; }
 
   /** Finds the ground: returns the hub offset from its resting height (positive = pushed up). */
   probe(P: Phys, b: Body, fine: boolean) {
-    const d = this.d, r = this.flat ? d.r * 0.82 : d.r, { f, l, u } = b, cs = Math.cos(this.steer), sn = Math.sin(this.steer), wx = f.x * cs + l.x * sn, wy = f.y * cs + l.y * sn, wz = f.z * cs + l.z * sn; b.at(d.x, d.y + d.up, d.z, top); const drop = Math.min(this.rest, 0.22); let best = -1e9; this.touch = false;
-    for (const q of fine ? OFF3 : OFF1) {
+    const d = this.d, r = this.flat ? d.r * 0.82 : d.r, { f, l, u } = b, cs = Math.cos(this.steer), sn = Math.sin(this.steer), wx = f.x * cs + l.x * sn, wy = f.y * cs + l.y * sn, wz = f.z * cs + l.z * sn; b.at(d.x, d.y + d.up, d.z, top); const drop = Math.min(this.rest, 0.22); let best = -1e9;
+    // on a phone the cars of others look for the road only now and then: in between it goes on as the plane that was found last
+    if (!fine && this.touch && this.ainda > 0) { this.ainda--; const n = this.n, p = this.p, q = u.x * n.x + u.y * n.y + u.z * n.z, t = q > 0.3 ? ((top.x - p.x) * n.x + (top.y - p.y) * n.y + (top.z - p.z) * n.z) / q : -1; if (t >= 0 && t <= d.up + r + drop) { best = d.up - t + r; p.x = top.x - u.x * t; p.y = top.y - u.y * t; p.z = top.z - u.z * t; } }
+    this.touch = best > -1e8; if (!this.touch) for (const q of fine ? OFF3 : OFF1) {
       const o = q * r, reach = Math.sqrt(r * r - o * o), c = P.ray(top.x + wx * o, top.y + wy * o, top.z + wz * o, -u.x, -u.y, -u.z, d.up + reach + drop, GROUND, b.b); if (!c) continue; const h = d.up - c.t + reach, up = c.nx * u.x + c.ny * u.y + c.nz * u.z;
-      if (up < 0.3) continue; if (h > best) { best = h; this.touch = true; this.p.x = c.x; this.p.y = c.y; this.p.z = c.z; if (o === 0 || up > 0.8) { this.n.x = c.nx; this.n.y = c.ny; this.n.z = c.nz; } else { this.n.x = u.x; this.n.y = u.y; this.n.z = u.z; } } if (o === 0) this.surf = P.surface(c);
+      if (up < 0.3) continue; if (h > best) { best = h; this.touch = true; this.p.x = c.x; this.p.y = c.y; this.p.z = c.z; if (o === 0 || up > 0.8) { this.n.x = c.nx; this.n.y = c.ny; this.n.z = c.nz; } else { this.n.x = u.x; this.n.y = u.y; this.n.z = u.z; } } if (o === 0) { this.surf = P.surface(c); this.ainda = P.folga; }
     }
     this.hub = this.touch ? best : -drop; const { t, s, n } = this, k = wx * n.x + wy * n.y + wz * n.z; let tx = wx - n.x * k, ty = wy - n.y * k, tz = wz - n.z * k; const L = 1 / Math.sqrt(tx * tx + ty * ty + tz * tz + 1e-12); t.x = tx *= L; t.y = ty *= L; t.z = tz *= L; s.x = n.y * tz - n.z * ty; s.y = n.z * tx - n.x * tz; s.z = n.x * ty - n.y * tx;
   }

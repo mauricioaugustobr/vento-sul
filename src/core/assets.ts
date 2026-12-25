@@ -22,7 +22,7 @@ export class Loader {
   private async glb(path: string): Promise<Geo[]> { if (this.livres > 0) this.livres--; else await new Promise<void>((r) => this.fila.push(r)); try { const r = await fetch(url(path)); if (!r.ok) throw new Error(`${path}: ${r.status}`); return await parseGLB(await r.arrayBuffer()); } finally { const f = this.fila.shift(); if (f) f(); else this.livres++; } }
   async all(groups: string[]): Promise<Assets> {
     const world = new Map<string, Geo>(), cars = new Map<string, Geo>(), people = new Map<string, Geo>(); const J: Promise<void>[] = [];
-    for (const g of groups) J.push(this.track(this.glb(`b/${g}.glb`)).then((l) => { for (const q of l) world.set(`${q.name}.${q.lod}`, q); })); for (const v of [...CARS, 'wheels']) J.push(this.track(this.glb(`v/${v}.glb`)).then((l) => { for (const q of l) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); })); for (const v of PEOPLE) J.push(this.track(this.glb(`p/${v}.glb`)).then((l) => { for (const q of l) people.set(`${v}/${q.name}.${q.lod}`, q); }));
+    const m = APARELHO.movel ? 'm/' : ''; /* lighter copies, see tools/leves.ts */ for (const g of groups) J.push(this.track(this.glb(`${m}b/${g}.glb`)).then((l) => { for (const q of l) world.set(`${q.name}.${q.lod}`, q); })); for (const v of [...CARS, 'wheels']) J.push(this.track(this.glb(`${m}v/${v}.glb`)).then((l) => { for (const q of l) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); })); for (const v of PEOPLE) J.push(this.track(this.glb(`${v === 'teo' || v === 'nando' ? '' : m}p/${v}.glb`)).then((l) => { for (const q of l) people.set(`${v}/${q.name}.${q.lod}`, q); }));
     J.push(this.track(loadMoves())); await Promise.all(J); return { world, cars, people };
   }
 }

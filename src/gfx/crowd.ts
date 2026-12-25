@@ -11,11 +11,11 @@ const lin = (v: number) => Math.pow(v, 2.2);
 export class Crowd extends BatchBase {
   tex: DataTexture; data: Float32Array; /** the three levels of detail of every person; the heroes wear their clothes on top (guarda.ts) */ private lods: (number[] | null)[]; private free: number[] = []; private pos: Float32Array; vis: Uint8Array; defs = new Map<string, RigDef>(); top = 0; /** always drawn with the most detailed model */ hero = -1; /** rows that are mirror images, and of whom */ espelhos = new Map<number, number>();
   constructor(people: Map<string, Geo>, material: Material, cap: number) {
-    const list: { key: string; g: Geo }[] = []; for (const [key, g] of people) list.push({ key, g }); super(new GeoPool(list, true), material, cap, cap + 40); for (const [key, g] of people) if (g.lod === 0) { this.defs.set(key.split('/')[0], new RigDef(key.split('/')[0], g)); (g as Partial<Malha>).solta?.(); }
+    const list: { key: string; g: Geo }[] = []; for (const [key, g] of people) list.push({ key, g }); super(new GeoPool(list, true), material, cap, cap + 40); for (const [key, g] of people) { const id = key.split('/')[0]; if (this.defs.has(id) || !g.ex.bones) continue; this.defs.set(id, new RigDef(id, g)); (g as Partial<Malha>).solta?.(); }
     this.data = new Float32Array(ROW * cap * 4); this.tex = new DataTexture(this.data, ROW, cap, RGBAFormat, FloatType); this.tex.minFilter = this.tex.magFilter = NearestFilter; this.tex.needsUpdate = true; U.uBones.value = this.tex; this.lods = new Array(cap).fill(null); this.pos = new Float32Array(cap * 3); this.vis = new Uint8Array(cap); for (let i = cap - 1; i >= 0; i--) this.free.push(i);
   }
   get left() { return this.free.length; }
-  alloc(id: string): number { const i = this.free.pop(); if (i === undefined) return -1; const I = this.pool.ids; this.lods[i] = [0, 1, 2].map((l) => I.get(id + '/body.' + l)).filter((g): g is number => g !== undefined); this.vis[i] = 1; this.top = Math.max(this.top, i + 1); this.dress(i, this.defs.get(id)!); return i; }
+  alloc(id: string): number { const i = this.free.pop(); if (i === undefined) return -1; const I = this.pool.ids; this.lods[i] = [0, 1, 2].map((l) => I.get(id + '/body.' + l) ?? I.get(id + '/body.1')).filter((g): g is number => g !== undefined); this.vis[i] = 1; this.top = Math.max(this.top, i + 1); this.dress(i, this.defs.get(id)!); return i; }
   /** Which painted shirt the top shows: a layer of the shirt texture, or none. Call it after dress(). */
   estampa(i: number, camada: number) { this.data[(i * ROW + COLS + 2) * 4 + 3] = 2 + camada; }
   /** told when a row becomes free */ solta: (i: number) => void = () => {};

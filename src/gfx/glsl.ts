@@ -161,6 +161,9 @@ float wetness(vec3 N,vec3 P,float ao){ return uAtm.z*clamp(N.y*1.3+.25,0.,1.)*sm
 export const OBJ_VERT = /* glsl */ `
 
 #include <batching_pars_vertex>
+#ifdef USE_BATCHING
+/* a draw stands for all models of one kind: the list says where they begin, then which ones they are */ float indice(){ return getIndirectIndex(int(getIndirectIndex(gl_DrawID)+.5)+gl_InstanceID); }
+#endif
 ${COMMON}
 attribute vec4 _pbr; attribute vec4 acol;
 varying vec3 vP,vN,vLp,vLn,vLv; varying vec4 vC,vB; flat varying float vK; flat varying vec3 vC1,vC2; flat varying float vS; flat varying mat3 vR;
@@ -185,9 +188,9 @@ uniform highp sampler2D uDent; // crash dents: xyz in local space, w = depth
 void main(){
   vec3 pos=position, nor=normal; mat4 M=modelMatrix; float st=uState; vC1=uC1; vC2=uC2;
 #ifdef SKIN
-  int row=int(getIndirectIndex(gl_DrawID)+.5); M=mat4(1.); if(abs(uSemC.w-float(row))<.5&&naCabeca(skinIndex.x)&&skinWeight.x>.3) pos=uSemC.xyz; vec4 ro=skin(row,pos,nor); M[3].xyz=ro.xyz; st=ro.w<0.?1.:0.; vU=uv; vL=floor(_pbr.w*255.+.5);
+  int row=int(indice()+.5); M=mat4(1.); if(abs(uSemC.w-float(row))<.5&&naCabeca(skinIndex.x)&&skinWeight.x>.3) pos=uSemC.xyz; vec4 ro=skin(row,pos,nor); M[3].xyz=ro.xyz; st=ro.w<0.?1.:0.; vU=uv; vL=floor(_pbr.w*255.+.5);
 #elif defined(USE_BATCHING)
-  float bi=getIndirectIndex(gl_DrawID); mat4 I=getBatchingMatrix(bi); float md=I[0].w, dr=I[1].w; I[0].w=0.; I[1].w=0.; M=M*I;
+  float bi=indice(); mat4 I=getBatchingMatrix(bi); float md=I[0].w, dr=I[1].w; I[0].w=0.; I[1].w=0.; M=M*I;
   #ifdef DENT
   if(dr>.5){ int r=int(dr)-1; for(int k=0;k<6;k++){ vec4 q=texelFetch(uDent,ivec2(k,r),0); if(q.w<=0.) continue; float d=distance(pos,q.xyz), w=smoothstep(.95,.05,d); vec3 c=vec3(0.,q.y,q.z*.35)-q.xyz; pos+=normalize(c)*q.w*w*(.75+.5*h11(floor(position.x*9.)+floor(position.y*11.)*3.+floor(position.z*7.)*7.)); } }
   #else
@@ -379,12 +382,15 @@ void main(){
 export const LEAF_VERT = /* glsl */ `
 
 #include <batching_pars_vertex>
+#ifdef USE_BATCHING
+/* a draw stands for all models of one kind: the list says where they begin, then which ones they are */ float indice(){ return getIndirectIndex(int(getIndirectIndex(gl_DrawID)+.5)+gl_InstanceID); }
+#endif
 ${COMMON}
 attribute vec4 _pbr; attribute vec4 acol; varying vec3 vP,vN,vLp; varying vec4 vC; varying vec2 vU; flat varying float vK; varying float vD;
 void main(){
   mat4 M=modelMatrix; 
 #ifdef USE_BATCHING
-  float bi=getIndirectIndex(gl_DrawID); mat4 I=getBatchingMatrix(bi); float md=I[0].w; I[0].w=0.; I[1].w=0.; M=M*I;
+  float bi=indice(); mat4 I=getBatchingMatrix(bi); float md=I[0].w; I[0].w=0.; I[1].w=0.; M=M*I;
 #else
   float md=0.;
 #endif
@@ -411,6 +417,9 @@ void main(){
 export const DEPTH_VERT = /* glsl */ `
 
 #include <batching_pars_vertex>
+#ifdef USE_BATCHING
+/* a draw stands for all models of one kind: the list says where they begin, then which ones they are */ float indice(){ return getIndirectIndex(int(getIndirectIndex(gl_DrawID)+.5)+gl_InstanceID); }
+#endif
 attribute vec4 _pbr, acol; varying vec2 vU; varying float vK; flat varying float vL; uniform vec4 uWind; uniform float uTime; uniform vec4 uInP,uInQ;
 #ifdef SKIN
 uniform highp sampler2D uBones; attribute vec4 skinIndex, skinWeight;
@@ -427,9 +436,9 @@ void main(){ mat4 M=modelMatrix; vec3 pos=position; vU=vec2(0.); vK=0.; vL=0.;
   vU=_pbr.xy; vK=floor(_pbr.z*255.+.5);
 #endif
 #ifdef SKIN
-  int row=int(getIndirectIndex(gl_DrawID)+.5); vec3 nn=normal; M=mat4(1.); M[3].xyz=skin(row,pos,nn).xyz; vU=uv; vK=floor(_pbr.z*255.+.5); vL=floor(_pbr.w*255.+.5);
+  int row=int(indice()+.5); vec3 nn=normal; M=mat4(1.); M[3].xyz=skin(row,pos,nn).xyz; vU=uv; vK=floor(_pbr.z*255.+.5); vL=floor(_pbr.w*255.+.5);
 #elif defined(PLACED)
-  mat4 I=getBatchingMatrix(getIndirectIndex(gl_DrawID)); I[0].w=0.; I[1].w=0.; M=M*I;
+  mat4 I=getBatchingMatrix(indice()); I[0].w=0.; I[1].w=0.; M=M*I;
 #endif
   vec4 w=M*vec4(pos,1.);
 #if defined(PLACED) && !defined(LEAF)

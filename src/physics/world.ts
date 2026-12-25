@@ -136,4 +136,5 @@ export class Phys {
   /** Advance by a frame; at most `cap` steps so that slow machines slow down instead of spiralling. */
   step(dt: number, cap = 8): number { this.acc += dt; let n = 0; while (this.acc >= this.h && n < cap) { this.one(); this.acc -= this.h; n++; } if (n === cap) this.acc = Math.min(this.acc, this.h); this.alpha = this.acc / this.h; return n; }
   setRate(hz: number) { this.h = 1 / hz; this.w.timestep = this.h; }
+  /** Steps between two looks for the road under the cars of others: 0 looks every time. */ folga = 0;
 }

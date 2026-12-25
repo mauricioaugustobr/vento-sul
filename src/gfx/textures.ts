@@ -5,6 +5,7 @@ import { CELL, N, SIZE, X0, Z0 } from '../world/map.ts';
 import { PITCH, PREFABS, type Layout } from '../world/layout.ts';
 import type { Terrain } from '../world/terrain.ts';
 import { url } from '../core/assets.ts';
+import { APARELHO } from '../core/aparelho.ts';
 import { U } from './materials.ts';
 import ATLAS from './atlas.json' with { type: 'json' };
 
@@ -27,15 +28,25 @@ export async function detailTexture(url: string, aniso: number, half: boolean): 
   pores(out, R, R * R * 4 * 16);
   const t = new DataArrayTexture(out, R, R, 17); t.format = RGBAFormat; t.type = UnsignedByteType; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.colorSpace = NoColorSpace; t.needsUpdate = true; t.onUpdate = () => { (t.image as { data: unknown }).data = null; t.onUpdate = null; }; return t;
 }
-/** Skin, clothes and hair of all characters: two array textures filled layer by layer, so that only one decoded image is in memory at a time. */
+const JUNTA_V = `#version 300 es
+void main(){ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.); }`, JUNTA_F = `#version 300 es
+precision highp float; uniform highp sampler2D c,n; uniform int S; layout(location=0) out vec4 a; layout(location=1) out vec4 b;
+float f(ivec2 p,int k){ return texelFetch(n,p+ivec2(0,k*S),0).r; }
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy); a=vec4(texelFetch(c,p,0).rgb,f(p,3)); b=vec4(f(p,0),f(p,1),f(p,2),f(p,4)); }`;
+/** Skin, clothes and hair of all characters: two array textures. Every sheet comes as a colour picture and a strip of five grey ones; the graphics card puts them together itself, so that nothing has to be read back into memory. */
 export async function peopleTextures(r: WebGLRenderer, size: 1024 | 512 | 256, aniso: number, progress: (f: number) => void = () => {}): Promise<void> {
   const gl = r.getContext() as WebGL2RenderingContext, n = ATLAS.layers, mips = Math.log2(size) + 1, A = gl.createTexture()!, B = gl.createTexture()!, ext = gl.getExtension('EXT_texture_filter_anisotropic'), T = gl.TEXTURE_2D_ARRAY; let done = 0;
   const bind = (t: WebGLTexture) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, t); }, reset = () => { gl.bindTexture(T, null); r.resetState(); };
   for (const [t, f] of [[A, gl.SRGB8_ALPHA8], [B, gl.RGBA8]] as [WebGLTexture, number][]) { bind(t); gl.texStorage3D(T, mips, f, size, size, n); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (ext) gl.texParameterf(T, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); } reset();
-  const N = size * size, one = async (l: number) => {
-    const q = `p/t${size}/${String(l).padStart(2, '0')}`, [c, p] = await Promise.all([pixels(url(q + 'c.webp')), pixels(url(q + 'n.webp'))]), a = new Uint8Array(c.data.buffer), s = p.data, b = new Uint8Array(N * 4); for (let i = 0, o = 0; i < N; i++, o += 4) { b[o] = s[o]; b[o + 1] = s[o + N * 4]; b[o + 2] = s[o + N * 8]; b[o + 3] = s[o + N * 16]; a[o + 3] = s[o + N * 12]; }
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); for (const [t, d] of [[A, a], [B, b]] as [WebGLTexture, Uint8Array][]) { bind(t); gl.texSubImage3D(T, 0, 0, 0, l, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); } reset(); progress(++done / n);
-  }; let next = 0; await Promise.all([0, 1, 2].map(async () => { while (next < n) await one(next++); })); for (const t of [A, B]) { bind(t); gl.generateMipmap(T); } reset();
+  const prog = gl.createProgram()!, sh = [[gl.VERTEX_SHADER, JUNTA_V], [gl.FRAGMENT_SHADER, JUNTA_F]].map(([k, s]) => { const q = gl.createShader(k as number)!; gl.shaderSource(q, s as string); gl.compileShader(q); gl.attachShader(prog, q); return q; }); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('people: ' + gl.getProgramInfoLog(prog) + sh.map((q) => gl.getShaderInfoLog(q)).join());
+  const fb = gl.createFramebuffer(), vao = gl.createVertexArray(), C = gl.createTexture()!, G = gl.createTexture()!, foto = async (u: string) => createImageBitmap(await (await fetch(url(u))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const one = async (l: number) => {
+    const q = `p/t${size}/${String(l).padStart(2, '0')}`, [c, p] = await Promise.all([foto(q + 'c.webp'), foto(q + 'n.webp')]); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    for (const [k, t, f, im] of [[0, C, gl.SRGB8_ALPHA8, c], [1, G, gl.RGBA8, p]] as [number, WebGLTexture, number, ImageBitmap][]) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, f, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close(); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, A, 0, l); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, B, 0, l); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.viewport(0, 0, size, size); for (const k of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST]) gl.disable(k); gl.colorMask(true, true, true, true);
+    gl.useProgram(prog); gl.uniform1i(gl.getUniformLocation(prog, 'c'), 0); gl.uniform1i(gl.getUniformLocation(prog, 'n'), 1); gl.uniform1i(gl.getUniformLocation(prog, 'S'), size); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const k of [1, 0]) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, null); } reset(); progress(++done / n);
+  }; let next = 0; await Promise.all((APARELHO.movel ? [0, 1] : [0, 1, 2, 3]).map(async () => { while (next < n) await one(next++); })); for (const t of [A, B]) { bind(t); gl.generateMipmap(T); }
+  gl.deleteTexture(C); gl.deleteTexture(G); gl.deleteFramebuffer(fb); gl.deleteVertexArray(vao); gl.deleteProgram(prog); for (const q of sh) gl.deleteShader(q); reset();
   for (const [u, t] of [[U.uTA, A], [U.uTB, B]] as const) { const x = new DataArrayTexture(null, size, size, n); (x as unknown as { isExternalTexture: boolean; sourceTexture: WebGLTexture }).isExternalTexture = true; (x as unknown as { sourceTexture: WebGLTexture }).sourceTexture = t; u.value = x; }
 }
 /** Leaf atlas with alpha rescaled per mip so that distant foliage keeps its density. */

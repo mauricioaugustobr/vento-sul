@@ -33,7 +33,7 @@ export class Guarda extends BatchBase {
   /** Copies a garment into a free place of the shared buffers. */
   private guarda(id: string, L: Geo[]): number {
     let k = this.vagas.findIndex((v) => v.id === id); if (k >= 0) return k; k = this.vagas.findIndex((v) => !v.uso); if (k < 0 || !L.length) return -1; const S = this.vagas[k]; S.id = id; S.start = []; S.count = []; let v = k * VAGA.v, i = k * VAGA.i; const v0 = v, i0 = i;
-    for (const g of [...L].sort((p, q) => p.lod - q.lod)) { if (v + g.nv > v0 + VAGA.v || i + g.ni > i0 + VAGA.i) { console.warn('roupa grande demais', id, g.lod); break; } this.cofre.poe(g, v, i); (g as Partial<Malha>).solta?.(); S.start.push(i * 4); S.count.push(g.ni); v += g.nv; i += g.ni; } return k;
+    for (const g of [...L].sort((p, q) => p.lod - q.lod)) { if (v + g.nv > v0 + VAGA.v || i + g.ni > i0 + VAGA.i) { console.warn('roupa grande demais', id, g.lod); break; } { const m = g as Partial<Malha>, a = v, b = i; if (m.mostra) (g as Malha).mostra((d) => this.cofre.poe(d, a, b)); else this.cofre.poe(g, a, b); m.solta?.(); } S.start.push(i * 4); S.count.push(g.ni); v += g.nv; i += g.ni; } return k;
   }
   protected override cull(cam: Camera) {
     const F = planes(cam), C = this.crowd, S = this._multiDrawStarts, N = this._multiDrawCounts; let n = 0, tris = 0; const poe = (row: number, tem: number[]) => { const l = C.nivel(row, F); if (l < 0) return; for (const k of tem) { const v = this.vagas[k], q = Math.min(l, v.start.length - 1); if (q < 0 || n >= S.length) continue; S[n] = v.start[q]; N[n] = v.count[q]; tris += v.count[q]; this.ind[n++] = row; } };
