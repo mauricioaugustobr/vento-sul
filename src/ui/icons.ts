@@ -2,6 +2,7 @@
 const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 export const ICONS: Record<string, string> = {
   viagem: `<path d="M9 7V5.4C9 4.1 9.8 3.2 11 3.2h2c1.2 0 2 .9 2 2.2V7" ${S}/><path d="M4.6 7h14.8c1 0 1.8.8 1.8 1.8v9.6c0 1-.8 1.8-1.8 1.8H4.6c-1 0-1.8-.8-1.8-1.8V8.800c0-1 .8-1.8 1.8-1.8zm2.200 0v13.200m10.400-13.200v13.200" fill-rule="evenodd"/><path d="M7 7.400v12.400M17 7.400v12.400" stroke="#0b2731" stroke-opacity=".55" stroke-width="1.500" fill="none"/>`,
+  mirante: `<path d="M12 2.500 17 8.500h-3v4h-4v-4H7zM4 21.500l3.200-7h9.600l3.200 7h-3.400l-1.100-2.700H8.500l-1.100 2.700z"/>`,
   postal: `<path d="M8.600 6.200 10 4.200h4l1.400 2h3.400c1.200 0 2.200 1 2.200 2.200v9c0 1.200-1 2.200-2.200 2.200H5.200c-1.200 0-2.200-1-2.200-2.200v-9c0-1.200 1-2.200 2.200-2.200zM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" fill-rule="evenodd"/><circle cx="12" cy="13" r="2.100"/>`,
   biruta: `<path d="M4 3v18" ${S}/><path d="M4.6 5.2 9.4 6v7l-4.8 1.6z"/><path d="m11 6.3 3.6.7v4.8l-3.6 1.1z"/><path d="m16.2 7.3 4.6.9c.7.1.7 1.7 0 2l-4.6 1.4z"/>`,
   sirene: `<path d="M6.5 17v-4.6a5.5 5.5 0 0 1 11 0V17z"/><rect x="4.5" y="18.3" width="15" height="2.9" rx="1.1"/><path d="M12 2.2v2M4.9 4.9l1.4 1.5M19.1 4.9l-1.4 1.5M2.4 11h1.8M19.8 11h1.8" ${S}/>`,

@@ -19,6 +19,7 @@ export const PREDIOS: Record<string, Predio> = {
   pre_d: lar(14, 14, 7, 'tijolinho', 0.45, -0.82, [-1.98, 1.98, 3, 6.8], [[-1.24, 4.1], [-3.28, 4.43], [0.44, 4.57], [-0.23, 2.33]]), pre_e: lar(15, 15, 14, 'curvo', 0.64, -1, [0.35, 3.4, 3, 7.3], [[-4.24, 3.83], [1.46, 2.22], [3.22, 1.29], [-1.18, 4.37]]), pre_f: lar(18, 13, 5, 'tijolinho', -0.68, -0.64, [0.35, 4.15, 3, 6.3], [[6.32, 3.06], [2.26, 1.72], [2.33, 0.8], [-5.81, 4.02]]),
   hot_a: hot(38, 15, 12, 'onda', 0.13, -2.2, [-2.32, 2.32, 3.9, 6.05], [[12.32, -0.17], [12.27, 0.69], [-2.1, 3.32], [-2.49, 1.9], [-12.93, 2.94], [1.04, 0.78], [7.89, 0.65], [-1.27, -0.22]]), hot_b: hot(32, 15, 9, 'deco', -2.29, -2.2, [-1.89, 1.89, 3.9, 6.05], [[-4.64, 3.25], [-9.4, 2.16], [5.27, 0.06], [-10.25, 0.5], [3.63, 1.97], [-8.06, 1.31], [3.9, 1.26]]), hot_c: hot(28, 14, 15, 'reto', -3.48, -2.02, [-1.6, 1.6, 3.9, 5.55], [[-5.31, 2.9], [1.66, -0.47], [-1.35, 1.36], [-6.86, 2.58], [-7.79, 0.94], [0.34, 1.13]]),
   sol_a: hot(32, 15, 3, 'colonial', -2.29, -2.2, [-1.89, 1.89, 3.9, 6.05], []),
+  tor_g: tor(22, 30, 27, 'vidro', 5.5, 7.5),
   tor_a: tor(26, 26, 27, 'vidro', 6.5, 6.5), tor_b: tor(30, 28, 24, 'degraus', 4.5, 4.2), tor_c: tor(25, 25, 21, 'redonda', 6.25, 6.25), tor_d: tor(28, 22, 18, 'aletas', 7, 5.5), tor_e: tor(22, 30, 33, 'vidro', 5.5, 7.5),
 };
 /** Height of a level above the base: 0 = ground floor, n + 1 = the roof. */
@@ -66,4 +67,4 @@ export const NOMES: Record<Uso, string[]> = {
   hotel: ['Copa Azul', 'Miramar', 'Duna Palace', 'Aurora', 'Sol Poente', 'Costa Salitre'], navio: ['Rainha do Atlântico'], firma: ['Torre Carcará', 'Torre Candeia', 'Torre Atlântica', 'Torre São Telmo', 'Torre Vitória-Régia'],
 };
 /** The name is on the building for good: the same place always gives the same one. */
-export function nomeDe(n: string, x: number, z: number, seed: number): string { const u = PREDIOS[n].uso, L = u === 'hotel' && CIDADE.placas?.hotel ? CIDADE.placas.hotel : NOMES[u]; if (n.startsWith('sol')) return CIDADE.placas?.grande ?? 'Grande Hotel'; if (u === 'hotel') return L[Math.floor(seed * 6)] ?? L[0]; if (u === 'firma') return L['abcde'.indexOf(n[4])]; return L[Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17) % L.length]; }
+export function nomeDe(n: string, x: number, z: number, seed: number): string { const u = PREDIOS[n].uso, L = u === 'hotel' && CIDADE.placas?.hotel ? CIDADE.placas.hotel : NOMES[u]; if (n.startsWith('sol')) return CIDADE.placas?.grande ?? 'Grande Hotel'; if (u === 'hotel') return L[Math.floor(seed * 6)] ?? L[0]; if (u === 'firma') return CIDADE.placas?.torres?.[n[4]] ?? L['abcde'.indexOf(n[4])] ?? 'Torre'; return L[Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17) % L.length]; }

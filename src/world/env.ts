@@ -29,7 +29,7 @@ export class Env {
   update(dt: number, gameTime: number, rnd: () => number) {
     if (!this.frozen) { this.time += dt / this.secondsPerHour; if (this.time >= 24) { this.time -= 24; this.day++; } } const T = WX[this.weather], k = damp(0.12, dt); for (let i = 0; i < 7; i++) this.w[i] = lerp(this.w[i], T[i], k); this.rain = approach(this.rain, T[3], dt * 0.08); this.wet = approach(this.wet, this.rain > 0.05 ? 1 : 0, dt * (this.rain > 0.05 ? 0.09 : 0.016)); const w = this.w;
     this.flash = Math.max(0, this.flash - dt * 5); if (this.weather === 'temporal' && this.w[0] > 0.95) { this.bolt -= dt; if (this.bolt < 0) { this.bolt = 3 + rnd() * 11; this.flash = 0.7 + rnd() * 0.5; this.onThunder?.(0.6 + rnd() * 3); } }
-    this.wind = w[4]; this.sea.amp = w[5]; this.sea.time = gameTime;
+    this.wind = w[4]; this.sea.amp = w[5] * (CIDADE.costa.length ? 1 : 0.3); this.sea.time = gameTime;
     // sun path: rises in the east (+x) and leans to the north (-z), as in the southern hemisphere
     const a = ((this.time - 6) / 12) * Math.PI, tilt = 0.46; let sx = Math.cos(a), sy = Math.sin(a) * Math.cos(tilt), sz = -Math.sin(a) * Math.sin(tilt) - 0.12; const l = Math.hypot(sx, sy, sz); sx /= l; sy /= l; sz /= l; const el = (Math.asin(sy) * 180) / Math.PI; this.sunY = sy;
     let i = 0; while (i < KEY.length - 2 && el > KEY[i + 1][0]) i++; const A = KEY[i], B = KEY[i + 1], t = clamp((el - A[0]) / (B[0] - A[0]), 0, 1), o = this.out; let n = 0; for (let c = 1; c <= 7; c++) for (let q = 0; q < 3; q++) o[n++] = lerp((A[c] as number[])[q], (B[c] as number[])[q], t); const ex = lerp(A[8], B[8], t); this.night = lerp(A[9], B[9], t);

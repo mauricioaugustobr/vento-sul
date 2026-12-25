@@ -16,7 +16,7 @@ import { biomeMap, heightTexture, lampMap, rgba, type Lamp } from '../gfx/textur
 import { hideSigns, signAtlas, signMesh } from '../gfx/signs.ts';
 import { seaGrid, type Sea } from './sea.ts';
 
-export const LEAFY = new Set(['coq_a', 'coq_b', 'coq_c', 'palm_a', 'palm_b', 'banana', 'arv_a', 'arv_b', 'arv_c', 'arv_d', 'arv_e', 'arv_f', 'arauc', 'mangue', 'mato_a', 'mato_b', 'flor_a', 'flor_b', 'capim', 'capim_b', 'restinga', 'vaso']);
+export const LEAFY = new Set(['coq_a', 'coq_b', 'coq_c', 'palm_a', 'palm_b', 'banana', 'arv_a', 'arv_b', 'arv_c', 'arv_d', 'arv_e', 'arv_f', 'arauc', 'mangue', 'mato_a', 'mato_b', 'flor_a', 'flor_b', 'capim', 'capim_b', 'restinga', 'vaso', /* other biomes */ 'cer_a', 'cer_b', 'cer_c', 'buriti', 'carnauba', 'caranda', 'acai', 'seca_a', 'juazeiro', 'caju', 'cipreste', 'platano', 'hort_a', 'hort_b', 'sama', 'mata_a']);
 /** Street furniture that gives way when hit by a vehicle. */
 export const LOOSE = new Set(['hidrante', 'orelhao', 'lixeira', 'pare', 'rua', 'cone', 'barreira', 'cavalete', 'banco', 'caixa', 'caixa_g', 'barril', 'guardasol', 'cadeira', 'mesa', 'fradinho', 'cesta', 'pallet', 'bola', 'poste_s', 'lanterna']);
 export type Lib = Map<string, Geo>;
@@ -30,7 +30,7 @@ export class WorldView {
   signOff(i: Inst, off: boolean) { if (this.signs) hideSigns(this.signs, i, off); }
   /** `small`: half-size sign atlas for weak machines. */
   async build(p: Pipeline, lib: Lib, a2c: boolean, small = false) {
-    TOM.forEach((c, i) => U.uTom.value[i].set(...(CIDADE.tons?.[i] ?? c))); U.uFolha.value.set(...(CIDADE.folha ?? [1, 1, 1])); (U.uEnc.value as Vector4).set(...(CIDADE.encontro ?? [0, 0, 0, 0]));
+    TOM.forEach((c, i) => U.uTom.value[i].set(...(CIDADE.tons?.[i] ?? c))); /* lakes and rivers have no surf */ if (!CIDADE.costa.length) U.uTom.value[9].z = 1; U.uFolha.value.set(...(CIDADE.folha ?? [1, 1, 1])); (U.uEnc.value as Vector4).set(...(CIDADE.encontro ?? [0, 0, 0, 0]));
     const inv = 1 / SIZE, M = (N + 1) * CELL; (U.uMap.value as Vector4).set(X0, Z0, inv, 3.1); (U.uMapS.value as Vector4).set(X0 - CELL / 2, Z0 - CELL / 2, 1 / M, 0); U.uDepth.value = heightTexture(this.ter); this.bio = biomeMap(this.ter, this.lay); U.uBio.value = rgba(this.bio, N + 1); const lm = lampMap(this.ter, this.lay); U.uLamp.value = lm.tex; this.lamps = lm.lamps;
     const env = (vs: ShaderMaterial): ShaderMaterial => { const m = new ShaderMaterial({ uniforms: vs.uniforms, vertexShader: vs.vertexShader, fragmentShader: vs.fragmentShader, defines: { ...vs.defines, SHQ: 0, NPL: 0, NSL: 0, PROBE: 1 }, side: vs.side, transparent: vs.transparent, depthWrite: vs.depthWrite }); delete m.defines.ENVMAP; return m; };
     const list: Inst[] = [], green: Inst[] = []; for (const i of [...this.lay.inst, ...this.lay.plants]) (LEAFY.has(i.n) ? green : list).push(i); this.solidRef = list; this.plantRef = green;
