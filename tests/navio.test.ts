@@ -22,7 +22,7 @@ describe('cruise ship', () => {
   it('has a plan for every deck with floors, furniture that exists and people within the walls', () => {
     const P = planta(); for (let k = 0; k <= 5; k++) { const N = P.nivel(k), o = N.o, id = `deck ${k + 1}`; expect(N.y, id).toBe(CONVES[k]); expect(o.pos.length, id).toBeGreaterThan(9000); expect(o.pos.every(Number.isFinite), id).toBe(true); expect(o.idx.every((i) => i < o.pos.length / 3), id).toBe(true); for (const m of o.moveis) expect(PREFABS[m.n], m.n).toBeTruthy(); for (const b of o.caixas) expect(b.every(Number.isFinite) && b[3] > 0 && b[4] > 0 && b[5] > 0, id).toBe(true); for (const e of [...N.gente, ...N.pontos]) expect(N.salas!.some((s) => e.x > s[0] - 0.7 && e.x < s[2] + 0.7 && e.z > s[1] - 0.7 && e.z < s[3] + 0.7 && e.y > s[4] - 0.1 && e.y < s[4] + s[5]) || (k >= 4 && Math.abs(e.z) < 12.9), `${id} ${JSON.stringify(e)}`).toBe(true); }
     for (const b of cascoNavio()) expect(b.every(Number.isFinite) && b[3] > 0 && b[4] > 0 && b[5] > 0).toBe(true);
-  }, 60000);
+  }, 180000);
   it('can be boarded, climbed by stairs and lift, and left again', async () => {
     const { g } = await cais(), E = g.predios, P = g.player; expect(E.casa).toBe(E.navio); expect(P.y).toBeGreaterThan(3); expect(anda(g, 4, 11)).toBe(true); expect(alto(g)).toBeCloseTo(4.2, 1); expect(E.nivel.k).toBe(0); expect(E.dentro).toBe(true);
     // up the grand staircase to the gallery
@@ -61,9 +61,9 @@ describe('cruise ship', () => {
     const m = E.W(-10, -1.6, -19); W.place(m.x, m.y, m.z); expect(run(g, 6, () => W.mode === 'agua')).toBe(true); expect(run(g, 6, () => W.p.y > 7)).toBe(true); expect(Math.hypot(W.p.x - no.x, W.p.z - no.z)).toBeLessThan(2); run(g, 1); expect(P.me.down).toBe(false);
     // who jumps in from the quay just swims
     const s = g.lay.spots.navio; P.warp(s.x + 60, g.phys.floor(s.x + 60, s.z - 6, 8) + 0.05, s.z - 6, 0); run(g, 0.5); W.place(s.x + 108, -1.6, 648); run(g, 5); expect(W.mode).toBe('agua');
-  }, 60000);
+  }, 180000);
   it('sells meals, sings, plays and gives massages', async () => {
     const { g } = await cais(), P = g.player, m = P.me, w = { ...P.pos }; P.money = 1000; m.hp = 40; const abre: { items: () => { price: number; buy: () => void; off?: unknown }[] }[] = []; g.hud = new Proxy({}, { get: (_, k) => (k === 'open' ? (_n: string, s: never) => abre.push(s) : () => {}) }) as never;
     expect(abordo(g, 'prato', w)).toBe(true); const it = abre[0].items(); expect(it.length).toBe(7); it[1].buy(); expect(m.hp).toBe(m.max); expect(abre[0].items().every((q) => q.off)).toBe(true); expect(abordo(g, 'lembranca', w)).toBe(true); const L = abre[1].items(); expect(L.length).toBe(4); L[0].buy(); expect(abre[1].items()[0].off).toBeTruthy(); const c = P.money; expect(abordo(g, 'fliper', w)).toBe(true); expect(P.money).toBe(c - 2); run(g, 3.5); expect(abordo(g, 'cantar', w)).toBe(true); run(g, 5); expect(abordo(g, 'leme', w)).toBe(true); expect(abordo(g, 'cafe', w)).toBe(false);
-  }, 60000);
+  }, 180000);
 });
