@@ -524,7 +524,7 @@ void main(){
     else if(t>22.5){ d=det(p*.5,5.); if(smoothstep(1.,.55,abs(vG.x)+(d.b-.5)*1.1)*(.35+det(p*.05,1.).b)<.42) discard; s.a=mix(vec3(.34,.29,.23),vec3(.62,.60,.55),d.b); s.r=.95; }
     else if(t>20.5){ d=det(p*.36,5.); vec3 e=det(p*.07,5.); s.a=mix(uTom[3]*.9,uTom[4]*1.03,d.b*.6+e.b*.4); if(t<21.5){ float tr=smoothstep(.55,.2,abs(abs(vG.x)-1.35)); s.a*=1.-.22*tr; s.a=mix(s.a,vec3(.10,.13,.04)*(.6+d.b),smoothstep(.5,.1,abs(vG.x))*.5*step(.4,e.b)); } s.r=.95; }
     else { d=det(p*.33,1.); vec2 q=vG.xy; float W=max(fwidth(q.x),1e-3); vec3 c=abs(q.x)<7.5&&abs(q.y)<14.?vec3(.09,.22,.30):vec3(.34,.14,.07); float m=max(aa(abs(abs(q.x)-7.4)-.05,W)*step(abs(q.y),13.9),aa(abs(abs(q.y)-13.9)-.05,W)*step(abs(q.x),7.4)); m=max(m,line(q.y,0.,.05)*step(abs(q.x),7.4)); m=max(m,aa(abs(length(q)-1.8)-.05,W)); s.a=mix(c*(.7+.5*d.b),vec3(.75),m*.9); k=.3; }
-    s.a*=.78+.36*mac.b; if(t>10.5&&t<17.5) s.a*=vC.rgb; s.n=bump(N,T,B,d,k*near); pud=smoothstep(.66,.8,mac.b)*.6;
+    s.a*=.78+.36*mac.b; if(t>10.5&&t<17.5){ float sat=max(vC.r,max(vC.g,vC.b))-min(vC.r,min(vC.g,vC.b)); s.a=mix(s.a*vC.rgb,vC.rgb*.92,smoothstep(.55,.85,sat)); /* a strong colour is paint, not stained stone */ } s.n=bump(N,T,B,d,k*near); pud=smoothstep(.66,.8,mac.b)*.6;
   }
   float w=uAtm.z*max(N.y,0.); float p=pud*smoothstep(.25,.9,w); s.a*=1.-w*.42; s.r=mix(s.r,.34,w*.7); s.r=mix(s.r,.035,p); s.n=normalize(mix(s.n,N,p*.95)); if(p>.01&&uAtm.z>.6){ vec3 rp=det(P.xz*1.3+uTime*vec2(.21,.13),13.); s.n=normalize(s.n+vec3(rp.r-.5,0.,rp.g-.5)*.10*p); }
   gl_FragColor=vec4(applyFog(shade(s,P),P),1.);

@@ -15,25 +15,26 @@ export const CANARINHO = 9;
 export class Sabores {
   g: Game; dir: Director; private who = new Map<number, Person>(); private back = new Float64Array(N); private said = new Float64Array(N).fill(-999); private t = 0;
   constructor(g: Game, dir: Director) {
-    this.g = g; this.dir = dir; g.lay.sabores.forEach((s, i) => { const q = SABORES[i]; dir.places.push({ x: s.x + Math.sin(s.r) * 1.55, y: s.y, z: s.z + Math.cos(s.r) * 1.55, r: 2.3, verb: () => fmt(T('Provar {p} ({n})', 'Try {p} ({n})', 'Probar {p} ({n})'), { p: q.prato, n: money(q.preco) }), use: () => this.eat(i), kind: 'sabor', name: [`${q.prato} (${q.estado})`, `${q.prato} (${q.estado})`, `${q.prato} (${q.estado})`], when: () => this.open(i), sabor: i }); });
+    this.g = g; this.dir = dir; g.lay.sabores.forEach((s) => { const i = s.n, q = SABORES[i]; dir.places.push({ x: s.x + Math.sin(s.r) * 1.55, y: s.y, z: s.z + Math.cos(s.r) * 1.55, r: 2.3, verb: () => fmt(T('Provar {p} ({n})', 'Try {p} ({n})', 'Probar {p} ({n})'), { p: q.prato, n: money(q.preco) }), use: () => this.eat(i), kind: 'sabor', name: [`${q.prato} (${q.estado})`, `${q.prato} (${q.estado})`, `${q.prato} (${q.estado})`], when: () => this.open(i), sabor: i }); });
   }
+  private em(i: number) { return this.g.lay.sabores.find((s) => s.n === i)!; }
   get found() { return this.dir.save.sabores.length; }
   has(i: number) { return this.dir.save.sabores.includes(SABORES[i].uf); }
   /** The vendor is behind the counter and has nothing to fear. */
   open(i: number) { const p = this.who.get(i); return !!p && !p.gone && !p.dead && !p.down && this.g.peds?.map.get(p)?.st === 'parado'; }
   reset() { for (const p of this.who.values()) if (!p.gone) this.g.dismiss(p); this.who.clear(); this.back.fill(0); this.said.fill(-999); }
 
-  update(dt: number) { if (!this.g.lay.sabores.length) return; /* the stalls of the 27 states stand in São Telmo */
+  update(dt: number) { if (!this.g.lay.sabores.length) return; /* all 27 stand in São Telmo; every other city has the ones of its region */
     const g = this.g, P = g.player.pos; if ((this.t += dt) > 0.3) {
-      this.t = 0; for (let i = 0; i < N; i++) {
-        const s = g.lay.sabores[i], d = Math.hypot(s.x - P.x, s.z - P.z), p = this.who.get(i); if (p) { const e = p.gone ? null : g.peds?.map.get(p); if (!e || p.dead || e.st !== 'parado') { this.who.delete(i); this.back[i] = p.gone && !p.dead && d > 60 ? 0 : g.time + (p.dead ? 400 : e ? 100 : 6); if (e) e.stay = false; } else if (d > 105) { g.dismiss(p); this.who.delete(i); } continue; }
+      this.t = 0; for (const s of g.lay.sabores) {
+        const i = s.n, d = Math.hypot(s.x - P.x, s.z - P.z), p = this.who.get(i); if (p) { const e = p.gone ? null : g.peds?.map.get(p); if (!e || p.dead || e.st !== 'parado') { this.who.delete(i); this.back[i] = p.gone && !p.dead && d > 60 ? 0 : g.time + (p.dead ? 400 : e ? 100 : 6); if (e) e.stay = false; } else if (d > 105) { g.dismiss(p); this.who.delete(i); } continue; }
         if (d > 80 || g.time < this.back[i] || !g.peds || g.crowd.left < 6 || (g.time > 4 && d < 45 && !g.unseen(s.x, s.y + 0.9, s.z, 1.6) && this.back[i] > 0)) continue;
         g.audio?.dub.prepare('sabores');
         const q = SABORES[i], v = g.person(q.id, s.x - Math.sin(s.r) * 0.86, s.y, s.z - Math.cos(s.r) * 0.86, s.r, q.o ?? {}, 'civil'), e = g.peds.add(v); v.name = q.nome; v.tone = 1; e.stay = true; e.st = 'parado'; e.loop = 'cintura'; e.t = 1e9; v.an.loop = 'cintura'; v.an.ease(0); this.who.set(i, v);
       }
     }
     if (this.dir.run || this.dir.quiet || g.player.auto || g.player.me.down || g.police!?.level > 1) return;
-    for (const [i, p] of this.who) { if (g.time - this.said[i] < 95 || Math.hypot(p.p.x - P.x, p.p.z - P.z) > 7) continue; const s = g.lay.sabores[i], a = (P.x - s.x) * Math.sin(s.r) + (P.z - s.z) * Math.cos(s.r); if (a < 0.4 || !this.open(i) || Math.abs(P.y - s.y) > 2) continue; this.said[i] = g.time; const q = SABORES[i]; this.tell(p, i, q.fala); p.an.play('aponta'); break; }
+    for (const [i, p] of this.who) { if (g.time - this.said[i] < 95 || Math.hypot(p.p.x - P.x, p.p.z - P.z) > 7) continue; const s = this.em(i), a = (P.x - s.x) * Math.sin(s.r) + (P.z - s.z) * Math.cos(s.r); if (a < 0.4 || !this.open(i) || Math.abs(P.y - s.y) > 2) continue; this.said[i] = g.time; const q = SABORES[i]; this.tell(p, i, q.fala); p.an.play('aponta'); break; }
   }
   private tell(p: Person, i: number, l: Txt) { const g = this.g, q = SABORES[i], s = tr(l), t = Math.max(1.2 + s.length * 0.05, g.audio?.dub.secs(q.uf, l[0]) ?? 0); p.say(t); g.hud?.line(q.nome, s, '#ffd166', t + 0.3); g.audio?.speak(q.uf, l[0], p, t); }
   private eat(i: number) {

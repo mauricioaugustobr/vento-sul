@@ -24,6 +24,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **Viagens pelo Brasil**: de avião, de ônibus ou pela estrada, levando o carro e o casal. Cada cidade tem cinco cartões-postais para fotografar e carimbar no passaporte. Já dá para visitar:
   - **Ouro Alto (MG)**: ladeiras de pedra, igrejas barrocas, o Grande Hotel Solar aberto por dentro, a mina do conde falido e uma maria-fumaça que anda de verdade e leva passageiro.
   - **Candangópolis (DF)**: a capital em forma de avião, com o Congresso dos Dois Pratos e suas torres abertas até a cobertura, a catedral de vitrais, os ministérios (o da Fila, o do Carimbo, o da Segunda Via), a torre de TV com mirante, superquadras, cerrado e a Ponte dos Três Saltos sobre o lago.
+  - **São Garoa (SP)**: a metrópole com 700 prédios que abrem, a Avenida Garoista, o Museu do Vão com os quadros em placas de vidro, o Mercadão de vitrais (suba para o sanduíche de mortadela), o Minhocão fechado para os carros, o Beco do Morcego todo grafitado, a Liberdade, a torre com mirante e a Ponte Xis.
 - **Um navio de cruzeiro inteiro**: o *Rainha do Atlântico*, de 186 metros, está atracado no Cais do Norte com a rampa baixada. Suba e ande por seis conveses, de escada ou elevador: saguão de dois andares com pianista, teatro com show, fliperama, bar com karaokê, cozinha, casa de máquinas, lojas, restaurante, corredores de cabines (a sua tem varanda), piscina para nadar, academia, spa e a ponte de comando, onde dá para tocar a buzina.
 - **Mercado Liso e Xepee**: os caminhões das duas lojas rodam a cidade com entregadores que tocam, contam até três e jogam o pacote por cima do muro. Dá para perguntar pela sua encomenda (não tem), abrir os pacotes e levar o caminhão: eles agradecem.
 - **Falta de luz**: em dias que ninguém escolhe, um transformador estoura e o bairro inteiro apaga: postes, janelas, vitrines, letreiros, semáforos e o elevador com você dentro. Abra o celular, ligue para 0800 SEM LUZ, digite um, espere na fila ouvindo Beethoven, anote o protocolo e espere mais. Um dia o Seu Valdir e o Cleiton chegam de Hum Mil, encostam a escada no poste e a rua grita “Aêêê! Voltou!”.
@@ -59,6 +60,8 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 | ![A mochila com a estampa de sacola de feira](docs/imagens/mochila.webp) | ![Experimentando uma arma pintada de dourado na loja](docs/imagens/loja-armas.webp) |
 | ![O navio Rainha do Atlântico atracado no Cais do Norte](docs/imagens/navio.webp) | ![A piscina do navio, no convés 5](docs/imagens/navio-piscina.webp) |
 | ![O saguão do navio, com escadaria e pianista](docs/imagens/navio-saguao.webp) | ![Show no Teatro Boto Rosa, a bordo](docs/imagens/navio-teatro.webp) |
+| ![A Ponte Xis de São Garoa no fim da tarde](docs/imagens/saogaroa-ponte.webp) | ![A Avenida Garoista na chuva](docs/imagens/saogaroa-chuva.webp) |
+| ![O Beco do Morcego, em São Garoa](docs/imagens/saogaroa-beco.webp) | ![São Garoa vista do mirante da torre](docs/imagens/saogaroa-torre.webp) |
 | ![O Eixo Monumental de Candangópolis, com os ministérios e o Congresso](docs/imagens/candangopolis-congresso.webp) | ![Por dentro da catedral de vitrais de Candangópolis](docs/imagens/candangopolis-catedral.webp) |
 | ![Ladeira de pedra em Ouro Alto, com casario colonial e bandeirinhas](docs/imagens/ouroalto-ladeira.webp) | ![A maria-fumaça na estação de Ouro Alto](docs/imagens/ouroalto-trem.webp) |
 | ![Helicóptero sobre a cidade](docs/imagens/helicoptero.webp) | ![Avião sobre a ponte estaiada](docs/imagens/aviao.webp) |
@@ -154,7 +157,7 @@ Correções, traduções, missões, veículos e ideias são bem-vindos. Comece p
 - UPA 24 horas, com fila para o médico e o raio X quebrado
 - Abertura e diário que deixem a história mais clara
 - Mais leveza em computadores e celulares simples
-- As outras sete cidades do mapa
+- As outras seis cidades do mapa
 
 ## Licença e créditos
 

@@ -23,6 +23,9 @@ describe.each(DESTINOS.filter((d) => d.id !== 'saotelmo').map((d) => d.id))('%s'
     const rua: string[] = []; for (const i of L.inst) { const m = PREFABS[i.n]; if (m.h * i.s < 4 || m.w * m.d < 30 || /^(portico|guindaste|ponte)/.test(i.n)) continue; if (L.roadDist(i.x, i.z, false) < Math.min(m.w, m.d) * 0.3) rua.push(`${i.n} ${i.x | 0},${i.z | 0}`); } expect(rua, 'in the road').toEqual([]); expect(existsSync(new URL(`../public/assets/postais/${id}.webp`, import.meta.url)), 'postcard').toBe(true);
     for (const e of g.net.edges) for (let k = 0; k + 1 < e.p.length; k++) { const s = e.s[k + 1] - e.s[k]; if (s > 2 && !e.bridge) expect(Math.abs(e.y[k + 1] - e.y[k]) / s, `${e.name} ${e.p[k].map(Math.round)}`).toBeLessThan(0.26); }
   }, 120000);
+  it('shows itself on the title screen: no wall stands right in front of the camera', async () => {
+    const g = await chega(id), V = CIDADE.vistas ?? []; expect(V.length).toBeGreaterThan(2); V.forEach((v, n) => { for (const t of [0, 0.5, 1]) { const m = (a: readonly number[], b: readonly number[]) => a.map((q, i) => q + (b[i] - q) * t), p = m(v.de, v.de2), q = m(v.para, v.para2), l = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); expect(p[1], `view ${n}`).toBeGreaterThan(g.ter.y(p[0], p[2]) + 0.8); expect(g.phys.ray(p[0], p[1], p[2], (q[0] - p[0]) / l, (q[1] - p[1]) / l, (q[2] - p[2]) / l, 9), `view ${n} at ${t}`).toBeNull(); } });
+  }, 60000);
   it('has shops, sights and services on firm ground', async () => {
     const g = await chega(id), S = g.lay.spots; for (const k of ['hospital', 'delegacia', 'oficina', 'posto0', 'roupa1', 'armas', 'zefa', 'estrada', 'rodoviaria']) expect(S[k], k).toBeTruthy(); expect(postaisDe().length).toBe(5); for (const q of postaisDe()) expect(S[q.k], q.k).toBeTruthy(); for (const p of g.dir!.places) { const y = g.phys.floor(p.x, p.z, p.y + 1.8); expect(Math.abs(y - p.y), `${p.kind} ${p.x | 0},${p.z | 0}`).toBeLessThan(0.75); }
     // at least one of its largest buildings can be entered
@@ -35,6 +38,25 @@ describe.each(DESTINOS.filter((d) => d.id !== 'saotelmo').map((d) => d.id))('%s'
     const D = destino(id); for (const m of D.modos) { const g = await chega(id, m), P = g.player; run(g, 1.5); expect(P.me.down, m).toBe(false); expect(g.dir!.save.chega).toBe(''); expect(Math.abs(g.phys.floor(P.x, P.z, P.y + 1.2) - P.y), m).toBeLessThan(0.4); const perto = g.dir!.places.some((p) => p.kind === 'viagem' && Math.hypot(p.x - P.x, p.z - P.z) < p.r + 2) || m === 'navio'; expect(perto, `${m}: way out nearby`).toBe(true); }
     const g = await chega(id, 'onibus'), r = rotas('onibus'); expect(r.length).toBeGreaterThan(0); const m0 = g.player.money, t = trajeto(D, r[0], 'onibus'); expect(parte(g, r[0].id, 'onibus')).toBe(true); expect(g.player.money).toBe(m0 - t.preco); const s = loadGame()!; expect(s.cidade).toBe(r[0].id); expect(s.chega).toBe('onibus');
   }, 200000);
+});
+
+/** Walks in a straight line over the ground. */
+function anda(g: Game, x: number, z: number, secs = 12): boolean { const P = g.player; P.control = false; P.script = { x, z, speed: 2.6 }; const ok = run(g, secs, () => !P.script); P.control = true; P.script = null; return ok; }
+
+describe('São Garoa', () => {
+  it('lets one climb to the paintings of the museum and walk among them', async () => {
+    const g = await chega('saogaroa'), i = g.lay.inst.find((q) => q.n === 'museu_v')!, P = g.player, L = (a: number, b: number) => g.lay.local(i, a, b), em = (a: number, b: number, t = 12) => { const q = L(a, b); return anda(g, q[0], q[1], t); }, q = L(-11, 1.3); P.warp(q[0], g.phys.floor(q[0], q[1], i.y + 2) + 0.05, q[1], 0); run(g, 0.4); const y0 = P.y;
+    expect(em(-21.3, 1.3)).toBe(true); expect(P.y - y0).toBeGreaterThan(3.9); expect(em(-21.3, -1.3)).toBe(true); expect(em(-11, -1.3)).toBe(true); expect(P.y - i.y).toBeCloseTo(8.7, 0); expect(em(-9.6, 11.8)).toBe(true); expect(em(24, 11.8, 20)).toBe(true); expect(P.y - i.y).toBeCloseTo(8.7, 0); expect(em(24, 20)).toBe(false); /* the glass holds */ expect(P.y - i.y).toBeGreaterThan(8);
+  }, 120000);
+  it('has a park of asphalt above the avenue, with a ramp at each end', async () => {
+    const g = await chega('saogaroa'), v = g.lay.elevados[0], P = g.player, n = v.p.length; for (const [a, b] of [[1, 20], [n - 2, n - 21]]) { P.warp(v.p[a][0], v.y[a] + 0.1, v.p[a][1], 0); run(g, 0.3); expect(anda(g, v.p[b][0], v.p[b][1], 60)).toBe(true); expect(Math.abs(P.y - v.y[b])).toBeLessThan(0.3); expect(P.y - v.g[b]).toBeGreaterThan(5); }
+    // whoever drives below has room, and no pillar stands in a crossing
+    for (const i of v.pilar) { expect(v.y[i] - 0.95 - v.g[i]).toBeGreaterThan(4); for (const q of g.net.nodes) expect(Math.hypot(q.x - v.p[i][0], q.z - v.p[i][1])).toBeGreaterThan(10); }
+  }, 120000);
+  it('serves lunch upstairs in the market, and its state has a stall', async () => {
+    const g = await chega('saogaroa'), d = g.dir!, S = g.lay.spots, P = g.player, m = S.mortadela, q = d.places.find((p) => p.kind === 'bar' && Math.hypot(p.x - m.x, p.z - m.z) < 1)!; expect(q).toBeTruthy(); P.warp(m.x, m.y + 0.1, m.z, 0); run(g, 0.5); expect(Math.abs(P.y - m.y)).toBeLessThan(0.3); let loja: { items: () => { name: unknown; price: number; buy: () => void }[] } | null = null; g.hud = { open: (_k: string, s: never) => { loja = s; }, toast() {}, fade() {} } as never; q.use(); expect(loja).toBeTruthy(); P.me.hp = 20; loja!.items()[0].buy(); expect(P.me.hp).toBe(P.me.max); g.hud = null;
+    expect(g.lay.sabores.length).toBe(3); expect(d.places.filter((p) => p.sabor !== undefined).length).toBe(3);
+  }, 60000);
 });
 
 describe('travelling', () => {

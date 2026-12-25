@@ -95,7 +95,43 @@ def cruzeiro(L):
     return P
 
 
+FRUTAS = [('d8391f', .085), ('f08a1d', .1), ('f2c230', .095), ('6f9a2c', .11), ('8c2f5a', .07), ('c9a13a', .13)]
+
+
+def banca_f(L, seed=1):
+    """Fruit stall of a market: sloping trays heaped with fruit, bananas and pineapples hung above, price boards."""
+    P = Prefab(3.6, 2.2, 2.7, seed=seed); b, rg = P.b, P.rg; P.solid(0, .1, 0, 3.4, 1.7, 1.25); T_ = [WOODL, Mat('3f7f6a', .7), Mat('2f6fae', .7)][seed % 3]
+    b.box((0, .25, .42), (3.4, 1.3, .84), T_, .02, 1); n = 6
+    for r in range(2):
+        for i in range(n):
+            x = -1.7 + 3.4 * (i + .5) / n; y0 = -.85 + r * .62; z0 = .74 + r * .24; w = 3.4 / n - .05; c, q = FRUTAS[int(rg.integers(6))]; m = Mat(c, .45); V = [(x - w / 2, y0, z0), (x + w / 2, y0, z0), (x + w / 2, y0 + .58, z0 + .2), (x - w / 2, y0 + .58, z0 + .2)]; b.add(V + [(a, e, g - .16) for a, e, g in V], [(0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 6, 2), (3, 7, 4, 0), (2, 6, 7, 3)], WOODL)
+            if L == 0: [b.sphere((x + (u - 1) * w * .3 + rg.uniform(-.015, .015), y0 + .1 + v * .13, z0 + .04 + v * .045 + q * .72 + .035 * (u == 1)), (q * .82, q * .82, q * .8), m, 4, 6) for u in range(3) for v in range(4)]
+            elif L == 1: b.add([(x - w * .44, y0 + .05, z0 + .04), (x + w * .44, y0 + .05, z0 + .04), (x + w * .44, y0 + .53, z0 + .2), (x - w * .44, y0 + .53, z0 + .2), (x, y0 + .3, z0 + .24)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], m)
+            if L == 0 and (i + r) % 2: b.tube([(x, y0 + .56, z0 + .2), (x, y0 + .56, z0 + .52)], .008, IRON, 3); b.box((x, y0 + .555, z0 + .58), (.26, .012, .17), WHITE)
+    for s in (-1, 1): b.tube([(s * 1.66, .55, 0), (s * 1.66, .55, 2.55)], .028, IRON, 5 if L == 0 else 3); b.tube([(s * 1.66, -.75, .8), (s * 1.66, -.75, 2.3)], .022, IRON, 5 if L == 0 else 3) if L < 2 else None
+    k = 10 if L == 0 else 1
+    for i in range(k): a, c = -1.85 + 3.7 * i / k, -1.85 + 3.7 * (i + 1) / k; V = [(a, .75, 2.62), (c, .75, 2.62), (c, -1.05, 2.28), (a, -1.05, 2.28), (a, -1.07, 2.08), (c, -1.07, 2.08)]; b.add(V, [(0, 3, 2, 1), (1, 2, 3, 0), (3, 4, 5, 2), (2, 5, 4, 3)], [Mat('2f8f5b', .8), Mat('e7492e', .8), Mat('2a6fae', .8)][seed % 3] if i % 2 == 0 else WHITE)
+    if L < 2:
+        for i in range(4): # bunches of bananas and pineapples on hooks
+            x = -1.2 + i * .8; b.tube([(x, -.55, 2.36), (x, -.55, 2.05)], .006, IRON, 3)
+            if i % 2 == 0: [b.tube([(x, -.55, 2.05 - .05 * t), (x + .13 * math.cos(a), -.55 + .13 * math.sin(a), 1.93 - .05 * t), (x + .10 * math.cos(a), -.55 + .10 * math.sin(a), 1.76 - .05 * t)], [.018, .026, .012], Mat('e9c22c', .5), 5 if L == 0 else 3) for t in range(2) for a in np.arange(7 if L == 0 else 4) * (.9 if L == 0 else 1.57) + t * .4]
+            else: b.sphere((x, -.55, 1.86), (.085, .085, .14), Mat('c98a2b', .7), 6, 8); [b.tube([(x, -.55, 1.98), (x + .09 * math.cos(a), -.55 + .09 * math.sin(a), 2.12)], [.014, .003], Mat('4f7f35', .7), 3) for a in np.arange(6) * 1.047] if L == 0 else None
+    P.light((0, -.4, 2.1), 'fff0d0', 5); return P
+
+
+def banca_q(L, seed=1):
+    """Stall of cheeses, sausages and spices: a glazed counter, sacks in front, hams above."""
+    P = Prefab(3.6, 2.2, 2.7, seed=seed); b, rg = P.b, P.rg; P.solid(0, .1, 0, 3.4, 1.7, 1.25); b.box((0, .1, .45), (3.4, .8, .9), Mat('ece4d0', .5), .02, 1); b.box((0, .1, .92), (3.5, .9, .05), Mat('3a2a20', .4), .01, 1); F = Face(b, (-1.7, -.31, .1), (1, 0, 0), L); [F.box(3.4 * i / 4 + .06, .06, 3.4 * (i + 1) / 4 - .06, .72, 0, .02, Mat('7a1f1f', .6)) for i in range(4)] if L < 2 else None
+    if L < 2:
+        for i in range(8): x = -1.5 + i * .43; r = .14 + .04 * (i % 3); b.revolve([(0, .0), (r, 0), (r * 1.05, .05), (r, .11), (0, .11)], Mat(('f0dca0', 'e2b04a', 'f4ead0', 'c98a2b')[i % 4], .6), 12 if L == 0 else 7, 'z', (x, .05 + .12 * (i % 2), .95)); b.revolve([(0, .0), (r * .8, 0), (r * .84, .04), (r * .8, .1), (0, .1)], Mat(('e8c46a', 'f4ead0')[i % 2], .6), 12 if L == 0 else 7, 'z', (x, .05 + .12 * (i % 2), 1.065)) if i % 2 == 0 else None
+        for i in range(5): x = -1.45 + i * .72; c = ('b5431d', 'd9a024', '7a4a24', 'c9b98f', '5a3a26')[i]; b.revolve([(.0, 0), (.24, 0), (.29, .2), (.27, .42), (.31, .5), (.27, .5), (.24, .43)], Mat('b89a68', .95), 12 if L == 0 else 7, 'z', (x, -.72, 0)); b.revolve([(.25, .42), (.12, .5), (0, .54)], Mat(c, .95), 12 if L == 0 else 7, 'z', (x, -.72, 0)); P.solid(x, -.72, 0, .5, .5, .5)
+        b.tube([(-1.7, -.2, 2.3), (1.7, -.2, 2.3)], .02, IRON, 4)
+        for i in range(9 if L == 0 else 5): x = -1.5 + i * (.375 if L == 0 else .75); m = Mat(('8a2f22', '6b2318', 'b5543a')[i % 3], .55); b.tube([(x, -.2, 2.3), (x, -.2, 2.2), (x, -.2, 1.72 - .06 * (i % 2))], [.006, .035, .04], m, 6 if L == 0 else 4) if i % 3 else b.sphere((x, -.2, 1.98), (.1, .1, .2), m, 6, 7)
+    for s in (-1, 1): b.tube([(s * 1.7, .45, 0), (s * 1.7, .45, 2.62)], .03, WOODD, 5 if L == 0 else 3); b.tube([(s * 1.7, -.2, .9), (s * 1.7, -.2, 2.45)], .025, WOODD, 5 if L == 0 else 3) if L < 2 else None
+    b.box((0, .1, 2.6), (3.7, 1.5, .06), WOODL); b.box((0, -.66, 2.45), (3.7, .05, .3), WOODD); P.sign(Face(b, (-1.8, -.69, 2.32), (1, 0, 0)), .05, .02, 3.55, .28, .01, 'feira'); P.light((0, -.4, 2.1), 'fff0d0', 5); return P
+
+
 # old houses that only the cities of the interior have: tiled roofs on wide fronts, and the ones of a single storey
 REG = dict(sob_g=lambda L: sobrado(L, 9.4, 2, 7, 'tile', 'long'), sob_h=lambda L: sobrado(L, 12.2, 2, 8, 'tile', 'each', .5), sob_i=lambda L: sobrado(L, 7.6, 1, 9, 'tile', 'none', .4), sob_j=lambda L: sobrado(L, 10.6, 1, 10, 'tile', 'none', .0),
-    portico_br=portico_br, placa_obra=placa_obra, rodov=rodov, coreto=coreto, cruzeiro=cruzeiro)
+    portico_br=portico_br, placa_obra=placa_obra, rodov=rodov, banca_f=banca_f, banca_g=lambda L: banca_f(L, 2), banca_q=banca_q, coreto=coreto, cruzeiro=cruzeiro)
 if __name__ == '__main__': run(REG)

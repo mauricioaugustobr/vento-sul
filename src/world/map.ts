@@ -18,13 +18,14 @@ export interface Cidade {
   /** paints of the houses, by the names in PAL of layout.ts */ cores?: Record<string, number[]>;
   /** the country beyond the edge of the map, for places far from the sea: height at a point outside */ longe?: (x: number, z: number) => number;
   /** what is written in the streets: names on great buildings (text|ground|letters|face) in the order of Inst.k, other names for shops and services, six hotels, the big one of the town, where the highway leads */
-  placas?: { nome?: string[]; troca?: Record<string, string>; hotel?: string[]; grande?: string; /** names of the office towers, by their letter */ torres?: Record<string, string>; rumo?: [string, string][]; trem?: string };
+  placas?: { nome?: string[]; troca?: Record<string, string>; hotel?: string[]; grande?: string; /** names of the office towers, by their letter */ torres?: Record<string, string>; rumo?: [string, string][]; trem?: string; /** painted walls and the paintings of a museum */ arte?: boolean; /** boards of the market stalls */ feira?: string[] };
   /** colours that differ from those of São Telmo, by their place in TOM of gfx/materials.ts, tint of the leaves, line where two waters meet */ tons?: Record<number, [number, number, number]>; folha?: [number, number, number]; encontro?: [number, number, number, number];
   /** how often each weather comes, and how thick the air is */ clima?: Partial<Record<'limpo' | 'nublado' | 'neblina' | 'chuva' | 'temporal', number>>; ar?: number;
   /** model groups that nothing here uses, and groups of other cities that are used here */ dispensa?: string[]; traz?: string[];
   /** what the title screen shows while the game waits: a camera move, where the city around it is alive, hour and sky */ vistas?: { de: [number, number, number]; de2: [number, number, number]; para: [number, number, number]; para2: [number, number, number]; fov: number; hora: number; ceu: 'limpo' | 'nublado' | 'neblina' | 'chuva' | 'temporal' }[];
   /** sights of the city for the passport: name of the spot, title, and something true about the place it recalls */ postais?: { k: string; nome: readonly [string, string, string]; fato: readonly [string, string, string]; r?: number }[];
   /** lifts and stairs to a lookout: spot below, spot above */ subidas?: { de: string; para: string; nome: readonly [string, string, string]; volta: readonly [string, string, string]; preco: number }[];
+  /** food stalls of the region: state and wished place; tables where one can eat: spot, name, greeting, dishes with price and health */ sabores?: [string, V2][]; mesas?: { em: string; nome: readonly [string, string, string]; fala: readonly [string, string, string]; pratos: readonly { nome: readonly [string, string, string]; preco: number; vida: number }[] }[];
   /** paved grounds by the water: x0, z0, x1, z1, height, kind */ lajes?: [number, number, number, number, number, 'patio' | 'calcada'][];
   /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha;
   /** Fills the map: called by Layout in place of the steps of São Telmo. */ monta?: (L: import('./layout.ts').Layout) => void;
@@ -110,7 +111,7 @@ export const CLS: Record<string, RoadClass> = {
   terra: { w: 6, lanes: 2, walk: 0, speed: 9, grade: 0.14, lane: 2.7, city: false },
   /** steep and narrow, paved with stones */ pedra: { w: 7.4, lanes: 2, walk: 1.7, speed: 7, grade: 0.17, lane: 2.5, city: true },
 };
-export interface RoadDef { n: string; c: keyof typeof CLS; p: V2[]; curve?: boolean; /** cable-stayed, a low one of stone arches or of planks, or hung from three leaping arches */ bridge?: boolean | 'arco' | 'madeira' | 'saltos'; walk?: [number, number] }
+export interface RoadDef { n: string; c: keyof typeof CLS; p: V2[]; curve?: boolean; /** cable-stayed, a low one of stone arches or of planks, hung from three leaping arches, or from one mast like an X */ bridge?: boolean | 'arco' | 'madeira' | 'saltos' | 'xis'; walk?: [number, number] }
 /** Gentle bend applied to the street grid so that avenues curve like a real city. */
 export const warp = (p: V2): V2 => (CIDADE.dobra ? CIDADE.dobra(p) : p);
 function dobra(p: V2): V2 { const [x, z] = p, m = smooth(-640, -540, z) * smooth(500, 420, z) * smooth(-150, 20, x) * (1 - 0.55 * smooth(640, 800, x)); return [x + m * 27 * Math.sin((z + 90) / 175), z + m * 20 * Math.sin((x - 250) / 165)]; }

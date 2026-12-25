@@ -30,7 +30,7 @@ export const PAL = PADRAO;
 const NO = 0xffffff;
 
 export class Layout {
-  inst: Inst[] = []; plants: Inst[] = []; blocks: Block[] = []; parked: Spot[] = []; strips: Strip[] = []; patches: Patch[] = []; piers: Pier[] = []; signals: Signal[] = []; /** stone or concrete below houses on a slope: middle, half sizes, turn, stone */ bases: { x: number; y: number; z: number; hx: number; hy: number; hz: number; r: number; pedra: boolean }[] = []; spots: Record<string, Spot> = {}; /** painted lines that lead aircraft to their stands */ guias: V2[][] = []; /** places of the bicycles in the racks */ bikes: Spot[] = []; /** Food stalls, in the order of SABORES. */ sabores: Spot[] = [];
+  inst: Inst[] = []; plants: Inst[] = []; blocks: Block[] = []; parked: Spot[] = []; strips: Strip[] = []; patches: Patch[] = []; piers: Pier[] = []; signals: Signal[] = []; /** stone or concrete below houses on a slope: middle, half sizes, turn, stone */ bases: { x: number; y: number; z: number; hx: number; hy: number; hz: number; r: number; pedra: boolean }[] = []; spots: Record<string, Spot> = {}; /** painted lines that lead aircraft to their stands */ guias: V2[][] = []; /** places of the bicycles in the racks */ bikes: Spot[] = []; /** Food stalls, in the order of SABORES. */ /** food stalls with the place of their state in SABORES */ sabores: (Spot & { n: number })[] = [];
   occ = new Buckets<Obb>(40); private segs = new Buckets<[number, number]>(40); rng = new Rng(20261222);
   /** Street furniture that vehicles can knock over is listed in the same array and flagged by prefab name. */
   net: RoadNet; ter: Terrain;
@@ -38,14 +38,15 @@ export class Layout {
   constructor(net: RoadNet, ter: Terrain) {
     this.net = net; this.ter = ter;
     for (const e of net.edges) for (let i = 0; i + 1 < e.p.length; i++) { const a = e.p[i], b = e.p[i + 1], w = e.hw + Math.max(...e.walk) + 6; this.segs.addBox(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, [e.id, i]); }
-    if (CIDADE.monta) { this.zones(); CIDADE.monta(this); return; }
+    if (CIDADE.monta) { this.zones(); CIDADE.monta(this); for (const [uf, at] of CIDADE.sabores ?? []) if (!this.sabor(SABORES.findIndex((s) => s.uf === uf), at)) this.apertos.push('barraca ' + uf); return; }
     this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre(); this.navio(); this.saidas();
   }
 
   // ---- helpers
   /** Distance from a point to the outer edge of the nearest road or pavement (negative inside); 99 when far away. */
   roadDist(x: number, z: number, withWalk = true): number { let m = 99; for (const [id, i] of this.segs.at(x, z)) { const e = this.net.edges[id], a = e.p[i], b = e.p[i + 1], d = Math.sqrt(segDist2(x, z, a[0], a[1], b[0], b[1])), right = (x - a[0]) * -(b[1] - a[1]) + (z - a[1]) * (b[0] - a[0]) > 0; m = Math.min(m, d - e.hw - (withWalk ? e.walk[right ? 0 : 1] : 0)); } return m; }
-  blockAt(x: number, z: number): Block | null { for (const b of this.blocks) if (Math.abs(x - b.cx) < 160 && Math.abs(z - b.cz) < 160 && inPoly(b.poly, x, z)) return b; return null; }
+  blockAt(x: number, z: number): Block | null { for (const b of this.blocks) { const m = (this.largo.get(b) ?? this.mede(b)); if (Math.abs(x - b.cx) < m && Math.abs(z - b.cz) < m && inPoly(b.poly, x, z)) return b; } return null; }
+  private largo = new Map<Block, number>(); private mede(b: Block): number { let m = 0; for (const p of b.poly) m = Math.max(m, Math.abs(p[0] - b.cx), Math.abs(p[1] - b.cz)); this.largo.set(b, m); return m; }
   /** Walkable ground: terrain plus the raised city slabs. */
   ground(x: number, z: number): number { return this.ter.y(x, z) + (this.blockAt(x, z) ? 0.15 : 0); }
   isFree(b: Obb, pad = 0): boolean { let ok = true; this.occ.near(b[0], b[1], 34, (o) => { if (ok && obbHit(b, o, pad)) ok = false; }); return ok; }
@@ -200,6 +201,7 @@ export class Layout {
   }
   /** The posts of the traffic lights, and the poles that carry a transformer: every few street lamps, never two close together. They come last and move nothing. */
   /** buildings that did not find enough room: for the tests */ apertos: string[] = [];
+  /** elevated ways over a street: middle line, distance along it, height of the deck and of the ground below, width, where a pillar stands */ elevados: { p: V2[]; s: number[]; y: number[]; g: number[]; w: number; pilar: number[] }[] = [];
   trafos: { x: number; y: number; z: number; r: number; raio: number }[] = [];
   transformadores() {
     const keep = this.rng, r = (this.rng = new Rng(90417)), T = this.trafos; for (const q of this.signals) this.put('semaforo', q.x, q.z, q.r, { y: q.y, solid: false }); for (const p of [...this.inst]) { if ((p.n !== 'poste' && p.n !== 'poste_s') || r.next() < 0.45 || T.some((q) => hypot(q.x - p.x, q.z - p.z) < 74)) continue; const e = this.roadDist(p.x, p.z, false); if (e > 3.5 || this.net.nearestLane(p.x, p.z, undefined, 12) === null) continue; T.push({ x: p.x, y: p.y, z: p.z, r: p.r, raio: p.n === 'poste' ? 0.15 : 0.13 }); p.firme = true; this.put('trafo', p.x, p.z, p.r + Math.PI / 2, { y: p.y + 5.05, solid: false }); } // the old town with its lanterns and the hill have poles of concrete instead
@@ -308,18 +310,20 @@ export class Layout {
 
   // ---- Brazil: added last, so that everything above stays where it was
   /** One food stall for each state, on the free ground nearest to its wished place, facing the street. */
-  private feira() {
-    const L = (x: number, z: number, r: number, a: number, b: number): V2 => [x + a * Math.cos(r) + b * Math.sin(r), z - a * Math.sin(r) + b * Math.cos(r)], doors = Object.entries(this.spots).filter(([k]) => !k.startsWith('ponto')).map(([, s]) => s);
-    SABORES.forEach((s, k) => {
+  private feira() { SABORES.forEach((s, k) => { if (!this.sabor(k, s.at)) throw new Error('no room for the stall of ' + s.uf); }); }
+  /** The stall of one state (its place in SABORES) on the free ground nearest to `at`. */
+  sabor(k: number, at: V2): boolean {
+    const s = SABORES[k], L = (x: number, z: number, r: number, a: number, b: number): V2 => [x + a * Math.cos(r) + b * Math.sin(r), z - a * Math.sin(r) + b * Math.cos(r)], doors = Object.entries(this.spots).filter(([k]) => !k.startsWith('ponto')).map(([, s]) => s);
+    {
       const n = 'sab_' + s.k; let got: { x: number; z: number; r: number; y: number } | null = null;
       for (let j = 0; j < 3300 && !got; j++) { const i = j % 1100, lax = Math.floor(j / 1100); // first level ground with an open way to the street, then steeper places
-        const a = i * 2.39996, q = Math.sqrt(i) * 1.25, x = s.at[0] + Math.cos(a) * q, z = s.at[1] + Math.sin(a) * q; if (this.ter.shore(x, z) < 5 || doors.some((d) => hypot(d.x - x, d.z - z) < 6.5) || (x > 424 && x < 516 && z > 154 && z < 236)) continue;
+        const a = i * 2.39996, q = Math.sqrt(i) * 1.25, x = at[0] + Math.cos(a) * q, z = at[1] + Math.sin(a) * q; if (this.ter.shore(x, z) < 5 || doors.some((d) => hypot(d.x - x, d.z - z) < 6.5) || (x > 424 && x < 516 && z > 154 && z < 236)) continue;
         const l = this.net.nearestLane(x, z); if (!l) continue; const p = this.net.laneAt(l.lane, l.s), r = Math.atan2(p[0] - x, p[2] - z), c = L(x, z, r, 0, 0.95); if (!this.isFree([c[0], c[1], 1.5, 2.15, r], 0.12)) continue;
         const pts = [[-1.3, -1], [1.3, -1], [-1.3, 0.8], [1.3, 0.8], [-1.1, 2.9], [1.1, 2.9]].map(([u, v]) => L(x, z, r, u, v)); if (pts.some((t) => this.roadDist(t[0], t[1]) < 0.12)) continue; const ys = pts.map((t) => this.ground(t[0], t[1])), y = (ys[0] + ys[1] + ys[2] + ys[3]) / 4; if (Math.max(...ys) - Math.min(...ys) > 0.62 + lax * 0.3) continue;
         let ok = true; for (let d = 3.4; d < 15 - lax * 5 && ok; d += 0.8) { const t = L(x, z, r, 0, d); if (this.roadDist(t[0], t[1]) < 0) break; if (!this.isFree([t[0], t[1], 0.4, 0.4, 0], 0) || this.ter.slope(t[0], t[1]) > 0.75) ok = false; } if (ok) got = { x, z, r, y };
       }
-      if (!got) throw new Error('no room for the stall of ' + s.uf); const { x, z, r, y } = got; this.put(n, x, z, r, { y, c1: s.c1, c2: s.c2, solid: false }).k = k; const c = L(x, z, r, 0, 0.95); this.reserve([c[0], c[1], 1.5, 2.15, r]); this.sabores.push({ x, y, z, r });
-    });
+      if (!got) return false; const { x, z, r, y } = got; this.put(n, x, z, r, { y, c1: s.c1, c2: s.c2, solid: false }).k = k; const c = L(x, z, r, 0, 0.95); this.reserve([c[0], c[1], 1.5, 2.15, r]); this.sabores.push({ x, y, z, r, n: k }); return true;
+    }
   }
   /** Bunting, frevo umbrellas, wish ribbons, sailing rafts, flags and a few animals nobody owns. */
   private festa() {

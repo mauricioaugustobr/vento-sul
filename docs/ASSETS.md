@@ -35,6 +35,8 @@ Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`
 | `comum.py` | o que várias cidades do interior usam: casas térreas e sobrados de telha, pórtico verde de rodovia, rodoviária, coreto, cruzeiro, placa de obra e a oficina de estátuas (`tools/estatua.ts` põe um personagem do jogo em pose e entrega a malha) |
 | `ouroalto.py` | Ouro Alto: Casa da Câmara, igreja de torres redondas, capela, Grande Hotel Solar, chafariz, estação, locomotiva, vagão, mina e a coluna da praça |
 | `candango.py` | Candangópolis: Congresso, torres gêmeas e a passarela entre elas, catedral de vitrais, ministérios, torre de TV, palácio, museu, teatro, blocos das superquadras e os candangos de bronze |
+| `templos.py` | catedrais góticas em que se pode entrar: nave com abóbada, vitrais, rosácea, torres e bancos |
+| `garoa.py` | São Garoa: museu suspenso, edifício em onda, torre com mirante, mercado municipal, auditório, obelisco, portal e luminárias da Liberdade, antenas, muros grafitados e o mar de prédios do horizonte |
 | `mato.py` | plantas dos outros biomas: retorcidas do cerrado, buriti, carnaúba, carandá, açaí, mandacaru, xique-xique, juazeiro, cajueiro, cipreste, plátano, hortênsia, samaúma e vitória-régia; cada cidade leva as suas |
 | `mobilia.py` | móveis de lugares grandes: fliperama, sinuca, restaurante, cozinha, teatro, piano, academia, piscina, terminal de embarque |
 | `voo.py` | velames com estampas, asa-delta e rampa, urubu, alvo, barraca da escola, caixa que cai do céu |

@@ -3,7 +3,7 @@ import { clamp, hash2, hypot, polyArea, spline, wrapPi, type V2 } from '../core/
 import { streetName } from './brasil.ts';
 import { CIDADE, CLS, ROADS, baseHeight, coastDist, shore, warp, type RoadClass } from './map.ts';
 
-export interface Edge { id: number; a: number; b: number; cls: string; c: RoadClass; name: string; p: V2[]; s: number[]; y: number[]; len: number; hw: number; trim: [number, number]; bridge: boolean; /** what a low bridge is made of */ ponte?: 'arco' | 'madeira' | 'saltos'; cw: [boolean, boolean]; /** Pavement width on the right of each direction. */ walk: [number, number] }
+export interface Edge { id: number; a: number; b: number; cls: string; c: RoadClass; name: string; p: V2[]; s: number[]; y: number[]; len: number; hw: number; trim: [number, number]; bridge: boolean; /** what a low bridge is made of */ ponte?: 'arco' | 'madeira' | 'saltos' | 'xis'; cw: [boolean, boolean]; /** Pavement width on the right of each direction. */ walk: [number, number] }
 export interface Node { id: number; x: number; z: number; y: number; out: { he: number; a: number }[]; sig: boolean; city: boolean; off: number; phase: Map<number, number> }
 /** Corner of the curb between an incoming half-edge and the next one around the face. */
 export interface Corner { nx: number; s1: number; s2: number; arc: V2[]; node: number }
@@ -61,7 +61,7 @@ export class RoadNet {
     for (let it = 0; it < 60; it++) for (const e of this.edges) { if (e.bridge) continue; const fl = flat(e), a = this.nodes[e.a], b = this.nodes[e.b], m = e.c.grade * (e.len - fl[0] - fl[1]) * 0.9, d = b.y - a.y; if (Math.abs(d) > m) { const k = (Math.abs(d) - m) * 0.5 * Math.sign(d); a.y += k * 0.6; b.y -= k * 0.6; } }
     for (const e of this.edges) {
       const y0 = this.nodes[e.a].y, y1 = this.nodes[e.b].y, n = e.p.length, [f0, f1] = flat(e), run = e.len - f0 - f1, S = e.s.map((s) => clamp(s - f0, 0, run));
-      if (e.bridge) { e.y = S.map((s) => { const t = s / run, q = t * t * (3 - 2 * t); return y0 + (y1 - y0) * q + (e.ponte === 'saltos' ? 7 : e.ponte ? Math.min(1.1, run * 0.02) : 26) * Math.sin(Math.PI * q); }); continue; }
+      if (e.bridge) { e.y = S.map((s) => { const t = s / run, q = t * t * (3 - 2 * t); return y0 + (y1 - y0) * q + (e.ponte === 'saltos' ? 7 : e.ponte === 'xis' ? 8 : e.ponte ? Math.min(1.1, run * 0.02) : 26) * Math.sin(Math.PI * q); }); continue; }
       const y = e.p.map((q, i) => (S[i] <= 0 ? y0 : S[i] >= run ? y1 : Math.max(2.4, base(q[0], q[1])))), free = (i: number) => S[i] > 0 && S[i] < run;
       const relax = (k: number) => { for (let it = 0; it < k; it++) { let pv = y[0]; for (let i = 1; i < n - 1; i++) { const c = y[i]; if (free(i)) y[i] = (pv + 2 * c + y[i + 1]) / 4; pv = c; } } };
       relax(24);
