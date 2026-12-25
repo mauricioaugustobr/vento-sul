@@ -23,7 +23,7 @@ export class RoadNet {
   private node() {
     const polys = ROADS.map((r) => { const p = r.curve ? spline(r.p, 9) : r.p, o: V2[] = [warp(p[0])]; for (let i = 1; i < p.length; i++) { const L = hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), m = Math.max(1, Math.round(L / 20)); for (let j = 1; j <= m; j++) o.push(warp([p[i - 1][0] + ((p[i][0] - p[i - 1][0]) * j) / m, p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * j) / m])); } return o; });
     const cuts: { k: number; t: number; x: number; z: number }[][] = polys.map(() => []);
-    const proj = (p: V2[], x: number, z: number) => { let b = { d: 1e9, k: 0, t: 0, x: 0, z: 0 }; for (let i = 0; i + 1 < p.length; i++) { const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1], l = dx * dx + dz * dz, t = clamp(((x - p[i][0]) * dx + (z - p[i][1]) * dz) / l, 0, 1), px = p[i][0] + dx * t, pz = p[i][1] + dz * t, d = hypot(px - x, pz - z); if (d < b.d - 1e-6) b = { d, k: i, t, x: px, z: pz }; } return b; };
+    const proj = (p: V2[], x: number, z: number) => { let bd = 1e9, bk = 0, bt = 0, bx = 0, bz = 0; for (let i = 0; i + 1 < p.length; i++) { const a = p[i], c = p[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], l = dx * dx + dz * dz, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l, 0, 1), px = a[0] + dx * t, pz = a[1] + dz * t, d = hypot(px - x, pz - z); if (d < bd - 1e-6) { bd = d; bk = i; bt = t; bx = px; bz = pz; } } return { d: bd, k: bk, t: bt, x: bx, z: bz }; };
     for (let i = 0; i < polys.length; i++) for (const e of [0, polys[i].length - 1]) {
       const q = polys[i][e]; let best: ReturnType<typeof proj> | null = null, bj = -1;
       for (let j = 0; j < polys.length; j++) if (j !== i) { const b = proj(polys[j], q[0], q[1]); if (b.d < 9 && (!best || b.d < best.d)) { best = b; bj = j; } }

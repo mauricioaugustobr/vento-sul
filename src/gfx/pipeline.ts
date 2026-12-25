@@ -1,7 +1,7 @@
 // Frame graph: near and far shadow maps, reflection probe, HDR scene, bloom and the final film pass.
 import { BufferAttribute, BufferGeometry, Camera, CubeCamera, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter, OrthographicCamera, PerspectiveCamera, RGBAFormat, RGFormat, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type Material, type ShaderMaterial } from 'three';
 import { AO_BLUR, AO_FRAG, DOWN_FRAG, FINAL_FRAG, UP_FRAG } from './glsl.ts';
-import { PASS, STATS } from './batch.ts';
+import { PASS, PLACA, STATS } from './batch.ts';
 import { Q, U, applyQuality, fsMat } from './materials.ts';
 
 /** Meshes carry their substitutes for the special passes in userData. */
@@ -19,7 +19,7 @@ export class Pipeline {
   private cube: WebGLCubeRenderTarget | null = null; private probe: CubeCamera | null = null; private face = 0; private frame = 0; private farPos = new Vector3(1e9, 0, 0); private farSun = new Vector3(); private w = 0; private h = 0; /** Point the shadows gather around. */ focus = new Vector3(); probePos = new Vector3();
 
   constructor(canvas: HTMLCanvasElement, q: Quality) {
-    this.r = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.r.outputColorSpace = LinearSRGBColorSpace; this.r.autoClear = false; this.r.sortObjects = false; this.r.info.autoReset = false; this.scene.matrixWorldAutoUpdate = true;
+    this.r = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.r.outputColorSpace = LinearSRGBColorSpace; this.r.autoClear = false; this.r.sortObjects = false; this.r.info.autoReset = false; PLACA.gl = this.r.getContext() as WebGL2RenderingContext; PLACA.mexeu = () => this.r.resetState(); this.scene.matrixWorldAutoUpdate = true;
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.fs = new Mesh(g, this.mDown); this.fs.frustumCulled = false; this.fsScene.add(this.fs); this.q = q; this.quality(q);
   }
   add(m: Mesh, p: Passes = {}, order = 0) { m.frustumCulled = m.frustumCulled && !(m as { isBatchedMesh?: boolean }).isBatchedMesh; m.renderOrder = order; this.items.push({ m, main: m.material as Material, p }); this.scene.add(m); }

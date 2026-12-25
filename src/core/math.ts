@@ -67,10 +67,10 @@ export type Obb = [number, number, number, number, number];
 export function obbHit(a: Obb, b: Obb, pad = 0): boolean {
   const ca = Math.cos(a[4]), sa = Math.sin(a[4]), cb = Math.cos(b[4]), sb = Math.sin(b[4]), dx = b[0] - a[0], dz = b[1] - a[1];
   // local x axis = (cos, -sin), local z axis = (sin, cos) in (x, z)
-  const ax: V2[] = [[ca, -sa], [sa, ca], [cb, -sb], [sb, cb]];
-  for (const n of ax) {
-    const ra = a[2] * Math.abs(n[0] * ca - n[1] * sa) + a[3] * Math.abs(n[0] * sa + n[1] * ca), rb = b[2] * Math.abs(n[0] * cb - n[1] * sb) + b[3] * Math.abs(n[0] * sb + n[1] * cb);
-    if (Math.abs(dx * n[0] + dz * n[1]) > ra + rb + pad) return false;
+  // called millions of times while a city is laid out: no arrays here
+  for (let k = 0; k < 4; k++) {
+    const p = k === 0 ? ca : k === 1 ? sa : k === 2 ? cb : sb, q = k === 0 ? -sa : k === 1 ? ca : k === 2 ? -sb : cb, ra = a[2] * Math.abs(p * ca - q * sa) + a[3] * Math.abs(p * sa + q * ca), rb = b[2] * Math.abs(p * cb - q * sb) + b[3] * Math.abs(p * sb + q * cb);
+    if (Math.abs(dx * p + dz * q) > ra + rb + pad) return false;
   }
   return true;
 }

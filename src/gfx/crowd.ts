@@ -1,8 +1,8 @@
 // All characters in one multi-draw: bone dual quaternions and outfit colours come from a float texture with one row per person.
-import { BufferAttribute, DataTexture, FloatType, NearestFilter, RGBAFormat, type Camera, type Material } from 'three';
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Camera, type Material } from 'three';
 import { COLS, ROW, RigDef, type Rig } from '../actors/rig.ts';
 import { BatchBase, GeoPool, LOD, PASS, STATS, planes } from './batch.ts';
-import type { Geo } from './glb.ts';
+import type { Geo, Malha } from './glb.ts';
 import { U } from './materials.ts';
 
 export type Outfit = Record<number, number>;
@@ -11,8 +11,7 @@ const lin = (v: number) => Math.pow(v, 2.2);
 export class Crowd extends BatchBase {
   tex: DataTexture; data: Float32Array; /** the three levels of detail of every person; the heroes wear their clothes on top (guarda.ts) */ private lods: (number[] | null)[]; private free: number[] = []; private pos: Float32Array; vis: Uint8Array; defs = new Map<string, RigDef>(); top = 0; /** always drawn with the most detailed model */ hero = -1; /** rows that are mirror images, and of whom */ espelhos = new Map<number, number>();
   constructor(people: Map<string, Geo>, material: Material, cap: number) {
-    const list: { key: string; g: Geo }[] = []; for (const [key, g] of people) list.push({ key, g }); const pool = new GeoPool(list); let n = 0; for (const { g } of list) n += g.pos.length / 3; const J = new Uint8Array(n * 4), W = new Uint8Array(n * 4), T = new Uint16Array(n * 2); let v = 0; for (const { g } of list) { J.set(g.joints!, v * 4); W.set(g.weights!, v * 4); T.set(g.uv!, v * 2); v += g.pos.length / 3; }
-    pool.geometry.setAttribute('skinIndex', new BufferAttribute(J, 4)); pool.geometry.setAttribute('skinWeight', new BufferAttribute(W, 4, true)); pool.geometry.setAttribute('uv', new BufferAttribute(T, 2, true)); super(pool, material, cap, cap + 40); for (const [key, g] of people) if (g.lod === 0) this.defs.set(key.split('/')[0], new RigDef(key.split('/')[0], g));
+    const list: { key: string; g: Geo }[] = []; for (const [key, g] of people) list.push({ key, g }); super(new GeoPool(list, true), material, cap, cap + 40); for (const [key, g] of people) if (g.lod === 0) { this.defs.set(key.split('/')[0], new RigDef(key.split('/')[0], g)); (g as Partial<Malha>).solta?.(); }
     this.data = new Float32Array(ROW * cap * 4); this.tex = new DataTexture(this.data, ROW, cap, RGBAFormat, FloatType); this.tex.minFilter = this.tex.magFilter = NearestFilter; this.tex.needsUpdate = true; U.uBones.value = this.tex; this.lods = new Array(cap).fill(null); this.pos = new Float32Array(cap * 3); this.vis = new Uint8Array(cap); for (let i = cap - 1; i >= 0; i--) this.free.push(i);
   }
   get left() { return this.free.length; }

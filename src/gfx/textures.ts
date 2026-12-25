@@ -8,7 +8,8 @@ import { url } from '../core/assets.ts';
 import { U } from './materials.ts';
 import ATLAS from './atlas.json' with { type: 'json' };
 
-async function pixels(url: string): Promise<ImageData> { const b = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(b, 0, 0); b.close(); return x.getImageData(0, 0, c.width, c.height); }
+/** The canvas is emptied at once: Safari counts every one that is still about. */
+async function pixels(url: string): Promise<ImageData> { const b = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), w = (c.width = b.width), h = (c.height = b.height), x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(b, 0, 0); b.close(); const d = x.getImageData(0, 0, w, h); c.width = c.height = 0; return d; }
 
 /** Skin under a magnifying glass, 24 mm across: a net of fine lines, pores where they meet, and in the alpha channel the slow blotches of blood and melanin. */
 function pores(out: Uint8Array, R: number, o0: number): void {
@@ -18,7 +19,7 @@ function pores(out: Uint8Array, R: number, o0: number): void {
 }
 /** 16 tiling height maps -> array texture with a normal in rg and the height in b, plus one layer of skin. */
 export async function detailTexture(url: string, aniso: number, half: boolean): Promise<DataArrayTexture> {
-  const im = await pixels(url), S = 512, R = half ? 256 : 512, k = S / R, out = new Uint8Array(R * R * 4 * 17), W = im.width, src = im.data, h = new Float32Array(R * R), gain = [1.6, 1.4, 2.0, 1.3, 2.6, 1.8, 1.2, 2.6, 2.6, 2.0, 2.4, 1.8, 2.2, 1.0, 3.0, 2.2];
+  const im = await pixels(url), S = im.width / 4, R = Math.min(S, half ? 256 : 512), k = S / R, out = new Uint8Array(R * R * 4 * 17), W = im.width, src = im.data, h = new Float32Array(R * R), gain = [1.6, 1.4, 2.0, 1.3, 2.6, 1.8, 1.2, 2.6, 2.6, 2.0, 2.4, 1.8, 2.2, 1.0, 3.0, 2.2];
   for (let l = 0; l < 16; l++) {
     const ox = (l % 4) * S, oy = (l >> 2) * S; for (let y = 0; y < R; y++) for (let x = 0; x < R; x++) { let s = 0; for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) s += src[((oy + y * k + b) * W + ox + x * k + a) * 4]; h[y * R + x] = s / (k * k * 255); }
     const g = gain[l] * 0.5 * (R / 512), o0 = l * R * R * 4; for (let y = 0; y < R; y++) for (let x = 0; x < R; x++) { const i = y * R + x, dx = h[y * R + ((x + R - 1) % R)] - h[y * R + ((x + 1) % R)], dy = h[((y + R - 1) % R) * R + x] - h[((y + 1) % R) * R + x], o = o0 + i * 4; out[o] = clamp((dx * g * 4 + 0.5) * 255, 0, 255); out[o + 1] = clamp((dy * g * 4 + 0.5) * 255, 0, 255); out[o + 2] = h[i] * 255; out[o + 3] = 255; }
@@ -27,7 +28,7 @@ export async function detailTexture(url: string, aniso: number, half: boolean): 
   const t = new DataArrayTexture(out, R, R, 17); t.format = RGBAFormat; t.type = UnsignedByteType; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.colorSpace = NoColorSpace; t.needsUpdate = true; t.onUpdate = () => { (t.image as { data: unknown }).data = null; t.onUpdate = null; }; return t;
 }
 /** Skin, clothes and hair of all characters: two array textures filled layer by layer, so that only one decoded image is in memory at a time. */
-export async function peopleTextures(r: WebGLRenderer, size: 1024 | 512, aniso: number, progress: (f: number) => void = () => {}): Promise<void> {
+export async function peopleTextures(r: WebGLRenderer, size: 1024 | 512 | 256, aniso: number, progress: (f: number) => void = () => {}): Promise<void> {
   const gl = r.getContext() as WebGL2RenderingContext, n = ATLAS.layers, mips = Math.log2(size) + 1, A = gl.createTexture()!, B = gl.createTexture()!, ext = gl.getExtension('EXT_texture_filter_anisotropic'), T = gl.TEXTURE_2D_ARRAY; let done = 0;
   const bind = (t: WebGLTexture) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, t); }, reset = () => { gl.bindTexture(T, null); r.resetState(); };
   for (const [t, f] of [[A, gl.SRGB8_ALPHA8], [B, gl.RGBA8]] as [WebGLTexture, number][]) { bind(t); gl.texStorage3D(T, mips, f, size, size, n); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (ext) gl.texParameterf(T, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); } reset();
@@ -41,7 +42,7 @@ export async function peopleTextures(r: WebGLRenderer, size: 1024 | 512, aniso: 
 export async function leafTexture(url: string, aniso: number): Promise<Texture> {
   let im = await pixels(url), w = im.width, h = im.height, d = new Uint8Array(im.data.buffer.slice(0)); const levels: { data: Uint8Array; width: number; height: number }[] = [{ data: d, width: w, height: h }], cover = (a: Uint8Array, k: number) => { let c = 0; for (let i = 3; i < a.length; i += 4) if (a[i] * k > 107) c++; return c / (a.length / 4); }, base = cover(d, 1);
   while (w > 1 || h > 1) { const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), o = new Uint8Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let r = 0, g = 0, b = 0, a = 0; for (let k = 0; k < 4; k++) { const i = (Math.min(h - 1, y * 2 + (k >> 1)) * w + Math.min(w - 1, x * 2 + (k & 1))) * 4, q = d[i + 3] + 1; r += d[i] * q; g += d[i + 1] * q; b += d[i + 2] * q; a += q; } const p = (y * W + x) * 4; o[p] = r / a; o[p + 1] = g / a; o[p + 2] = b / a; o[p + 3] = a / 4 - 1; } d = o; w = W; h = H; let lo = 1, hi = 6; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (cover(o, m) < base) lo = m; else hi = m; } const e = o.slice(); for (let i = 3; i < e.length; i += 4) e[i] = Math.min(255, e[i] * hi); levels.push({ data: w > 2 ? e : o, width: w, height: h }); }
-  const t = new DataTexture(levels[0].data, levels[0].width, levels[0].height, RGBAFormat); t.mipmaps = levels as never; t.generateMipmaps = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = aniso; t.wrapS = t.wrapT = ClampToEdgeWrapping; t.colorSpace = NoColorSpace; t.needsUpdate = true; return t;
+  const t = new DataTexture(levels[0].data, levels[0].width, levels[0].height, RGBAFormat); t.mipmaps = levels as never; t.generateMipmaps = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = aniso; t.wrapS = t.wrapT = ClampToEdgeWrapping; t.colorSpace = NoColorSpace; t.needsUpdate = true; t.onUpdate = () => { t.mipmaps = []; (t.image as { data: unknown }).data = null; t.onUpdate = null; }; return t;
 }
 
 /** Terrain heights as a filterable float texture (water depth, grass and weather occlusion). */

@@ -5,6 +5,7 @@ import { DynBatch, GeoPool } from './batch.ts';
 import type { Geo } from './glb.ts';
 import { U, mats } from './materials.ts';
 import type { Pipeline } from './pipeline.ts';
+import { APARELHO } from '../core/aparelho.ts';
 
 export const LIGHTS = { head: 1, brake: 2, left: 4, right: 8, rev: 16, siren: 32, dirt: 64 };
 /** Angles that move parts: all in radians, `rotor` in turns of the shaft. */
@@ -16,7 +17,7 @@ const M = new Matrix4(), A = new Matrix4(), T = new Matrix4(), PV = new Vector3(
 export class Fleet {
   body: DynBatch; glass: DynBatch; geo: Map<string, Geo>; dentTex: DataTexture; dentData = new Float32Array(6 * ROWS * 4); rows: number[] = []; dirty = true;
   constructor(cars: Map<string, Geo>, vehicles: number) {
-    this.geo = cars; const solid: { key: string; g: Geo }[] = [], clear: { key: string; g: Geo }[] = []; for (const [key, g] of cars) (/glass/.test(key) ? clear : solid).push({ key, g }); this.body = new DynBatch(new GeoPool(solid), mats.dyn(), vehicles * 9); this.glass = new DynBatch(new GeoPool(clear), mats.glass(), vehicles + 8);
+    this.geo = cars; const solid: { key: string; g: Geo }[] = [], clear: { key: string; g: Geo }[] = []; for (const [key, g] of cars) if (!APARELHO.movel || !/\/door/.test(key)) /* on a phone the simpler body stands in, and it has its doors built in */ (/glass/.test(key) ? clear : solid).push({ key, g }); this.body = new DynBatch(new GeoPool(solid), mats.dyn(), vehicles * 9); this.glass = new DynBatch(new GeoPool(clear), mats.glass(), vehicles + 8);
     this.dentTex = new DataTexture(this.dentData, 6, ROWS, RGBAFormat, FloatType); this.dentTex.minFilter = this.dentTex.magFilter = NearestFilter; this.dentTex.needsUpdate = true; U.uDent.value = this.dentTex; for (let i = ROWS - 1; i >= 0; i--) this.rows.push(i);
   }
   attach(p: Pipeline) { p.add(this.body, { depth: mats.depth('PLACED') }); p.add(this.glass, {}, 2); }

@@ -16,6 +16,7 @@ import { district } from '../world/map.ts';
 import { NOMES_CONVES } from '../world/navio.ts';
 import { Markers } from '../gfx/marker.ts';
 import { Chart } from './chart.ts';
+import { APARELHO } from '../core/aparelho.ts';
 import { cap, clock, h, icon, put, rich, show, span } from './dom.ts';
 import { Gps } from './gps.ts';
 import { COL, LOOK, Minimap } from './minimap.ts';
@@ -42,7 +43,7 @@ export class Hud {
   g: Game; ui: HTMLElement; box: HTMLElement; voo: Sobrevoo; mini: Minimap; gps = new Gps(); chart: Chart; pages: Pages; touch: Touch; markers: Markers; private e: Record<string, HTMLElement> = {}; private T = 0; private slow = 0;
   private bub: { p: Person; el: HTMLElement; t: number }[] = []; private marks: { el: HTMLElement; ic: HTMLElement; d: HTMLElement; k: string }[] = []; private eyes: HTMLElement[] = []; private objText: string | null = null; private hintT = 0; private hintS: Txt | string | null = null; ask: { t: Txt | null; hold: boolean; alt: Txt | null } = { t: null, hold: false, alt: null }; private askK = '||false'; private lineT = 0; private lvl = 0; private cash = -1; private cashT = 0; private bannerT = 0; private resultT = 0; private device = ''; private film = false; private voando = false; private pipando = false; private filmT = 0; private place = ''; private placeT = 0; private last: object | null = null; private carT = 0; private fps = 60; private busyFade = 0; onQuit: (() => void) | null = null;
   constructor(g: Game, ui: HTMLElement, chart?: Chart) {
-    this.g = g; this.ui = ui; this.chart = chart ?? new Chart(g); this.mini = new Minimap(g, this.chart, this.gps); this.voo = new Sobrevoo(g, this.gps); const e = this.e, H = (k: string, cls: string, ...kids: Parameters<typeof h>[2][]) => (e[k] = h('div', cls, ...kids));
+    this.g = g; this.ui = ui; this.chart = chart ?? new Chart(g, APARELHO.movel ? 0.5 : 0.8); this.mini = new Minimap(g, this.chart, this.gps); this.voo = new Sobrevoo(g, this.gps); const e = this.e, H = (k: string, cls: string, ...kids: Parameters<typeof h>[2][]) => (e[k] = h('div', cls, ...kids));
     this.box = h('div', 'hud', this.voo.cv,
       H('marks', 'layer'), H('eyes', 'layer'), H('bubs', 'layer'), H('hurt', 'hurt'), H('luneta', 'luneta', h('i'), h('i'), h('b')), H('cross', 'cross', h('i'), h('i'), h('i'), h('i'), h('b')), H('hit', 'hitm', h('i'), h('i')),
       h('div', 'tl', H('mis', 'mis'), H('obj', 'obj'), H('prog', 'prog'), H('bars', 'bars'), H('board', 'board'), H('hint', 'hint')),

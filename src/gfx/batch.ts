@@ -1,6 +1,6 @@
 // GPU batches: thousands of objects of many shapes in one multi-draw call, culled and LOD-selected per pass on the CPU.
-import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Mesh, RedIntegerFormat, RGBAFormat, UnsignedIntType, type Camera, type Material, type Matrix4 } from 'three';
-import type { Geo } from './glb.ts';
+import { BufferAttribute, BufferGeometry, DataTexture, FloatType, GLBufferAttribute, Mesh, RedIntegerFormat, RGBAFormat, UnsignedIntType, type Camera, type Material, type Matrix4 } from 'three';
+import type { Geo, Malha } from './glb.ts';
 
 /** Global level-of-detail settings, changed by the quality presets. */
 export const LOD = { scale: 1, plants: 1, detail: 1 };
@@ -8,14 +8,33 @@ export const LOD = { scale: 1, plants: 1, detail: 1 };
 export const PASS = { id: 0, x: 0, y: 0, z: 0 };
 export const STATS = { tris: 0, inst: 0 };
 
+/** The graphics card, once there is a picture; and, on phones, which models do without their finest level. */
+export const PLACA: { gl: WebGL2RenderingContext | null; /** tells the renderer that somebody else has touched the card */ mexeu: () => void; simples: ((g: Geo) => boolean) | null } = { gl: null, mexeu: () => {}, simples: null };
+type Lista = Float32Array | Int8Array | Uint8Array | Uint16Array | Uint32Array;
+/** Attribute, where it is in a model, GL type, numbers per vertex, bytes per number, whether it is a fraction, its array. */
+const CAMPOS: [string, 'pos' | 'nor' | 'col' | 'pbr' | 'joints' | 'weights' | 'uv', number, number, number, boolean, new (n: number) => Lista][] = [['position', 'pos', 5126, 3, 4, false, Float32Array], ['normal', 'nor', 5120, 4, 1, true, Int8Array], ['acol', 'col', 5121, 4, 1, true, Uint8Array], ['_pbr', 'pbr', 5121, 4, 1, true, Uint8Array], ['skinIndex', 'joints', 5121, 4, 1, false, Uint8Array], ['skinWeight', 'weights', 5121, 4, 1, true, Uint8Array], ['uv', 'uv', 5123, 2, 2, true, Uint16Array]];
+/** Room for vertices and indices. With a graphics card every model goes straight there and leaves nothing behind in memory; without one (the tests) everything stays in arrays. */
+export class Cofre {
+  geometry = new BufferGeometry(); private n: number; private gl = PLACA.gl; private b: (WebGLBuffer | null)[] = []; private a: Lista[] = [];
+  constructor(nv: number, ni: number, pele: boolean) {
+    const gl = this.gl, g = this.geometry; this.n = pele ? 7 : 4; /* what a buffer is first bound to says for good whether it may hold indices */ const cria = (bytes: number, alvo: 34962 | 34963 = 34962) => { const b = gl!.createBuffer(); gl!.bindBuffer(alvo, b); gl!.bufferData(alvo, Math.max(4, bytes), gl!.STATIC_DRAW); gl!.bindBuffer(alvo, null); this.b.push(b); return b!; }; if (gl) gl.bindVertexArray(null);
+    for (let k = 0; k < this.n; k++) { const [nome, , t, s, e, f, A] = CAMPOS[k]; if (gl) g.setAttribute(nome, new GLBufferAttribute(cria(nv * s * e), t as 5126, s, e as 4, nv, f) as unknown as BufferAttribute); else { const a = new A(nv * s); this.a.push(a); g.setAttribute(nome, new BufferAttribute(a, s, f)); } }
+    if (gl) { g.index = new GLBufferAttribute(cria(ni * 4, gl.ELEMENT_ARRAY_BUFFER), 5125, 1, 4, ni) as unknown as BufferAttribute; PLACA.mexeu(); } else { const a = new Uint32Array(ni); this.a.push(a); g.setIndex(new BufferAttribute(a, 1)); }
+  }
+  /** Writes a model: its vertices from number v on, its indices from number i on. */
+  poe(g: Geo, v: number, i: number) {
+    const gl = this.gl, ix = g.idx, q = gl ? new Uint32Array(ix.length) : (this.a[this.n] as Uint32Array).subarray(i, i + ix.length); for (let k = 0; k < ix.length; k++) q[k] = ix[k] + v;
+    for (let k = 0; k <= this.n; k++) { const d = k < this.n ? g[CAMPOS[k][1]] : q; if (!d) continue; const o = k < this.n ? v * CAMPOS[k][3] : i; if (!gl) { if (k < this.n) this.a[k].set(d, o); continue; } gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.b[k]); gl.bufferSubData(gl.COPY_WRITE_BUFFER, o * d.BYTES_PER_ELEMENT, d as Float32Array<ArrayBuffer>); } if (gl) gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+  }
+}
+
 export class GeoPool {
   geometry: BufferGeometry; start: number[] = []; count: number[] = []; rad: number[] = []; mid: number[] = []; ids = new Map<string, number>();
-  constructor(list: { key: string; g: Geo }[]) {
-    let nv = 0, ni = 0; for (const { g } of list) { nv += g.pos.length / 3; ni += g.idx.length; }
-    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Uint8Array(nv * 4), pbr = new Uint8Array(nv * 4), idx = new Uint32Array(ni); let v = 0, k = 0;
-    for (const { key, g } of list) { pos.set(g.pos, v * 3); nor.set(g.nor, v * 4); col.set(g.col, v * 4); pbr.set(g.pbr, v * 4); for (let i = 0; i < g.idx.length; i++) idx[k + i] = g.idx[i] + v; this.ids.set(key, this.start.length); this.start.push(k * 4); this.count.push(g.idx.length); this.rad.push(g.r); this.mid.push(g.cx, g.cy, g.cz); v += g.pos.length / 3; k += g.idx.length; }
-    const b = (this.geometry = new BufferGeometry()); b.setAttribute('position', new BufferAttribute(pos, 3)); b.setAttribute('normal', new BufferAttribute(nor, 4, true)); b.setAttribute('acol', new BufferAttribute(col, 4, true)); b.setAttribute('_pbr', new BufferAttribute(pbr, 4, true)); b.setIndex(new BufferAttribute(idx, 1));
-    for (const a of [...Object.values(b.attributes), b.index!]) (a as BufferAttribute).onUpload(function (this: BufferAttribute) { (this as { array: unknown }).array = null as never; } as never);
+  constructor(list: { key: string; g: Geo }[], pele = false) {
+    // where a simpler level has to do, it answers to both names
+    const tem = new Set(list.map((q) => q.key)), troca: [string, string][] = [], L = list.filter(({ key, g }) => { const b = key.replace(/\.0$/, '.1'); if (b === key || !tem.has(b) || !PLACA.simples?.(g)) return true; troca.push([key, b]); return false; });
+    let nv = 0, ni = 0; for (const { g } of L) { nv += g.nv; ni += g.ni; } const c = new Cofre(nv, ni, pele); this.geometry = c.geometry; let v = 0, k = 0;
+    for (const { key, g } of L) { c.poe(g, v, k); this.ids.set(key, this.start.length); this.start.push(k * 4); this.count.push(g.ni); this.rad.push(g.r); this.mid.push(g.cx, g.cy, g.cz); v += g.nv; k += g.ni; (g as Partial<Malha>).solta?.(); } for (const [a, b] of troca) this.ids.set(a, this.ids.get(b)!);
   }
 }
 
