@@ -459,7 +459,7 @@ export const TERRAIN_FRAG = /* glsl */ `
 precision highp float;
 ${COMMON}
 ${LIGHT}
-uniform sampler2D uBio; uniform vec4 uMapS; uniform vec3 uTom[12]; varying vec3 vP,vN; // biome map: sand, dirt, grass, canopy shade
+uniform sampler2D uBio; uniform vec4 uMapS; uniform vec3 uTom[13]; varying vec3 vP,vN; // biome map: sand, dirt, grass, canopy shade
 void main(){
   if(inside(vP)>.5) discard;
   vec3 n=normalize(vN); vec4 b=texture(uBio,(vP.xz-uMapS.xy)*uMapS.z); float dist=length(uCam-vP), near=smoothstep(90.,12.,dist);
@@ -470,7 +470,7 @@ void main(){
   vec3 grass=mix(uTom[0],uTom[1],gh*.75+mac.b*.35); grass=mix(grass,uTom[2],smoothstep(.56,.95,mac.b*.6+mid.b*.55)*.55); vec3 nn=mix(g2,g,.6);
   vec3 di=det(vP.xz*.36,5.); vec3 dirt=mix(uTom[3],uTom[4],di.b); vec3 sa=det(vP.xz*.33,3.), sb=det(vP.xz*.06,3.); vec3 sand=mix(uTom[5],uTom[6],sa.b*.6+sb.b*.4);
   vec3 a=grass; float r=.92; float dw=clamp(b.g*1.7-.35+(di.b-.5)*.9,0.,1.); a=mix(a,dirt,dw); nn=mix(nn,di,dw); a*=mix(1.,.55,b.a*(1.-near*.35)); float sw=smoothstep(.35,.65,b.r+(sa.b-.5)*.25); a=mix(a,sand,sw); nn=mix(nn,sa,sw);
-  float slope=1.-n.y, rk=smoothstep(.20,.34,slope+(mid.b-.5)*.12); vec3 T=vec3(1.,0.,0.),B=vec3(0.,0.,1.); if(rk>.01){ vec3 w=abs(n); vec2 q=w.x>w.z?vP.zy:vP.xy; vec3 rd=det(q*.16,4.), rf=det(q*.6+.4,4.); vec3 rl=det(q*.031,1.), rs=det(vec2(q.x*.21,q.y*.026),6.); float bd=.5+.5*sin(vP.y*1.9+rl.b*9.+q.x*.05); vec3 rock=mix(vec3(.10,.082,.068),vec3(.36,.31,.26),clamp(mix(rl.b,rd.b,.35+.35*near)*.62+rf.b*.38,0.,1.))*(.70+.34*mac.b+.34*rl.b)*(.84+.26*bd); rock=mix(rock,rock*vec3(1.18,.96,.74),smoothstep(.5,.8,rs.b)*.7); rock*=mix(1.,.66,smoothstep(.62,.82,rs.r)*.8); rock=mix(rock,vec3(.10,.12,.05),smoothstep(.55,.85,mid.b)*.45); a=mix(a,rock,rk); nn=mix(nn,(rd+rf)*.5,rk); vec3 t2=w.x>w.z?vec3(0.,0.,1.):vec3(1.,0.,0.); T=normalize(mix(T,t2,rk)); B=normalize(mix(B,vec3(0.,1.,0.),rk)); r=mix(r,.8,rk); }
+  float slope=1.-n.y, rk=smoothstep(.20,.34,slope+(mid.b-.5)*.12); vec3 T=vec3(1.,0.,0.),B=vec3(0.,0.,1.); if(rk>.01){ vec3 w=abs(n); vec2 q=w.x>w.z?vP.zy:vP.xy; vec3 rd=det(q*.16,4.), rf=det(q*.6+.4,4.); vec3 rl=det(q*.031,1.), rs=det(vec2(q.x*.21,q.y*.026),6.); float bd=.5+.5*sin(vP.y*1.9+rl.b*9.+q.x*.05); vec3 rock=mix(vec3(.10,.082,.068),vec3(.36,.31,.26),clamp(mix(rl.b,rd.b,.35+.35*near)*.62+rf.b*.38,0.,1.))*(.70+.34*mac.b+.34*rl.b)*(.84+.26*bd); rock=mix(rock,rock*vec3(1.18,.96,.74),smoothstep(.5,.8,rs.b)*.7); rock*=mix(1.,.66,smoothstep(.62,.82,rs.r)*.8); { float ms=uTom[12].x*smoothstep(4.5,9.,vP.y); rock=mix(rock,rock*vec3(1.45,.82,.5),uTom[12].y); rock=mix(rock,mix(vec3(.10,.12,.05),mix(uTom[0],uTom[1],rd.b)*.85,ms),smoothstep(.55-.5*ms,.85-.42*ms,mid.b*.7+rf.b*.3)*(.45+.5*ms)); } a=mix(a,rock,rk); nn=mix(nn,(rd+rf)*.5,rk); vec3 t2=w.x>w.z?vec3(0.,0.,1.):vec3(1.,0.,0.); T=normalize(mix(T,t2,rk)); B=normalize(mix(B,vec3(0.,1.,0.),rk)); r=mix(r,.8,rk); }
 #ifdef LONGE
   { vec3 c=det(vP.xz*.021,2.), c2=det(vP.xz*.0067,6.); a=mix(a,mix(uTom[0]*.42,uTom[1]*.62,c.b*.7+c2.b*.4),clamp(uTom[9].y+smoothstep(.45,.60,c2.b)*.55,0.,1.)*(1.-rk)); }
 #endif
@@ -488,7 +488,7 @@ export const GROUND_FRAG = /* glsl */ `
 precision highp float;
 ${COMMON}
 ${LIGHT}
-uniform vec3 uTom[12]; varying vec3 vP,vN; varying vec3 vG; flat varying float vT; varying vec4 vC;
+uniform vec3 uTom[13]; varying vec3 vP,vN; varying vec3 vG; flat varying float vT; varying vec4 vC;
 float aa(float d,float w){ return clamp(.5-d/w,0.,1.); }
 float line(float x,float c,float hw){ float w=max(fwidth(x),1e-4); return aa(abs(x-c)-hw,w)*min(1.,hw*2.4/w+.15); }
 float dash(float s,float on,float per){ float w=max(fwidth(s),1e-4), q=mod(s,per); return aa(abs(q-per*.5)-on*.5,w); }
@@ -547,7 +547,7 @@ export const WATER_FRAG = /* glsl */ `
 precision highp float;
 ${COMMON}
 ${LIGHT}
-uniform vec3 uTom[12]; uniform vec4 uEnc; uniform vec4 uMapS;
+uniform vec3 uTom[13]; uniform vec4 uEnc; uniform vec4 uMapS;
 ${WAVES}
 varying vec3 vP; varying vec4 vW;
 void main(){
@@ -656,7 +656,7 @@ void main(){ vec4 t=texture(uAtlas,vU); if(t.a<.4) discard; Surf s; s.a=toLin(mi
 /** Grass: cards on a jittered grid that follows the camera; height and biome come from textures. */
 export const GRASS_VERT = /* glsl */ `
 ${COMMON}
-attribute vec2 iO; uniform sampler2D uBio; uniform highp sampler2D uDepth; uniform vec4 uMapS; uniform vec4 uGr; uniform vec3 uTom[12]; // spacing, ring size, height, density
+attribute vec2 iO; uniform sampler2D uBio; uniform highp sampler2D uDepth; uniform vec4 uMapS; uniform vec4 uGr; uniform vec3 uTom[13]; // spacing, ring size, height, density
 varying vec3 vP,vN; varying vec4 vC; varying vec2 vU;
 void main(){
   float S=uGr.y; vec2 c=floor((uCam.xz-iO)/S+.5)*S+iO; vec2 id=floor(c/uGr.x+.5); float h=h21(id), h2=fract(h*71.7), h3=fract(h*317.3); vec2 q=c+(vec2(h2,h3)-.5)*uGr.x*1.1; vec2 uv=(q-uMapS.xy)*uMapS.z; vec4 b=texture(uBio,uv); float d=distance(q,uCam.xz), keep=step(h,b.b*uGr.w)*smoothstep(S*.5,S*.36,d);

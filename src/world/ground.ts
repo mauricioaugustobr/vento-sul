@@ -90,14 +90,19 @@ export class Ground {
   private blocks() {
     for (const b of this.lay.blocks) {
       const P = CIDADE.pisos?.[b.zone], N = T as Record<string, number>, w = P ? N[P[0]] : WALK[b.zone], quintal = P ? N[P[1]] : YARD[b.zone]; let front = new Set<number>(); if (b.zone === 'orla') for (const he of b.f.loop) if (this.net.edges[he >> 1].name === 'Av. Beira-Mar') front.add(he); const orla = b.zone === 'orla';
-      this.ring(b.poly, b.inner, b.poly.map((p) => this.kerbY(p)), (i) => (orla && !front.has(b.f.he[i]) ? T.paver : w), true, false); this.fillPoly(b.inner, quintal, KERB, 0xffffff);
+      this.ring(b.poly, b.inner, b.poly.map((p) => this.kerbY(p)), (i) => (orla && !front.has(b.f.he[i]) ? T.paver : w), true, false); this.fillPoly(b.inner, quintal, KERB, 0xffffff, true, this.celula(b));
       if (b.zone === 'parque') { const X = b.inner.map((p) => p[0]), Z = b.inner.map((p) => p[1]), pa: V2[] = [], pb: V2[] = []; for (let x = Math.min(...X); x <= Math.max(...X); x += 5) { const p: V2 = [x, b.cz + Math.sin(x / 21) * 9]; if (inPoly(b.inner, p[0], p[1])) pa.push(p); } for (let z = Math.min(...Z); z <= Math.max(...Z); z += 5) { const p: V2 = [b.cx + Math.sin(z / 18) * 7, z]; if (inPoly(b.inner, p[0], p[1])) pb.push(p); } this.ribbon(pa, 3.6, T.plaza, KERB + 0.025, false); this.ribbon(pb, 3.6, T.plaza, KERB + 0.03, false); const q = this.lay.spots.quadra; if (q && inPoly(b.inner, q.x, q.z)) this.drape([[q.x - 9, q.z - 15.5], [q.x + 9, q.z - 15.5], [q.x + 9, q.z + 15.5], [q.x - 9, q.z + 15.5]], b, T.court + 32, KERB + 0.04, 0xffffff, q); }
     }
   }
   /** Gardens, patios, car parks and courts inside the blocks: thin sheets over the slab (+32 marks a sheet, see GROUND_VERT). */
   private yards() {
     const K = { jardim: T.lawn, asfalto: T.plain, quadra: T.court, terreiro: T.dirt, patio: T.paver } as const;
-    for (const p of this.lay.patches) { const b = this.lay.blockAt(p.x, p.z); if (b) this.drape(p.poly, b, K[p.k] + 32, KERB + 0.012, p.tint, p); }
+    for (const p of this.lay.patches) { const b = this.lay.blockAt(p.x, p.z); if (b) this.drape(p.poly, b, K[p.k] + 32, KERB + 0.012, p.tint, p, this.celula(b)); }
+  }
+  private malha = new Map<Block, number>();
+  /** Size of the squares a slab is made of: finer where the ground curves, or the grass would come through. */
+  private celula(b: Block): number {
+    let c = this.malha.get(b); if (c) return c; c = 10; const X = b.inner.map((p) => p[0]), Z = b.inner.map((p) => p[1]); for (let x = Math.ceil(Math.min(...X) / 5) * 5; x <= Math.max(...X) && c > 5; x += 5) for (let z = Math.ceil(Math.min(...Z) / 5) * 5; z <= Math.max(...Z); z += 5) { const y = this.ter.y(x, z), k = Math.max(y - (this.ter.y(x - 5, z) + this.ter.y(x + 5, z)) / 2, y - (this.ter.y(x, z - 5) + this.ter.y(x, z + 5)) / 2); if (k > 0.05 && inPoly(b.inner, x, z)) { c = 5; break; } } this.malha.set(b, c); return c;
   }
   /** Lays a convex polygon exactly on the triangles of a block's slab, so that nothing pokes through. With `o` the surface gets the local coordinates of that frame. */
   private drape(poly: V2[], b: Block, t: number, dy: number, tint: number, o?: { x: number; z: number; r: number }, cell = 10) {
@@ -139,7 +144,7 @@ export class Ground {
     { const { x, y, z, l, w } = PITCH, lime = (a: number, b: number, c: number, d: number) => { const L = hypot(c - a, d - b) || 1, u = ((d - b) / L) * 0.07, v = ((c - a) / L) * 0.07, P = (p: number, q: number, e: number, s: number) => [x + p + u * e, y + 0.03, z + q - v * e, e, s, 0]; this.quad(P(a, b, -1, 0), P(a, b, 1, 0), P(c, d, 1, L), P(c, d, -1, L), T.lime, { up: true, solid: false }); }; const loop = (p: number[][]) => p.forEach((q, i) => { const n = p[(i + 1) % p.length]; lime(q[0], q[1], n[0], n[1]); });
       loop([[-l, -w], [l, -w], [l, w], [-l, w]]); lime(0, -w, 0, w); loop(Array.from({ length: 28 }, (_, i) => [Math.cos((i / 28) * 6.2832) * 4.2, Math.sin((i / 28) * 6.2832) * 4.2])); for (const s of [-1, 1]) { lime(s * l, -7.5, s * (l - 7), -7.5); lime(s * (l - 7), -7.5, s * (l - 7), 7.5); lime(s * (l - 7), 7.5, s * l, 7.5); } }
     // paved grounds by the water: port yard, promenade
-    for (const [x0, z0, x1, z1, y, k] of CIDADE.lajes ?? []) { const n = Math.ceil((x1 - x0) / 50), P = (x: number, z: number) => [x, y, z, 0, 0]; for (let i = 0; i < n; i++) { const a = lerp(x0, x1, i / n), b = lerp(x0, x1, (i + 1) / n); this.quad(P(a, z0), P(b, z0), P(b, z1), P(a, z1), k === 'patio' ? T.yard : T.paver, { up: true, solid: false }); } }
+    for (const [x0, z0, x1, z1, y, k] of CIDADE.lajes ?? []) { if (!y) { this.fillPoly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], k === 'patio' ? T.yard : T.paver, 0.06, 0xffffff, true, 5); continue; } const n = Math.ceil((x1 - x0) / 50), P = (x: number, z: number) => [x, y, z, 0, 0]; for (let i = 0; i < n; i++) { const a = lerp(x0, x1, i / n), b = lerp(x0, x1, (i + 1) / n); this.quad(P(a, z0), P(b, z0), P(b, z1), P(a, z1), k === 'patio' ? T.yard : T.paver, { up: true, solid: false }); } }
   }
 
   /** Cable-stayed bridge: deck edges, parapets, girder, pylons, stays. */

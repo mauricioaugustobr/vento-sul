@@ -59,6 +59,24 @@ describe('São Garoa', () => {
   }, 60000);
 });
 
+describe('Santa Ladeira', () => {
+  it('has a lift between its two towns, and a bridge from the tower to the terrace', async () => {
+    const g = await chega('santaladeira'), S = g.lay.spots, P = g.player, d = g.dir!, i = g.lay.inst.find((q) => q.n === 'elevador_l')!, perto = (k: string) => d.places.find((p) => p.kind === 'mirante' && Math.hypot(p.x - S[k].x, p.z - S[k].z) < 1 && Math.abs(p.y - S[k].y) < 1)!;
+    P.warp(0, g.phys.floor(0, 462, 6.5) + 0.05, 462, Math.PI); run(g, 0.3); expect(anda(g, S.elevador.x, S.elevador.z, 14), 'from the street into the hall').toBe(true); const m = P.money; perto('elevador').use(); run(g, 3); expect(P.money).toBe(m - 1); expect(P.y).toBeGreaterThan(61); expect(P.y - i.y).toBeCloseTo(57.6, 0);
+    expect(anda(g, 0, 392, 40), 'over the bridge').toBe(true); expect(Math.abs(P.y - 62.1)).toBeLessThan(0.5); expect(anda(g, -30, 385, 20), 'along the terrace').toBe(true); expect(anda(g, -30, 356, 20), 'and into the old town').toBe(true); expect(Math.abs(P.y - g.lay.ground(-30, 356))).toBeLessThan(0.4);
+    P.warp(S.elevadorTopo.x, S.elevadorTopo.y + 0.05, S.elevadorTopo.z, 0); run(g, 0.4); perto('elevadorTopo').use(); run(g, 3); expect(P.y).toBeLessThan(6); expect(P.me.hp).toBe(P.me.max);
+  }, 120000);
+  it('opens the golden church and the round fort in the sea', async () => {
+    const g = await chega('santaladeira'), P = g.player, ig = g.lay.inst.find((q) => q.n === 'igr_o')!, m = PREFABS.igr_o, L = (i: typeof ig, a: number, b: number, t = 16) => { const q = g.lay.local(i, a, b); return anda(g, q[0], q[1], t); }, q = g.lay.local(ig, 0, m.d / 2 + 6); P.warp(q[0], g.phys.floor(q[0], q[1], ig.y + 3) + 0.05, q[1], 0); run(g, 0.3);
+    expect(L(ig, 0, m.d / 2 - 5), 'through the door').toBe(true); expect(L(ig, 0, -4, 20), 'up the nave').toBe(true); expect(P.y).toBeGreaterThan(ig.y + 0.2); expect(g.phys.ray(P.x, P.y + 1.5, P.z, 0, 1, 0, 40), 'a roof above').not.toBeNull();
+    const f = g.lay.inst.find((k) => k.n === 'forte_r')!; P.warp(260, g.phys.floor(260, 790, 3) + 0.05, 790, 0); run(g, 0.3); expect(anda(g, 260, 806, 16), 'off the pier').toBe(true); expect(L(f, 0, 25, 20), 'through the gate').toBe(true); expect(L(f, 5.4, 26.5, 10)).toBe(true); expect(L(f, 17.6, 20.1, 16), 'up the stair').toBe(true); expect(P.y - f.y).toBeGreaterThan(8.6); expect(g.phys.ray(P.x, P.y + 1.1, P.z, 0, 0, 0.0001, 1) ?? null).toBeNull();
+  }, 120000);
+  it('serves its stew in the market, sells from four stalls and plays from the carnival lorry', async () => {
+    const g = await chega('santaladeira'), d = g.dir!, m = g.lay.spots.moqueca, P = g.player, q = d.places.find((p) => p.kind === 'bar' && Math.hypot(p.x - m.x, p.z - m.z) < 1)!; expect(q).toBeTruthy(); P.warp(m.x, m.y + 0.1, m.z, 0); run(g, 0.5); expect(Math.abs(P.y - m.y)).toBeLessThan(0.3); let loja: { items: () => { buy: () => void }[] } | null = null; g.hud = { open: (_k: string, s: never) => { loja = s; }, toast() {}, fade() {} } as never; q.use(); P.me.hp = 20; loja!.items()[0].buy(); expect(P.me.hp).toBe(P.me.max); g.hud = null;
+    expect(d.places.filter((p) => p.sabor !== undefined).length).toBe(4); expect(g.lay.spots[CIDADE.palco!.em]).toBeTruthy(); for (const f of CIDADE.palco!.faixas) expect(existsSync(new URL(`../public/audio/${f}.mp3`, import.meta.url)), f).toBe(true);
+  }, 60000);
+});
+
 describe('travelling', () => {
   it('takes the car along on the road and brings it into the garage list', async () => {
     const g = await chega('ouroalto'), S = g.lay.spots.estrada, d = g.dir!; d.save.garage.push({ id: 'hum', c1: 0xa8291f, c2: 0x1c1c1e, kit: '', box: false }); const a = g.auto('hum', S.x, S.y + 0.2, S.z, S.r, { c1: 0xa8291f, c2: 0x1c1c1e, tag: 'meu' }); d.owned.set(0, a); g.garage.add(a); g.player.sitIn(a, 0); a.v.hp = 640; run(g, 0.5); expect(parte(g, 'saotelmo', 'estrada')).toBe(true); const s = loadGame()!; expect(s.carona).toMatchObject({ id: 'hum', dono: 0 });

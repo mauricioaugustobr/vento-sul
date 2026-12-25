@@ -26,7 +26,8 @@ export interface Cidade {
   /** sights of the city for the passport: name of the spot, title, and something true about the place it recalls */ postais?: { k: string; nome: readonly [string, string, string]; fato: readonly [string, string, string]; r?: number }[];
   /** lifts and stairs to a lookout: spot below, spot above */ subidas?: { de: string; para: string; nome: readonly [string, string, string]; volta: readonly [string, string, string]; preco: number }[];
   /** food stalls of the region: state and wished place; tables where one can eat: spot, name, greeting, dishes with price and health */ sabores?: [string, V2][]; mesas?: { em: string; nome: readonly [string, string, string]; fala: readonly [string, string, string]; pratos: readonly { nome: readonly [string, string, string]; preco: number; vida: number }[] }[];
-  /** paved grounds by the water: x0, z0, x1, z1, height, kind */ lajes?: [number, number, number, number, number, 'patio' | 'calcada'][];
+  /** music in the open: at which spot, which tracks, how far it carries */ palco?: { em: string; faixas: string[]; raio: number };
+  /** paved grounds by the water: x0, z0, x1, z1, height (or 0: laid over the ground as it is), kind */ lajes?: [number, number, number, number, number, 'patio' | 'calcada'][];
   /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha;
   /** Fills the map: called by Layout in place of the steps of São Telmo. */ monta?: (L: import('./layout.ts').Layout) => void;
 }
