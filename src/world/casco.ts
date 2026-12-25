@@ -15,6 +15,32 @@ export function meiaBoca(z: number, y: number): number {
   if (z < -76) { const t = (-76 - z) / 17, lo = Math.min(1, Math.max(0, (y + 3.5) / 5)); return 13 * (1 - (0.17 + 0.4 * (1 - lo)) * Math.pow(t, 2.2)); } return 13;
 }
 export const PONTE_VIDROS: [number, number][] = [[-14.6, 47], [-13.4, 52], [-7, 57.2], [7, 57.2], [13.4, 52], [14.6, 47]];
+/** What goes through the floor of each deck, as [z0, z1, x0, x1]: engine room, stairs, lift, well of the lobby, theatre, pool and the space above it. */
+const POCOS = (k: number): [number, number, number, number][] => [
+  ...(k > 0 ? ([[25.5, 29.6, 6, 9.2], [-30.5, -26.4, 6, 9.2]] as [number, number, number, number][]) : []), ...(k > 0 && k < 5 ? ([[25.85, 28.15, -4.6, -2.15]] as [number, number, number, number][]) : []),
+  ...(({ 0: [[-80, -52, -11.45, 11.45]], 1: [[0, 18, -6.4, 6.4], [30, 57.4, -10, 10]], 4: [[-PISCINA.hz, PISCINA.hz, -PISCINA.hx, PISCINA.hx]], 5: [[-26, 24, -9.4, 9.4]] } as Record<number, [number, number, number, number][]>)[k] ?? []),
+];
+/** Continuous floor under every deck, as wide as the ship at that height. It closes whatever the rooms leave open: door sills, corners, the bow, and the decks that are not furnished at the moment. */
+function pisos(box: (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => void) {
+  const lista: { y: number; z0: number; z1: number; w: (z: number) => number; f: [number, number, number, number][] }[] = CONVES.map((y, k) => ({ y, z0: k < 2 ? -93 : -84, z1: k < 3 ? 92 : 58, f: POCOS(k), w: k < 3 ? (z: number) => (k === 2 && z < 58 ? 13 : meiaBoca(z, y)) : k === 5 ? (z: number) => (z >= -26 && z < 24 ? 13 : z >= 43 && z < 52.5 ? 14.5 : 12.4) : () => 13 })); lista.push({ y: 2.2, z0: -93, z1: -51.9, w: (z) => meiaBoca(z, 2.2), f: [] });
+  for (const { y, z0, z1, w, f } of lista) {
+    const c = new Set([z0, z1, ...f.flatMap((q) => [q[0], q[1]])]); for (const q of [-76, 36, 58, -26, 24, 43, 52.5]) if (q > z0 && q < z1) c.add(q); if (w(-90) !== w(-76)) for (let z = z0; z < -76; z += 1.4) c.add(z); if (z1 > 58) for (let z = 36; z < z1; z += 1.4) c.add(z); const Z = [...c].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < Z.length; i++) { const a = Z[i], b = Z[i + 1]; if (b - a < 0.02) continue; const m = (a + b) / 2, L = Math.max(w(a + 0.01), w(b - 0.01)); let x = -L; for (const q of f.filter((e) => m > e[0] && m < e[1]).sort((p, r) => p[2] - r[2])) { if (q[2] > x) box(x, q[2], y - 0.2, y - 0.02, a, b); x = Math.max(x, q[3]); } if (x < L) box(x, L, y - 0.2, y - 0.02, a, b); }
+  }
+}
+/** Railings are low enough to look over, and so to jump over. Above every one that has the sea behind it stands a wall that only people on foot feel. */
+export function guardaNavio(): Caixa[] {
+  const o: Caixa[] = [], D = CONVES, box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => o.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, 0]), chapa = (xa: number, za: number, xb: number, zb: number, y0: number, y1: number) => { const L = Math.hypot(xb - xa, zb - za); if (L > 0.02) o.push([(xa + xb) / 2, (y0 + y1) / 2, (za + zb) / 2, 0.1, (y1 - y0) / 2, L / 2 + 0.12, Math.atan2(xb - xa, zb - za)]); };
+  for (const s of [-1, 1]) {
+    const w = (a: number, b: number): [number, number] => (s > 0 ? [a, b] : [-b, -a]); box(...w(12.84, 13.4), D[1], D[2] - 0.1, -84.2, 58); box(...w(12.84, 13.4), D[3], D[4] - 0.2, -84, 58); box(...w(12.8, 13.4), D[4], D[5] - 0.3, -26.2, 24.2); box(...w(12.8, 13.4), D[5], D[5] + 3.2, -26.2, 24.2); box(...w(12.22, 12.8), D[5], D[5] + 3.2, -84.2, -26); box(...w(12.22, 12.8), D[5], D[5] + 3.2, 24, 40.1);
+    for (const z of [-26, 24]) { const e = Math.sign(z); box(...w(12.1, 13.2), D[4], D[5] - 0.3, z - 0.1, z + 0.1); box(...w(12.2, 13.2), D[5], D[5] + 3.2, Math.min(z, z + e * 0.5) - 0.06, Math.max(z, z + e * 0.5) + 0.06); }
+    box(...w(10.3, 13.3), D[2], D[2] + 3.4, 57.9, 58.2); box(...w(11, 13.3), D[1], D[2] - 0.1, 57.86, 58.3); { const a = meiaBoca(-84, 7.5) - 0.2; box(...w(a, 13.4), D[1], D[1] + 3.3, -84.35, -84.05); }
+    for (let z = -84; z > -93; z -= 1.5) { const b = Math.max(-93, z - 1.5); chapa(s * (meiaBoca(z, 7.5) - 0.2), z, s * (meiaBoca(b, 7.5) - 0.2), b, D[1], D[1] + 3.3); } for (let z = 58; z < 92; z += 1.5) { const b = Math.min(92.2, z + 1.5); chapa(s * Math.max(0, meiaBoca(z, 10.8) - 0.3), z, s * Math.max(0, meiaBoca(b, 10.8) - 0.3), b, D[2], D[2] + 3.4); }
+  }
+  box(-11.5, 11.5, D[1], D[1] + 3.3, -93.1, -92.7); box(-12.6, 12.6, D[5], D[5] + 3.2, -84.3, -83.86);
+  // gangway, and the edge of the quay in front of the ship
+  for (const [a, b] of [[2.2, 2.76], [5.24, 5.8]]) box(12.95, 16.2, 3.2, 7, a, b); box(15.55, 15.9, 3, 6.6, -97, 2.7); box(15.55, 15.9, 3, 6.6, 5.3, 97); return o;
+}
 export function cascoNavio(): Caixa[] {
   const o: Caixa[] = [], D = CONVES, box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => o.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, 0]);
   /** standing plate from one point of the deck plan to another */ const chapa = (xa: number, za: number, xb: number, zb: number, y0: number, y1: number, t = 0.09) => { const L = Math.hypot(xb - xa, zb - za); if (L > 0.02) o.push([(xa + xb) / 2, (y0 + y1) / 2, (za + zb) / 2, t, (y1 - y0) / 2, L / 2 + 0.03, Math.atan2(xb - xa, zb - za)]); };
@@ -29,6 +55,8 @@ export function cascoNavio(): Caixa[] {
   // roofs of the deck houses with the holes of the stairs; stair houses
   for (const [z0, z1, h0, h1] of [[-84, -26, -31.6, -26.4], [24, 58, 24.4, 29.6]]) { box(-12.4, 6, D[5] - 0.2, D[5], z0, z1); box(9.2, 12.4, D[5] - 0.2, D[5], z0, z1); box(6, 9.2, D[5] - 0.2, D[5], z0, h0); box(6, 9.2, D[5] - 0.2, D[5], h1, z1); } frente(-84, -12.4, 12.4, D[5], D[5] + 1.08);
   for (const z of [-32, 24]) { parede(5.45, z, z + 6, D[5], D[5] + 2.7, [[z + 0.4, z + 1.6, 2.1]]); parede(9.75, z, z + 6, D[5], D[5] + 2.7); frente(z + 6, 5.4, 9.8, D[5], D[5] + 2.7); frente(z, 5.4, 9.8, D[5], D[5] + 2.7); box(5.2, 10, D[5] + 2.7, D[5] + 2.86, z - 0.2, z + 6.2); }
+  // what closes the corners: end walls of the promenade, gates of the lifeboat deck, ends of the wind screens, rails above the pool
+  pisos(box); for (const s of [-1, 1]) { const w = (a: number, b: number): [number, number] => (s > 0 ? [a, b] : [-b, -a]), q = meiaBoca(-84, 7.5) - 0.1; box(...w(10.9, 13), D[1], D[2], 57.92, 58.08); box(...w(10.4, 12.5), D[2], D[2] + 1.2, 58, 58.12); box(...w(q, 13), D[1], D[1] + 1.08, -84.12, -84); for (const z of [-26, 24]) { box(...w(12.1, 13), D[4], D[4] + 2.15, z - 0.05, z + 0.05); box(...w(12.3, 13), D[5], D[5] + 1.08, z - 0.05, z + 0.05); } } for (const z of [-26, 24]) box(-9.45, 5.45, D[5], D[5] + 1.08, z - 0.05, z + 0.05); { const w = 2.2; for (const s of [-1, 1]) box(s > 0 ? 12.4 : -12.4 - w, s > 0 ? 12.4 + w : -12.4, D[5] - 0.2, D[5], 51, 52.3); }
   // funnel, bridge, mast
   box(-4, 4, D[5], 34, -78, -66); PONTE_VIDROS.forEach(([x, z], i) => { const q = PONTE_VIDROS[i + 1]; if (q) chapa(x, z, q[0], q[1], D[5], 24.3); }); for (const s of [-1, 1]) { chapa(s * 14.6, 47, s * 14.6, 43, D[5], 24.3); chapa(s * 14.6, 43, s * 12.4, 43, D[5], 24.3); chapa(s * 12.4, 43, s * 12.4, 40, D[5], 24.3); box(s > 0 ? 12.4 : -14.6, s > 0 ? 14.6 : -12.4, D[5] - 0.2, D[5], 43, 51); } frente(40, -12.4, 12.4, D[5], 24.3, [[-0.6, 0.6, 2.1]]); box(-14.4, 14.4, 24.3, 24.54, 40, 53); box(-7, 7, 24.3, 24.54, 53, 57.2); box(-1.1, 1.1, 24.5, 31, 47.5, 50.5);
   // gangway from the quay

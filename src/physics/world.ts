@@ -11,7 +11,7 @@ import type { Terrain } from '../world/terrain.ts';
 export { RAPIER };
 export const GRAV = 9.81;
 /** Collision layers. */
-export const LAYER = { world: 1, car: 2, body: 4, prop: 8, rag: 16, loose: 32, /** only the camera feels it */ lente: 64, /** trunks and posts: as solid as the rest of the world, but too thin to hide anything for long */ tronco: 128 };
+export const LAYER = { world: 1, car: 2, body: 4, prop: 8, rag: 16, loose: 32, /** only the camera feels it */ lente: 64, /** trunks and posts: as solid as the rest of the world, but too thin to hide anything for long */ tronco: 128, /** walls above the railings of the ship, which only people on foot feel */ guarda: 256 };
 export const mask = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
 export type SurfName = 'asfalto' | 'calcada' | 'pedra' | 'grama' | 'areia' | 'terra' | 'madeira' | 'metal';
 /** Grip (dry), grip lost when wet, rolling resistance and roughness per kind of ground. */
@@ -90,7 +90,7 @@ export class Phys {
     if (o.col) this.w.removeCollider(o.col, false); o.col = o.s.length ? this.w.createCollider(RAPIER.ColliderDesc.compound(o.s, o.p, o.q).setCollisionGroups(mask(LAYER.world, 0xffff)).setFriction(0.7)) : null;
   }
   /** Boxes [x, y, z, half sizes, yaw] as one solid. */
-  bloco(B: number[][], body?: RAPIER.RigidBody, layer: number = LAYER.world): RAPIER.Collider { return this.w.createCollider(RAPIER.ColliderDesc.compound(B.map((b) => new RAPIER.Cuboid(b[3], b[4], b[5])), B.map((b) => ({ x: b[0], y: b[1], z: b[2] })), B.map((b) => yawQ(b[6] ?? 0))).setCollisionGroups(mask(layer, 0xffff)).setFriction(0.7), body); }
+  bloco(B: number[][], body?: RAPIER.RigidBody, layer: number = LAYER.world, feels = 0xffff): RAPIER.Collider { return this.w.createCollider(RAPIER.ColliderDesc.compound(B.map((b) => new RAPIER.Cuboid(b[3], b[4], b[5])), B.map((b) => ({ x: b[0], y: b[1], z: b[2] })), B.map((b) => yawQ(b[6] ?? 0))).setCollisionGroups(mask(layer, feels)).setFriction(0.7), body); }
   /** Natural ground, roads and pavements. */
   solo(c: RAPIER.Collider) { return this.terra.has(c.handle); }
   /** Whether a point is in the hollow of the open building. */

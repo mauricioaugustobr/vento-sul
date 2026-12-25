@@ -86,6 +86,7 @@ def passeio(b, L):
         x0, x1 = sorted((s * PASS, s * (HALF - .02))); b.grid(np.array([[V3(x, z, D[1]) for z in np.linspace(-84, 58, [40, 12, 2][L])] for x in (x0, x1)]), TEAK, flip=False); b.grid(np.array([[V3(x, z, D[2] - .22) for z in (-84, 58)] for x in (x0, x1)]), WH2, flip=True)
         G, ag = lado(b, s, L, HALF, -84, 58); G.rect(0, D[2] - .26, 142, D[2] + .10, WH); L < 2 and G.rail(0, 142, D[1], 0.0, 1.08, WH if L else STEEL_, max(L, 1), side=False)
         if L < 2: [G.box(at(z) - .13, D[1], at(z) + .13, D[2] - .2, -.24, 0, WH) for z in np.arange(-82, 58, 7.0)]
+    L < 2 and [b.box(V3(s * (hb(-84, 7.5) + HALF) / 2, -84.04, D[1] + .55), (HALF - hb(-84, 7.5) + .1, .07, 1.08), WH, .01 if L == 0 else 0, 1) for s in (1, -1)] # between the promenade and the terrace
     F = Face(b, V3(PASS, -84, 0), (-1, 0, 0), L); [F.rect(*q, WH) for q in ((0, D[1], 9.9, D[2]), (12.1, D[1], 22, D[2]), (9.9, D[1] + 2.4, 12.1, D[2]))]; [F.glass(a, D[1] + .5, a + 2.6, D[1] + 2.5, .02, GLT, 'loja', 2, 0, 3) for a in (.5, 3.5, 6.6, 12.8, 15.9, 18.9)]
     n = [14, 8, 3][L]; Z = np.linspace(-84, -93, n); b.grid(np.array([[V3(-hb(z, 7.5) + .02, z, D[1]) for z in Z], [V3(hb(z, 7.5) - .02, z, D[1]) for z in Z]]), TEAK, flip=True)
     if L < 2: P = [V3(hb(z, 7.5) - .06, z, D[1]) for z in Z] + [V3(-hb(z, 7.5) + .06, z, D[1]) for z in Z[::-1]]; [b.tube([(x, y, h + dz) for x, y, h in P], r, STEEL_, 5 if L == 0 else 3) for dz, r in ((1.08, .028), (.72, .014), (.36, .014))[:3 if L == 0 else 1]]; [b.tube([p, (p[0], p[1], p[2] + 1.08)], .018, STEEL_, 4) for p in (P if L == 0 else P[::2])]
@@ -158,6 +159,9 @@ def lido(b, L):
         if L < 2: [F.glass(i * 2.5 + .05, D[4] + .12, i * 2.5 + 2.45, D[4] + 2.1, -.03, GLT, 'liso', 1, 0, 2 if L == 0 else 0) for i in range(n)]; [F.box(i * 2.5 - .04, D[4], i * 2.5 + .04, D[4] + 2.15, -.10, 0, WH) for i in range(n + 1)]
         x0, x1 = sorted((s * 9.4, s * HALF)); b.grid(np.array([[V3(x, z, D[5]) for z in (-26, 24)] for x in (x0, x1)]), DECKG); b.grid(np.array([[V3(x, z, D[5] - .3) for z in (-26, 24)] for x in (x0, x1)]), WH, flip=True); O, _ = lado(b, s, L, HALF, -26, 24); O.rect(0, D[5] - .3, 50, D[5] + .04, WH); I_, _ = lado(b, -s, L, -9.4, -26, 24); I_.rect(0, D[5] - .3, 50, D[5] + .04, WH)
         if L < 2: O.rail(0, 50, D[5], -.06, 1.08, STEEL_ if L == 0 else WH, max(L, 0), 'glass' if L == 0 else 'bars', side=False); I_.rail(0, 50, D[5], -.06, 1.08, STEEL_ if L == 0 else WH, 1, side=False); [b.tube([V3(s * 9.6, z, D[4]), V3(s * 9.6, z, D[5] - .3)], .09, WH, [10, 6][L]) for z in np.arange(-22, 24, 7.3)]
+    # panels that close the ends of the pool deck beside the houses
+    for s in (1, -1):
+        for z in (-26., 24.): b.box(V3(s * 12.6, z, D[4] + 1.07), (.84, .08, 2.14), WH, .02 if L == 0 else 0, 1); L == 0 and b.tube([V3(s * 12.22, z, D[4] + 2.16), V3(s * 12.98, z, D[4] + 2.16)], .03, STEEL_, 6)
     # houses fore and aft
     for z0, z1, end, ty, n in ((-84, -26, 1, 'loja', 14), (24, 58, -1, 'casa', 9)):
         for s in (1, -1): F, at = lado(b, s, L, 12.2, z0, z1); F.rect(0, D[4], z1 - z0, D[5], WH); janelas(F, at, z0 + 1, z1 - 1, D[4] + .5, D[4] + 2.7, n, L, ty, 2, GLT, 3, 3.0)
@@ -177,6 +181,11 @@ def topo(b, L):
     for s in (1, -1):
         for z0, z1 in ((-84, -26), (24, 40)): F, _ = lado(b, s, L, 12.4, z0, z1); F.rect(0, D[5] - .3, z1 - z0, D[5] + .1, WH); L < 2 and F.rail(0, z1 - z0, D[5], -.06, 1.08, STEEL_ if L == 0 else WH, max(L, 1), side=False)
     for sg, z in ((-1, -84),): F = Face(b, V3(12.4, z, 0), (-1, 0, 0), L); F.rect(0, D[5] - .3, 24.8, D[5] + .1, WH); L < 2 and F.rail(0, 24.8, D[5], -.06, 1.08, STEEL_ if L == 0 else WH, max(L, 1), side=False)
+    # rails where the roofs end above the pool, and their return at the ship's side
+    if L < 2:
+        for x0, x1, z, u in ((-9.4, 5.4, -26., 1), (5.4, -9.4, 24., -1)): Face(b, V3(x0, z, 0), (u, 0, 0), L).rail(0, abs(x1 - x0), D[5], -.03, 1.08, STEEL_ if L == 0 else WH, max(L, 1), side=False)
+        for s in (1, -1):
+            for z in (-26., 24.): [b.tube([V3(s * 12.34, z, D[5] + h), V3(s * 12.94, z, D[5] + h)], r, STEEL_ if L == 0 else WH, 5 if L == 0 else 3) for h, r in ((1.08, .028), (.72, .014), (.36, .014))]; b.tube([V3(s * 12.94, z, D[5]), V3(s * 12.94, z, D[5] + 1.08)], .022, STEEL_ if L == 0 else WH, 5 if L == 0 else 3)
     # court with lines and nets
     b.add([V3(-7, -62, D[5] + .012), V3(-7, -40, D[5] + .012), V3(7, -40, D[5] + .012), V3(7, -62, D[5] + .012)], [(0, 1, 2, 3)], Mat('2f7f95', .9))
     if L < 2:
@@ -217,6 +226,10 @@ def topo(b, L):
 def proa(b, L):
     """Mooring deck at the bow with the landing circle."""
     n = [22, 10, 4][L]; Z = np.linspace(58, 92.4, n); b.grid(np.array([[V3(-max(0, hb(z, 10.8) - .2), z, D[2]) for z in Z], [V3(max(0, hb(z, 10.8) - .2), z, D[2]) for z in Z]]), DECKG)
+    if L < 2: # gates of the lifeboat deck, beside the block of cabins
+        for s in (1, -1):
+            b.box(V3(s * 11.12, 58.05, D[2] + .6), (1.62, .08, 1.14), WH, .01 if L == 0 else 0, 1); b.tube([V3(s * 10.32, 58.06, D[2] + 1.2), V3(s * 11.9, 58.06, D[2] + 1.2)], .03, STEEL_, 6 if L == 0 else 4)
+            if L == 0: F = Face(b, V3(s * 11.12 - .7, 58.1, D[2] + .5), (1, 0, 0), L) if np.dot(np.cross((1., 0, 0), (0, 0, 1.)), V3(0, 1, 0)) > 0 else Face(b, V3(s * 11.12 + .7, 58.1, D[2] + .5), (-1, 0, 0), L); F.box(.02, 0, 1.38, .34, 0, .012, NAVY); text(b, 'SÓ TRIPULAÇÃO', .16, WHT, M4(np.c_[F.u, [0, 0, 1], F.n], F.p(.7, .17, .024)))
     c = V3(0, 69, D[2] + .015); k = [40, 20, 10][L]; ring = lambda r0, r1, m, dz=0: b.grid(np.array([[(c[0] + math.cos(a) * r, c[1] + math.sin(a) * r, c[2] + dz) for a in np.linspace(0, 2 * math.pi, k + 1)] for r in (r0, r1)]), m, flip=True); ring(0.001, 7.2, Mat('2f4f58', .9)); ring(6.4, 6.75, WHT, .012); [b.box((c[0] + x, c[1] + y, c[2] + .012), s, WHT) for x, y, s in ((-1.1, 0, (.5, 4, .006)), (1.1, 0, (.5, 4, .006)), (0, 0, (1.8, .5, .006)))]
     if L == 0:
         for s in (1, -1): b.revolve([(.0, .0), (.55, .0), (.55, .12), (.34, .18), (.30, .80), (.50, .92), (.50, 1.02), (.0, 1.04)], GREY, 16, 'z', V3(s * 2.6, 82.5, D[2])); b.box(V3(s * 2.6, 80.6, D[2] + .5), (1.5, 1.2, 1.), GREY, .1, 2); b.tube([V3(s * 2.6, 81.4, D[2] + .5), V3(s * 1.7, 86, D[2] + .25), V3(s * 1.2, 88.5, D[2] + .1)], .09, BLK_, 6)

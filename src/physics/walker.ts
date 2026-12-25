@@ -10,7 +10,7 @@ export type Mode = 'chao' | 'ar' | 'agua' | 'queda' | 'paraquedas' | 'escalando'
 /** A ladder being climbed: foot, direction of the wall, slope (sine and cosine), how far up the feet are and may go, where to step off. */
 export interface Stair { x: number; y: number; z: number; dx: number; dz: number; sn: number; cs: number; s: number; v: number; top: number; out: { x: number; y: number; z: number; over: number } | null; /** -1 down .. 1 up */ rise: number; fast: boolean; /** getting on: progress, duration, start, and a height to stay above */ k: number; dur: number; x0: number; y0: number; z0: number; over: number; sx: number; sy: number; sz: number }
 // The capsule floats 0.4 m above the ground: kerbs and steps are felt by rays under the feet, walls by the capsule.
-const R = 0.27, HALF = 0.4, MID = 1.09, STEP = 0.46, BLOCK = mask(LAYER.body, LAYER.world | LAYER.car | LAYER.loose | LAYER.prop), PROBE = [0, 0, 0.17, 0, -0.17, 0, 0, 0.17, 0, -0.17];
+const R = 0.27, HALF = 0.4, MID = 1.09, STEP = 0.46, BLOCK = mask(LAYER.body, LAYER.world | LAYER.car | LAYER.loose | LAYER.prop), /** on foot also the walls above the ship's railings */ A_PE = mask(LAYER.body, LAYER.world | LAYER.car | LAYER.loose | LAYER.prop | LAYER.guarda), GUARDA = mask(LAYER.body, LAYER.guarda), PROBE = [0, 0, 0.17, 0, -0.17, 0, 0, 0.17, 0, -0.17];
 /** Metres per second: walking is the rule, running is asked for; out of breath a run becomes slower and stays there. */
 export const RUN = { walk: 1.75, jog: 4.3, sprint: 7, cansa: 4.9 };
 
@@ -38,7 +38,7 @@ export class Walker implements Sim {
   }
   /** Looks for a ledge in front that can be climbed. */
   private ledge(): boolean {
-    const { p, P } = this, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), S = mask(LAYER.body, LAYER.world | LAYER.car | LAYER.loose); let wall = 0; for (const h of [0.55, 1.1, 1.7]) { const c = P.ray(p.x, p.y + h, p.z, fx, 0, fz, 0.95, S); if (c && Math.abs(c.ny) < 0.5) { wall = c.t; break; } } if (!wall) return false;
+    const { p, P } = this, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), S = mask(LAYER.body, LAYER.world | LAYER.car | LAYER.loose); if (P.ray(p.x, p.y + 1.1, p.z, fx, 0, fz, 1.3, GUARDA)) return false; let wall = 0; for (const h of [0.55, 1.1, 1.7]) { const c = P.ray(p.x, p.y + h, p.z, fx, 0, fz, 0.95, S); if (c && Math.abs(c.ny) < 0.5) { wall = c.t; break; } } if (!wall) return false;
     const x = p.x + fx * (wall + 0.32), z = p.z + fz * (wall + 0.32), t = P.ray(x, p.y + 2.65, z, 0, -1, 0, 2.3, S); if (!t || t.ny < 0.7) return false; const y = t.y, up = y - p.y; if (up < 0.5 || up > 2.4) return false; if (P.ray(x, y + 0.05, z, 0, 1, 0, 1.55, S) || P.ray(p.x, p.y + 1.7, p.z, 0, 1, 0, Math.max(0.1, up - 0.1), S)) return false;
     this.climb = { t: 0, dur: 0.34 + up * 0.3, h: up, x0: p.x, y0: p.y, z0: p.z, x1: x, y1: y + 0.02, z1: z, over: -99 }; this.mode = 'escalando'; return true;
   }
@@ -55,7 +55,7 @@ export class Walker implements Sim {
     const want = this.face ?? (Math.hypot(W.x, W.z) > 0.2 ? Math.atan2(W.x, W.z) : this.yaw), dy = wrapPi(want - this.yaw), rate = (this.face !== null ? 14 : lerp(11, 6.5, sat(this.speed / 7))) * h; this.yaw = wrapPi(this.yaw + clamp(dy * damp(16, h) * 1.4, -rate, rate));
     this.coyote = ground ? 0.1 : this.coyote - h; if (this.jumpBuf > 0) { if (this.ledge()) { this.jumpBuf = 0; return; } if (this.coyote > 0) { this.jumpBuf = this.coyote = 0; v.y = 5.1 + (car ? car.b.v.y : 0); this.mode = 'ar'; this.airT = 0; } }
     const T = this.tr, n0 = this.g; if (this.mode === 'chao') { v.y = 0; if (n0.on && n0.ny < 0.64 && !n0.car) { const k = 14 * h, d = v.x * n0.nx + v.z * n0.nz; v.x += n0.nx * k; v.z += n0.nz * k; if (d < 0) { v.x -= n0.nx * d * 0.6; v.z -= n0.nz * d * 0.6; } } } else v.y = Math.max(v.y - GRAV * (v.y > 0 ? 1.15 : 1.45) * h, -58);
-    T.x = v.x * h; T.y = v.y * h; T.z = v.z * h; const fall = v.y; const oco = P.noOco(p.x, p.y + 0.9, p.z); this.kcc.computeColliderMovement(this.col, T, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, BLOCK, oco ? (c) => c.handle !== this.col.handle && !P.solo(c) : (c) => c.handle !== this.col.handle); const m = this.kcc.computedMovement(); p.x += m.x; p.z += m.z; if (v.y > 0 && m.y < T.y * 0.4) v.y = 0; p.y += v.y < 0 ? T.y : m.y;
+    T.x = v.x * h; T.y = v.y * h; T.z = v.z * h; const fall = v.y; const oco = P.noOco(p.x, p.y + 0.9, p.z); this.kcc.computeColliderMovement(this.col, T, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, A_PE, oco ? (c) => c.handle !== this.col.handle && !P.solo(c) : (c) => c.handle !== this.col.handle); const m = this.kcc.computedMovement(); p.x += m.x; p.z += m.z; if (v.y > 0 && m.y < T.y * 0.4) v.y = 0; p.y += v.y < 0 ? T.y : m.y;
     const lost = Math.hypot(m.x, m.z) / Math.max(Math.hypot(T.x, T.z), 1e-6); if (lost < 0.9 && this.speed > 0.4) { v.x = lerp(v.x, m.x / h, 0.35); v.z = lerp(v.z, m.z / h, 0.35); }
     for (let i = 0, n = this.kcc.numComputedCollisions(); i < n; i++) { const c = this.kcc.computedCollision(i)?.collider; if (c) { this.onBump?.(c); const b = c.parent(); if (b?.isDynamic() && b.mass() < 200) b.applyImpulse({ x: v.x * 60 * h, y: 0, z: v.z * 60 * h }, true); } }
     const drop = this.mode === 'chao' ? 0.42 : Math.max(0.02, -v.y * h), on = (this.mode === 'chao' || v.y <= 0.1) && this.feel(drop), g = this.g; this.groundCar = on ? g.car : null;

@@ -5,7 +5,7 @@ import { setLang } from '../src/core/i18n.ts';
 import { abordo } from '../src/game/abordo.ts';
 import { Director } from '../src/game/director.ts';
 import type { Game } from '../src/game/game.ts';
-import { CONVES, cascoNavio } from '../src/world/casco.ts';
+import { CONVES, cascoNavio, guardaNavio, meiaBoca } from '../src/world/casco.ts';
 import { NAVIO, PlantaNavio } from '../src/world/navio.ts';
 import { CAB } from '../src/world/plantas.ts';
 import { PREFABS } from '../src/world/prefabs.ts';
@@ -39,6 +39,29 @@ describe('cruise ship', () => {
   it('goes down to the engine room and out to the terrace at the stern', async () => {
     const { g } = await cais(), E = g.predios; expect(anda(g, 4, 11)).toBe(true); expect(anda(g, -2, 3.5)).toBe(true); expect(anda(g, -2.6, 0)).toBe(true); expect(anda(g, -31, 0, 20)).toBe(true); expect(anda(g, -53.4, 0, 20)).toBe(true); expect(alto(g)).toBeCloseTo(4.2, 1); expect(anda(g, -62, 0)).toBe(true); expect(alto(g)).toBeCloseTo(2.2, 1); expect(E.nivel.k).toBe(0); expect(anda(g, -53.4, 0)).toBe(true); expect(alto(g)).toBeCloseTo(4.2, 1);
   }, 120000);
+  it('has solid floor wherever one can walk, up to the last corner of the bow', async () => {
+    const { g } = await cais(), E = g.predios, P = g.player, i = E.navio!.i, C = 0.5, R = 0.28, h = [0.4, 0.95, 1.5], um = (z: number, x: number, y: number) => { const w = E.W(-z, 0, x); return g.phys.floor(w.x, w.z, y + i.y) - i.y; };
+    // under the feet as the walker feels it, and a way as wide as a body
+    const piso = (z: number, x: number, y: number) => Math.max(...[[0, 0], [0.17, 0], [-0.17, 0], [0, 0.17], [0, -0.17]].map(([a, b]) => um(z + a, x + b, y))), livre = (z: number, x: number, y: number, a: number, b: number) => { const w = E.W(-z, 0, x), v = E.W(-(z + a), 0, x + b), ux = (v.x - w.x) / C, uz = (v.z - w.z) / C; for (const q of h) for (const o of [0, -0.2, 0.2]) if (g.phys.ray(w.x - uz * o, y + i.y + q, w.z + ux * o, ux, 0, uz, C + R)) return false; return true; };
+    const area: number[] = []; for (const [k, sem] of [[0, [[4, 11], [-31, 0], [-62, 0]]], [1, [[24.95, 2], [0, 12], [0, -12], [-88, 0]]], [2, [[24.95, 2], [65, 0], [80, 0]]], [3, [[24.95, 2]]], [4, [[24.95, 2], [0, 8], [0, -8]]], [5, [[24.95, 3], [43.4, 0], [10, 11], [10, -11], [-60, 0]]]] as [number, [number, number][]][]) {
+      const w = E.W(-sem[0][0], CONVES[k] + 0.06, sem[0][1]); P.warp(w.x, w.y, w.z, 0); E.monta(k); run(g, 0.3); expect(E.nivel.k).toBe(k); const vis = new Set<string>(), fila: [number, number, number][] = sem.map(([z, x]) => [Math.round(z / C), Math.round(x / C), piso(z, x, CONVES[k] + 1)]), buracos: string[] = [];
+      while (fila.length) { const [a, b, y] = fila.pop()!, id = `${a},${b},${Math.round(y / 0.7)}`; if (vis.has(id)) continue; vis.add(id); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const z = a * C, x = b * C, nz = z + u * C, nx = x + v * C; if (Math.abs(nz) > 95 || nx > 16.2 || !livre(z, x, y, u * C, v * C)) continue; const f = piso(nz, nx, y + 0.62); if (f > y + 0.42) continue; if (f < 1.9) buracos.push(`${nz},${nx} from ${y.toFixed(1)} to ${f.toFixed(1)}`); else if (Math.abs(f - CONVES[k]) < 2.6) fila.push([a + u, b + v, f]); } }
+      expect(buracos, `deck ${k + 1}`).toEqual([]); area.push(vis.size * C * C);
+    }
+    expect(area[1]).toBeGreaterThan(1900); expect(area[2]).toBeGreaterThan(700); expect(area[4]).toBeGreaterThan(2300); expect(area[5]).toBeGreaterThan(1800);
+    // the floors that are always there reach as far as the hull, also where no room is furnished at the moment
+    const S = cascoNavio(), tem = (z: number, x: number, y: number) => S.some((b) => !b[6] && Math.abs(x - b[0]) <= b[3] && Math.abs(z - b[2]) <= b[5] && Math.abs(b[1] + b[4] - y) < 0.12); for (let z = 58.5; z < 91; z += 1.3) for (const f of [-0.97, -0.6, 0, 0.6, 0.97]) expect(tem(z, f * meiaBoca(z, 10.8), 10.8), `bow ${z}`).toBe(true); for (const [k, z, x] of [[1, 24, 2], [2, 24, 2], [3, 30, 2], [4, -32, 0], [2, -60, 7], [3, 40, -8], [5, -29.9, 7]] as const) expect(tem(z, x, CONVES[k]) || k === 5, `deck ${k + 1} at ${z}, ${x}`).toBe(true);
+  }, 200000);
+  it('keeps those on board who run and jump at the railings', async () => {
+    const { g } = await cais(), E = g.predios, P = g.player, W = P.walker, I = g.input as never as Record<string, unknown>; for (const b of guardaNavio()) expect(b.every(Number.isFinite) && b[3] > 0 && b[4] > 0 && b[5] > 0).toBe(true); let pula = false, vai = 0; I.move = () => ({ x: 0, y: vai }); I.held = (q: string) => q === 'correr'; I.hits = (q: string) => pula && q === 'pular';
+    for (const [k, z, x, rumo] of [[1, 0, 12, 0], [1, 56, -12, Math.PI], [1, -90, 0, Math.PI / 2], [2, 70, 6, 0.4], [2, 88, 0, -Math.PI / 2], [4, -24.5, 12, 0], [5, 10, 11.5, 0], [5, -82, 3, Math.PI / 2], [3, 11, 12.2, 0]] as const) { const w = E.W(-z, CONVES[k] + 0.08, x); vai = 0; P.warp(w.x, w.y, w.z, 0); run(g, 0.3); vai = 1; const y0 = W.p.y; for (let t = 0; t < 4; t += 1 / 30) { /* out over the rail, now a little to the left, now to the right */ g.cam.yaw = E.navio!.i.r + rumo + Math.sin(t * 2.3) * 0.7; pula = t % 0.6 < 1 / 30; g.update(1 / 30); } pula = false; expect(W.p.y, `deck ${k + 1} at ${z}, ${x}`).toBeGreaterThan(y0 - 0.9); expect(W.mode).not.toBe('agua'); }
+  }, 120000);
+  it('sends the crew after whoever falls all the same', async () => {
+    const { g } = await cais(), E = g.predios, P = g.player, W = P.walker, w = E.W(-10, CONVES[1] + 0.05, 12); P.warp(w.x, w.y, w.z, 0); run(g, 0.5); const no = { ...W.p }; const q = E.W(-10, 0.5, 5); W.place(q.x, q.y, q.z); run(g, 0.6); expect(W.p.y).toBeCloseTo(no.y, 0);
+    const m = E.W(-10, -1.6, -19); W.place(m.x, m.y, m.z); expect(run(g, 6, () => W.mode === 'agua')).toBe(true); expect(run(g, 6, () => W.p.y > 7)).toBe(true); expect(Math.hypot(W.p.x - no.x, W.p.z - no.z)).toBeLessThan(2); run(g, 1); expect(P.me.down).toBe(false);
+    // who jumps in from the quay just swims
+    const s = g.lay.spots.navio; P.warp(s.x + 60, g.phys.floor(s.x + 60, s.z - 6, 8) + 0.05, s.z - 6, 0); run(g, 0.5); W.place(s.x + 108, -1.6, 648); run(g, 5); expect(W.mode).toBe('agua');
+  }, 60000);
   it('sells meals, sings, plays and gives massages', async () => {
     const { g } = await cais(), P = g.player, m = P.me, w = { ...P.pos }; P.money = 1000; m.hp = 40; const abre: { items: () => { price: number; buy: () => void; off?: unknown }[] }[] = []; g.hud = new Proxy({}, { get: (_, k) => (k === 'open' ? (_n: string, s: never) => abre.push(s) : () => {}) }) as never;
     expect(abordo(g, 'prato', w)).toBe(true); const it = abre[0].items(); expect(it.length).toBe(7); it[1].buy(); expect(m.hp).toBe(m.max); expect(abre[0].items().every((q) => q.off)).toBe(true); expect(abordo(g, 'lembranca', w)).toBe(true); const L = abre[1].items(); expect(L.length).toBe(4); L[0].buy(); expect(abre[1].items()[0].off).toBeTruthy(); const c = P.money; expect(abordo(g, 'fliper', w)).toBe(true); expect(P.money).toBe(c - 2); run(g, 3.5); expect(abordo(g, 'cantar', w)).toBe(true); run(g, 5); expect(abordo(g, 'leme', w)).toBe(true); expect(abordo(g, 'cafe', w)).toBe(false);

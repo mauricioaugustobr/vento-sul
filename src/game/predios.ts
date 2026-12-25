@@ -16,7 +16,7 @@ import { district } from '../world/map.ts';
 import type { Porta } from '../world/obra.ts';
 import { CAB, Planta, type Acao, type Nivel, type Papel, type Ponto } from '../world/plantas.ts';
 import { PREDIOS, nomeDe, teto, type Predio } from '../world/predios.ts';
-import { PISCINA } from '../world/casco.ts';
+import { PISCINA, guardaNavio, meiaBoca } from '../world/casco.ts';
 import { NAVIO, PlantaNavio } from '../world/navio.ts';
 import type { Outfit } from '../gfx/crowd.ts';
 import type { Line } from '../story/run.ts';
@@ -65,7 +65,7 @@ export class Predios implements Sim {
     const L2 = new Map(lib), names = new Set(MOVEIS).add('elev_cab_e'); for (let l = 0; l < 3; l++) { const c = lib.get('elev_cab.' + l); if (!c) continue; const pos = c.pos.slice(), nor = c.nor.slice(), idx = c.idx.slice(), col = c.col.slice(); for (let n = 2; n < pos.length; n += 3) pos[n] = -pos[n]; for (let n = 2; n < nor.length; n += 4) nor[n] = -nor[n]; for (let n = 0; n < idx.length; n += 3) { const t = idx[n]; idx[n] = idx[n + 1]; idx[n + 1] = t; } for (let n = 3; n < col.length; n += 4) col[n] = Math.round(col[n] * 0.9); L2.set('elev_cab_e.' + l, { ...c, name: 'elev_cab_e', pos, nor, idx, col, cz: -c.cz }); }
     this.props = new Props(L2, names, 460, mats.movel()); if (g.pipe) this.liga(g.pipe);
     for (const i of g.lay.inst) { const p = PREDIOS[i.n]; if (!p) continue; const xd = (p.porta[0] + p.porta[1]) / 2, face = p.est === 'pilotis' ? 2.535 : p.zc + p.d / 2 + (p.uso === 'firma' ? 1.5 : 0), c = Math.cos(i.r), s = Math.sin(i.r), at = (a: number, b: number): [number, number] => [i.x + (a * c + b * s) * i.s, i.z + (-a * s + b * c) * i.s]; let gd = -9; for (const a of [-0.9, 0, 0.9]) { const [x, z] = at(xd + a, face + 0.45); gd = Math.max(gd, (g.lay.ground(x, z) - i.y) / i.s); } const y0 = Math.max(0.04, gd + 0.02); if (p.porta[2] - y0 < 2.36) continue; const [x, z] = at(xd, face), k: Casa = { i, p, x, z, y0, nome: nomeDe(i.n, i.x, i.z, i.seed) }; this.casas.push(k); this.grid.add(x, z, k); }
-    { const i = g.lay.inst.find((q) => q.n === 'navio'); if (i) { /* for the building code the port side is the front */ const v = { ...i, r: i.r + Math.PI / 2 }, x = i.x + (13 * Math.cos(i.r) + 4 * Math.sin(i.r)), z = i.z + (-13 * Math.sin(i.r) + 4 * Math.cos(i.r)); this.navio = { i: v, p: NAVIO, x, z, y0: 4.2, nome: 'Rainha do Atlântico' }; this.casas.push(this.navio); this.grid.add(x, z, this.navio); g.sea.tanques.push({ x: i.x, z: i.z, r: i.r, hx: PISCINA.hx, hz: PISCINA.hz, y: i.y + PISCINA.y }); } }
+    { const i = g.lay.inst.find((q) => q.n === 'navio'); if (i) { /* for the building code the port side is the front */ const v = { ...i, r: i.r + Math.PI / 2 }, x = i.x + (13 * Math.cos(i.r) + 4 * Math.sin(i.r)), z = i.z + (-13 * Math.sin(i.r) + 4 * Math.cos(i.r)); this.navio = { i: v, p: NAVIO, x, z, y0: 4.2, nome: 'Rainha do Atlântico' }; this.casas.push(this.navio); this.grid.add(x, z, this.navio); { const c = Math.cos(i.r), s = Math.sin(i.r); g.phys.bloco(guardaNavio().map(([a, y, b, hx, hy, hz, yaw]) => [i.x + a * c + b * s, i.y + y, i.z - a * s + b * c, hx, hy, hz, i.r + (yaw ?? 0)]), undefined, LAYER.guarda, LAYER.body | LAYER.rag); } g.sea.tanques.push({ x: i.x, z: i.z, r: i.r, hx: PISCINA.hx, hz: PISCINA.hz, y: i.y + PISCINA.y }); } }
   }
   /** Puts the meshes into the picture. */
   private liga(p: Pipeline) {
@@ -176,8 +176,19 @@ export class Predios implements Sim {
     const g = this.g; this.fase = 'anda'; if (!this.cabine) { this.folhaH?.setEnabled(true); return; } const up = this.destino > this.em, par = g.par; if (par && !par.away && !par.p.auto && !this.naCabine(this.L(par.p.p)) && Math.hypot(par.p.p.x - g.player.x, par.p.p.z - g.player.z) < 60) par.hide(); this.monta(this.destino); this.caixaDeLuz(); g.papo.say([up ? AVISO.sobe : AVISO.desce], { elevador: null }); if (Math.abs(this.destino - this.em) > 3 && par && !par.away && this.naCabine(this.L(par.p.p)) && g.rnd() < 0.7 && !g.papo.falou('elevador')) g.papo.say(CONVERSAS[this.papoN++ % CONVERSAS.length]);
   }
 
+  // ---- nobody is lost at sea
+  /** last firm spot on board, whether that was the last ground touched at all, and time spent where nobody should be */ private firme: Vec | null = null; private aBordoJa = false; private caido = 0;
+  /** Whoever ends up in the bilge, or in the water after a step or a blow on board, is brought back by the crew. */
+  private salva(dt: number) {
+    const g = this.g, P = g.player, W = P.walker, i = this.navio!.i; if (P.auto || !W.enabled || W.mode === 'preso' || W.mode === 'escalando') return; const p = W.p, c = Math.cos(i.r), s = Math.sin(i.r), dx = p.x - i.x, dz = p.z - i.z, z = -(dx * c - dz * s), x = dx * s + dz * c, y = p.y - i.y; if (Math.abs(z) > 125 || Math.abs(x) > 60) { this.aBordoJa = false; return; }
+    const dentro = z > -92.9 && z < 92 && Math.abs(x) < meiaBoca(z, clamp(y, 0, 10.8)) + (y > 17 ? 1.8 : 0) - 0.05, rampa = x > 12 && x < 16.3 && Math.abs(z - 4) < 1.5 && y > 3; if (W.mode === 'chao') { if ((dentro && y > 2.05) || rampa) { this.aBordoJa = true; if (dentro && !this.cabine) this.firme = { x: p.x, y: p.y, z: p.z }; } else if (y > 1.9) this.aBordoJa = false; }
+    const porao = dentro && y < 1.4 && y > -12, mar = W.mode === 'agua' && this.aBordoJa && !this.g.sea.tanque(p.x, p.y, p.z); this.caido = porao || mar ? this.caido + dt : 0; if (this.caido < (porao ? 0.12 : 1.5) || !this.firme) return; const f = this.firme; this.caido = -3;
+    const volta = () => { P.warp(f.x, f.y + 0.05, f.z, W.yaw); const q = g.par; if (q && !q.away && !q.stay && !q.p.auto && !q.p.down) q.beside(f.x + 0.8, f.y + 0.02, f.z, W.yaw); }; if (porao) { volta(); return; } g.hud?.fade(1, 0.4); g.combat.after(0.6, () => { volta(); g.hud?.fade(0, 0.8); g.hud?.toast(T('Homem ao mar!', 'Man overboard!', '¡Hombre al agua!'), T('A tripulação te puxou de volta para o convés.', 'The crew pulled you back on deck.', 'La tripulación te subió de vuelta a cubierta.'), 'navio'); });
+  }
+
   // ---- every frame
   update(dt: number) {
+    if (this.navio) this.salva(dt);
     { const nv = this.navio, p = this.g.player.pos; if (nv && Math.hypot(p.x - nv.i.x, p.z - nv.i.z) < 260 && (this.obraT -= dt) < 0) { /* the decks of the ship are planned room by room while somebody comes near */ this.obraT = 0.07; (this.bordo ??= new PlantaNavio(nv.i.n, nv.p, nv.i.seed, nv.nome, nv.y0)).adianta(); } }
     const g = this.g, P = g.player; if ((this.t -= dt) <= 0) { this.t = 0.2; this.procura(); } if (!this.casa) return; const N = this.nivel, q = this.L(P.pos), ins = this.dentro; if (this.casa === this.navio) this.aBordo(dt, q); else if (this.vazio > 0 && Math.abs(q.y - N.y) < 7 && --this.vazio === 0) for (const e of N.gente) this.chega(e.papel, e.x, e.y, e.z, e.r, e.loop as Loop); this.dentroT = ins ? this.dentroT + dt : 0; this.portasDoElevador(dt); if (this.fase === 'anda' && this.v === 0 && this.em !== this.destino && Math.abs(this.W(0, this.planta.y(this.destino), 0).y - this.y) < 1e-4) this.chegou();
     // out on the street again: the ground floor comes back
