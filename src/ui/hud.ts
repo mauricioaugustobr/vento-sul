@@ -111,7 +111,7 @@ export class Hud {
     this.world(); this.crosshair(dt); this.run();
     // porthole
     this.gps.update(g, dt, this.goal(), D?.run ? COL.story : COL.way); this.slow += dt; if (this.slow > 0.032) { this.mini.draw(this.slow); this.slow = 0; } this.voo.draw(dt);
-    if (this.T % 0.25 < dt) this.calm(dt); this.cashier(dt); this.vehicle(dt); this.gaugeOf(e.sta, P.auto ? 1 : P.stamina, 0.97); this.gaugeOf(e.air, P.breath, 0.98); if (S.fps) { this.fps += (1 / Math.max(dt, 1e-3) - this.fps) * 0.05; put(e.fps, `${Math.round(this.fps)} fps`); } this.touch.update();
+    if (this.T % 0.25 < dt) this.calm(dt); this.cashier(dt); this.vehicle(dt); this.gaugeOf(e.sta, P.auto ? 1 : P.stamina, 0.97); this.gaugeOf(e.air, P.breath, 0.98); if (S.fps) { this.fps += (1 / Math.max(dt, 1e-3) - this.fps) * 0.05; put(e.fps, `${Math.round(this.fps)} fps${g.pipe ? `, ${g.pipe.size.y} px` : ''}`); } this.touch.update();
   }
   /** Where the route on the map leads. */
   goal(): { x: number; y: number; z: number } | null { const D = this.g.dir; if (!D) return null; if (D.run) { for (const m of D.run.marks) if (m.kind !== 'inimigo' && !m.next) return m.at(); return null; } return D.way ? { x: D.way.x, y: 0, z: D.way.z } : null; }
