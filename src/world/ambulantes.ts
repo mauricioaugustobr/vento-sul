@@ -31,9 +31,9 @@ function quiosques(L: Layout, r: Rng) {
 }
 
 /** A place for the cooler beside a sight: level ground off the road, with the footpath, the doors and the parked cars left free. */
-function vaga(L: Layout, x: number, z: number, trilhas: (x: number, z: number) => number, portas: Spot[]): Spot | null {
+function vaga(L: Layout, x: number, z: number, trilhas: (x: number, z: number) => number, portas: Spot[], eixo: number | null = null): Spot | null {
   for (let k = 0; k < 170; k++) {
-    const a = k * 2.399963, q = 4.2 + k * 0.115, px = x + sin(a) * q, pz = z + cos(a) * q, y = L.ground(px, pz); if (y < 1.1 || L.roadDist(px, pz, false) < 1.6) continue;
+    const a = k * 2.399963, q = 4.2 + k * 0.115, px = x + sin(a) * q, pz = z + cos(a) * q, y = L.ground(px, pz); /* never on the way in: gates and doors are entered straight on */ if (eixo !== null && Math.abs((px - x) * cos(eixo) - (pz - z) * sin(eixo)) < 3.4) continue; if (y < 1.1 || L.roadDist(px, pz, false) < 1.6) continue;
     const r = atan2(x - px, z - pz); if (!L.isFree([px, pz, 1.2, 1.2, r], 0.12) || trilhas(px, pz) < 1.35) continue;
     if ([[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1], [0, 1.9]].some(([u, v]) => { const [i, j] = L.local({ x: px, z: pz, r }, u, v); return Math.abs(L.ground(i, j) - y) > 0.13 || L.roadDist(i, j, false) < 0.3; })) continue;
     /* room for whoever sells and whoever buys */ if ([0.3, 1.2].some((h) => [[0, 3], [0.6, 2.2], [-0.6, 2.2], [1.57, 1.7], [-1.57, 1.7], [2.6, 1.7], [-2.6, 1.7], [3.14, 1.7]].some(([w, d]) => parede(L, px, y + h, pz, sin(r + w), cos(r + w), d)))) continue;
@@ -44,9 +44,9 @@ function vaga(L: Layout, x: number, z: number, trilhas: (x: number, z: number) =
 function isopores(L: Layout) {
   const S = L.spots, W = L.net.walks.filter((w) => w.cross < 0), trilhas = (x: number, z: number) => { let m = 99; for (const w of W) for (let i = 0; i + 1 < w.p.length; i++) { const [ax, az] = w.p[i], [bx, bz] = w.p[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, hypot(ax + dx * t - x, az + dz * t - z)); } return m; };
   const portas: Spot[] = Object.values(S).map((p) => ({ ...p })); for (const i of L.inst) { const p = PREDIOS[i.n]; if (p) { const xd = (p.porta[0] + p.porta[1]) / 2, [x, z] = L.local(i, xd * i.s, (p.zc + p.d / 2 + 1.4) * i.s); portas.push({ x, y: i.y, z, r: i.r }); } }
-  const alvos: { x: number; z: number; longe?: boolean }[] = [...(CIDADE.postais ?? []).map((p) => p.k), ...(CIDADE.id === 'saotelmo' ? PONTOS : []), 'rodoviaria', 'chegada', 'embarque', 'praia'].filter((k) => S[k]).map((k) => S[k]);
+  const alvos: { x: number; z: number; r?: number }[] = [...(CIDADE.postais ?? []).map((p) => p.k), ...(CIDADE.id === 'saotelmo' ? PONTOS : []), 'rodoviaria', 'chegada', 'embarque', 'praia'].filter((k) => S[k]).map((k) => S[k]);
   for (const b of L.blocks) if (b.zone === 'praca' || b.zone === 'parque') alvos.push({ x: b.cx, z: b.cz }); for (const k of ['roupa1', 'hospital', 'roupa2']) if (S[k]) alvos.push(S[k]);
-  for (const a of alvos) { if (L.isopores.length >= 13) break; const p = vaga(L, a.x, a.z, trilhas, portas); if (!p || L.quiosques.some((q) => hypot(q.x - p.x, q.z - p.z) < 34) || L.isopores.some((q) => hypot(q.x - p.x, q.z - p.z) < 52)) continue; L.put('isopor', p.x, p.z, p.r, { y: p.y }); L.isopores.push(p); }
+  for (const a of alvos) { if (L.isopores.length >= 13) break; const p = vaga(L, a.x, a.z, trilhas, portas, a.r ?? null); if (!p || L.quiosques.some((q) => hypot(q.x - p.x, q.z - p.z) < 34) || L.isopores.some((q) => hypot(q.x - p.x, q.z - p.z) < 52)) continue; L.put('isopor', p.x, p.z, p.r, { y: p.y }); L.isopores.push(p); }
 }
 
 /** Outline on the ground, counter-clockwise, and height of every convex body of a model. */

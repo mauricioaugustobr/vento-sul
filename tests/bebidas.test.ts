@@ -14,7 +14,7 @@ let A: Assets; beforeAll(async () => { A = await assets(); });
 describe('beber', () => {
   for (const id of ['teo', 'nando', 'zefa', 'p_old', 'p_lady', 'p_crop', 'p_suit']) for (const n of ['guaravila', 'jesuino'] as const) it(`${n}: chega à boca de ${id}`, () => {
     const C = COPOS[n], a = new Anim(new RigDef(id, A.people.get(id + '/body.0')!)), dt = 1 / 60, m = new Matrix4(); a.hold = 'copo'; a.copo = C; a.goleT = -0.8; let perto = 9;
-    for (let t = 0; t < GOLE; t += dt) { a.update(dt, 0, 0, 0); if (a.gole < 0.999) continue; heldMatrix(a.r, 'copo', m, false, C); const b = a.r.d.boca, L = a.r.point(4, 0, b[0], C.canudo ? b[1] : (b[1] + b[2]) / 2, [0, 0, 0]), alvo = new Vector3(L[0], L[1], L[2]); let d = 9; if (C.canudo) d = new Vector3(...C.canudo).applyMatrix4(m).distanceTo(alvo); else for (let k = 0; k < 24; k++) d = Math.min(d, new Vector3(Math.cos(k * 0.2618) * C.borda![1], C.borda![0], Math.sin(k * 0.2618) * C.borda![1]).applyMatrix4(m).distanceTo(alvo)); perto = Math.min(perto, d); expect(d).toBeLessThan(0.022); }
+    for (let t = 0; t < GOLE; t += dt) { a.update(dt, 0, 0, 0); if (a.gole < 0.999) continue; heldMatrix(a.r, 'copo', m, false, C); const b = a.r.d.boca, L = a.r.point(4, 0, b[0], C.canudo ? b[1] : (b[1] + b[2]) / 2, [0, 0, 0]), alvo = new Vector3(L[0], L[1], L[2]); let d = 9; if (C.canudo) d = new Vector3(...C.canudo).applyMatrix4(m).distanceTo(alvo); else for (let k = 0; k < 24; k++) d = Math.min(d, new Vector3(Math.cos(k * 0.2618) * C.borda![1], C.borda![0], Math.sin(k * 0.2618) * C.borda![1]).applyMatrix4(m).distanceTo(alvo)); perto = Math.min(perto, d); expect(d).toBeLessThan(0.012); }
     expect(perto).toBeLessThan(0.012);
   });
 });
