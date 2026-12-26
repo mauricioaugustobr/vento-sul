@@ -105,7 +105,7 @@ export class Ground {
   }
   /** Gardens, patios, car parks and courts inside the blocks: thin sheets over the slab (+32 marks a sheet, see GROUND_VERT). */
   private yards() {
-    const K = { jardim: T.lawn, asfalto: T.plain, quadra: T.court, terreiro: T.dirt, patio: T.paver } as const;
+    const K = { jardim: T.lawn, asfalto: T.plain, quadra: T.court, terreiro: T.dirt, patio: T.paver, pedra: T.sett } as const;
     for (const p of this.lay.patches) { const b = this.lay.blockAt(p.x, p.z); if (b) this.drape(p.poly, b, K[p.k] + 32, KERB + 0.012, p.tint, p, this.celula(b)); }
     this.garagens();
   }

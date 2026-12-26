@@ -80,7 +80,7 @@ export class Director {
   private lose(why: Txt) { const g = this.g, r = this.run!; if (this.ending) return; this.ending = 'falhou'; visitas.anota('missao_falha', { missao: r.def.id, nome: r.def.title[0], etapa: r.stage + 1, motivo: why[0] }); r.calar(); r.failed = why; g.player.control = false; g.hud?.cinema(false); g.hud?.line(null); g.hud?.prompt(null); g.audio?.ui('falhou'); g.hud?.fail({ title: tr(r.def.title), why: tr(why), retry: () => this.retry(), quit: () => this.quit(), skip: r.stageFails >= 2 && !r.def.side ? () => this.skipStage() : null }); }
   /** What can be used within reach while roaming free. */
   private roam() {
-    const g = this.g, P = g.player, p = P.pos, me = P.me; let best: { name: Txt; use: () => void } | null = this.taxi.oferta, bd = 1e9; if (!best && !this.taxi.embarcado && !me.down && !g.cam.free && !g.trem?.vou && !(g.police && g.police.level > 0 && P.auto)) {
+    const g = this.g, P = g.player, p = P.pos, me = P.me; let best: { name: Txt; use: () => void } | null = this.taxi.oferta, bd = 1e9; if (!best && !this.taxi.embarcado && !me.down && !g.cam.free && !g.trem?.vou && !g.cabo?.vou && !(g.police && g.police.level > 0 && P.auto)) {
       const sp = P.auto ? P.auto.v.speedAbs : 0; if (!g.police?.level && sp < 3) for (const d of [...this.offers, ...(this.casa ? SIDES : []).filter((q) => q.need.every((n) => this.save.done.includes(n)))]) { const s = this.spotOf(d), l = Math.hypot(s.x - p.x, s.z - p.z); if (l < (P.auto ? 5.5 : 2.8) && l < bd && Math.abs(s.y - p.y) < 4) { bd = l; best = { name: d.side ? d.title : fmt(['Missão: {t}', 'Mission: {t}', 'Misión: {t}'], { t: d.title }), use: () => this.start(d) }; } }
       for (const q of this.places) { if (P.auto ? !q.car || sp > 2.5 : q.car === true) continue; const l = Math.hypot(q.x - p.x, q.z - p.z); if (l < q.r && l < bd && Math.abs(q.y - p.y) < 3.5 && (!q.when || q.when())) { bd = l; best = { name: typeof q.verb === 'function' ? q.verb() : q.verb, use: q.use }; } }
     }
@@ -89,7 +89,7 @@ export class Director {
   /** what the interface shows on behalf of the ladder */ private mine: object | null = null;
   /** The ladder is used wherever nothing else claims the key: also in the middle of a mission. */
   private ladder() {
-    const g = this.g, H = g.hud, I = g.input, o = H && H.ask !== this.mine && H.asking ? null : g.trem?.offer() ?? g.predios.offer() ?? g.arsenal.offer() ?? g.voo.offer() ?? g.entregas.offer() ?? g.escadas.offer(); if (!o) { if (this.mine && H?.ask === this.mine) H.prompt(null); this.mine = null; return; } H?.prompt(o.name, false, o.alt?.name ?? null); this.mine = H?.ask ?? null;
+    const g = this.g, H = g.hud, I = g.input, o = H && H.ask !== this.mine && H.asking ? null : g.trem?.offer() ?? g.cabo?.offer() ?? g.predios.offer() ?? g.arsenal.offer() ?? g.voo.offer() ?? g.entregas.offer() ?? g.escadas.offer(); if (!o) { if (this.mine && H?.ask === this.mine) H.prompt(null); this.mine = null; return; } H?.prompt(o.name, false, o.alt?.name ?? null); this.mine = H?.ask ?? null;
     const use = o.name && I.hits('interagir') ? o.use : o.alt && I.hits('recarregar') ? o.alt.use : null; if (use) { H?.prompt(null); this.mine = null; use(); }
   }
   /** Everything that deserves a symbol on the map or in the world. */

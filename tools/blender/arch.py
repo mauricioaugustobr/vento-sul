@@ -235,8 +235,18 @@ def joinb(bs):
     return Baked(*[np.concatenate([getattr(b, k) for b in bs]) for k in ('pos', 'nrm', 'col', 'pbr')], np.concatenate(I).astype(np.uint32))
 
 
-def run(REG):
-    """CLI: names --preview | names --out group"""
+def reparte(b):
+    """The leaves of a house and the rest: walls are not cut out by a picture and leaves are, so the game draws them with different materials."""
+    k = np.round(b.pbr[:, 2] * 255).astype(int); t = b.idx.reshape(-1, 3); f = k[t[:, 0]] == KIND['leaf']; o = []
+    for m in (~f, f):
+        q = t[m]
+        if not len(q): o.append(None); continue
+        u, inv = np.unique(q.ravel(), return_inverse=True); o.append(Baked(b.pos[u], b.nrm[u], b.col[u], b.pbr[u], inv.astype(np.uint32)))
+    return o
+
+
+def run(REG, folhas=()):
+    """CLI: names --preview | names --out group. `folhas`: models whose leaves go into a second one, called like the first with _f."""
     names = list(REG) if sys.argv[1] == 'all' else sys.argv[1].split(','); t = time.time()
     if '--list' in sys.argv: print(' '.join(names)); return
     if '--preview' in sys.argv:
@@ -255,6 +265,9 @@ def run(REG):
             if b is None: continue
             tr.append(b.tris)
             ex = dict(w=round(P.w, 2), d=round(P.d, 2), h=round(P.h, 2), col=P.col, signs=P.signs, lights=P.lights, **(dict(hul=P.hul) if P.hul else {}), **{k: v for k, v in P.x.items() if k not in ('seed', 'air', 'tol')}) if L == 0 else None
+            if nm in folhas:
+                b, f = reparte(b)
+                if f is not None: g.mesh(f'{nm}_f.{L}', f, extras=dict(w=round(P.w, 2), d=round(P.d, 2), h=round(P.h, 2), col=[], signs=[], lights=[]) if L == 0 else None)
             g.mesh(f'{nm}.{L}', b, extras=ex)
         print(nm, tr, '%.1fs' % (time.time() - t), flush=True)
     g.save(out); print('saved', out, os.path.getsize(out) // 1024, 'KB')

@@ -169,6 +169,7 @@ export class RoadNet {
       // zebra crossing at the far end of this half-edge
       if (e.cw[(h & 1) ^ 1]) { const o = h ^ 1, q = prev.get(o)!, c2 = id.get(q); if (c2 !== undefined) { const s = e.len - this.trimEnd(h) - 2.4, A = this.at(h, s, e.hw + 0.8), B = this.at(h, s, -e.hw - 0.8); link(b, c2, [this.walkPts[b], [A[0], A[1]], [B[0], B[1]], this.walkPts[c2]], h, h); } }
     }
+    for (const p of CIDADE.passeios ?? []) { const z = p[p.length - 1]; link(add(p[0][0], p[0][1]), add(z[0], z[1]), p, -1, -1); }
   }
 
   /** Nearest driving lane (not a connector). */

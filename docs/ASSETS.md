@@ -39,6 +39,7 @@ Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`
 | `garoa.py` | São Garoa: museu suspenso, edifício em onda, torre com mirante, mercado municipal, auditório, obelisco, portal e luminárias da Liberdade, antenas, muros grafitados e o mar de prédios do horizonte |
 | `ladeira.py` | Santa Ladeira: o elevador com a ponte, a igreja dourada e a azul, o farol no forte, o forte redondo no mar, o trio elétrico, o mercado do porto, o saveiro e as barracas de renda e de berimbau |
 | `boto.py` | Barra do Boto: teatro com foyer, plateia, camarotes e pano de fundo, mercado de ferro, barcos regionais, casas, restaurante e posto flutuantes, maloca, torre da floresta, boto-cor-de-rosa e seu chafariz, monumento do largo, bancas de peixe e de ervas e os pedaços de copa do horizonte |
+| `neblina.py` | Nova Neblina: catedral de pedra, casas enxaimel, hotel, palácio do cinema, café colonial, rua coberta, pórtico, cantina com pipas, parreiras, cascata de basalto, estação e cadeiras do teleférico, pedalinho de cisne, plátanos e hortênsias |
 | `mato.py` | plantas dos outros biomas: retorcidas do cerrado, buriti, carnaúba, carandá, açaí, mandacaru, xique-xique, juazeiro, cajueiro, cipreste, plátano, hortênsia, samaúma e vitória-régia; cada cidade leva as suas |
 | `mobilia.py` | móveis de lugares grandes: fliperama, sinuca, restaurante, cozinha, teatro, piano, academia, piscina, terminal de embarque |
 | `voo.py` | velames com estampas, asa-delta e rampa, urubu, alvo, barraca da escola, caixa que cai do céu |

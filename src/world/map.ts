@@ -15,6 +15,8 @@ export interface Cidade {
   bairro: (x: number, z: number) => string; /** what kind of people and shops a district has (see ZONE in actors/looks.ts) */ povo?: Record<string, string>; zonas: Zona[];
   /** largest area that still counts as a block of houses */ quadraMax?: number; /** use of the block with this middle */ quadra?: (cx: number, cz: number) => import('./layout.ts').Zone; /** how a street looks: lanterns instead of lamps, wires on poles, its trees and how many */ rua?: (x: number, z: number) => { antiga: boolean; rede: boolean; arvores: string[]; quanto?: number };
   /** ground of the pavement and of the yard in a zone, by the names in T of ground.ts */ pisos?: Partial<Record<import('./layout.ts').Zone, [string, string]>>;
+  /** height over the water up to which the bank of a lake or a river is bare earth (1.5) */ margem?: number;
+  /** what grows in the back yards */ quintal?: readonly (readonly [string, number])[];
   /** paints of the houses, by the names in PAL of layout.ts */ cores?: Record<string, number[]>;
   /** the country beyond the edge of the map, for places far from the sea: height at a point outside */ longe?: (x: number, z: number) => number;
   /** what is written in the streets: names on great buildings (text|ground|letters|face) in the order of Inst.k, other names for shops and services, six hotels, the big one of the town, where the highway leads */
@@ -28,6 +30,7 @@ export interface Cidade {
   /** food stalls of the region: state and wished place; tables where one can eat: spot, name, greeting, dishes with price and health */ sabores?: [string, V2][]; mesas?: { em: string; nome: readonly [string, string, string]; fala: readonly [string, string, string]; pratos: readonly { nome: readonly [string, string, string]; preco: number; vida: number }[] }[];
   /** music in the open: at which spot, which tracks, how far it carries */ palco?: { em: string; faixas: string[]; raio: number };
   /** paved grounds by the water: x0, z0, x1, z1, height (or 0: laid over the ground as it is), kind */ lajes?: [number, number, number, number, number, 'patio' | 'calcada'][];
+  /** where people stroll away from the pavements of the streets: covered streets, squares, the shore of a lake */ passeios?: V2[][];
   /** animals that move about */ bichos?: import('../game/bichos.ts').Bando[];
   /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha;
   /** Fills the map: called by Layout in place of the steps of São Telmo. */ monta?: (L: import('./layout.ts').Layout) => void;

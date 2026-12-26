@@ -19,7 +19,7 @@ from mathutils.bvhtree import BVHTree
 KIND = dict(generic=0, paint=1, paint2=2, glass=3, head=4, tail=5, brake=6, indL=7, indR=8,
             rev=9, skin=10, hair=11, top=12, bottom=13, shoes=14, acc=15, eye=16, prop=17,
             siren1=18, siren2=19, window=20, wall=21, wall2=22, leaf=23, trunk=24, lamp=25,
-            sign=26, cloth=27, flame=28, tile=29, brick=30)
+            sign=26, cloth=27, flame=28, tile=29, brick=30, queda=33, rocha=34, cantaria=35)
 
 
 def hexc(h):

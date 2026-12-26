@@ -8,7 +8,7 @@ type Pf = { w: number; d: number; h: number };
 /** Buildings open to visitors, landmarks with sloping or round sides, and the common ones, by city. */
 const LUGARES: Record<string, string[]> = {
   saotelmo: ['han_a', 'farol', 'silo', 'terminal', 'hospital', 'hot_a', 'pre_c', 'mor_c', 'mor_e', 'cas_a', 'cas_b', 'cas_c', 'cas_d'], ouroalto: ['mina', 'igr_b', 'camara'], candangopolis: ['teatro_p', 'museu_c', 'congresso', 'catedral', 'palacio'],
-  saogaroa: ['aud_f', 'gotica_s', 'onda_s', 'mercado_m', 'museu_v'], santaladeira: ['farol_b', 'forte_r', 'mercado_b', 'igr_o', 'hot_c'], barradoboto: ['maloca', 'mercado_fe', 'teatro_o', 'tor_d', 'tor_e'],
+  saogaroa: ['aud_f', 'gotica_s', 'onda_s', 'mercado_m', 'museu_v'], santaladeira: ['farol_b', 'forte_r', 'mercado_b', 'igr_o', 'hot_c'], barradoboto: ['maloca', 'mercado_fe', 'teatro_o', 'tor_d', 'tor_e'], novaneblina: ['cat_p', 'cantina', 'telef_e', 'enx_a', 'cine_p'],
 };
 const OLHAR = Array.from({ length: 27 }, (_, r) => { if (r === 26) return [0.01, 1, 0.01]; const e = -0.15 + (r % 5) * 0.27, a = r * 2.399; return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]; });
 

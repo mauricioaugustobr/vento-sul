@@ -17,7 +17,7 @@ export interface Block { id: number; f: Face; poly: V2[]; inner: V2[]; y: number
 export type Zone = 'centro' | 'velha' | 'vila' | 'orla' | 'sope' | 'marina' | 'parque' | 'praca';
 export interface Strip { p: V2[]; w: number; kind: 'escada' | 'taxi' | 'pista' | 'patio' | 'trilha' | 'trilho' | 'calcada' | 'madeira'; y?: number }
 /** A piece of ground inside a block with its own surface. */
-export interface Patch { poly: V2[]; k: 'jardim' | 'asfalto' | 'quadra' | 'terreiro' | 'patio'; x: number; z: number; r: number; tint: number }
+export interface Patch { poly: V2[]; k: 'jardim' | 'asfalto' | 'quadra' | 'terreiro' | 'patio' | 'pedra'; x: number; z: number; r: number; tint: number }
 export interface Pier { x: number; z: number; r: number; len: number; w: number; y: number }
 export interface Signal { x: number; y: number; z: number; r: number; he: number }
 
@@ -64,8 +64,9 @@ export class Layout {
     (o.list ?? this.inst).push(i); if (o.solid !== false) this.reserve([x, z, (m.w * i.s) / 2, (m.d * i.s) / 2, r]); return i;
   }
   tryPut(n: string, x: number, z: number, r: number, pad: number, o: Parameters<Layout['put']>[4] = {}): Inst | null { const m = PREFABS[n], s = o.s ?? 1; return this.isFree([x, z, (m.w * s) / 2, (m.d * s) / 2, r], pad) ? this.put(n, x, z, r, o) : null; }
+  /** Half the width and half the depth of a model. */ meias(n: string): [number, number] { return [PREFABS[n].w / 2, PREFABS[n].d / 2]; }
   colours(n: string): [number, number] {
-    const r = this.rng, PAL = CIDADE.cores ? { ...PADRAO, ...CIDADE.cores } : PADRAO; if (n.startsWith('sob') || n === 'bar') return [n === 'bar' ? C('2f8f8a') : r.pick(PAL.velha), r.pick(PAL.trim)]; if (n.startsWith('pre')) return [r.pick(PAL.centro), r.pick(PAL.trim)]; if (n.startsWith('hot')) return [r.pick(PAL.hotel), r.pick(PAL.hotel2)]; if (n.startsWith('cas')) return [r.pick(PAL.casa), r.pick(PAL.trim)];
+    const r = this.rng, PAL = CIDADE.cores ? { ...PADRAO, ...CIDADE.cores } : PADRAO; if (n.startsWith('enx') || n === 'cafe_c' || n === 'cine_p' || n === 'portico_n') return [r.pick(PAL.velha), r.pick(PAL.trim)]; if (n.startsWith('colono')) return [r.pick(PAL.casa), r.pick(PAL.trim)]; if (n.startsWith('sob') || n === 'bar') return [n === 'bar' ? C('2f8f8a') : r.pick(PAL.velha), r.pick(PAL.trim)]; if (n.startsWith('pre')) return [r.pick(PAL.centro), r.pick(PAL.trim)]; if (n.startsWith('hot')) return [r.pick(PAL.hotel), r.pick(PAL.hotel2)]; if (n.startsWith('cas')) return [r.pick(PAL.casa), r.pick(PAL.trim)];
     if (n.startsWith('mor')) return [r.pick(PAL.morro), r.pick(PAL.velha)]; if (n.startsWith('loj')) return [r.pick(PAL.velha), r.pick(PAL.hotel2)]; if (n.startsWith('gal') || n.startsWith('han')) return [r.pick(PAL.gal), r.pick(PAL.trim)]; if (n.startsWith('pal')) return [r.pick(PAL.velha), r.pick(PAL.trim)]; if (n.startsWith('tor')) return [r.pick(PAL.centro), r.pick(PAL.centro)]; return [NO, NO];
   }
   building(n: string, x: number, z: number, r: number, s = 1, dy = 0): Inst {
@@ -147,7 +148,7 @@ export class Layout {
   yard(b: Block) {
     const r = this.rng, X = b.inner.map((p) => p[0]), Z = b.inner.map((p) => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z), lot = (b.zone === 'centro' || b.zone === 'orla' || b.zone === 'marina') && r.chance(0.7), a = Math.atan2(-(this.net.dir(b.f.loop[0], 20)[1]), this.net.dir(b.f.loop[0], 20)[0]);
     if (lot) for (let i = -8; i <= 8; i++) for (let j = -3; j <= 3; j++) { const p = this.local({ x: b.cx, z: b.cz, r: a }, i * 2.8, j * 8.5); if (inPoly(b.inner, p[0], p[1]) && this.isFree([p[0], p[1], 1.3, 2.6, a], 0.5)) { if (r.chance(0.5)) this.parked.push({ x: p[0], y: this.ground(p[0], p[1]), z: p[1], r: a + (j % 2 ? Math.PI : 0), k: 'lot' }); this.reserve([p[0], p[1], 1.3, 2.6, a]); } }
-    for (let k = 0; k < 46; k++) { const x = r.range(x0, x1), z = r.range(z0, z1); if (!inPoly(b.inner, x, z)) continue; const n = b.zone === 'vila' ? r.weighted([['arv_a', 2], ['arv_f', 3], ['palm_a', 2], ['banana', 2], ['flor_a', 2], ['mato_a', 2], ['coq_b', 1]] as const) : r.weighted([['arv_f', 2], ['arv_c', 1], ['palm_b', 1], ['cacamba', 0.7], ['caixa', 1], ['pallet', 0.8], ['barril', 0.6], ['mato_a', 1.5], ['banana', 0.6]] as const); const plant = PREFABS[n].g === 'flora'; if (this.isFree([x, z, PREFABS[n].w * (plant ? 0.32 : 0.5), PREFABS[n].d * (plant ? 0.32 : 0.5), 0], 0.4)) this.put(n, x, z, r.next() * TAU, { list: plant ? this.plants : undefined, s: plant ? r.range(0.8, 1.15) : 1 }); }
+    for (let k = 0; k < 46; k++) { const x = r.range(x0, x1), z = r.range(z0, z1); if (!inPoly(b.inner, x, z)) continue; const n = CIDADE.quintal ? r.weighted(CIDADE.quintal) : b.zone === 'vila' ? r.weighted([['arv_a', 2], ['arv_f', 3], ['palm_a', 2], ['banana', 2], ['flor_a', 2], ['mato_a', 2], ['coq_b', 1]] as const) : r.weighted([['arv_f', 2], ['arv_c', 1], ['palm_b', 1], ['cacamba', 0.7], ['caixa', 1], ['pallet', 0.8], ['barril', 0.6], ['mato_a', 1.5], ['banana', 0.6]] as const); const plant = PREFABS[n].g === 'flora'; if (this.isFree([x, z, PREFABS[n].w * (plant ? 0.32 : 0.5), PREFABS[n].d * (plant ? 0.32 : 0.5), 0], 0.4)) this.put(n, x, z, r.next() * TAU, { list: plant ? this.plants : undefined, s: plant ? r.range(0.8, 1.15) : 1 }); }
   }
 
   /** What lies behind the street fronts: gardens, tiled patios, vegetable plots, car parks and a football court here and there. Runs last and with its own dice, so that nothing else in the city moves. */
@@ -208,6 +209,7 @@ export class Layout {
   }
   /** The posts of the traffic lights, and the poles that carry a transformer: every few street lamps, never two close together. They come last and move nothing. */
   /** buildings that did not find enough room: for the tests */ apertos: string[] = [];
+  /** the chairlift, in cities that have one */ cabo: import('../game/teleferico.ts').Cabo | null = null;
   /** elevated ways over a street: middle line, distance along it, height of the deck and of the ground below, width, where a pillar stands */ elevados: { p: V2[]; s: number[]; y: number[]; g: number[]; w: number; pilar: number[] }[] = [];
   trafos: { x: number; y: number; z: number; r: number; raio: number }[] = [];
   transformadores() {

@@ -306,6 +306,14 @@ vec3 room(vec2 q,float W,float Hp,float ty,float h,float pid,vec3 rd,float px,ou
   cv.rgb*=.55+on*.0; vec3 glow=cv.rgb*on*lc*.55; vec3 a=uAmbS*.30*exp(-max(p.z,0.)*.34); return mix(c*(a+on*lc*at*1.15)+e*on*lc*.8,glow,cv.a);
 }
 /** Natural stone: bedding, cracks, stains, lichen on top and damp earth at the foot (h = height above the ground). */
+uniform vec3 uTom[13];
+/** The rock of the hills on a model, so that a cliff goes on where the ground ends; grass and moss lie on its ledges. The colour of the model tints it. */
+void rocha(inout Surf s,vec3 P){
+    vec3 n=s.n, w=abs(n); bool cima=w.y>.72; vec2 q=cima?P.xz:w.x>w.z?P.zy:P.xy; vec3 T=cima?vec3(1.,0.,0.):w.x>w.z?vec3(0.,0.,1.):vec3(1.,0.,0.), B=cima?vec3(0.,0.,1.):vec3(0.,1.,0.);
+    vec3 rd=det(q*.16,4.), rf=det(q*.6+.4,4.), rl=det(q*.031,1.), rs=det(vec2(q.x*.21,q.y*.026),6.), mac=det(P.xz*.0085,1.), mid=det(P.xz*.045+.3,6.); float bd=.5+.5*sin(P.y*1.9+rl.b*9.+q.x*.05);
+    vec3 a=mix(vec3(.10,.082,.068),vec3(.36,.31,.26),clamp(mix(rl.b,rd.b,.6)*.62+rf.b*.38,0.,1.))*(.70+.34*mac.b+.34*rl.b)*(.84+.26*bd); a=mix(a,a*vec3(1.18,.96,.74),smoothstep(.5,.8,rs.b)*.7); a*=mix(1.,.62,smoothstep(.62,.82,rs.r)*.8);
+    vec3 tom=clamp(s.a*8.,.25,1.9); a*=tom; vec3 g=det(P.xz*.42,2.), relva=mix(uTom[0],uTom[1],g.b*.75+mac.b*.35); float sobe=smoothstep(.30,.75,n.y+(rd.b-.5)*.7), musgo=smoothstep(.52,.86,rl.b*.55+rs.b*.3+mid.b*.3)*uTom[12].x;
+    a=mix(a,mix(vec3(.05,.07,.02),relva*.8,rd.b),musgo*.55); a=mix(a,relva*mix(.7,1.,rf.b),sobe*.92); s.a=a; s.n=bump(n,T,B,mix((rd+rf)*.5,g,sobe),mix(1.15,.6,sobe)); s.r=mix(.8,.93,sobe); s.m=0.; }
 void stone(inout Surf s,vec3 P,float h){
     vec3 T,B; vec4 q=cube(P,s.n,T,B); vec3 f=det(q.xy*.9,5.), c=det(q.xy*.31+.2,4.), m=det(q.xy*.11,1.), k=det(q.xy*.23+.6,6.); float up=s.n.y, bed=.5+.5*sin(P.y*5.5+m.b*7.+P.x*.4);
     s.a*=(.50+.42*f.b+.42*m.b)*mix(1.,.78+.3*bed,step(up,.6))*mix(1.,.55,smoothstep(.42,.14,c.b)*.8); s.a=mix(s.a,s.a*vec3(1.22,.98,.72),smoothstep(.45,.75,k.b)*.6);
@@ -337,6 +345,12 @@ bool hole(vec3 p){ for(int i=0;i<2;i++){ if(uHoQ[i].x<=0.) continue; vec3 q=p-uH
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y); }
 float seam(vec2 f,vec2 w,float j){ vec2 d=.5-abs(f-.5), k=smoothstep(vec2(j)-w,vec2(j)+w,d); return min(k.x,k.y); }
 /** Floors, walls and ceilings of rooms; the pattern number is in vB.w. */
+/** Ashlar: courses of squared stone, each block a little lighter or darker than the next, lime in the joints. */
+void cantaria(inout Surf s,vec3 ln,float dist){
+  vec3 T,B; vec2 p=cube(vLp,ln,T,B).xy, fw=max(fwidth(p),vec2(1e-5)); float w=max(fw.x,fw.y), near=smoothstep(46.,9.,dist), h=.42, r=floor(p.y/h), L=.62+.34*h11(r*1.7+3.), x=p.x/L+h11(r*3.1)*7.; vec2 f=vec2(fract(x)*L,fract(p.y/h)*h), q=min(f,vec2(L,h)-f); float d=min(q.x,q.y), t=h21(vec2(floor(x),r)+7.), k=mix(.90,smoothstep(.006,.016+w*1.4,d),smoothstep(.20,.05,w));
+  vec3 g=det(p*.55+t*3.,5.), m=det(p*.09,1.), l=det(p*.21+.4,6.); s.a*=(.76+.40*t)*(.70+.38*g.b+.26*m.b)*mix(.46,1.,k); s.a=mix(s.a,s.a*vec3(1.14,.98,.80),step(.7,h11(t*91.))*.75); s.a=mix(s.a,s.a*.62,smoothstep(.60,.80,l.b)*.45); s.r=clamp(s.r+.16*(g.b-.5),.3,1.);
+  vec2 bz=(1.-smoothstep(vec2(0.),vec2(.030),q))*sign(f*2.-vec2(L,h))*near; s.n=normalize(vR*bump(normalize(ln+(T*bz.x+B*bz.y)*.26),T,B,g,.75*near)); if(dot(s.n,uCam-vP)<0.&&!gl_FrontFacing) s.n=-s.n;
+}
 void casa(inout Surf s,vec3 ln,float dist){
   vec3 T,B; vec4 cq=cube(vLp,ln,T,B); vec2 p=cq.xy, fw=max(fwidth(p),vec2(1e-5)); float id=floor(vB.w*15.94+.5), near=smoothstep(26.,5.,dist), bk=0.; vec3 d=vec3(.5), a=s.a;
   if(id<.5){ float g=vn(p*.55)*.7+vn(p*1.7+7.)*.3; s.a*=.975+.045*g; s.r=clamp(s.r+.10*(g-.5),.1,1.); }
@@ -373,7 +387,8 @@ void main(){
 #ifndef CASA
   if(hole(vP)) discard;
 #endif
-  if(vK>30.5) casa(s,ln,dist); else
+  if(vK>32.5&&vK<33.5){ /* falling water: veils that run down over each other, torn at their edges */ float h=vLp.x*.9+vLp.z*.55, y=vLp.y, w0=vB.w, f=det(vec2(h*.10,y*.020+uTime*.13),6.).b*.5+det(vec2(h*.31+.3,y*.042+uTime*.24),5.).b*.34+det(vec2(h*.9,y*.085+uTime*.40),2.).b*.24; if(f<w0) discard; float w=smoothstep(w0,w0+.24,f); s.a=mix(vec3(.27,.39,.44),vec3(.88,.92,.94),w); s.r=.4; s.m=0.; s.trans=.4; s.ao=1.; }
+  else if(vK>34.5) cantaria(s,ln,dist); else if(vK>33.5) rocha(s,vP); else if(vK>30.5) casa(s,ln,dist); else
   if(vK>19.5&&vK<20.5){
     glass(s,N,V,ln);
   } else if(vK<.5&&vB.w>.27&&vB.w<.33) stone(s,vP,max(vLp.y,0.));
