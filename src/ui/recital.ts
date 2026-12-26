@@ -4,6 +4,7 @@ import { RODA } from '../audio/roda.ts';
 import { duracao, linha, segundos, type Partitura } from '../audio/partitura.ts';
 import { Sala } from '../audio/sala.ts';
 import { tr, type Txt } from '../core/i18n.ts';
+import { PianoScene } from '../game/piano.ts';
 import { button, h, put } from './dom.ts';
 import type { Hud } from './hud.ts';
 import type { Page } from './pages.ts';
@@ -65,6 +66,7 @@ function medidor(ctx: AudioContext | null) {
 
 export function recitalPage(H: Hud, modo: 'piano' | 'karaoke'): Page {
   const piano = modo === 'piano', lista: Partitura[] = piano ? PIANISTAS : [RODA[0], ...CANTIGAS, RODA[1]];
+  const cena = piano ? new PianoScene(H.g) : null;
   const audio = H.g.audio?.recital(), sala = audio && new Sala(audio.ctx, audio.dest);
   const mic = piano ? null : medidor(audio?.ctx ?? null);
   const nome = tr(piano ? T('Piano do saguão', 'Lobby piano', 'Piano del vestíbulo') : T('Karaokê', 'Karaoke', 'Karaoke'));
@@ -73,8 +75,10 @@ export function recitalPage(H: Hud, modo: 'piano' | 'karaoke'): Page {
   const sair = button('×', () => H.pages.back(), 'r-sair');
   sair.setAttribute('aria-label', tr(VOLTAR));
   const cab = h('header', '', h('div', '', h('small', '', piano ? 'RAINHA DO ATLÂNTICO  /  01' : 'BAR MARÉ ALTA  /  01'), h('h2', '', nome)), sair);
-  const el = h('div', 'page recital ' + modo, h('div', 'r-mesa', cab, h('div', 'r-corpo',
-    h('div', 'r-biblioteca', h('h3', '', tr(T('Repertório', 'Repertoire', 'Repertorio'))), escolhas), palco)));
+  const repertorio = tr(T('Repertório', 'Repertoire', 'Repertorio'));
+  const biblioteca = h('div', 'r-biblioteca', h('h3', '', repertorio), escolhas);
+  const mesa = h('div', 'r-mesa', cab, h('div', 'r-corpo', biblioteca, palco));
+  const el = h('div', 'page recital ' + modo, mesa);
   const tema = h('h3'), autor = h('p', 'r-autor'), atual = h('div', 'r-verso'), depois = h('p', 'r-proxima');
   const instrucoes = tr(T('Toque nas teclas ou use as letras do teclado.', 'Tap the keys or use the letters on your keyboard.', 'Pulsa las teclas o usa las letras del teclado.'));
   const convite = tr(T('Escolha uma música', 'Choose a song', 'Elige una canción'));
@@ -91,40 +95,93 @@ export function recitalPage(H: Hud, modo: 'piano' | 'karaoke'): Page {
   const reiniciar = button(tr(T('Recomeçar', 'Restart', 'Reiniciar')), () => selecionar(indice), 'r-control');
   const controles = h('div', 'r-controles', ctrl, reiniciar);
   let indice = -1;
+  // Keep the 3D handover unobstructed. The first key or score waits for the
+  // player to reach the bench, including on slow devices and after tab switches.
+  let pendente = false, saindo = false, primeiraTecla: number | null = null;
+  const estado = h('span'), troca = h('div', 'r-troca', estado);
+  const trocar = button(repertorio, () => painel('lista'), 'r-control r-trocar');
+  const teclasBtn = button(tr(T('Teclas', 'Keys', 'Teclas')), () => abrirTeclas(!!teclado.hidden), 'r-control r-manual');
+  function abrirTeclas(abrir: boolean) {
+    teclado.hidden = !abrir;
+    teclasBtn.setAttribute('aria-expanded', String(abrir));
+  }
+  function painel(tela: 'lista' | 'troca' | 'tocando') {
+    if (el.dataset.tela === tela) return;
+    el.dataset.tela = tela;
+    cab.hidden = biblioteca.hidden = tela !== 'lista';
+    palco.hidden = tela !== 'tocando';
+    troca.hidden = tela !== 'troca';
+    const acao = tela === 'tocando' ? tr(T('Levantar', 'Stand up', 'Levantarse')) :
+      tela === 'troca' ? tr(T('Cancelar', 'Cancel', 'Cancelar')) : tr(VOLTAR);
+    put(sair, tela === 'lista' ? '×' : acao);
+    sair.setAttribute('aria-label', acao);
+    (tela === 'lista' ? cab : tela === 'troca' ? troca : controles).append(sair);
+    if (el.isConnected && H.g.input.device !== 'toque') {
+      const foco = tela === 'lista' ? botoes.find(b => b.getAttribute('aria-pressed') === 'true') ?? botoes[0] :
+        tela === 'tocando' ? indice >= 0 ? ctrl : trocar : sair;
+      foco.focus({ preventScroll: true });
+    }
+  }
+  function devolver() {
+    if (!cena || saindo) return;
+    saindo = true; pendente = false; primeiraTecla = null;
+    sala?.pausa(); pressionadas.clear();
+    cena.notes(new Set()); cena.finish();
+    painel('troca'); sair.hidden = true;
+  }
   function selecionar(i: number) {
+    if (saindo) return;
     indice = i;
     const musica = lista[i];
-    sala?.tocar(musica ?? null);
     for (const b of botoes) b.setAttribute('aria-pressed', String(b.dataset.faixa === String(i)));
     put(tema, musica?.titulo ?? (piano ? livre : convite));
     put(autor, musica?.autor ?? (piano ? instrucoes : 'Bar Maré Alta'));
     tema.title = musica?.edicao ?? '';
-    linhaTempo.hidden = controles.hidden = !musica;
+    linhaTempo.hidden = ctrl.hidden = reiniciar.hidden = !musica;
+    controles.hidden = !piano && !musica;
     rotulo.hidden = piano && !musica;
     progresso.max = musica ? duracao(musica) : 1;
     put(fim, tempo(musica ? segundos(musica) : 0));
-    tick();
+    if (cena) {
+      if (audio?.ctx.state === 'suspended') void audio.ctx.resume();
+      if (cena.phase === 'idle') cena.start();
+      if (cena.phase === 'idle') { H.pages.back(); return; }
+      pendente = true;
+      pressionadas.clear();
+      abrirTeclas(!musica);
+      painel(cena.phase === 'playing' ? 'tocando' : 'troca');
+    } else sala?.tocar(musica ?? null);
+    atualizar();
   }
   function alternar() {
     if (indice < 0) selecionar(0);
     else if (sala?.tocando) sala.pausa();
     else sala?.continua();
-    tick();
+    atualizar();
   }
   function opcao(i: number) {
     const p = lista[i];
     const b = button(h('span', 'r-n', p ? String(i + 1).padStart(2, '0') : '♫'), () => selecionar(i), 'r-opcao');
     b.dataset.faixa = String(i);
-    b.append(h('span', 'r-tit', p?.titulo ?? livre), h('time', '', p ? tempo(segundos(p)) : '∞'));
+    b.append(h('span', 'r-tit', p?.titulo ?? livre, piano && p ? h('small', '', p.autor) : null),
+      h('time', '', p ? tempo(segundos(p)) : '∞'));
     escolhas.append(b); botoes.push(b);
   }
   lista.forEach((_, i) => opcao(i));
   if (piano) opcao(-1);
-  palco.append(h('div', 'r-nome', rotulo, tema, autor));
+  const nomeFaixa = h('div', 'r-nome', rotulo, tema, autor);
+  palco.append(nomeFaixa);
   function tocar(n: number) {
+    if (saindo) return;
+    if (cena?.phase === 'idle') { primeiraTecla = n; selecionar(-1); return; }
+    if (cena?.phase !== 'playing') return;
     sala?.tecla(n); pressionadas.set(n, performance.now() + 230);
   }
   if (piano) {
+    estado.setAttribute('role', 'status');
+    mesa.append(troca);
+    controles.append(teclasBtn, trocar);
+    nomeFaixa.append(linhaTempo);
     let brancas = 0;
     for (let n = 60; n <= 84; n++) {
       const preta = teclasPretas.has(n % 12), letra = teclas[n - 60] ?? '';
@@ -137,14 +194,25 @@ export function recitalPage(H: Hud, modo: 'piano' | 'karaoke'): Page {
       b.addEventListener('click', (e) => { if (!e.detail) tocar(n); });
       teclado.append(b);
     }
-    palco.append(teclado);
+    palco.append(controles, teclado);
   } else {
-    palco.append(h('div', 'r-canto', atual, depois));
+    palco.append(h('div', 'r-canto', atual, depois), linhaTempo, controles);
   }
-  palco.append(linhaTempo, controles);
   if (mic) palco.append(mic.el);
   const teclasDOM = [...teclado.querySelectorAll('button')];
-  function tick() {
+  function atualizar() {
+    if (cena) {
+      if (saindo || cena.phase !== 'playing') {
+        if (!troca.hidden) put(estado, tr(cena.status));
+        return;
+      }
+      if (pendente) {
+        pendente = false;
+        painel('tocando');
+        sala?.tocar(lista[indice] ?? null);
+        if (primeiraTecla !== null) { tocar(primeiraTecla); primeiraTecla = null; }
+      }
+    }
     sala?.tick(); mic?.tick();
     const p = lista[indice], t = sala?.beat ?? 0;
     if (p) {
@@ -152,15 +220,24 @@ export function recitalPage(H: Hud, modo: 'piano' | 'karaoke'): Page {
       put(inicio, tempo(progresso.value * 60 / p.bpm));
       put(ctrl, tr(sala?.tocando ? PAUSAR : sala?.fim ? TOCAR : CONTINUAR));
     }
-    if (piano) {
+    if (cena) {
+      if (sala?.fim) { devolver(); return; }
       const now = performance.now();
-      const active = new Set<number>();
-      if (sala?.tocando && p) for (const [a, d, ...notes] of p.notas) {
-        if (t >= a && t < a + d * .93) for (const n of notes) active.add(n < 60 ? 60 + n % 12 : n > 84 ? 72 + n % 12 : n);
+      const notas = new Set<number>();
+      if (sala?.tocando && p) for (const acorde of p.notas) {
+        const [a, d] = acorde;
+        if (t >= a && t < a + d * .93) for (let i = 2; i < acorde.length; i++) notas.add(acorde[i]);
       }
-      for (const b of teclasDOM) {
-        const n = Number(b.dataset.n);
-        b.classList.toggle('tocada', active.has(n) || (pressionadas.get(n) ?? 0) > now);
+      for (const [n, ate] of pressionadas) {
+        if (now < ate) notas.add(n); else pressionadas.delete(n);
+      }
+      // Only the compact on-screen keyboard wraps octaves. The arms travel
+      // to the original bass and treble registers on the grand piano.
+      cena.notes(notas);
+      if (!teclado.hidden) {
+        const visiveis = new Set<number>();
+        for (const n of notas) visiveis.add(n < 60 ? 60 + n % 12 : n > 84 ? 72 + n % 12 : n);
+        for (const b of teclasDOM) b.classList.toggle('tocada', visiveis.has(Number(b.dataset.n)));
       }
     } else if (p) {
       const l = linha(p, t);
@@ -174,10 +251,39 @@ export function recitalPage(H: Hud, modo: 'piano' | 'karaoke'): Page {
   const esconder = (e: Event) => { if (e.type === 'pagehide' || document.hidden) { mic?.stop(); sala?.pausa(); } };
   document.addEventListener('visibilitychange', esconder);
   window.addEventListener('pagehide', esconder);
-  selecionar(-1);
+  // In particular, holding the interaction key while opening the menu must
+  // not count as a new piano key press.
+  const repeticao = (e: KeyboardEvent) => {
+    if (e.repeat && H.pages.top?.el === el && (codigos.includes(e.code) || e.code === 'Space' || e.code === 'Enter')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+    }
+  };
+  if (cena) {
+    painel('lista');
+    window.addEventListener('keydown', repeticao, true);
+  } else selecionar(-1);
   return {
-    id: 'recital', el, first: '.r-opcao', tick,
+    id: 'recital', el, first: '.r-opcao', live: piano,
+    tick(dt) {
+      if (cena) {
+        cena.update(dt);
+        if (H.pages.top?.el !== el) return;
+        if (saindo && cena.phase === 'idle') { H.pages.back(); return; }
+      }
+      atualizar();
+    },
+    back() {
+      if (!cena || cena.phase === 'idle') return;
+      if (cena.phase === 'playing' && !biblioteca.hidden) painel('tocando');
+      else devolver();
+      return false;
+    },
     key(code) {
+      if (saindo || cena?.phase === 'handover') return code !== 'Escape' && code !== 'Backspace' && code !== 'Tab';
+      if (cena && code === 'Space' && !biblioteca.hidden) {
+        (botoes.find(b => b === document.activeElement) ?? botoes[0]).click();
+        return true;
+      }
       if (code === 'Space') { alternar(); return true; }
       if (piano) {
         const i = codigos.indexOf(code);
@@ -186,6 +292,8 @@ export function recitalPage(H: Hud, modo: 'piano' | 'karaoke'): Page {
       return false;
     },
     closed() {
+      window.removeEventListener('keydown', repeticao, true);
+      cena?.dispose();
       mic?.stop(); sala?.fechar(); audio?.close();
       document.removeEventListener('visibilitychange', esconder);
       window.removeEventListener('pagehide', esconder);

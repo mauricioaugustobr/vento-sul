@@ -94,3 +94,86 @@
   .recital .medidor { padding-top:6px; gap:4px }
   .recital .r-control,.recital .medidor .r-control { min-height:34px; padding:6px 12px; font-size:.88em }
 }
+
+/* On the ship the piano is played in the world. The music stand folds down
+   to a caption for the handover, then a shallow transport below the hands. */
+.recital.piano {
+  align-items:flex-end; overflow:hidden; background:none;
+  padding:max(10px,var(--st)) max(14px,var(--sr)) max(14px,var(--sb)) max(14px,var(--sl));
+}
+.piano .r-corpo { display:contents }
+.piano .r-mesa { width:min(930px,100%); max-height:100%; overflow:auto; scrollbar-width:thin; border-radius:18px }
+.piano[data-tela=lista] {
+  justify-content:flex-end; align-items:center;
+  background:linear-gradient(90deg,transparent 40%,#02111780);
+}
+.piano[data-tela=lista] .r-mesa { width:min(375px,100%) }
+.piano header { padding:18px 20px 15px; background:linear-gradient(120deg,#164550,#0c2730) }
+.piano header h2 { font-size:1.56em }
+.piano header small { font-size:.72em }
+.piano .r-biblioteca { padding:16px 10px 10px; background:none }
+.piano .r-biblioteca h3 { margin-bottom:8px; font-size:.73em }
+.piano .r-biblioteca .r-opcao { grid-template-columns:20px 1fr auto; min-height:48px; padding:9px 12px }
+.piano .r-tit small { display:block; color:#aed1d2; font:500 .84em/1.15 var(--txt); margin-top:3px }
+.piano .r-opcao:last-child { margin-top:4px; border-color:#f6c67960; color:var(--ouro) }
+.piano[data-tela=troca] .r-mesa { width:auto }
+.piano .r-troca {
+  display:flex; align-items:center; gap:16px; padding:10px 16px; line-height:1.25; font-weight:600;
+}
+.piano .r-troca [role=status] { padding-block:4px }
+.piano .r-palco {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left;
+  padding:12px 18px; gap:12px 20px;
+}
+.piano .r-nome { min-width:0 }
+.piano .r-nome h3 { font-size:1.13em; margin:0; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.piano .r-nome .r-modo,.piano .r-nome:has(.r-tempo:not([hidden])) .r-autor { display:none }
+.piano .r-autor { font-size:.85em; line-height:1.2; margin-top:3px }
+.piano .r-tempo { font-size:.84em; gap:7px; margin-top:5px }
+.piano progress { height:4px }
+.piano .r-controles { gap:6px; flex-wrap:wrap }
+.piano .r-control,.piano:not([data-tela=lista]) .r-sair {
+  font:600 .89em/1.1 var(--txt); padding:8px 13px; min-width:0; width:auto; height:auto;
+  min-height:40px; border-radius:12px; text-align:center;
+}
+.piano:not([data-tela=lista]) .r-sair { color:var(--ouro); border-color:#f6c67970 }
+.piano .r-manual[aria-expanded=true] { border-color:var(--luz); color:var(--luz); background:#123a42 }
+.piano .r-teclas { grid-column:1 / -1; height:clamp(76px,14vh,120px); margin:0 0 5px }
+.piano .r-teclas button { padding-bottom:8px; font-size:15px }
+@media (max-width:850px), (max-height:530px) {
+  .recital.piano { padding:max(6px,var(--st)) max(8px,var(--sr)) max(8px,var(--sb)) max(8px,var(--sl)) }
+  .piano .r-palco { padding:9px 12px; gap:9px }
+  .piano .r-control,.piano:not([data-tela=lista]) .r-sair { padding:6px 9px; min-height:36px; font-size:.84em }
+  .piano .r-teclas { height:clamp(62px,16vh,94px) }
+  .piano .r-teclas button { font-size:12px; padding-bottom:6px }
+  .piano .r-troca { font-size:.9em; gap:8px; padding:6px 10px }
+}
+@media (max-width:670px) {
+  .piano .r-palco { grid-template-columns:minmax(0,1fr); gap:7px }
+  .piano .r-controles { gap:4px }
+  .piano .r-control,.piano:not([data-tela=lista]) .r-sair { flex:1 0 auto; padding-inline:6px; font-size:.8em }
+  .piano .r-troca .r-sair { flex:none }
+  .piano .r-nome { display:flex; align-items:center; justify-content:space-between; gap:10px }
+  .piano .r-nome h3 { font-size:1em }
+  .piano .r-nome .r-autor { font-size:.78em; margin:0; flex-basis:58% }
+  .piano .r-tempo { flex:0 0 36%; margin:0 }
+}
+@media (max-width:600px) and (orientation:portrait) {
+  .piano[data-tela=lista] { align-items:flex-end; justify-content:center; background:linear-gradient(transparent 40%,#02111780) }
+  .piano header { padding:10px 14px }
+  .piano header h2 { font-size:1.25em }
+  .piano .r-biblioteca { padding:10px 8px }
+  .piano .r-lista { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .piano .r-biblioteca .r-opcao { grid-template-columns:18px minmax(0,1fr); padding:7px 6px; margin:0 }
+  .piano .r-biblioteca .r-tit small { display:none }
+}
+@media (max-height:530px) and (orientation:landscape) {
+  .piano[data-tela=lista] .r-mesa { width:min(335px,100%) }
+  .piano header { padding:6px 14px }
+  .piano header h2 { font-size:1.15em }
+  .piano .r-biblioteca { padding:6px 8px }
+  .piano .r-lista { gap:2px }
+  .piano .r-biblioteca .r-opcao { min-height:36px; padding:5px 10px }
+  .piano .r-tit small,.piano .r-nome .r-autor { display:none }
+  .piano .r-teclas { border-width:3px }
+}

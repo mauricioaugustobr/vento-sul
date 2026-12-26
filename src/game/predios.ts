@@ -5,6 +5,7 @@ import { tr, type Txt } from '../core/i18n.ts';
 import { outfit, someone, zoneOf } from '../actors/looks.ts';
 import type { Loop } from '../actors/motion.ts';
 import type { Person } from '../actors/person.ts';
+import { animarABordo } from './convivas.ts';
 import type { Geo } from '../gfx/glb.ts';
 import { U, mats } from '../gfx/materials.ts';
 import type { Pipeline } from '../gfx/pipeline.ts';
@@ -22,6 +23,7 @@ import type { Outfit } from '../gfx/crowd.ts';
 import type { Line } from '../story/run.ts';
 import { abordo } from './abordo.ts';
 import type { Game } from './game.ts';
+import type { PianoScene } from './piano.ts';
 
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
 export const MOVEIS = new Set([...Object.keys(PREFABS).filter((n) => PREFABS[n].g === 'casa' || PREFABS[n].g === 'mobilia'), 'cadeira']);
@@ -88,6 +90,19 @@ export class Predios implements Sim {
   get dentro(): boolean { const k = this.casa; if (!k) return false; const q = this.L(this.g.player.pos), p = k.p, m = p.uso === 'firma' && q.y < p.h0 ? 1.5 : 0.1, bal = this.nivel.k > 0 && q.y > this.nivel.y - 0.6 ? 2.4 : 0; return Math.abs(q.x) < p.w / 2 + m && q.z < p.zc + p.d / 2 + Math.max(m, bal) && q.z > p.zc - p.d / 2 - m && q.y > -1 && q.y < teto(p) + 12; }
   /** Deck of the ship the player is on, -1 when elsewhere. */
   get conves(): number { return this.casa && this.casa === this.navio && this.dentro ? this.nivel.k : -1; }
+  recital: PianoScene | null = null;
+  /** Use the actual seat of the interactive piano, never the theatre or buffet pianist. */
+  pianoDoSaguao() {
+    if (!this.casa || this.conves !== 0) return null;
+    const point = this.nivel.pontos.find(q => q.a === 'piano');
+    if (!point) return null;
+    const n = this.nivel.gente.findIndex(q => q.papel === 'pianista' && Math.hypot(q.x - point.x, q.z - point.z) < 2);
+    if (n < 0) return null;
+    const q = this.nivel.gente[n];
+    // The streaming pass may not have run yet on the first frame after boarding.
+    const pianist = this.vagas[n] ??= this.chega(q.papel, q.x, q.y, q.z, q.r, 'toca');
+    return { origin: this.W(q.x, q.y, q.z), yaw: this.casa.i.r + q.r, pianist };
+  }
   /** Under a roof: no rain, no sun, no street noise. */
   get abrigo(): boolean { if (!this.casa) return false; const c = this.g.cam.pos, d = this.L(c), N = this.nivel; if (this.casa === this.navio) return this.cabine || !!this.salaDe(d); const [a, z0, b, z1] = N.sala; return (this.cabine || (d.x > a - 0.2 && d.x < b + 0.2 && d.z > z0 - 3.4 && d.z < z1 + 0.05)) && d.y > N.y - 1 && (this.fase === 'anda' || d.y < N.y + N.h + 0.3); }
 
@@ -118,7 +133,15 @@ export class Predios implements Sim {
   private aBordo(dt: number, q: Vec) {
     const g = this.g, N = this.nivel; if (this.vazio > 0) this.vazio--; if (this.fase !== 'anda' && !this.cabine) { let k = 0; for (let n = 0; n < 6; n++) if (q.y > this.planta.y(n) - 0.55) k = n; const nada = g.player.walker.p; if (g.sea.tanque(nada.x, nada.y, nada.z)) k = 4; /* half way up the stairs the next deck takes over */ const d = q.y - this.planta.y(k), go = k === N.k ? k : N.k < k ? (d > -0.5 ? k : N.k) : k; const alvo = go === N.k && N.k < 5 && this.escadaria(q) && q.y > (this.planta.y(N.k) + this.planta.y(N.k + 1)) / 2 - 0.1 ? N.k + 1 : go < N.k && this.escadaria(q) && q.y > (this.planta.y(N.k) + this.planta.y(N.k - 1)) / 2 - 0.3 ? N.k : go; if (alvo !== N.k) { this.monta(alvo); return; } }
     if (this.vazio > 0 || (this.vagaT -= dt) > 0) return; this.vagaT = 0.25; const q0 = this.salaDe(q), L = N.gente.map((e, n) => { const w = this.W(e.x, e.y, e.z), s = this.salaDe(e); /* those of the same room before those behind a wall */ return { n, d: Math.hypot(w.x - g.player.x, w.z - g.player.z) + (s === q0 || !s || !q0 || (s[0] < q0[2] && s[2] > q0[0] && s[1] < q0[3] && s[3] > q0[1]) ? 0 : 12) }; }).sort((a, b) => a.d - b.d); let novos = 0;
-    L.forEach(({ n, d }, i) => { const p = this.vagas[n]; if (p && (d > GENTE_VAI || i >= GENTE_N + 6)) { this.vagas[n] = null; this.gente.splice(this.gente.indexOf(p), 1); g.dismiss(p); } }); for (let i = 0; i < Math.min(GENTE_N, L.length) && novos < 3; i++) { const { n, d } = L[i], e = N.gente[n]; if (this.vagas[n] || d > GENTE_VEM) continue; const novo = this.chega(e.papel, e.x, e.y, e.z, e.r, e.loop as Loop); if (!novo) break; this.vagas[n] = novo; novos++; }
+    L.forEach(({ n, d }, i) => { const p = this.vagas[n]; if (p && (d > GENTE_VAI || i >= GENTE_N + 6)) { this.vagas[n] = null; this.gente.splice(this.gente.indexOf(p), 1); g.dismiss(p); } });
+    for (let i = 0; i < Math.min(GENTE_N, L.length) && novos < 3; i++) {
+      const { n, d } = L[i], e = N.gente[n];
+      if (this.vagas[n] || d > GENTE_VEM) continue;
+      const novo = this.chega(e.papel, e.x, e.y, e.z, e.r, e.loop as Loop);
+      if (!novo) break;
+      this.vagas[n] = novo; novos++;
+      if (e.papel !== 'pianista') animarABordo(novo, N, n);
+    }
   }
   /** In one of the two stair wells of the ship. */
   private escadaria(q: Vec): boolean { return q.z > 5.8 && q.z < 9.4 && ((q.x < -24.2 && q.x > -29.8) || (q.x > 26.2 && q.x < 31.8)); }
@@ -159,6 +182,7 @@ export class Predios implements Sim {
   private chegou() { const g = this.g, w = this.W(this.casa!.p.xk, 0, this.casa!.p.zk); this.em = this.destino; this.v = 0; this.fase = 'abre'; this.esperaT = 0; g.audio?.at('elev_ding', w.x, this.y + 2, w.z, 0.6, 1, 34); this.caixaDeLuz(); if (this.cabine && this.casa !== this.navio && (this.em === 0 || this.em === this.planta.topo)) g.papo.say([this.em ? AVISO.topo : AVISO.terreo], { elevador: null }); }
   /** Everyone in the cabin goes along with it; called between physics and drawing. */
   leva() {
+    this.recital?.pose();
     const g = this.g; if (!this.casa) return; const W = g.player.walker, on = this.cabine; W.plataforma = on ? this.plataforma : null; const y = lerp(this.yy, this.y, g.phys.alpha), i = this.casa.i, p = this.casa.p, c = this.W(p.xk, 0, p.zk - CAB.r); if (this.fase === 'anda') for (const q of [...(g.par && !g.par.away ? [g.par.p] : []), ...this.gente]) if (!q.gone && !q.down && Math.hypot(q.p.x - c.x, q.p.z - c.z) < 1.15 * i.s && Math.abs(q.p.y - y) < 1.4) q.p.y = y;
     this.props.set(this.cab, c.x, y, c.z, i.r, i.s); const e = smooth(0, 1, this.porta) * (2 * CAB.v - 0.42), ly = this.W(0, this.nivel.y, 0).y, here = this.em === this.nivel.k && this.fase !== 'anda' ? 1 : 0; [-1, 1].forEach((s, n) => { const a = this.W(p.xk + s * (0.255 + e), 0, p.zk - 0.17), b = this.W(p.xk + s * (0.255 + e * here), 0, p.zk - 0.085); this.props.set(this.fc[n], a.x, y, a.z, i.r, i.s * 0.99); this.props.set(this.fh[n], b.x, ly, b.z, i.r, i.s * 0.99); }); if (this.visores.length) { this.mostra(); const put = (m: Mesh, x: number, yy: number, z: number, f: number) => { const w = this.W(x, 0, z), e = i.s; m.matrix.set(this.c * e * f, 0, this.s * e * f, w.x, 0, e, 0, yy, -this.s * e * f, 0, this.c * e * f, w.z, 0, 0, 0, 1); m.matrixWorldNeedsUpdate = true; m.visible = true; }; put(this.visores[0], p.xk, y + 2.205 * i.s, p.zk - CAB.r + CAB.d - 0.012, -1); put(this.visores[1], p.xk, ly + (CAB.porta + 0.2) * i.s, p.zk + 0.027, 1); }
   }
