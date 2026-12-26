@@ -1,6 +1,7 @@
 // The symbol set, drawn for this game on a 24 x 24 grid. Shapes use the current text colour.
 const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 export const ICONS: Record<string, string> = {
+  garagem: `<path d="M2 21V8l10-5 10 5v13h-3V10H5v11zM7 15l1.7-3h6.6l1.7 3v6h-2v-2H9v2H7zm2.2 0h5.6l-.7-1.5H9.9z" fill-rule="evenodd"/>`,
   viagem: `<path d="M9 7V5.4C9 4.1 9.8 3.2 11 3.2h2c1.2 0 2 .9 2 2.2V7" ${S}/><path d="M4.6 7h14.8c1 0 1.8.8 1.8 1.8v9.6c0 1-.8 1.8-1.8 1.8H4.6c-1 0-1.8-.8-1.8-1.8V8.800c0-1 .8-1.8 1.8-1.8zm2.200 0v13.200m10.400-13.200v13.200" fill-rule="evenodd"/><path d="M7 7.400v12.400M17 7.400v12.400" stroke="#0b2731" stroke-opacity=".55" stroke-width="1.500" fill="none"/>`,
   mirante: `<path d="M12 2.500 17 8.500h-3v4h-4v-4H7zM4 21.500l3.200-7h9.600l3.200 7h-3.400l-1.100-2.700H8.500l-1.100 2.700z"/>`,
   postal: `<path d="M8.600 6.200 10 4.200h4l1.400 2h3.400c1.200 0 2.200 1 2.200 2.200v9c0 1.200-1 2.200-2.200 2.200H5.200c-1.200 0-2.200-1-2.200-2.200v-9c0-1.200 1-2.200 2.200-2.200zM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" fill-rule="evenodd"/><circle cx="12" cy="13" r="2.100"/>`,

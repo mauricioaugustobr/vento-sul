@@ -10,6 +10,9 @@ import { CAST } from '../story/cast.ts';
 import { vestir } from './roupas.ts';
 import type { Colete } from './weapons.ts';
 import { CIDADE } from '../world/map.ts';
+import type { Spot } from '../world/layout.ts';
+import type { Imovel } from '../world/imoveis.ts';
+import { terrestre } from './garagem.ts';
 import { desembarca } from './viagem.ts';
 import { MISSIONS } from '../story/missions.ts';
 import { Run, type Def, type Mark, type MarkKind } from '../story/run.ts';
@@ -22,7 +25,7 @@ import { Par, other, type Hero } from './par.ts';
 const FEE = 0.08;
 export class Director {
   g: Game; run: Run | null = null; save: Save = fresh(); places: Place[] = []; pipas: Pipas; sabores: Sabores; /** place or offer the player could use right now */ near: { name: Txt; use: () => void } | null = null; private t = 0; private deadT = 0; private left: { p?: Person; a?: Auto; t: number }[] = []; private savedT = 0; private prompting = false; ending: 'falhou' | null = null; free = true; /** where the free roam continues after a replay */ private back: { x: number; y: number; z: number; yaw: number; time: number } | null = null; quiet = false; onPass: ((d: Def) => void) | null = null; way: { x: number; z: number } | null = null;
-  constructor(g: Game) { this.g = g; this.places = places(g, this); this.pipas = new Pipas(g, this); this.sabores = new Sabores(g, this); if (g.police) g.police.onBusted = () => this.arrested(); }
+  constructor(g: Game) { this.g = g; this.places = places(g, this); g.entered = (a) => this.retira(a); this.pipas = new Pipas(g, this); this.sabores = new Sabores(g, this); if (g.police) g.police.onBusted = () => this.arrested(); }
 
   /** Forgets the running session before another saved game is loaded. */
   reset() { this.g.escadas.clear(); this.mine = null; for (const a of this.owned.values()) if (!a.gone) this.g.scrap(a); this.owned.clear(); this.g.garage.clear(); this.way = null; this.near = null; this.back = null; this.ending = null; this.deadT = 0; }
@@ -30,7 +33,8 @@ export class Director {
   // ---- save game
   /** Applies a stored game to the freshly built city. */
   load(s: Save) {
-    const g = this.g, P = g.player; this.save = s; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); const aqui = !s.chega && s.cidade === CIDADE.id; if (aqui) P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); if (!aqui) desembarca.saida(g, s);
+    const g = this.g, P = g.player; if (this.owned.size) this.reset(); this.save = s; s.imoveis ??= {}; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); const aqui = !s.chega && s.cidade === CIDADE.id; if (aqui) P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); if (!aqui) desembarca.saida(g, s);
+    this.reporGaragens();
   }
   /** Dresses one of the couple in what the saved game says. Whoever is being played also shows the vest, or the one being tried on. */
   arruma(p: Person = this.g.player.me, colete: Colete | '' = p === this.g.player.me ? this.g.player.colete : '') { const q = p.id as Hero, s = this.save; if (s.veste[q]) vestir(p, s.veste[q], s.camisas[q], colete); }
@@ -75,7 +79,7 @@ export class Director {
   private roam() {
     const g = this.g, P = g.player, p = P.pos, me = P.me; let best: { name: Txt; use: () => void } | null = null, bd = 1e9; if (!me.down && !g.cam.free && !g.trem?.vou && !(g.police && g.police.level > 0 && P.auto)) {
       const sp = P.auto ? P.auto.v.speedAbs : 0; if (!g.police?.level && sp < 3) for (const d of [...this.offers, ...(this.casa ? SIDES : []).filter((q) => q.need.every((n) => this.save.done.includes(n)))]) { const s = this.spotOf(d), l = Math.hypot(s.x - p.x, s.z - p.z); if (l < (P.auto ? 5.5 : 2.8) && l < bd && Math.abs(s.y - p.y) < 4) { bd = l; best = { name: d.side ? d.title : fmt(['Missão: {t}', 'Mission: {t}', 'Misión: {t}'], { t: d.title }), use: () => this.start(d) }; } }
-      for (const q of this.places) { if (q.car ? !P.auto || sp > 2.5 : !!P.auto) continue; const l = Math.hypot(q.x - p.x, q.z - p.z); if (l < q.r && l < bd && Math.abs(q.y - p.y) < 3.5 && (!q.when || q.when())) { bd = l; best = { name: typeof q.verb === 'function' ? q.verb() : q.verb, use: q.use }; } }
+      for (const q of this.places) { if (P.auto ? !q.car || sp > 2.5 : q.car === true) continue; const l = Math.hypot(q.x - p.x, q.z - p.z); if (l < q.r && l < bd && Math.abs(q.y - p.y) < 3.5 && (!q.when || q.when())) { bd = l; best = { name: typeof q.verb === 'function' ? q.verb() : q.verb, use: q.use }; } }
     }
     this.near = best; if (best) { g.hud?.prompt(best.name); this.prompting = true; if (g.input.hits('interagir') && P.control && !P.locked && !g.cam.free) { g.hud?.prompt(null); best.use(); } } else if (this.prompting) { this.prompting = false; g.hud?.prompt(null); } if (!best) this.ladder();
   }
@@ -89,7 +93,7 @@ export class Director {
   marks(): { x: number; y: number; z: number; kind: MarkKind; far: boolean; r: number; beam: boolean; name: Txt | null; m: Mark | null }[] {
     const o: ReturnType<Director['marks']> = [], r = this.run; if (r) { for (const m of r.marks) { const p = m.at(); o.push({ x: p.x, y: p.y, z: p.z, kind: m.kind, far: true, r: m.r, beam: m.beam, name: null, m }); } return o; } if (this.quiet) return o; for (const q of this.g.empina.marks()) o.push({ ...q, kind: 'pipa', far: true, r: 1.6, beam: false, m: null }); if (!this.g.police?.level) for (const d of this.offers) { const s = this.spotOf(d); o.push({ ...s, kind: 'missao', far: true, r: 1.6, beam: true, name: d.title, m: null }); } for (const d of this.casa ? SIDES : []) { if (!d.need.every((n) => this.save.done.includes(n))) continue; const s = this.spotOf(d); o.push({ ...s, kind: d.id.startsWith('entrega') ? 'entrega' : 'corrida', far: false, r: 1.4, beam: true, name: d.title, m: null }); } return o;
   }
-  private tidy(dt: number) { const g = this.g; for (let i = this.left.length - 1; i >= 0; i--) { const l = this.left[i]; l.t -= dt; const q = l.p ? l.p.p : l.a!.v.b.p, gone = l.p ? l.p.gone : l.a!.gone; if (gone || (l.a && l.a === g.player.auto)) { this.left.splice(i, 1); continue; } const d = Math.hypot(q.x - g.player.x, q.z - g.player.z); if (l.t < 0 && (d > 90 || (d > 25 && !g.onScreen(q.x, q.y + 1, q.z, 2)))) { this.left.splice(i, 1); if (l.p) g.dismiss(l.p); else g.scrap(l.a); } } }
+  private tidy(dt: number) { const g = this.g; for (let i = this.left.length - 1; i >= 0; i--) { const l = this.left[i]; l.t -= dt; const q = l.p ? l.p.p : l.a!.v.b.p, gone = l.p ? l.p.gone : l.a!.gone; if (gone || (l.a && (l.a === g.player.auto || g.garage.has(l.a)))) { this.left.splice(i, 1); continue; } const d = Math.hypot(q.x - g.player.x, q.z - g.player.z); if (l.t < 0 && (d > 90 || (d > 25 && !g.onScreen(q.x, q.y + 1, q.z, 2)))) { this.left.splice(i, 1); if (l.p) g.dismiss(l.p); else g.scrap(l.a); } } }
 
   // ---- bad days
   private hospital() { const g = this.g, P = g.player, s = g.lay.spots.hospital, fee = Math.min(600, Math.round(P.money * FEE)); g.hud?.fade(1, 0.01); P.money -= fee; g.police?.clear(true); P.revive(s.x, g.phys.floor(s.x, s.z, s.y + 1.6) + 0.03, s.z, s.r); g.env.setTime((g.env.time + 3) % 24); g.hud?.fade(0, 1.4); g.hud?.toast(['Alta do hospital', 'Discharged from hospital', 'Alta del hospital'], fmt(['Conta: {n}', 'Bill: {n}', 'Cuenta: {n}'], { n: money(fee) }), 'hospital'); this.store(); }
@@ -102,11 +106,91 @@ export class Director {
   owned = new Map<number, Auto>();
   /** Brings an owned vehicle: cars to the closest street, boats to the marina, aircraft to the airfield. */
   fetch(i: number): { x: number; z: number; far: boolean } | null {
-    const g = this.g, c = this.save.garage[i]; if (!c) return null; const old = this.owned.get(i), P = g.player.pos, k = SPEC[c.id].kind; if (old && !old.gone) { if (old === g.player.auto) return { x: P.x, z: P.z, far: false }; if (!old.v.dead && Math.hypot(old.v.b.p.x - P.x, old.v.b.p.z - P.z) < 60) return { x: old.v.b.p.x, z: old.v.b.p.z, far: false }; g.scrap(old); } let x = 0, y = 0, z = 0, r = 0, far = false; if (k === 'aviao' || k === 'heli') { const s = g.lay.spots[c.id === 'carcara' ? 'jato' : k === 'heli' ? 'heli0' : 'aviao0']; x = s.x; y = s.y + 0.2; z = s.z; r = s.r; far = true; } else if (k === 'barco') { const s = g.lay.spots[c.id === 'espuma' ? 'jet0' : 'lancha0']; x = s.x; y = 0.2; z = s.z; r = s.r; far = true; } else { let best: { x: number; y: number; z: number; r: number } | null = null, bd = 1e9; g.traffic?.pts.near(P.x, P.z, 160, (q) => { const d = Math.hypot(q.x - P.x, q.z - P.z), hid = g.unseen(q.x, q.y + 0.5, q.z, 3); if (d < 16 || g.autos.some((a) => Math.hypot(a.v.b.p.x - q.x, a.v.b.p.z - q.z) < 7)) return; const w = d + (hid ? 0 : 60); if (w < bd) { const l = g.net.laneAt(q.lane, q.s), hw = 1.1; bd = w; best = { x: q.x - l[4] * hw, y: q.y, z: q.z + l[3] * hw, r: Math.atan2(l[3], l[4]) }; } }); const b = best as { x: number; y: number; z: number; r: number } | null; if (!b) return null; x = b.x; y = g.phys.floor(b.x, b.z, b.y + 1.5) + 0.15; z = b.z; r = b.r; }
-    for (const a of [...g.autos]) if (a !== g.player.auto && a.role !== 'missao' && Math.hypot(a.v.b.p.x - x, a.v.b.p.z - z) < 5) g.scrap(a); const a = g.auto(c.id, x, y, z, r, { c1: c.c1, c2: c.c2, kit: c.kit, box: c.box, role: 'parado', tag: 'meu' }); a.keep = true; g.garage.add(a); this.owned.set(i, a); return { x, z, far };
+    const g = this.g, c = this.save.garage[i]; if (!c || !SPEC[c.id]) return null;
+    // A stored car can be located by phone, never moved between properties by the delivery service.
+    if (c.vaga) { const p = this.vaga(i); return p ? { x: p.x, z: p.z, far: true } : null; }
+    const old = this.owned.get(i), P = g.player.pos, k = SPEC[c.id].kind; if (old && !old.gone) { if (old === g.player.auto) return { x: P.x, z: P.z, far: false }; if (!old.v.dead && Math.hypot(old.v.b.p.x - P.x, old.v.b.p.z - P.z) < 60) return { x: old.v.b.p.x, z: old.v.b.p.z, far: false }; if (old.people.length) return null; } let x = 0, y = 0, z = 0, r = 0, far = false; if (k === 'aviao' || k === 'heli') { const s = g.lay.spots[c.id === 'carcara' ? 'jato' : k === 'heli' ? 'heli0' : 'aviao0']; x = s.x; y = s.y + 0.2; z = s.z; r = s.r; far = true; } else if (k === 'barco') { const s = g.lay.spots[c.id === 'espuma' ? 'jet0' : 'lancha0']; x = s.x; y = 0.2; z = s.z; r = s.r; far = true; } else { let best: { x: number; y: number; z: number; r: number } | null = null, bd = 1e9; g.traffic?.pts.near(P.x, P.z, 160, (q) => { const d = Math.hypot(q.x - P.x, q.z - P.z), hid = g.unseen(q.x, q.y + 0.5, q.z, 3); if (d < 16 || g.autos.some((a) => Math.hypot(a.v.b.p.x - q.x, a.v.b.p.z - q.z) < 7)) return; const w = d + (hid ? 0 : 60); if (w < bd) { const l = g.net.laneAt(q.lane, q.s), hw = 1.1; bd = w; best = { x: q.x - l[4] * hw, y: q.y, z: q.z + l[3] * hw, r: Math.atan2(l[3], l[4]) }; } }); const b = best as { x: number; y: number; z: number; r: number } | null; if (!b) return null; x = b.x; y = g.phys.floor(b.x, b.z, b.y + 1.5) + 0.15; z = b.z; r = b.r; }
+    const around = g.autos.filter((a) => a !== old && Math.hypot(a.v.b.p.x - x, a.v.b.p.z - z) < 5);
+    if (around.some((a) => g.owned(a) || a === g.player.auto || a.role === 'missao' || a.people.length)) return null;
+    for (const a of around) g.scrap(a);
+    this.entrega(i, { x, y, z, r }); return { x, z, far };
   }
-  /** The vehicle being driven joins the garage (stolen ones need new plates, which the workshop sells). */
-  keep(a: Auto): boolean { for (const [i, o] of this.owned) if (o === a) { this.save.garage[i] = { id: a.id, c1: a.c1, c2: a.c2, kit: a.kit === 'patrol' ? '' : a.kit, box: a.box }; this.store(); return true; } this.save.garage.push({ id: a.id, c1: a.c1, c2: a.c2, kit: a.kit, box: a.box }); this.owned.set(this.save.garage.length - 1, a); a.tag = 'meu'; a.stolen = false; a.keep = true; this.g.garage.add(a); this.store(); return true; }
+  /** The caller has already found an empty space. Relocate the live vehicle rather than cloning it. */
+  private entrega(i: number, p: Spot): Auto {
+    const g = this.g, c = this.save.garage[i], old = this.owned.get(i);
+    if (old && !old.gone) {
+      if (!old.v.dead && !old.v.broken && (old.kind === 'carro' || old.kind === 'moto')) {
+        old.v.place(p.x, p.y, p.z, p.r); old.sync(1); return old;
+      }
+      g.scrap(old);
+    }
+    const a = g.auto(c.id, p.x, p.y, p.z, p.r, { c1: c.c1, c2: c.c2, kit: c.kit, box: c.box, role: 'parado', tag: 'meu' });
+    if (c.hp !== undefined) a.v.hp = c.hp;
+    if (c.dirt !== undefined) a.dirt = c.dirt;
+    a.keep = true; g.garage.add(a); this.owned.set(i, a); return a;
+  }
+  /** Existing save indexes also identify vehicles on road trips. Never renumber them. */
+  private registra(a: Auto) {
+    let i = this.save.garage.length;
+    for (const [n, o] of this.owned) if (o === a) { i = n; break; }
+    this.save.garage[i] = { id: a.id, c1: a.c1, c2: a.c2, kit: a.kit === 'patrol' ? '' : a.kit, box: a.box, hp: a.v.hp, dirt: a.dirt };
+    this.owned.set(i, a); a.tag = 'meu'; a.stolen = false; a.keep = true; this.g.garage.add(a);
+    return i;
+  }
+  /** Registration at the workshop does not park the car. */
+  keep(a: Auto): boolean {
+    if (a.gone) return false;
+    this.registra(a); this.store(); return true;
+  }
+  vaga(i: number) {
+    const v = this.save.garage[i]?.vaga;
+    if (!v || !this.save.imoveis[v.garagem] || !Number.isInteger(v.numero)) return;
+    const imovel = this.g.lay.imoveis.find((im) => im.id === v.garagem), p = imovel?.vagas[v.numero - 1];
+    if (imovel && p) return { ...p, ...v, imovel };
+  }
+  /** Keep a real, boardable vehicle at the painted space, including after a collision or a reload. */
+  private fixa(a: Auto, p: Spot) {
+    const v = a.v, b = v.b.b;
+    a.role = 'jogador'; a.age = 0; a.keep = true; v.engineOn = false;
+    v.place(p.x, p.y + 0.10, p.z, p.r); a.sync(1);
+    b.lockTranslations(true, false); b.lockRotations(true, false); b.sleep();
+  }
+  private reporGaragens() {
+    if (!this.casa) return;
+    const usadas = new Set<string>();
+    this.save.garage.forEach((c, i) => {
+      if (!c.vaga) return;
+      const p = this.vaga(i), key = c.vaga.garagem + '/' + c.vaga.numero;
+      // If an imported assignment is stale, retain ownership and make it available by phone.
+      if (!p || !terrestre(c.id) || this.owned.has(i) || usadas.has(key)) { delete c.vaga; return; }
+      usadas.add(key);
+      this.fixa(this.entrega(i, p), p);
+    });
+  }
+  /** Entering directly through a door and choosing a vehicle from its garage have the same effect. */
+  private retira(a: Auto) {
+    for (const [i, carro] of this.owned) {
+      if (carro !== a || !this.save.garage[i]?.vaga) continue;
+      a.v.b.b.lockTranslations(false, true); a.v.b.b.lockRotations(false, true);
+      delete this.save.garage[i].vaga;
+      this.store();
+      return;
+    }
+  }
+  estaciona(a: Auto, im: Imovel, numero: number, preco: number): boolean {
+    const g = this.g, P = g.player, p = im.vagas[numero - 1];
+    if (!p || !this.save.imoveis[im.id] || !g.lay.imoveis.includes(im) || P.auto !== a || a.gone || P.money < preco) return false;
+    if (this.save.garage.some((q) => q.vaga?.garagem === im.id && q.vaga.numero === numero)) return false;
+    const junto = g.par?.aboard || g.par?.p.boarding?.a === a;
+    P.money -= preco;
+    const i = this.registra(a);
+    this.save.garage[i].vaga = { garagem: im.id, numero };
+    P.leave(true); this.fixa(a, p); P.lastAuto = null;
+    const e = im.entrada;
+    P.warp(e.x, e.y + 0.08, e.z, e.r + Math.PI);
+    if (junto) g.par!.join();
+    this.store(); return true;
+  }
 
   // ---- hooks called by the game
   harmed(p: Person, d: number, by: Person | null) { const r = this.run; if (!r) return; if (p === this.g.player.me) r.hurt += d; else if (by === this.g.player.me) r.shots++; void sat; }

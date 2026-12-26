@@ -28,7 +28,7 @@ export class Person {
   }
   /** The fan shirt this person has on (only the two heroes), or nothing. */ camisa = ''; /** the garments of a hero, as files */ pecas: string[] = [];
   /** Colours by clothing slot; the heroes also choose the garments (src/game/roupas.ts). */
-  wear(o: Outfit, pecas?: string[], camisa = '') { this.outfit = o; const C = this.g.crowd; if (this.slot < 0) return; C.dress(this.slot, this.def, o); this.camisa = camisa; if (pecas) { this.pecas = pecas; this.g.guarda.veste(this.slot, pecas); } if (camisa) { const n = this.id === 'nando' ? 1 : 0; pinta(n, camisa); C.estampa(this.slot, n); } }
+  wear(o: Outfit, pecas?: string[], camisa = '', estampa = camisa) { this.outfit = o; const C = this.g.crowd; if (this.slot < 0) return; C.dress(this.slot, this.def, o); this.camisa = camisa; if (pecas) { this.pecas = pecas; this.g.guarda.veste(this.slot, pecas); } if (estampa) { const n = this.id === 'nando' ? 1 : 0; pinta(n, estampa); C.estampa(this.slot, n); } }
   place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); this.yaw = this.pyaw = yaw; this.lx = x; this.lz = z; this.v.x = this.v.y = this.v.z = 0; this.an.r.setRoot(x, y, z, yaw); }
   get down() { return !!this.rag || this.frozen; }
   /** Chest height point, for aiming and for cameras. */

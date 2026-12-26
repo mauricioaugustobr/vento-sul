@@ -1,12 +1,13 @@
 // What a phone gets instead: lighter model files, and cars of others that look for the road less often.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseGLB, type Geo } from '../src/gfx/glb.ts';
 import { Car } from '../src/physics/car.ts';
 import { Phys } from '../src/physics/world.ts';
 import { faz, lista } from '../tools/leves.ts';
 
-const R = new URL('../public/assets/', import.meta.url).pathname, abre = (b: Buffer): Promise<Geo[]> => parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer), igual = (a: ArrayLike<number>, b: ArrayLike<number>) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+const R = fileURLToPath(new URL('../public/assets/', import.meta.url)), abre = (b: Buffer): Promise<Geo[]> => parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer), igual = (a: ArrayLike<number>, b: ArrayLike<number>) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 
 describe('celular', () => {
   it('os arquivos leves têm todos os modelos, iguais aos do computador, e metade do peso', async () => {

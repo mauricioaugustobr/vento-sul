@@ -17,6 +17,21 @@ import { CIDADE, district } from '../world/map.ts';
 import { clamp, hypot, sat, smooth } from './math.ts';
 
 type Req = Omit<Job, 'id'>;
+/** ConvolverNode requires the device sample rate. The street response is generated at 44.1 kHz. */
+function streetImpulse(c: AudioContext, input: AudioBuffer[]): AudioBuffer {
+  const step = input[0].sampleRate / c.sampleRate;
+  const out = c.createBuffer(2, Math.round(input[0].length / step), c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const src = input[ch].getChannelData(0), dst = out.getChannelData(ch);
+    if (step === 1) { dst.set(src); continue; }
+    for (let i = 0; i < dst.length; i++) {
+      const x = i * step, j = Math.floor(x);
+      dst[i] = src[j] + ((src[j + 1] ?? 0) - src[j]) * (x - j);
+    }
+  }
+  return out;
+}
+
 /** Exact length of the repeating part of each piece of the score, in seconds (written by tools/audio). */
 const LOOPS = LOOPS_ as unknown as Record<string, [number, number]>;
 const V = 343, OPEN = new Set(['ferrao', 'duna', 'espuma', 'arraia', 'traineira']), STEP: Record<string, string> = { asfalto: 'asfalto', calcada: 'calcada', pedra: 'concreto', grama: 'grama', areia: 'areia', terra: 'terra', madeira: 'madeira', metal: 'metal', agua: 'agua' };
@@ -76,7 +91,7 @@ export class Audio {
   want: string | null = null; private auto: string | null = null; private playing: { n: string; para: (depois: number) => void; g: GainNode } | null = null; private tracks = new Map<string, AudioBuffer | 'load' | 'no'>(); private el: Fita | null = null; private elG: GainNode | null = null; station = -1; private song = 0; private radioCar: Auto | null = null; private radioT = 0;
 
   constructor(g: Game) {
-    this.g = g; try { this.station = +(localStorage.getItem('vento-sul.radio') ?? 0); } catch { this.station = 0; } if (!(this.station >= -1 && this.station < STATIONS.length)) this.station = 0; if (typeof window === 'undefined') return; void this.dub.load();
+    this.g = g; try { this.station = +(localStorage.getItem('vento-sul.radio') ?? 0); } catch { this.station = 0; } if (!Number.isInteger(this.station) || this.station < -1 || this.station >= STATIONS.length) this.station = 0; if (typeof window === 'undefined') return; void this.dub.load();
     const go = () => { this.unlock(); this.acorda(); if (this.ctx?.state === 'running' && this.fitas.every((f) => f.acordada)) for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) removeEventListener(e, go, true); }; for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(e, go, true); document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) void this.ctx.suspend(); else void this.ctx.resume(); for (const f of this.fitas) if (f.usada) { if (document.hidden) f.el.pause(); else void f.el.play().catch(() => {}); } }); /* a call, an alarm or the lock screen stops the sound of a phone: the next touch brings it back */ if (APARELHO.movel) addEventListener('touchend', () => { if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume(); }, true);
     try { this.worker = new Worker(new URL('../audio/worker.ts', import.meta.url), { type: 'module' }); this.worker.onmessage = (e: MessageEvent<{ id: number; rate: number; out: Float32Array[] }>) => this.done(e.data.id, e.data.rate, e.data.out); this.worker.onerror = () => { this.worker = null; const left = [...this.jobs.keys()]; this.line = [...this.sent.filter((j) => left.includes(j.id)), ...this.line]; this.sent = []; void this.chew(); }; } catch { this.worker = null; }
     setTimeout(() => void this.sons.ready.then(() => { for (const n of FIRST) this.need({ kind: 'sfx', name: n }); for (const n of AMB) this.need({ kind: 'loop', name: n }); }), 600);
@@ -84,7 +99,7 @@ export class Audio {
   /** Starts the sound system. Browsers only allow it after the first touch, click or key. */
   unlock() {
     if (this.ctx) { if (this.ctx.state !== 'running') void this.ctx.resume(); return; } const C = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (!C) return; const c = (this.ctx = new C({ latencyHint: 'interactive' })), G = (to: AudioNode, v = 1) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = 0.003; lim.release.value = 0.2; lim.connect(c.destination); this.out = lim; this.master = G(lim); this.outside = c.createBiquadFilter(); this.outside.type = 'lowpass'; this.outside.frequency.value = 18000; this.outside.Q.value = 0.5; const sfx = (this.sfx = G(this.master)); this.outside.connect(sfx); this.world = G(this.outside); this.inside = G(sfx); const verb = c.createConvolver(); this.wet = G(verb, 0.1); this.world.connect(this.wet); verb.connect(this.outside); this.need({ kind: 'rua', name: 'rua' }, (b) => { const o = c.createBuffer(2, b[0].length, b[0].sampleRate); o.copyToChannel(b[0].getChannelData(0), 0); o.copyToChannel(b[1].getChannelData(0), 1); verb.buffer = o; });
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = 0.003; lim.release.value = 0.2; lim.connect(c.destination); this.out = lim; this.master = G(lim); this.outside = c.createBiquadFilter(); this.outside.type = 'lowpass'; this.outside.frequency.value = 18000; this.outside.Q.value = 0.5; const sfx = (this.sfx = G(this.master)); this.outside.connect(sfx); this.world = G(this.outside); this.inside = G(sfx); const verb = c.createConvolver(); this.wet = G(verb, 0.1); this.world.connect(this.wet); verb.connect(this.outside); this.need({ kind: 'rua', name: 'rua' }, (b) => { verb.buffer = streetImpulse(c, b); });
     this.uiBus = G(this.master); this.vox = G(this.master); this.duck = G(this.master); this.mus = G(this.duck); this.rad = G(this.mus); this.kWorld = new Knob(this.world.gain, 1); this.kOut = new Knob(this.outside.frequency, 18000); this.kWet = new Knob(this.wet.gain, 0.1); this.kDuck = new Knob(this.duck.gain, 1); this.kMus = new Knob(this.mus.gain, 0.5); this.levels(); if (APARELHO.movel) for (let i = 0; i < 4; i++) this.fitas.push(this.nova()); if (c.state !== 'running') void c.resume();
   }
   // ---- players of the page: they stream a long recording instead of unpacking it whole (a song takes 40 MB). A phone lets a player speak only after a finger has set it going once, so its players are woken at the first touch and used again and again
@@ -155,6 +170,23 @@ export class Audio {
 
   // ---- music
   music(n: string | null) { this.want = n; }
+  /** Share the game's volume controls, compressor and audio device with the ship. */
+  recital() {
+    this.unlock();
+    const ctx = this.ctx;
+    if (!ctx) return null;
+    // Fade out any mission score for the duration of the performance. Keep the
+    // instrument at the player's music level even while the world is paused.
+    this.kMus.to(0, ctx.currentTime, .045);
+    const dest = ctx.createGain();
+    dest.gain.value = this.g.set.music;
+    dest.connect(this.master);
+    return { ctx, dest, close: () => {
+      this.kMus.to(this.g.set.music, ctx.currentTime, .08);
+      dest.gain.setTargetAtTime(0, ctx.currentTime, .012);
+      setTimeout(() => dest.disconnect(), 95);
+    } };
+  }
   private track(n: string): AudioBuffer | null { const q = this.tracks.get(n); if (q && typeof q !== 'string') return q; if (!q && this.ctx) { this.tracks.set(n, 'load'); fetch(`./audio/${n}.mp3`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => this.ctx!.decodeAudioData(b)).then((b) => { for (const [k, v] of this.tracks) if (typeof v !== 'string' && k !== this.playing?.n && this.tracks.size > 3) this.tracks.delete(k); this.tracks.set(n, b); }).catch(() => this.tracks.set(n, 'no')); } return null; }
   private score() {
     const c = this.ctx!, t = c.currentTime, n = this.want ?? this.auto, P = this.playing; if (P && P.n !== n) { P.g.gain.cancelScheduledValues(t); P.g.gain.setTargetAtTime(0, t, n ? 0.35 : 0.9); P.para(n ? 2.2 : 5); this.playing = null; } if (!n || this.playing) return; if (APARELHO.movel) { const f = this.pega(n), g = c.createGain(); f.el.loop = true; f.no.connect(g); g.connect(this.mus); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(this.want ? 1 : 0.6, t + 0.5); void f.el.play().catch(() => { /* waits for the next touch */ }); this.playing = { n, g, para: (s) => setTimeout(() => { this.larga(f); g.disconnect(); }, s * 1000) }; return; } const b = this.track(n); if (!b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0.5; s.loopEnd = 0.5 + Math.floor((b.duration - 1.02) * 1e4) / 1e4; const L = LOOPS[n]; if (L && L[1] < b.duration) [s.loopStart, s.loopEnd] = L; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(this.want ? 1 : 0.6, t + 0.35); s.connect(g); g.connect(this.mus); s.start(t, L && L[0] > 0.5 ? 0 : 0.5); this.playing = { n, g, para: (d) => { try { s.stop(c.currentTime + d); } catch { /* ended */ } } };
@@ -167,14 +199,54 @@ export class Audio {
   }
   private banda(L: string[], i: number) { const c = this.ctx!, el = this.pega(L[i]), g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 900; el.no.connect(f); f.connect(p); p.connect(g); g.connect(this.mus); this.palco = { el, g, f, p, i }; el.el.addEventListener('ended', () => { if (this.palco?.el !== el) return; this.calaBanda(); this.banda(L, (i + 1) % L.length); }, { signal: el.usada!.signal }); el.el.play().catch(() => { /* waits for the next touch */ }); }
   private calaBanda() { const b = this.palco; this.palco = null; if (!b) return; b.g.gain.setTargetAtTime(0, this.ctx!.currentTime, 0.1); setTimeout(() => { this.larga(b.el); b.g.disconnect(); }, 500); }
+  /** Both the phone and the vehicle shortcut remember the same preset. -1 switches it off. */
+  selectStation(index: number) {
+    if (!Number.isInteger(index) || index < -1 || index >= STATIONS.length || index === this.station) return;
+    this.station = index;
+    try { localStorage.setItem('vento-sul.radio', String(index)); } catch { /* storage is optional */ }
+    this.stopRadio();
+    this.radioT = index < 0 ? 0 : 1;
+  }
+  private get vehicleRadio() {
+    const { me, auto } = this.g.player;
+    return auto && auto.driver === me && auto.id !== 'carcara' && auto.id !== 'espuma' ? auto : null;
+  }
+  get radioAvailable() {
+    const car = this.vehicleRadio;
+    return !!car && car.v.hp > 0 && !this.playing && !this.want;
+  }
   /** The radio of the vehicle: R goes to the next station, and after the last one it is off. */
   private tune(dt: number) {
-    const c = this.ctx!, P = this.g.player, a = P.auto && P.auto.driver === P.me ? P.auto : null, can = !!a && a.id !== 'carcara' && a.id !== 'espuma'; if (a !== this.radioCar) { this.radioCar = a; this.radioT = 0; } if (a && can && this.g.input.hits('radio') && !P.aiming && !this.g.paused) { this.station = this.station + 1 >= STATIONS.length ? -1 : this.station + 1; try { localStorage.setItem('vento-sul.radio', String(this.station)); } catch { /* storage is optional */ } this.radioT = 0.01; this.stopRadio(); }
-    this.radioT += dt; const S = STATIONS[this.station], on = can && !!S && !this.playing && !this.want && a!.v.hp > 0 && (this.radioT > 0.9 || this.el !== null) && !this.g.paused; if (on && !this.el) { const now = Date.now() / 1000; this.song = Math.floor(now / 100) % S.songs.length; this.play(S.songs[this.song].file, now); this.g.hud?.toast(S.name, `${S.songs[this.song].title}, ${S.songs[this.song].by}`, 'radio'); } else if (this.radioT < 0.1 && can && this.station < 0) { this.g.hud?.toast(['Rádio desligado', 'Radio off', 'Radio apagada'], '', 'radio'); this.radioT = 0.1; }
-    if (this.elG) this.elG.gain.setTargetAtTime(on ? 0.8 : 0, c.currentTime, on ? 0.25 : 0.12); if (this.el && !can) { if ((this.offT += dt) > 1) this.stopRadio(); } else this.offT = 0;
+    const car = this.vehicleRadio;
+    if (car !== this.radioCar) { this.radioCar = car; this.radioT = 0; }
+    if (car && this.g.input.hits('radio') && !this.g.player.aiming && !this.g.paused) {
+      this.selectStation(this.station + 1 >= STATIONS.length ? -1 : this.station + 1);
+    }
+    if (car && this.station < 0 && this.radioT === 0) {
+      this.g.hud?.toast(['Rádio desligado', 'Radio off', 'Radio apagada'], '', 'radio');
+    }
+    this.radioT += dt;
+    const station = STATIONS[this.station];
+    const on = !!station && this.radioAvailable && (this.radioT > 0.9 || !!this.el) && !this.g.paused;
+    if (on && !this.el) {
+      const now = Date.now() / 1000;
+      this.song = Math.floor(now / 100) % station.songs.length;
+      this.playSong(now);
+    }
+    if (this.elG) this.elG.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx!.currentTime, on ? 0.25 : 0.12);
+    if (this.el && !car) {
+      if ((this.offT += dt) > 1) this.stopRadio();
+    } else this.offT = 0;
   }
   private offT = 0;
-  private play(file: string, now: number) { const c = this.ctx!, f = this.pega(file), el = f.el, signal = f.usada!.signal, g = c.createGain(); g.gain.value = 0; f.no.connect(g); g.connect(this.rad); this.el = f; this.elG = g; el.addEventListener('loadedmetadata', () => { if (now && el.duration > 10) el.currentTime = now % (el.duration - 4); }, { once: true, signal }); el.addEventListener('ended', () => { if (this.el !== f) return; const S = STATIONS[this.station]; this.stopRadio(); if (!S) return; this.song = (this.song + 1) % S.songs.length; this.play(S.songs[this.song].file, 0); this.g.hud?.toast(S.name, `${S.songs[this.song].title}, ${S.songs[this.song].by}`, 'radio'); }, { signal }); el.play().catch(() => { /* waits for the next touch */ }); }
+  /** Use the same on-air credit when tuning in and when a new song starts. */
+  private playSong(now: number) {
+    const station = STATIONS[this.station], song = station.songs[this.song];
+    this.play(song.file, now);
+    const title = song.uf ? `${station.name} · ${song.uf}` : station.name;
+    this.g.hud?.toast(title, `${song.title}, ${song.by}`, 'radio');
+  }
+  private play(file: string, now: number) { const c = this.ctx!, f = this.pega(file), el = f.el, signal = f.usada!.signal, g = c.createGain(); g.gain.value = 0; f.no.connect(g); g.connect(this.rad); this.el = f; this.elG = g; el.addEventListener('loadedmetadata', () => { if (now && el.duration > 10) el.currentTime = now % (el.duration - 4); }, { once: true, signal }); el.addEventListener('ended', () => { if (this.el !== f) return; const S = STATIONS[this.station]; this.stopRadio(); if (!S || !this.radioAvailable || this.g.paused) return; this.song = (this.song + 1) % S.songs.length; this.playSong(0); }, { signal }); el.play().catch(() => { /* waits for the next touch */ }); }
   private stopRadio() { const el = this.el, g = this.elG; this.el = this.elG = null; if (!el || !g) return; g.gain.setTargetAtTime(0, this.ctx!.currentTime, 0.05); setTimeout(() => { this.larga(el); g.disconnect(); }, 260); }
 
   // ---- every frame

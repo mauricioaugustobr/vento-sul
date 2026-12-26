@@ -1,5 +1,6 @@
 // Builds the whole game without a screen, so that the tests can walk, drive, fly and play missions in Node.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { readMoves } from '../src/actors/clips.ts';
 import { CARS, PEOPLE, type Assets } from '../src/core/assets.ts';
 import { Input } from '../src/core/input.ts';
@@ -16,7 +17,7 @@ import PREFABS from '../src/world/prefabs.json' with { type: 'json' };
 /** The same luck in every run: animations and small effects draw from Math.random, and a test must not pass or fail by chance. */
 let luck = 20261224; Math.random = () => { luck = (luck + 0x6d2b79f5) | 0; let t = Math.imul(luck ^ (luck >>> 15), 1 | luck); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-const ROOT = new URL('../public/assets/', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../public/assets/', import.meta.url));
 const glb = async (p: string): Promise<Geo[]> => { const b = readFileSync(ROOT + p); return parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); };
 let shared: Promise<Assets> | null = null;
 export function assets(): Promise<Assets> {

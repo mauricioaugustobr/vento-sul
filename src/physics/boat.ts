@@ -9,6 +9,8 @@ const q: Vec = { x: 0, y: 0, z: 0 }, pv: Vec = { x: 0, y: 0, z: 0 }, n = { x: 0,
 const HULLS: Record<string, { wl: number; y0: number; dead: number; plane: number; turn: number; keel: number; drag: number; h: number }> = {
   arraia: { wl: 0.36, y0: 0, dead: 0.2, plane: 9, turn: 1, keel: 4.2, drag: 1, h: 0.8 }, espuma: { wl: 0.3, y0: 0.02, dead: 0.12, plane: 7, turn: 1.5, keel: 5, drag: 1, h: 0.6 }, traineira: { wl: 0.62, y0: -0.27, dead: 0.3, plane: 1e9, turn: 0.55, keel: 2.6, drag: 1, h: 1.6 },
 };
+/** Resting height of the model origin with the waterline at sea level. */
+export const mooredY = (id: string) => -HULLS[id].wl - HULLS[id].y0;
 export class Boat extends Vehicle {
   pts: number[][] = []; st = 0; thr = 0; wetHull = 0; wake = 0; h0: (typeof HULLS)[string]; private kv: number; private cv: number; private T0: number; private vt: number; private motor: number[]; private cz = 0; flipT = 0;
   constructor(P: Phys, id: string, x: number, y: number, z: number, yaw: number, sea: SeaLike | null = null, asleep = false) {

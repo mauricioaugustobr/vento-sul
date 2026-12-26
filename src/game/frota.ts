@@ -3,6 +3,7 @@
 import type { Auto } from '../actors/auto.ts';
 import { between } from '../actors/legs.ts';
 import { MODEL } from '../physics/specs.ts';
+import { mooredY } from '../physics/boat.ts';
 import { RUNWAY } from '../world/map.ts';
 import type { Game } from './game.ts';
 
@@ -23,15 +24,26 @@ export const VAGAS: Vaga[] = [
   heli('h0', 380, -770, Math.PI, 0xf28c28, 0xf4f1ea), heli('h1', 420, -770, Math.PI, 0x2a9d8f, 0xf4f1ea), heli('h2', 349, -770, Math.PI, 0xc8281c, 0xf4f1ea), heli('h3', 452, -770, Math.PI, 0x23426b, 0xf2c230),
 ];
 
+/** One craft per side, staggered so the two boarding areas never overlap. */
+function marina(g: Game): Vaga[] {
+  const pares = [['traineira', 'espuma'], ['traineira', 'arraia'], ['espuma', 'arraia']];
+  const cores = [[0x217782, 0xf2b327], [0xb13b25, 0x2e919b], [0x2366b7, 0xe8532a]];
+  return g.lay.cais.flatMap((p, i) => pares[i].map((id, k) => ({
+    key: 'cais-' + i + '-' + id, id, far: 235, r: p.r, y: mooredY(id),
+    x: p.x + (k ? 1 : -1) * ((p.w + MODEL[id].W) / 2 + 0.5),
+    z: p.z + (k ? 33 : 19), c1: cores[i][k], c2: WHITE,
+  })));
+}
+
 export class Frota {
   g: Game; lots: Lot[]; private t = 0; private first = true;
-  constructor(g: Game) { this.g = g; this.lots = VAGAS.map((v) => ({ v, a: null, t: 0, off: false })); for (const s of g.lay.bikes) this.lots.push({ v: { key: 'bici', id: 'magrela', x: s.x, z: s.z, y: s.y, r: s.r, c1: [0xd9231c, 0x1668b3, 0x2f8f4e, 0xf2b705, 0xec5f1b][Math.abs(Math.round(s.x + s.z * 3)) % 5], c2: 0xf4f1e8, far: 95 }, a: null, t: 0, off: false }); }
+  constructor(g: Game) { this.g = g; this.lots = [...VAGAS, ...marina(g)].map((v) => ({ v, a: null, t: 0, off: false })); for (const s of g.lay.bikes) this.lots.push({ v: { key: 'bici', id: 'magrela', x: s.x, z: s.z, y: s.y, r: s.r, c1: [0xd9231c, 0x1668b3, 0x2f8f4e, 0xf2b705, 0xec5f1b][Math.abs(Math.round(s.x + s.z * 3)) % 5], c2: 0xf4f1e8, far: 95 }, a: null, t: 0, off: false }); }
   lot(key: string): Lot | undefined { return this.lots.find((l) => l.v.key === key); }
   update(dt: number) {
     if ((this.t -= dt) > 0) return; this.t = 0.35; const g = this.g, P = g.player.pos; let made = 0;
     for (const l of this.lots) {
       const v = l.v, a = l.a, d = Math.hypot(v.x - P.x, v.z - P.z); if (a) { if (a.gone) { l.a = null; l.t = g.time + 90; } else if (a.role !== 'parado' || (!v.voo && Math.hypot(a.v.b.p.x - v.x, a.v.b.p.z - v.z) > 5) || (v.voo && a === g.player.auto)) { /* somebody took it */ l.a = null; l.t = g.time + 260; if (a.role === 'parado' && a !== g.player.auto) g.traffic?.loose.add(a); a.keep = false; if (a.tag === 'patio') a.tag = ''; } else if (d > v.far + 60 && a !== g.player.auto && !a.v.rail) { l.a = null; g.scrap(a); } continue; }
-      if (l.off || v.voo || g.time < l.t || d > v.far || made >= 3) continue; if (!this.first && d < 60 && !g.unseen(v.x, (v.y ?? 11) + 1, v.z, MODEL[v.id].L)) continue; const s = this.make(l); if (s) made++;
+      if (l.off || v.voo || g.time < l.t || d > v.far || made >= 3) continue; if (!this.first && d < 60 && (l.t > 0 || !v.key.startsWith('cais-')) && !g.unseen(v.x, (v.y ?? 11) + 1, v.z, MODEL[v.id].L)) continue; const s = this.make(l); if (s) made++;
     } this.first = false;
   }
   /** Puts the vehicle of a place there, unless something stands in the way. */

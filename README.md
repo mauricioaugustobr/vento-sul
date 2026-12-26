@@ -27,7 +27,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
   - **São Garoa (SP)**: a metrópole com 700 prédios que abrem, a Avenida Garoista, o Museu do Vão com os quadros em placas de vidro, o Mercadão de vitrais (suba para o sanduíche de mortadela), o Minhocão fechado para os carros, o Beco do Morcego todo grafitado, a Liberdade, a torre com mirante e a Ponte Xis.
   - **Santa Ladeira (BA)**: a primeira capital, em dois andares. Embaixo, o porto, o navio, o Mercado do Artesanato e a moqueca; em cima, o casario colorido, o Largo do Colorido e a igreja toda dourada por dentro. No meio, um elevador que funciona e uma ponte até o mirante. E ainda o farol listrado, o forte redondo dentro do mar e o trio elétrico tocando na praia.
   - **Barra do Boto (AM)**: o porto no meio da floresta. O Teatro da Floresta aberto por dentro, com camarotes dourados e cúpula de mosaico, o Largo das Duas Águas em pedra portuguesa, o Mercado de Ferro, barcos cheios de redes, uma cidade que flutua, o encontro da água preta com a barrenta, a torre acima das copas, os bois da festa e os botos que saltam de verdade.
-- **Um navio de cruzeiro inteiro**: o *Rainha do Atlântico*, de 186 metros, está atracado no Cais do Norte com a rampa baixada. Suba e ande por seis conveses, de escada ou elevador: saguão de dois andares com pianista, teatro com show, fliperama, bar com karaokê, cozinha, casa de máquinas, lojas, restaurante, corredores de cabines (a sua tem varanda), piscina para nadar, academia, spa e a ponte de comando, onde dá para tocar a buzina.
+- No **navio de cruzeiro** *Rainha do Atlântico*, de 186 metros, dá para tocar piano no saguão de dois andares e cantar no karaokê do bar. Explore os seis conveses de escada ou elevador. Há teatro com show, fliperama, cozinha, casa de máquinas, lojas, restaurante, corredores de cabines (a sua tem varanda), piscina para nadar, academia, spa e a ponte de comando, onde dá para tocar a buzina.
 - **Mercado Liso e Xepee**: os caminhões das duas lojas rodam a cidade com entregadores que tocam, contam até três e jogam o pacote por cima do muro. Dá para perguntar pela sua encomenda (não tem), abrir os pacotes e levar o caminhão: eles agradecem.
 - **Falta de luz**: em dias que ninguém escolhe, um transformador estoura e o bairro inteiro apaga: postes, janelas, vitrines, letreiros, semáforos e o elevador com você dentro. Abra o celular, ligue para 0800 SEM LUZ, digite um, espere na fila ouvindo Beethoven, anote o protocolo e espere mais. Um dia o Seu Valdir e o Cleiton chegam de Hum Mil, encostam a escada no poste e a rua grita “Aêêê! Voltou!”.
 - **Paraquedas para tudo**: a Escola Cai-Cai leva você de avião a 1.200 m, de helicóptero sobre a praia ou direto ao topo de torres, guindaste e pedra. Dá cambalhota e parafuso, abre o macacão com asas, solta fumaça colorida e mira no alvo. O casal salta junto. Há velames com bandeira, calçadão, São João, onça e frevo, asa-delta na rampa do morro (siga os urubus), caixas que caem do céu e paraquedas até para o carro.
@@ -39,7 +39,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **Guarda-roupa de verdade**: 23 modelos de blusa, calça e calçado, da regata ao paletó e da galocha ao chinelo de dedo, cada um em várias cores e trocados peça por peça, para ela e para ele. A calça comprida cobre o cano da bota, e o colete aparece no corpo.
 - **Mochila de feira**: `Tab` abre, setas escolhem, `Enter` confirma. Armas, munição, coletes, pão de queijo, água de coco, guaraná em pó, roupas, pipas e uma lanterna para o próximo apagão.
 - **Polícia que depende de testemunhas**: ela procura a roupa e o carro que alguém viu. Troque de roupa ou de carro e despiste.
-- **Muito Brasil**: ruas com nomes de todos os estados, 27 barracas com um prato típico de cada estado e do Distrito Federal, seis rádios com 19 músicas próprias.
+- **Muito Brasil**: ruas com nomes de todos os estados, 27 barracas com um prato típico de cada estado e do Distrito Federal, seis rádios com 87 músicas próprias e seis trilhas de missão. Cada estado e o Distrito Federal têm pelo menos três músicas na [programação das rádios](docs/MUSICAS.md).
 - **Nove atividades** fora da história: entregas, táxi, corridas, regata, voo por anéis, resgate e salto de paraquedas.
 - **Oito câmeras**, trocadas com uma tecla: livre com o mouse, primeira pessoa, ao volante (com as mãos girando o volante de verdade), um pouco atrás, de perto, de longe, de cima e o mapa vivo: a cidade lá do alto, com o nome das ruas, a rota e as lojas por cima.
 - **Para qualquer pessoa**: três dificuldades, ajuda para dirigir, voar e mirar, legendas, texto grande, teclas configuráveis, controle, celular e quatro níveis de qualidade gráfica.
@@ -98,7 +98,23 @@ As falas são sempre em português do Brasil. Menus e legendas aparecem em **11 
 | Helicóptero sobe e desce | `Espaço`, `Ctrl` | `RB`, `LB` |
 | Avião | mouse aponta, `W` acelera | analógico e gatilhos |
 
-No celular os botões aparecem na tela e mudam conforme a situação. Todas as teclas podem ser trocadas em *Ajustes*.
+No celular os botões aparecem na tela e mudam conforme a situação. Você pode trocar as teclas da tabela em *Ajustes*.
+
+### Rádio, garagens e cais
+
+- Abra o celular com `T` e toque em **Rádio** para escolher uma das seis emissoras ou desligar o som. A escolha fica salva no navegador. Ao dirigir, pressione `R` ou o direcional direito para passar à próxima emissora. Depois da última, a rádio desliga.
+- Em São Telmo, abra **Garagem → Imóveis** no celular e marque a rota até um dos cinco apartamentos à venda. No mapa, uma casa amarela indica um imóvel à venda. Vá a pé até a entrada da garagem, pressione `E` e escolha **Comprar imóvel**. O nome de quem comprou fica registrado e os dois personagens recebem acesso.
+- Cada apartamento inclui de duas a quatro vagas próprias, sinalizadas no pátio. Pare no ícone verde, pressione `E` e escolha uma vaga. O veículo permanece ali, inclusive depois de recarregar a partida. A troca de placas de veículos roubados tem custo. Em **Garagem → Veículos**, confira o endereço e a vaga. Para sair, entre no veículo com `F` ou selecione **Retirar** na própria garagem.
+- Marque o **Cais da Marina** no mapa ou vá de táxi. Os três píeres sinalizados têm duas traineiras, duas lanchas e dois jet skis. Aproxime-se de uma embarcação e pressione `F` para entrar. Para voltar a pé, pare ao lado do píer e pressione `F` novamente.
+
+### Piano e karaokê a bordo
+
+Com Téo ou Nando, vá ao **Cais do Norte**, em São Telmo. Na rampa do *Rainha do Atlântico*, pressione `E` no teclado, `X` no controle ou toque em **Subir a bordo**. As duas atividades ficam no convés 1, a **Praça das Marés**. Use o mesmo comando perto do piano ou do microfone.
+
+- **Tocar piano** aparece junto ao banco do piano no saguão. Em **Piano livre**, toque nas teclas da tela com o dedo ou o mouse. No teclado do computador, use as letras marcadas em cada tecla do piano. Para tocar junto, escolha uma peça no **Repertório** e siga as teclas iluminadas.
+- **Cantar no karaokê** aparece diante do microfone do **Bar Maré Alta**. Escolha uma música e acompanhe a letra na tela. O próximo verso aparece logo abaixo. Dá para cantar com o microfone desligado.
+
+Nas duas atividades, use `Espaço` para pausar ou continuar e **Recomeçar** para voltar ao início da música. No controle, navegue com o direcional e confirme com `A`. Para sair, pressione `Esc` no teclado, `B` no controle ou toque em **×**. Consulte as [fontes do repertório](docs/TRANSATLANTICO.md).
 
 ## O que é preciso para jogar
 
@@ -107,6 +123,8 @@ Um navegador atual (Chrome, Edge, Firefox ou Safari) com WebGL 2. O jogo baixa c
 > **Limite conhecido:** o jogo foi testado de forma automática em Chromium. Em placas de vídeo, celulares e controles reais ainda há pouco teste. Se algo estranho aparecer, [abra um relato](../../issues) dizendo o aparelho e o navegador.
 
 ## Privacidade
+
+O microfone do karaokê começa desligado. Para ver o volume da sua voz, selecione **Ativar microfone** e autorize o acesso no navegador. O jogo usa o microfone só para medir o volume no seu aparelho, sem gravar nem enviar o áudio. Você pode selecionar **Desligar microfone** a qualquer momento. Ele também desliga ao sair do karaokê ou ocultar a aba do jogo.
 
 O jogo guarda o progresso só no seu navegador. O site oficial pode contar as visitas com o Google Analytics: quem está na Europa só entra na conta se aceitar, e qualquer pessoa pode recusar no aviso da tela inicial ou em *Ajustes*. O que você faz no jogo não é enviado.
 
@@ -139,7 +157,7 @@ TypeScript, [three.js](https://threejs.org) para desenhar e [Rapier](https://rap
 
 - **Modelos 3D**: criados por código em Python com o Blender. Dá para abrir todos em Blender, Unity ou Godot com `node tools/unpack.mjs`. Detalhes em [docs/ASSETS.md](docs/ASSETS.md).
 - **Física**: suspensão, pneus que escorregam, câmbio, lataria que amassa, asa e leme, rotor, casco que flutua, corpo que cai de verdade.
-- **Som**: motores, tiros, chuva e passos são calculados na hora, sem gravações. As 19 músicas têm letra escrita para o jogo e foram gravadas na ElevenLabs.
+- **Som**: motores, tiros, chuva e passos são calculados na hora, sem gravações. Das 93 faixas, 74 são instrumentais gerados com o Sound e 19 foram gravadas com a ElevenLabs. As dez canções têm letras escritas para o jogo.
 - **Vozes**: 714 falas em português do Brasil, com vozes brasileiras geradas na ElevenLabs. Também dá para refazer tudo com um modelo aberto. Veja [docs/VOZES.md](docs/VOZES.md).
 
 | Pasta | O que tem |
@@ -168,6 +186,6 @@ Correções, traduções, missões, veículos e ideias são bem-vindos. Comece p
 
 ## Licença e créditos
 
-O código, os modelos e os textos estão sob a [licença MIT](LICENSE): use, mude e distribua, inclusive comercialmente. Componentes de terceiros estão em [CREDITS.md](CREDITS.md). As gravações em `public/vozes` e `public/audio` são a exceção: foram geradas na ElevenLabs e seguem os termos dela, não a licença MIT. Quem quiser uma versão toda MIT pode gerar vozes e músicas abertas com as ferramentas do projeto: [docs/VOZES.md](docs/VOZES.md) e [docs/MUSICAS.md](docs/MUSICAS.md).
+O código, os modelos e os textos estão sob a [licença MIT](LICENSE): use, mude e distribua, inclusive comercialmente. Componentes de terceiros estão em [CREDITS.md](CREDITS.md). A licença MIT do projeto exclui as gravações de `public/vozes` e `public/audio`. Consulte as [informações sobre as vozes](docs/VOZES.md) e as [origens das músicas](docs/MUSICAS.md) para conhecer as alternativas abertas.
 
 Vento Sul é um jogo original, inspirado no gênero de mundo aberto. Não tem vínculo com a Rockstar Games nem com a Take-Two Interactive, e não usa nenhum material delas. Pessoas, marcas e lugares são fictícios. As pesquisas que orientaram o projeto estão em [docs/REFERENCIAS.md](docs/REFERENCIAS.md).

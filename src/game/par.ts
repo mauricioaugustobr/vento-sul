@@ -1,7 +1,7 @@
 // The other half of the couple: walks along, gets into the car, shoots back, catches up after a flight and trades places with the player at any time.
 import type { Txt } from '../core/i18n.ts';
 import type { Auto } from '../actors/auto.ts';
-import { Boarding, room, standAt, wayIn } from '../actors/embarque.ts';
+import { Boarding, pierAt, room, standAt, wayIn } from '../actors/embarque.ts';
 import { Fighter, Squad } from '../actors/fighter.ts';
 import { between } from '../actors/legs.ts';
 import type { Person } from '../actors/person.ts';
@@ -42,12 +42,12 @@ export class Par {
   montando(a: Auto): boolean { return !this.stay && !this.away && a.kind === 'moto' && a.seats.length > 1 && !this.p.down && ((!!this.B && !this.B.out && this.B.a === a) || (!this.p.auto && !this.B && this.seat(a) > 0 && this.t < 1.6 && between(this.p.p, a.v.b.p) < 3.6)); }
   private getIn(a: Auto, dt: number) {
     const g = this.g, p = this.p, L = this.actor.legs, s = this.seat(a); this.t += dt; p.an.crouch = 0; p.an.loop = ''; p.an.aiming = false; p.an.hold = ''; p.item = ''; if (s < 0 || a.v.dead) { L.stop(); L.step(dt); if (between(p.p, a.v.b.p) > 45 && !g.onScreen(p.p.x, p.p.y + 1, p.p.z)) this.hide(); return; }
-    a.door(s, T); const d = Math.hypot(T.x - p.p.x, T.z - p.p.z), sp = a.v.speedAbs, slow = sp < 2.6 && a.v.b.u.y > 0.8, kind = wayIn(a, s), gentle = !!kind && slow && room(a, s) > 0.5;
+    const pier = pierAt(a, s); if (pier) Object.assign(T, pier); else a.door(s, T); const d = Math.hypot(T.x - p.p.x, T.z - p.p.z), sp = a.v.speedAbs, slow = sp < 2.6 && a.v.b.u.y > 0.8, kind = wayIn(a, s), gentle = !!kind && slow && room(a, s) > 0.5;
     if (this.t > 1.1 && (sp > 4 || d > 24 || this.t > 6.5)) { this.sit(a, s); return; } if (!g.player.auto && this.t < 0.5) { L.stop(); L.step(dt); return; }
     let x = T.x, z = T.z; if (gentle) { const q = standAt(a, s); a.at(q.x, 0, q.z, T); x = T.x; z = T.z; } else { const b = a.v.b.p, k = Math.hypot(x - b.x, z - b.z) || 1; x += ((x - b.x) / k) * 0.1; z += ((z - b.z) / k) * 0.1; }
     // round the car, never through it
     { const b = a.v.b, m = a.v.model, w = Math.min(m.W, 2.6) / 2 + 0.55, l = m.L / 2 + 0.55, dx = p.p.x - b.p.x, dz = p.p.z - b.p.z, lx = dx * b.l.x + dz * b.l.z, lz = dx * b.f.x + dz * b.f.z, gx = (x - b.p.x) * b.l.x + (z - b.p.z) * b.l.z, sd = Math.sign(gx) || 1; if (lx * sd < w * 0.55 && Math.abs(lz) < l + 0.6 && Math.abs(gx) > 0.3 && a.kind !== 'barco') { const e = lz < -l * 0.2 ? -1 : lz > l * 0.2 ? 1 : -1, round = Math.abs(lz) > l - 0.2, qx = round ? sd * w : lx < 0 ? -Math.max(w, -lx) : Math.max(w, lx), qz = e * (l + 0.1); x = b.p.x + b.l.x * qx + b.f.x * qz; z = b.p.z + b.l.z * qx + b.f.z * qz; } }
-    const r = L.toward(x, z, d > 3.5 ? 5.2 : 3, dt, 0.16); L.step(dt); a.door(s, T); if (Math.hypot(p.p.x - x, p.p.z - z) > 0.6 && r > 0.45 && d > 1) return; const near = Math.hypot(T.x - p.p.x, T.z - p.p.z); if (near > (a.kind === 'barco' || a.kind === 'aviao' ? 2.4 : 1.25)) return;
+    const r = L.toward(x, z, d > 3.5 ? 5.2 : 3, dt, 0.16); L.step(dt); if (pier) Object.assign(T, pier); else a.door(s, T); if (Math.hypot(p.p.x - x, p.p.z - z) > 0.6 && r > 0.45 && d > 1) return; const near = Math.hypot(T.x - p.p.x, T.z - p.p.z); if (near > (a.kind === 'barco' || a.kind === 'aviao' ? 2.4 : 1.25)) return;
     if (gentle && !a.who[s] && a.kind === 'moto' && !a.who[0]) { L.stop(); L.step(dt); p.face(a.v.b.yaw(), dt, 6); } else if (gentle && !a.who[s]) { L.stop(); this.B = new Boarding(p, a, s, false, a.kind === 'moto' ? 1.5 : 1.12); } else if (slow || a.kind !== 'carro') { p.an.play('porta'); g.audio?.at('porta', p.p.x, p.p.y + 1, p.p.z, 0.5); this.sit(a, s); }
   }
   private sit(a: Auto, s: number) { const p = this.p; if (this.away) { this.away = false; p.show(true); } a.board(p, s); p.an.ease(a.kind === 'carro' ? 0 : 0.3); p.watch(null); this.t = 0; this.outT = 0; }
@@ -62,7 +62,7 @@ export class Par {
   /** Lets go of the person, who is somebody else's business from now on. */
   drop() { const g = this.g, i = g.fighters.indexOf(this.f); if (i >= 0) g.fighters.splice(i, 1); }
   /** Out at once, beside the door. */
-  private spill(a: Auto) { const g = this.g, p = this.p; if (!a.gone) a.door(Math.max(0, p.seat), T); else Object.assign(T, p.p); a.empty(p); if (g.sea.isWater(T.x, T.z) && a.kind !== 'barco') { this.hide(); return; } p.place(T.x, g.phys.floor(T.x, T.z, T.y + 1.6) + 0.02, T.z, p.yaw); p.an.body = 'pe'; p.an.ease(0.3); }
+  private spill(a: Auto) { const g = this.g, p = this.p, pier = pierAt(a, Math.max(0, p.seat)); if (pier) Object.assign(T, pier); else if (!a.gone) a.door(Math.max(0, p.seat), T); else Object.assign(T, p.p); a.empty(p); if (g.sea.isWater(T.x, T.z) && a.kind !== 'barco') { this.hide(); return; } p.place(T.x, (pier?.y ?? g.phys.floor(T.x, T.z, T.y + 1.6)) + 0.02, T.z, p.yaw); p.an.body = 'pe'; p.an.ease(0.3); }
   /** Somebody from the story needs this seat: take another one, or meet again later. */
   yield(a: Auto, seat: number) { const p = this.p; if (a.who[seat] !== p) return; a.empty(p); for (let i = 1; i < a.seats.length; i++) if (i !== seat && !a.who[i]) { a.board(p, i); p.an.ease(0.2); return; } this.hide(); }
   /** Gives up whatever they were doing with a door. */

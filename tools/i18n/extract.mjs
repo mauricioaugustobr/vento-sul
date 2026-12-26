@@ -1,7 +1,8 @@
 // Collects every text of the game from the source: node tools/i18n/extract.mjs [--lines|--texts]   → JSON on stdout
 import { readFileSync, readdirSync, statSync } from 'node:fs'; import { join } from 'node:path';
 import { ORDEM, RUA } from '../../src/actors/falas.ts';
-const SRC = new URL('../../src/', import.meta.url).pathname; const files = []; const walk = (d) => { for (const f of readdirSync(d).sort()) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith('.ts')) files.push(p); } }; walk(SRC);
+import { fileURLToPath } from 'node:url';
+const SRC = fileURLToPath(new URL('../../src/', import.meta.url)); const files = []; const walk = (d) => { for (const f of readdirSync(d).sort()) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith('.ts')) files.push(p); } }; walk(SRC);
 /** Triples that are not texts. */
 const SKIP = /^(gfx\/|core\/input\.ts:8$|actors\/falas)/;
 /** Reads a string literal at i; returns [value, next index]. */
@@ -12,7 +13,7 @@ const cast = new Set([...readFileSync(SRC + 'story/cast.ts', 'utf8').matchAll(/(
 export function collect() {
   const texts = new Map(), lines = [], loose = [], clash = []; const put = (t, at, who) => { const o = texts.get(t[0]); if (!o) texts.set(t[0], { t, at, ...(who ? { who } : {}) }); else if (o.t[1] !== t[1] && o.t[1].toLowerCase() !== t[1].toLowerCase()) clash.push([t[0], o.t[1], t[1], o.at, at]); };
   for (const f of files) {
-    const s = readFileSync(f, 'utf8'), rel = f.slice(SRC.length); let ln = 1; for (const m of s.matchAll(/(?:\bT\(|\[)\s*`[^`]*\$\{[^`]*`\s*,\s*`[^`]*[a-zà-ú]{3,}[^`]*`/g)) loose.push(`${rel}: ${m[0].slice(0, 90)}`);
+    const s = readFileSync(f, 'utf8'), rel = f.slice(SRC.length).replaceAll('\\', '/'); let ln = 1; for (const m of s.matchAll(/(?:\bT\(|\[)\s*`[^`]*\$\{[^`]*`\s*,\s*`[^`]*[a-zà-ú]{3,}[^`]*`/g)) loose.push(`${rel}: ${m[0].slice(0, 90)}`);
     for (let i = 0; i < s.length; i++) {
       if (s[i] === '\n') ln++; if (s[i] !== '[' && s[i] !== '(') continue; if (s[i] === '(' && !/[^A-Za-z0-9_.]T$/.test(s.slice(Math.max(0, i - 2), i))) continue; const at = `${rel}:${ln}`; if (SKIP.test(at)) continue;
       const L = []; let j = ws(s, i + 1); for (;;) { const r = lit(s, j); if (!r) break; L.push(r[0]); j = ws(s, r[1]); if (s[j] === ',') j = ws(s, j + 1); else break; } if (s[j] !== (s[i] === '[' ? ']' : ')')) continue;

@@ -5,8 +5,8 @@ import { janelas, piso, planta, sacada, teto, type Caixa, type Predio } from './
 
 export type Papel = 'porteiro' | 'recepcao' | 'morador' | 'hospede' | 'firma' | 'cafe' | 'marujo' | 'capitao' | 'maquinista' | 'garcom' | 'cozinheiro' | 'pianista' | 'cantora' | 'danca' | 'plateia' | 'crianca' | 'vendedor' | 'camareira' | 'atleta' | 'massagista' | 'banhista' | 'dj';
 export interface Gente { papel: Papel; x: number; y: number; z: number; r: number; loop: string }
-export type Acao = 'cafe' | 'agua' | 'cama' | 'campainha' | 'paraquedas' | 'prato' | 'drinque' | 'fliper' | 'cantar' | 'massagem' | 'roupas' | 'lembranca' | 'viagem' | 'leme';
-export interface Ponto { a: Acao; x: number; y: number; z: number; r: number }
+export type Acao = 'cafe' | 'agua' | 'cama' | 'campainha' | 'paraquedas' | 'prato' | 'drinque' | 'fliper' | 'cantar' | 'piano' | 'karaoke' | 'massagem' | 'roupas' | 'lembranca' | 'viagem' | 'leme';
+export interface Ponto { a: Acao; x: number; y: number; z: number; r: number; raio?: number }
 /** One storey ready to be drawn, walked on and lived in. */
 export interface Nivel { k: number; o: Obra; /** floor and clear height */ y: number; h: number; /** outline of the rooms: x0 z0 x1 z1 */ sala: [number, number, number, number]; /** what is cut out of the model of the building: x0 x1 y0 y1 z0 z1 */ furos: number[][]; gente: Gente[]; pontos: Ponto[]; /** the rest of the building, as boxes */ casca: Caixa[]; /** middle of the front door */ xd: number; /** open half of a balcony door: the camera stays on the same side as the player */ vidraca: Caixa | null; /** number shown on the doors */ nome: string; /** a level with several houses, as on the ship: outline of every room (like `sala`), its floor and height */ salas?: number[][] }
 

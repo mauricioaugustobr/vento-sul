@@ -218,7 +218,13 @@ export class Predios implements Sim {
   offer(): { name: Txt | null; use: () => void; alt: { name: Txt; use: () => void } | null } | null {
     const g = this.g, P = g.player; if (!this.casa || P.auto || P.me.down || !P.control || P.locked || g.cam.free || this.fase === 'anda' || P.walker.mode !== 'chao') return null; const q = this.L(P.pos), p = this.casa.p, N = this.nivel, o = (name: Txt, use: () => void) => ({ name, use, alt: null }); if (this.cabine && this.escuro) return this.porta > 0.9 ? null : o(T('Abrir a porta', 'Open the door', 'Abrir la puerta'), () => { this.fase = 'abre'; }); if (this.cabine) return this.fase === 'fecha' && this.destino !== this.em ? null : o(T('Escolher o andar', 'Choose a floor', 'Elegir el piso'), () => g.hud?.open('elevador')); if (Math.abs(q.y - N.y) > 1.5) return null;
     if (this.escuro && Math.abs(q.x - p.xk) < 1.5 && q.z > p.zk && q.z < p.zk + 1.6) return o(T('Ir pela escada', 'Take the stairs', 'Ir por la escalera'), () => g.hud?.open('escada'));
-    if (Math.abs(q.x - p.xk) < 1 && q.z > p.zk && q.z < p.zk + 1.25 && !(this.em === N.k && this.porta > 0.6)) return this.destino === N.k && this.em !== N.k && this.v !== 0 ? null : o(T('Chamar o elevador', 'Call the lift', 'Llamar al ascensor'), () => this.chama()); let b: Ponto | null = null, bd = 1.05; for (const e of N.pontos) { const d = Math.hypot(e.x - q.x, e.z - q.z); if (d < bd) { bd = d; b = e; } } if (!b) return null; const e: Ponto = b; return this.podem(e.a) ? o(VERBO[e.a], () => this.usa(e)) : null;
+    if (Math.abs(q.x - p.xk) < 1 && q.z > p.zk && q.z < p.zk + 1.25 && !(this.em === N.k && this.porta > 0.6)) return this.destino === N.k && this.em !== N.k && this.v !== 0 ? null : o(T('Chamar o elevador', 'Call the lift', 'Llamar al ascensor'), () => this.chama());
+    let b: Ponto | null = null, bd = Infinity;
+    for (const e of N.pontos) {
+      const d = Math.hypot(e.x - q.x, e.z - q.z);
+      if (d < bd && d < (e.raio ?? 1.05)) { bd = d; b = e; }
+    }
+    if (!b) return null; const e: Ponto = b; return this.podem(e.a) ? o(VERBO[e.a], () => this.usa(e)) : null;
   }
   private podem(a: Acao): boolean { const g = this.g, P = g.player; return a === 'campainha' ? !g.papo.talking : a === 'paraquedas' ? !P.chute : a === 'cama' ? !g.dir?.run && !g.police?.level : a === 'cafe' || a === 'agua' ? P.me.hp < P.me.max : !g.police?.level && !(P.busy > 0); }
   private usa(e: Ponto) {
@@ -236,4 +242,5 @@ export class Predios implements Sim {
   touch() { if (this.casa) this.espelho(); this.props.touch(); }
 }
 const VERBO: Record<Acao, Txt> = { cafe: T('Tomar um cafezinho', 'Have a coffee', 'Tomar un cafecito'), agua: T('Beber água', 'Drink some water', 'Beber agua'), cama: T('Dormir um pouco', 'Get some sleep', 'Dormir un poco'), campainha: T('Tocar a campainha', 'Ring the bell', 'Tocar el timbre'), paraquedas: T('Pegar o paraquedas', 'Take the parachute', 'Tomar el paracaídas'),
+  piano: T('Tocar piano', 'Play piano', 'Tocar el piano'), karaoke: T('Cantar no karaokê', 'Sing karaoke', 'Cantar en el karaoke'),
   prato: T('Ver o cardápio', 'See the menu', 'Ver el menú'), drinque: T('Pedir no bar', 'Order at the bar', 'Pedir en el bar'), fliper: T('Jogar uma ficha', 'Play a round', 'Jugar una ficha'), cantar: T('Cantar uma', 'Sing a song', 'Cantar una'), massagem: T('Fazer uma massagem', 'Get a massage', 'Recibir un masaje'), roupas: T('Ver as roupas', 'See the clothes', 'Ver la ropa'), lembranca: T('Ver as lembranças', 'See the souvenirs', 'Ver los recuerdos'), viagem: T('Escolher um destino', 'Choose a destination', 'Elegir un destino'), leme: T('Tocar a buzina do navio', 'Sound the ship’s horn', 'Tocar la bocina del barco') };

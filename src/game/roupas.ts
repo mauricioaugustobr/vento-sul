@@ -7,7 +7,7 @@ import type { Colete } from './weapons.ts';
 export type Quem = 'teo' | 'nando';
 export type Camada = 'blusa' | 'calca' | 'pe';
 export interface Look { blusa: string; calca: string; pe: string }
-export interface Tom { /** dye; -1 = the hero's own */ c: number; /** second colour: undershirt, stripes, tie */ c2?: number; nome: Txt; /** never sold */ premio?: boolean }
+export interface Tom { /** dye; -1 = the hero's own */ c: number; /** second colour: undershirt, stripes, tie */ c2?: number; nome: Txt; /** never sold */ premio?: boolean; estampa?: 'aeroclube' | 'maresia' }
 export interface Modelo { camada: Camada; nome: Txt; desc: Txt; preco: number; quem?: Quem; /** thick: a vest needs its wider cut */ grossa?: boolean; /** shoes that go under long trousers in a shorter version, and the trousers that hide the rest */ cano?: boolean; longa?: boolean; tons: Tom[] }
 
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
@@ -22,7 +22,11 @@ const DOS_CONJUNTOS = (s: 12 | 13 | 14, extra = ''): Tom[] => [...OUTFITS.map((q
 
 export const MODELOS: Record<string, Modelo> = {
   jaqueta: { camada: 'blusa', nome: T('Jaqueta', 'Jacket', 'Chaqueta'), desc: T('Serve para vento, briga e primeira impressão.', 'Good for wind, fights and first impressions.', 'Sirve para el viento, la pelea y la primera impresión.'), preco: 180, grossa: true, tons: DOS_CONJUNTOS(12) },
-  camisa: { camada: 'blusa', nome: T('Camiseta', 'T-shirt', 'Camiseta'), desc: T('Vai com tudo. Mancha com tudo também.', 'Goes with everything. Stains with everything too.', 'Va con todo. También se mancha con todo.'), preco: 45, tons: tons('branco preto vermelho verde noite rosa laranja grafite') },
+  camisa: { camada: 'blusa', nome: T('Camiseta', 'T-shirt', 'Camiseta'), desc: T('Vai com tudo. Mancha com tudo também.', 'Goes with everything. Stains with everything too.', 'Va con todo. También se mancha con todo.'), preco: 45, tons: [
+    ...tons('branco preto vermelho verde noite rosa laranja grafite'),
+    { c: 0xffebc7, nome: T('Aeroclube São Telmo', 'São Telmo Flying Club', 'Aeroclub de São Telmo'), estampa: 'aeroclube' },
+    { c: 0x112a38, nome: T('Rádio Maresia', 'Radio Maresia', 'Radio Maresia'), estampa: 'maresia' },
+  ] },
   regata: { camada: 'blusa', nome: T('Regata', 'Tank top', 'Musculosa'), desc: T('Quarenta graus na sombra. Quem resiste?', 'Forty degrees in the shade. Who can resist?', 'Cuarenta grados a la sombra. ¿Quién resiste?'), preco: 35, tons: tons('turquesa branco preto coral amarelo') },
   xadrez: { camada: 'blusa', nome: T('Camisa xadrez', 'Checked shirt', 'Camisa a cuadros'), desc: T('Festa junina o ano inteiro.', 'June festival all year round.', 'Fiesta de junio todo el año.'), preco: 95, tons: tons('vermelho mar verde grafite') },
   florida: { camada: 'blusa', nome: T('Camisa florida', 'Flowered shirt', 'Camisa floreada'), desc: T('Férias, mesmo na terça-feira.', 'A holiday, even on a Tuesday.', 'Vacaciones, aunque sea martes.'), preco: 110, tons: tons('turquesa coral noite roxo') },
@@ -80,4 +84,7 @@ export function pecas(q: Quem, l: Look, camisa = '', colete: Colete | '' = ''): 
 /** The colours of a look by slot: 12 top, 13 trousers, 14 shoes, 15 trim. */
 export function cores(l: Look): Outfit { const o: Outfit = {}, b = tom(l.blusa), c = tom(l.calca); if (b.c >= 0) o[12] = b.c; if (c.c >= 0) o[13] = c.c; o[14] = corDe(l.pe, 'teo'); if (b.c2 !== undefined) o[15] = b.c2; return o; }
 /** Dresses one of the two. */
-export function vestir(p: { id: string; wear(o: Outfit, pecas?: string[], camisa?: string): void }, l: Look, camisa = '', colete: Colete | '' = '') { const q: Quem = p.id === 'nando' ? 'nando' : 'teo'; p.wear(cores(l), pecas(q, l, camisa, colete), camisa); }
+export function vestir(p: { id: string; wear(o: Outfit, pecas?: string[], camisa?: string, estampa?: string): void }, l: Look, camisa = '', colete: Colete | '' = '') {
+  const q: Quem = p.id === 'nando' ? 'nando' : 'teo';
+  p.wear(cores(l), pecas(q, l, camisa, colete), camisa, camisa || tom(l.blusa).estampa);
+}

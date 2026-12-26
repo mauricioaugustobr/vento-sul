@@ -6,6 +6,7 @@ import { CIDADE, PITCH, ZONAS, zonaDe, HILLS, ISLE, PLACES, RUNWAY, SIZE, X0, Z0
 import type { Face, RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 import { CAIS } from './casco.ts';
+import { apartamentos, type Imovel } from './imoveis.ts';
 import { PREDIOS } from './predios.ts';
 import { PREFABS, type PrefabMeta, type SignDef } from './prefabs.ts';
 
@@ -34,12 +35,18 @@ export class Layout {
   occ = new Buckets<Obb>(40); private segs = new Buckets<[number, number]>(40); rng = new Rng(20261222);
   /** Street furniture that vehicles can knock over is listed in the same array and flagged by prefab name. */
   net: RoadNet; ter: Terrain;
+  /** The three public pontoons, separate from the mission and delivery berth. */
+  cais: Pier[] = [];
+  imoveis: Imovel[] = [];
 
   constructor(net: RoadNet, ter: Terrain) {
     this.net = net; this.ter = ter;
     for (const e of net.edges) for (let i = 0; i + 1 < e.p.length; i++) { const a = e.p[i], b = e.p[i + 1], w = e.hw + Math.max(...e.walk) + 6; this.segs.addBox(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, [e.id, i]); }
     if (CIDADE.monta) { this.zones(); CIDADE.monta(this); for (const [uf, at] of CIDADE.sabores ?? []) if (!this.sabor(SABORES.findIndex((s) => s.uf === uf), at)) this.apertos.push('barraca ' + uf); return; }
     this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre(); this.navio(); this.saidas();
+    // Last so that adding the signs does not move the procedurally placed buildings.
+    for (const p of this.cais) this.put('placa_obra', p.x + 4.8, p.z - 5.8, Math.PI, { s: 0.84 });
+    this.imoveis = apartamentos(this);
   }
 
   // ---- helpers
@@ -235,7 +242,14 @@ export class Layout {
     for (let i = 0; i < 26; i++) { const x = r.range(20, 480), z = r.range(588, 634), n = r.pick(['caixa_g', 'caixa', 'pallet', 'barril', 'cone', 'cavalete']); if (Math.min(...[130, 262, 394].map((q) => Math.abs(x - q))) > 13) this.tryPut(n, x, z, r.next() * 6, 0.6, { y }); }
     for (let x = -280; x <= 500; x += 15.6) this.tryPut('fradinho', x, 638.4, 0, 0, { y, s: 1.3 }); for (let x = 10; x < 500; x += 34) this.tryPut('poste_s', x, 584, 0, 0.4, { y }); this.put('gerador', 20, 606, 0, { y });
     this.piers.push({ x: -150, z: 640, r: 0, len: 46, w: 4, y: 1.7 }); this.spots.traineira = { x: -144, y: 0, z: 666, r: 0 }; this.spots.pierKenji = { x: -150, y: 1.7, z: 650, r: 0 };
-    for (let i = 0; i < 4; i++) { this.piers.push({ x: 575 + i * 46, z: 523, r: 0, len: 52, w: 3, y: 1.5 }); this.spots['lancha' + i] = { x: 575 + i * 46 + 4.2, y: 0, z: 552, r: 0 }; } this.spots.marina = { x: 650, y: this.ter.y(650, 508), z: 508, r: 0 }; this.spots.jet0 = { x: 580, y: 0, z: 566, r: 0 }; this.spots.jet1 = { x: 626, y: 0, z: 566, r: 0 };
+    for (let i = 0; i < 4; i++) {
+      const p = { x: 575 + i * 46, z: 523, r: 0, len: 52, w: 3, y: 1.5 };
+      this.piers.push(p); if (i > 0) this.cais.push(p);
+      this.spots['lancha' + i] = { x: p.x + 4.2, y: 0, z: 552, r: 0 };
+    }
+    const entrada = this.cais[0];
+    this.spots.cais = { x: entrada.x, y: this.ter.y(entrada.x, entrada.z - 9), z: entrada.z - 9, r: 0 };
+    this.spots.marina = { x: 650, y: this.ter.y(650, 508), z: 508, r: 0 }; this.spots.jet0 = { x: 580, y: 0, z: 566, r: 0 }; this.spots.jet1 = { x: 626, y: 0, z: 566, r: 0 };
     for (let i = 0; i < 12; i++) this.tryPut(i % 3 ? 'coq_a' : 'palm_b', 556 + i * 18, 512, r.next() * 6, 0.6, { list: this.plants }); this.tryPut('kiosk', 700, 511, 0, 0.4, { c1: C('2a9d8f') }); this.tryPut('kiosk', 610, 511, 0, 0.4, { c1: C('e9c46a') });
   }
   private beach() {

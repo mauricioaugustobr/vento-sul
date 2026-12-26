@@ -6,6 +6,8 @@ O que não está nesta lista foi criado para o Vento Sul e está sob a [licença
 
 ## Vai junto com o jogo
 
+As cinco cantigas e as cinco peças para piano do *Rainha do Atlântico* usam [partituras históricas em domínio público](docs/TRANSATLANTICO.md). O jogo sintetiza as notas durante a apresentação. As cantigas preservam variantes de 1916, com a grafia atualizada.
+
 | Componente | Uso | Licença |
 | --- | --- | --- |
 | [three.js](https://github.com/mrdoob/three.js) | desenho 3D | MIT |
@@ -30,7 +32,8 @@ As gravações foram feitas com pessoas de verdade no laboratório da Carnegie M
 | --- | --- | --- |
 | [Blender](https://www.blender.org) | modelagem | GPL (não se aplica ao que é criado com ele) |
 | [ElevenLabs](https://elevenlabs.io) (`eleven_v4` e vozes brasileiras da biblioteca) | gravações de `public/vozes` | [termos da ElevenLabs](https://elevenlabs.io/terms-of-use), fora da licença MIT |
-| [ElevenLabs Music](https://elevenlabs.io) (`music_v2_5`), com letras escritas para o jogo | gravações de `public/audio` | [termos de música da ElevenLabs](https://elevenlabs.io/music-terms), fora da licença MIT: só para jogar Vento Sul |
+| [ElevenLabs Music](https://elevenlabs.io) (`music_v2_5`), com letras escritas para o jogo | 19 gravações de `public/audio` listadas em `tools/audio/musicas.json` | [termos de música da ElevenLabs](https://elevenlabs.io/music-terms), fora da licença MIT: só para jogar Vento Sul |
+| Sound | 74 instrumentais de `public/audio` catalogados em [`tools/audio/sound.json`](tools/audio/sound.json) e [`src/audio/regionais.json`](src/audio/regionais.json) | O projeto não concede licença adicional para essas gravações. Veja [o aviso da pasta](public/audio/LICENCA.txt). |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | caminho aberto para refazer as vozes | Apache 2.0 |
 | [eSpeak NG](https://github.com/espeak-ng/espeak-ng) | pronúncia das falas | GPL 3.0 |
 | [Whisper](https://github.com/openai/whisper) | conferência das falas | MIT |

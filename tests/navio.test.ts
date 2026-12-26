@@ -1,5 +1,5 @@
 // The cruise ship: every deck can be reached on foot, and a visit works from the quay to the bridge and back.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fresh } from '../src/core/save.ts';
 import { setLang } from '../src/core/i18n.ts';
 import { abordo } from '../src/game/abordo.ts';
@@ -19,6 +19,49 @@ function anda(g: Game, z: number, x: number, secs = 14): boolean { const w = g.p
 const alto = (g: Game) => g.predios.L(g.player.walker.p).y;
 
 describe('cruise ship', () => {
+  it('lets Téo and Nando board and use the lobby piano and Bar Maré Alta microphone on foot', async () => {
+    const { g } = await cais(), E = g.predios, P = g.player, I = g.input;
+    g.dir!.couple('teo');
+    I.tap('interagir', true); g.update(1 / 30); I.tap('interagir', false);
+    expect(P.script).toBeTruthy();
+    expect(run(g, 12, () => !P.script && !P.busy)).toBe(true);
+    expect(E.conves).toBe(0);
+    expect(E.planta.nivel(1).pontos.some(q => q.a === 'piano' || q.a === 'karaoke')).toBe(false);
+    const abertas: string[] = [];
+    function usar(modo: 'piano' | 'karaoke', controle: boolean) {
+      const ponto = E.nivel.pontos.find(q => q.a === modo)!;
+      const objeto = modo === 'piano' ? 'piano' : 'microfone';
+      expect(E.nivel.o.moveis.some(q => q.n === objeto && Math.hypot(q.x - ponto.x, q.z - ponto.z) < 2)).toBe(true);
+      expect(anda(g, -ponto.x, ponto.z)).toBe(true);
+      expect(E.offer()?.name?.[0]).toBe(modo === 'piano' ? 'Tocar piano' : 'Cantar no karaokê');
+      const antes = abertas.length;
+      const botao = { pressed: true, value: 1 };
+      g.hud = { prompt() {}, recital: (m: string) => abertas.push(P.me.id + '/' + m) } as unknown as Game['hud'];
+      try {
+        if (controle) {
+          vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, mapping: 'standard', buttons: [, , botao], axes: [0, 0, 0, 0] }] });
+          I.poll(); expect(I.label('interagir')).toBe('X');
+        } else { I['press']('KeyE'); }
+        g.dir!.update(1 / 30); I.end(); I.poll(); g.dir!.update(1 / 30);
+        expect(abertas.slice(antes)).toEqual([P.me.id + '/' + modo]);
+      } finally {
+        I['lift']('KeyE'); botao.pressed = false; I.poll(); I.end();
+        vi.unstubAllGlobals(); g.hud = null;
+      }
+    }
+    usar('piano', false);
+    expect(g.par!.swap()).toBe(true);
+    usar('piano', true);
+    // Walk around the instrument and through the corridor to the port-side bar.
+    for (const [z, x] of [[2.5, 5.3], [0, 0], [-8.3, 0], [-8.3, 4]]) {
+      expect(anda(g, z, x), 'caminho ' + z + ', ' + x).toBe(true);
+      expect(E.offer()).toBeNull();
+    }
+    usar('karaoke', false);
+    expect(g.par!.swap()).toBe(true);
+    usar('karaoke', true);
+    expect(abertas).toEqual(['teo/piano', 'nando/piano', 'nando/karaoke', 'teo/karaoke']);
+  }, 120000);
   it('has a plan for every deck with floors, furniture that exists and people within the walls', () => {
     const P = planta(); for (let k = 0; k <= 5; k++) { const N = P.nivel(k), o = N.o, id = `deck ${k + 1}`; expect(N.y, id).toBe(CONVES[k]); expect(o.pos.length, id).toBeGreaterThan(9000); expect(o.pos.every(Number.isFinite), id).toBe(true); expect(o.idx.every((i) => i < o.pos.length / 3), id).toBe(true); for (const m of o.moveis) expect(PREFABS[m.n], m.n).toBeTruthy(); for (const b of o.caixas) expect(b.every(Number.isFinite) && b[3] > 0 && b[4] > 0 && b[5] > 0, id).toBe(true); for (const e of [...N.gente, ...N.pontos]) expect(N.salas!.some((s) => e.x > s[0] - 0.7 && e.x < s[2] + 0.7 && e.z > s[1] - 0.7 && e.z < s[3] + 0.7 && e.y > s[4] - 0.1 && e.y < s[4] + s[5]) || (k >= 4 && Math.abs(e.z) < 12.9), `${id} ${JSON.stringify(e)}`).toBe(true); }
     for (const b of cascoNavio()) expect(b.every(Number.isFinite) && b[3] > 0 && b[4] > 0 && b[5] > 0).toBe(true);

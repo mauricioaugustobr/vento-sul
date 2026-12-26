@@ -1,0 +1,96 @@
+.recital {
+  --ouro:#f6c679; --luz:#68e1cd; --tinta:#0b242c;
+  display:flex; align-items:safe center; justify-content:center; overflow:auto;
+  padding:max(18px,var(--st)) max(18px,var(--sr)) max(18px,var(--sb)) max(18px,var(--sl));
+  background:linear-gradient(130deg,#041723aa,#031018d6);
+}
+.recital .r-mesa {
+  width:min(1080px,100%); border-radius:22px; background:#0b242cf7; box-shadow:0 20px 65px #031318a6;
+  border:1px solid #92c4c550; overflow:hidden; color:#fbf5e9;
+}
+.recital header { display:flex; align-items:center; justify-content:space-between; padding:20px 30px; border-bottom:1px solid #b6e0dd28 }
+.recital header small,.recital .r-biblioteca h3,.recital .r-modo {
+  color:var(--ouro); text-transform:uppercase; font:700 .82em/1.25 var(--num); letter-spacing:.18em;
+}
+.recital h2 { font:400 clamp(26px,3.3vw,40px)/1.18 var(--big); margin-top:4px }
+.recital .r-sair { border:1px solid #c4dcd54d; border-radius:50%; width:42px; height:42px; display:grid; place-items:center; font:400 28px/1 sans-serif; flex-shrink:0 }
+.recital .r-corpo { display:grid; grid-template-columns:minmax(280px,34%) 1fr }
+.recital .r-biblioteca { padding:26px 14px 20px; overflow:hidden; background:#081e27 }
+.recital .r-biblioteca h3 { color:#b5d1d1; margin:0 12px 14px }
+.recital .r-lista { display:grid; gap:4px }
+.recital .r-opcao { border-radius:10px; display:grid; grid-template-columns:26px 1fr auto; gap:10px; padding:14px 12px; align-items:center; border:1px solid transparent; width:100%; min-height:54px }
+.recital .r-tit { font-weight:600; line-height:1.18; overflow-wrap:anywhere }
+.recital .r-n,.recital time { font:700 1em/1 var(--num); color:#94b7bd; font-variant-numeric:tabular-nums }
+.recital .r-n { color:var(--ouro) }
+.recital button:hover,.recital .r-opcao:focus-visible { background-color:#17434d }
+.recital .r-opcao[aria-pressed=true] { background:#17454c; border-color:var(--luz) }
+.recital .r-opcao[aria-pressed=true] .r-n,.recital .r-opcao[aria-pressed=true] time { color:var(--luz) }
+.recital .r-palco {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; text-align:center;
+  padding:32px clamp(16px,3vw,46px); gap:18px;
+  background:radial-gradient(ellipse at top,#26636b88,transparent 68%),linear-gradient(135deg,#183841,#0d252f);
+}
+.recital .r-nome { width:100% }
+.recital .r-nome h3 { font:400 clamp(23px,2.4vw,34px)/1.18 var(--big); margin:5px 0; text-wrap:balance }
+.recital .r-autor,.recital .r-proxima { color:#b8d4d6 }
+.recital .r-modo:before,.recital .r-modo:after { content:""; display:inline-block; vertical-align:middle; width:28px; height:1px; background:var(--ouro); margin:0 14px }
+.recital .r-canto {
+  display:grid; align-content:center; gap:12px; width:100%; min-height:146px; padding:18px;
+  background:linear-gradient(180deg,#071f2cdd,#0c2a3466); border-block:1px solid #7fb4b740; border-radius:12px;
+}
+.recital .r-verso { justify-self:center; font:600 clamp(26px,2.7vw,42px)/1.14 var(--txt); text-wrap:balance; color:#fbf5e9 }
+@supports (background-clip:text) {
+  .recital .r-verso { background:linear-gradient(to right,var(--ouro) var(--cantado,100%),#fff9ef var(--cantado,100%)); background-clip:text; -webkit-text-fill-color:transparent }
+}
+.recital .r-proxima { font-size:1.12em; min-height:1.35em }
+.recital .r-teclas { margin-block:8px; position:relative; width:100%; height:clamp(128px,22vh,200px); border-top:5px solid #ae4c46; box-shadow:0 0 0 7px #06171e,0 10px 24px #06171ee0; border-radius:4px; touch-action:none }
+.recital .r-teclas button { position:absolute; top:0; display:flex; align-items:flex-end; justify-content:center; border-radius:0 0 5px 5px; padding-bottom:10px; font:700 17px/1 var(--num); touch-action:none }
+.recital .r-teclas .r-branca { width:calc(100% / 15); height:100%; color:#445056; border:1px solid #2d3836; background:linear-gradient(#cbc6be,#fffdf5 46%,#f3eddf); box-shadow:inset 0 -6px #c9bcad }
+.recital .r-teclas .r-preta { z-index:1; width:calc(64% / 15); height:61%; color:#e0d9c9; background:linear-gradient(90deg,#283139,#09171c 23%,#132630 86%,#384249); box-shadow:inset 0 -5px #050b0f,0 4px 5px #10161980 }
+.recital .r-teclas button.tocada,.recital .r-teclas button:active { background:var(--ouro); color:var(--tinta); box-shadow:inset 0 -3px #be7734; transform:translateY(2px) }
+.recital .r-tempo { display:flex; width:100%; align-items:center; gap:12px }
+.recital progress,.recital meter { display:block; min-width:0; flex:1; width:100%; height:7px; accent-color:var(--luz); border:none; background:#041d23; border-radius:6px; overflow:hidden }
+.recital progress::-webkit-progress-bar { background:#061c22 }
+.recital progress::-webkit-progress-value,.recital meter::-webkit-meter-optimum-value { background:var(--luz) }
+.recital .r-controles,.recital .medidor>div { display:flex; gap:10px; justify-content:center; align-items:center }
+.recital .r-control { min-height:43px; font-weight:600; text-align:center; padding:9px 20px; border-radius:22px; border:1px solid #c9e2df4d; line-height:1.15 }
+.recital .r-principal { background:var(--ouro); color:var(--tinta); min-width:120px }
+.recital .r-principal:hover { background:#ffda9e }
+.recital .medidor { display:grid; width:100%; gap:6px; padding-top:14px; border-top:1px solid #b5d4d42b }
+.recital .medidor .r-control { color:var(--luz); font-size:.9em; min-height:38px }
+.recital .medidor small { color:#acc9cc; font-size:.81em }
+.recital meter { max-width:110px; height:12px }
+@media(max-width:770px) {
+  .recital .r-corpo { grid-template-columns: minmax(206px,34%) 1fr }
+  .recital .r-opcao { padding:9px 7px; gap:6px; grid-template-columns:20px 1fr auto; min-height:42px; font-size:.9em }
+  .recital .r-biblioteca { padding:16px 8px }
+  .recital .r-control { padding:8px 14px }
+}
+@media(max-width:600px) and (orientation:portrait) {
+  .recital { padding:8px }
+  .recital header { padding:12px 16px }
+  .recital .r-corpo { display:flex; flex-direction:column-reverse }
+  .recital .r-palco { padding:18px 15px; gap:12px }
+  .recital .r-canto { padding:10px 6px; min-height:108px }
+  .recital .r-biblioteca { overflow:visible }
+  .recital .r-lista { grid-template-columns:1fr 1fr }
+  .recital .r-opcao { grid-template-columns:19px 1fr }
+  .recital .r-opcao time { display:none }
+  .recital .r-teclas button { font-size:13px }
+}
+@media(max-height:600px) and (orientation:landscape) {
+  .recital { padding-block:4px }
+  .recital header { padding:7px 15px }
+  .recital header small,.recital .r-modo,.recital .r-biblioteca h3 { display:none }
+  .recital h2 { margin:0; font-size:22px }
+  .recital .r-sair { width:34px; height:34px }
+  .recital .r-biblioteca,.recital .r-palco { padding:8px 12px; gap:7px }
+  .recital .r-opcao { padding:6px; min-height:37px; font-size:.88em }
+  .recital .r-nome h3 { font-size:21px; margin:0 }
+  .recital .r-autor,.recital .r-proxima { font-size:.86em }
+  .recital .r-teclas { height:112px }
+  .recital .r-canto { min-height:78px; gap:4px; padding:6px }
+  .recital .r-verso { font-size:23px }
+  .recital .medidor { padding-top:6px; gap:4px }
+  .recital .r-control,.recital .medidor .r-control { min-height:34px; padding:6px 12px; font-size:.88em }
+}

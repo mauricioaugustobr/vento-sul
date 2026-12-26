@@ -1,0 +1,5 @@
+{
+  "maresia3": { "radio": "maresia", "instrumental": true, "estilo": "bossa nova e choro", "bpm": 98, "duracaoAlvo": 80 },
+  "batida3": { "radio": "batida", "instrumental": true, "estilo": "funk carioca", "bpm": 130, "duracaoAlvo": 76 },
+  "sertao3": { "radio": "sertao", "instrumental": true, "estilo": "forró pé de serra e baião", "bpm": 114, "duracaoAlvo": 74 }
+}

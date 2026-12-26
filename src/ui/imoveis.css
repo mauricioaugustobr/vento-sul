@@ -1,0 +1,27 @@
+.imoveis .escolha { display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--deep) }
+.imoveis .escolha button { flex:1; min-width:0; padding:9px 4px; text-align:center; border-radius:8px; color:var(--mist); font-weight:600; overflow-wrap:anywhere }
+.imoveis .escolha button[aria-pressed=true] { background:#24616a; color:var(--foam) }
+.imoveis .fichas { display:grid; gap:10px; padding:12px 0; grid-template-columns:minmax(0,1fr) }
+.imoveis .orientacao,.imoveis .acoes { display:flex; gap:10px; justify-content:space-between; align-items:center }
+.imoveis .orientacao p,.imoveis small { color:#c1d7d8; font-size:.88em; line-height:1.25 }
+.imoveis .orientacao b { white-space:nowrap; font:700 1.15em var(--num); color:var(--way) }
+.imoveis .imovel { background:var(--panel2); border-radius:14px; padding:14px; border:1px solid #ffffff1f; display:grid; gap:10px; overflow-wrap:anywhere }
+.imoveis .imovel.meu { border-color:#65d5b2 }
+.imoveis .titulo { display:flex; align-items:center; gap:12px }
+.imoveis .titulo b { font:400 1.12em/1.1 var(--big) }
+.imoveis .titulo small { display:block; margin-top:3px }
+.imoveis .titulo .ic { color:var(--deep); background:var(--way); border-radius:11px; width:42px; height:42px; padding:9px; display:grid }
+.imoveis .valor { color:var(--way); font-size:1em }
+.imoveis .meu .titulo .ic { background:#76dfba }
+.imoveis .meu .valor { color:#76dfba }
+.imoveis .acoes { flex-wrap:wrap; padding-top:9px; border-top:1px solid #ffffff20 }
+.imoveis .vagas { display:flex; align-items:center; gap:6px; color:#c1d7d8; font-size:.91em }
+.imoveis .vagas b { color:var(--foam); font:700 1.25em var(--num) }
+.imoveis .btn.ir { background:var(--deep)!important; padding:9px 10px!important; border-radius:8px; font-size:.92em }
+.imoveis .btn.ir:hover,.imoveis .btn.ir:focus-visible { background:#2a6d78!important }
+.imoveis .ir span { display:flex; align-items:center; gap:4px; line-height:1.2 }
+.imoveis .ir .ic { width:16px; height:16px }
+.imoveis .ir:disabled { opacity:.55 }
+.imoveis .ocupada { border-left:3px solid #76dfba; padding-left:9px }
+.imoveis .gar { gap:9px; overflow-wrap:anywhere }
+.imoveis .gar button { flex:none; max-width:45% }

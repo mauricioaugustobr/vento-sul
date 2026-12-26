@@ -1,6 +1,7 @@
 // Builds the meshes of roads, junctions, pavements, plazas, bridge, piers and stairs, plus the matching collision triangles.
 import { clamp, clipAxis, hypot, inPoly, lerp, polyArea, type V2 } from '../core/math.ts';
 import { PITCH, type Block, type Inst, type Layout, type Zone } from './layout.ts';
+import { LARGURA_VAGA } from './imoveis.ts';
 import { CIDADE } from './map.ts';
 import type { RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
@@ -98,6 +99,56 @@ export class Ground {
   private yards() {
     const K = { jardim: T.lawn, asfalto: T.plain, quadra: T.court, terreiro: T.dirt, patio: T.paver } as const;
     for (const p of this.lay.patches) { const b = this.lay.blockAt(p.x, p.z); if (b) this.drape(p.poly, b, K[p.k] + 32, KERB + 0.012, p.tint, p, this.celula(b)); }
+    this.garagens();
+  }
+  /** Paint follows the same triangles as the yard. The only solid additions are the perimeter and gate posts. */
+  private garagens() {
+    for (const { entrada: e, vagas, placa } of this.lay.imoveis) {
+      const b = this.lay.blockAt(e.x, e.z)!, cell = this.celula(b), w = vagas.length * LARGURA_VAGA / 2;
+      const lado = Math.sign((placa.x - e.x) * Math.cos(e.r) - (placa.z - e.z) * Math.sin(e.r));
+      const p = (x: number, z: number) => this.lay.local(e, x * lado, z);
+      const ret = (x: number, z: number, a: number, d: number) => [p(x, z), p(a, z), p(a, d), p(x, d)];
+      // Mirrored lots reverse the winding. Every painted face must still be visible from above.
+      const cima = (pol: V2[]) => polyArea(pol) < 0 ? pol.reverse() : pol;
+      const tinta = (pol: V2[], cor = 0xffc337) => this.drape(cima(pol), b, T.concrete + 32, KERB + 0.043, cor, e, cell);
+      const muro = (x: number, z: number, hx: number, hz: number, y: number, h: number, cor: number, solid = true) => {
+        const [a, d] = p(x, z);
+        this.box(a, this.lay.ground(a, d) + y + h / 2, d, hx, h / 2, hz, e.r, T.concrete, { tint: cor, solid });
+      };
+      this.drape(cima(ret(-w - 0.95, -17.45, w + 4.85, 5.6)), b, T.plain + 32, KERB + 0.025, 0xffffff, e, cell);
+      for (let j = 0; j <= vagas.length; j++) {
+        const x = -w + j * LARGURA_VAGA;
+        tinta(ret(x - 0.09, -16.4, x + 0.09, -3.6), 0xfffcf4);
+        if (j === vagas.length) break;
+        tinta(ret(x + 0.09, -16.4, x + LARGURA_VAGA - 0.09, -16.22), 0xfffcf4);
+        const centro = x + LARGURA_VAGA / 2;
+        muro(centro, -16, 1.23, 0.15, -0.04, 0.19, 0xffc337, false);
+        // Stencilled numbers 1–4, read from the street in menu order even when the lot is mirrored.
+        const tracos = ['bc', 'abdeg', 'abcdg', 'bcfg'][j];
+        const segmentos = [[0, -0.72, 0.5, 0.1], [0.4, -0.36, 0.1, 0.36], [0.4, 0.36, 0.1, 0.36],
+          [0, 0.72, 0.5, 0.1], [-0.4, 0.36, 0.1, 0.36], [-0.4, -0.36, 0.1, 0.36], [0, 0, 0.5, 0.1]];
+        for (const traco of tracos) {
+          const [a, d, dx, dz] = segmentos[traco.charCodeAt(0) - 97], u = centro + a - (j ? 0 : 0.4);
+          tinta(ret(lado * (u - dx), d - 2.55 - dz, lado * (u + dx), d - 2.55 + dz));
+        }
+      }
+      // Inbound arrow, white edges of the openings and diagonal hatching beside the sign.
+      tinta(ret(-0.21, 0.1, 0.21, 3.3));
+      tinta([p(-1.2, 0.1), p(0, -1.35), p(1.2, 0.1)]);
+      for (let z = -13; z < 1; z += 1.25) tinta([p(w + 0.48, z), p(w + 2.44, z + 1.6), p(w + 2.44, z + 1.88), p(w + 0.48, z + 0.28)]);
+      for (const s of [-1, 1]) {
+        tinta(ret(s * w - 0.09, -3.6, s * w + 0.09, 4.9), 0xfffcf4);
+        muro(s * (w + 0.52), 3.4, 0.3, 0.3, -0.1, 2.4, 0x165365);
+        muro(s * (w + 0.52), 3.4, 0.33, 0.33, 2.3, 0.17, 0xffc337, false);
+      }
+      // Short sections keep low walls close to the ground even on a slight gradient.
+      for (const x of [-w - 0.6, w + 4.5]) for (let k = 0; k < 5; k++) {
+        const z = -14.95 + k * 4.3;
+        muro(x, z, 0.16, 2.15, -0.12, 0.9, 0xeedcc1);
+        muro(x, z, 0.2, 2.15, 0.78, 0.1, 0x165365, false);
+      }
+      muro(1.95, -17.2, w + 2.71, 0.16, -0.24, 1.32, 0x165365);
+    }
   }
   private malha = new Map<Block, number>();
   /** Size of the squares a slab is made of: finer where the ground curves, or the grass would come through. */

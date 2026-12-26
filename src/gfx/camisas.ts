@@ -3,6 +3,7 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, UnsignedByteType } from 'three';
 import MOLDE_ from './molde.json' with { type: 'json' };
 import { U } from './materials.ts';
+import { LOCAIS, malha, type Local } from './estampas.ts';
 
 type Cor = string;
 /** What the cloth looks like. Widths in millimetres. */
@@ -149,12 +150,23 @@ function letras(c: C2, t: string, y: number, larg: number, alto: number, r: numb
 function costas(c: C2, q: Camisa) {
   const [a, b] = q.nome.toUpperCase().split('|'); const [t, o] = q.letra ?? [q.tinta, q.contorno]; letras(c, a, 188, 300, 68, 620, t, o); letras(c, b, 264, 330, 82, 0, t, o); simbolo(c, q.s, 0, 366, 164, q.tinta, q.contorno); if (q.n) { c.fillStyle = q.contorno; c.font = `700 78px 'Barlow Condensed','Arial Narrow',sans-serif`; c.textAlign = 'center'; c.fillText(q.n, 0, 403); } letras(c, q.cidade.toUpperCase(), 486, 260, 30, 0, t, o);
 }
-function pano(c: C2, q: Camisa, painel: number) {
+function pano(c: C2, q: Camisa | Local, painel: number) {
+  if ('desenha' in q) {
+    c.fillStyle = q.base; c.fillRect(-MEIO, 0, 2 * MEIO, ALTO[painel]);
+    const borda = MOLDE[(painel < 2 ? 'gola' : 'punho') + painel];
+    // Double binding with a narrow line of contrasting thread.
+    linha(c, borda, q.gola, 25);
+    linha(c, borda, q.filete, 18);
+    linha(c, borda, q.gola, 14);
+    c.setLineDash([3, 3]); linha(c, borda, 'rgba(255,255,255,.36)', 5); c.setLineDash([]);
+    if (painel < 2) q.desenha(c, painel);
+    return;
+  }
   const H = ALTO[painel]; c.fillStyle = q.base; c.fillRect(-MEIO, 0, 2 * MEIO, H); estampa(c, q, painel, MEIO, H); if (painel < 2) linha(c, MOLDE['gola' + painel], q.gola, 21); else if (q.punho) linha(c, MOLDE['punho' + painel], q.punho, 22); if (painel === 0) simbolo(c, q.s, q.meio ? 0 : 84, q.meio ? 285 : 205, q.t ?? 88, q.tinta, q.contorno); if (painel === 1) costas(c, q);
 }
 export const FOLHA = { w: 1024, h: 848, k: 0.8 };
 /** The four panels on one sheet: front and back on top, the sleeves below. */
-export function folha(c: C2, q: Camisa) { for (let i = 0; i < 4; i++) { c.save(); c.beginPath(); c.rect((i & 1) * 512, i > 1 ? 608 : 0, 512, i > 1 ? 240 : 608); c.clip(); c.setTransform(FOLHA.k, 0, 0, FOLHA.k, 256 + (i & 1) * 512, i > 1 ? 608 : 0); pano(c, q, i); c.restore(); } }
+export function folha(c: C2, q: Camisa | Local) { for (let i = 0; i < 4; i++) { c.save(); c.beginPath(); c.rect((i & 1) * 512, i > 1 ? 608 : 0, 512, i > 1 ? 240 : 608); c.clip(); c.setTransform(FOLHA.k, 0, 0, FOLHA.k, 256 + (i & 1) * 512, i > 1 ? 608 : 0); pano(c, q, i); c.restore(); } if ('desenha' in q) malha(c); }
 
 /** A shirt laid flat, for the bag: front or back. */
 export function vitrine(q: Camisa, px = 176, verso = false): HTMLCanvasElement {
@@ -168,6 +180,6 @@ export function vitrine(q: Camisa, px = 176, verso = false): HTMLCanvasElement {
 let tex: DataArrayTexture | null = null, tela: C2 | null = null; const LARG = 2, ja: string[] = [];
 /** Paints a shirt on a layer. Without a screen (tests) nothing happens. */
 export function pinta(camada: number, id: string) {
-  const q = camisa(id); if (!q || typeof document === 'undefined' || ja[camada] === id) return; const { w, h } = FOLHA; if (!tex) { tex = new DataArrayTexture(new Uint8Array(w * h * 4 * LARG), w, h, LARG); tex.format = RGBAFormat; tex.type = UnsignedByteType; tex.colorSpace = NoColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8; U.uTC.value = tex; const v = document.createElement('canvas'); v.width = w; v.height = h; tela = v.getContext('2d', { willReadFrequently: true })!; }
-  const faz = () => { if (ja[camada] !== id) return; folha(tela!, q); (tex!.image.data as Uint8Array).set(tela!.getImageData(0, 0, w, h).data, camada * w * h * 4); tex!.needsUpdate = true; }; ja[camada] = id; faz(); void document.fonts?.load("700 40px 'Barlow Condensed'").then(faz);
+  const q = camisa(id) ?? LOCAIS.find((l) => l.id === id); if (!q || typeof document === 'undefined' || ja[camada] === id) return; const { w, h } = FOLHA; if (!tex) { tex = new DataArrayTexture(new Uint8Array(w * h * 4 * LARG), w, h, LARG); tex.format = RGBAFormat; tex.type = UnsignedByteType; tex.colorSpace = NoColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8; U.uTC.value = tex; const v = document.createElement('canvas'); v.width = w; v.height = h; tela = v.getContext('2d', { willReadFrequently: true })!; }
+  const faz = () => { if (ja[camada] !== id) return; folha(tela!, q); (tex!.image.data as Uint8Array).set(tela!.getImageData(0, 0, w, h).data, camada * w * h * 4); tex!.needsUpdate = true; }; ja[camada] = id; faz(); void document.fonts?.load('desenha' in q ? '40px Anton' : "700 40px 'Barlow Condensed'").then(faz);
 }

@@ -6,6 +6,19 @@ import { BOARD, doorAt, type Into } from './motion.ts';
 import type { Person } from './person.ts';
 
 const t: Vec = { x: 0, y: 0, z: 0 }, SOLID = mask(0xffff, LAYER.world | LAYER.car);
+/** Project a seat onto a walkable section of the adjacent pier, clear of its posts and ramp. */
+export function pierAt(a: Auto, seat: number): Vec | null {
+  if (a.kind !== 'barco' || a.gone || a.v.dead || a.v.speedAbs > 1.8 || a.v.b.u.y < 0.7) return null;
+  const { b, model } = a.v, along = a.seats[seat].p[2];
+  for (const p of a.g.lay.piers) {
+    const c = Math.cos(p.r), s = Math.sin(p.r), dx = b.p.x + along * b.f.x - p.x, dz = b.p.z + along * b.f.z - p.z;
+    const x = dx * c - dz * s, z = dx * s + dz * c;
+    if (Math.abs(x) > (p.w + model.W) / 2 + 1.55 || z < 4 || z > p.len + 0.5 || Math.abs(b.p.y - p.y) > 3.2) continue;
+    const u = Math.sign(x) * (p.w / 2 - 0.86), v = clamp(z - (seat ? 1 : 0), 4, p.len - 0.85);
+    return { x: p.x + u * c + v * s, y: p.y, z: p.z - u * s + v * c };
+  }
+  return null;
+}
 /** Which movement suits a seat; null = none (buses, boats, aircraft). */
 export function wayIn(a: Auto, seat: number): Into['kind'] | null { const m = a.v.model; return a.kind === 'moto' ? 'moto' : a.kind === 'carro' && seat < 2 ? (m.door ? 'porta' : a.id === 'duna' ? 'aberto' : null) : null; }
 /** Where one stands before it starts, in car coordinates, and the heading there relative to the car. */

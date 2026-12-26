@@ -4,7 +4,8 @@
 //   node tools/i18n/dicionarios.mjs --lista          prints the texts to translate, ten per block
 //   node tools/i18n/dicionarios.mjs --junta xx f.txt adds a list translated in the same order (blocks of ten under a line "@number")
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { collect } from './extract.mjs';
-const DIR = new URL('../../public/i18n/', import.meta.url).pathname; export const need = () => collect().texts.filter((q) => !(q.t[0] === q.t[1] && q.t[1] === q.t[2]));
+import { fileURLToPath } from 'node:url';
+const DIR = fileURLToPath(new URL('../../public/i18n/', import.meta.url)); export const need = () => collect().texts.filter((q) => !(q.t[0] === q.t[1] && q.t[1] === q.t[2]));
 const holes = (s) => (s.match(/\{[A-Za-z+-]+\}/g) ?? []).sort().join(' '); const read = (l) => JSON.parse(readFileSync(DIR + l + '.json', 'utf8')), save = (l, d) => writeFileSync(DIR + l + '.json', '{\n' + Object.entries(d).map(([k, v]) => ` ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n') + '\n}\n');
 export function check(l) { const d = read(l), L = need(), out = []; const keys = new Set(L.map((q) => q.t[0])); for (const q of L) { const v = d[q.t[0]]; if (!v) out.push(`missing: ${q.t[0]}`); else if (holes(v) !== holes(q.t[0])) out.push(`placeholders: ${q.t[0]} => ${v}`); } for (const k in d) if (!keys.has(k)) out.push(`leftover: ${k}`); return out; }
 export const langs = () => existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : [];

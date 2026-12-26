@@ -2,7 +2,8 @@
 // Needs `npx vite --port 5199`. Usage: node tools/roupas.mjs [teo|nando] [cut …]
 // Each picture is taken in front of black and in front of white: what differs between the two is the backdrop, and that becomes transparent.
 import { createRequire } from 'node:module'; import { mkdirSync, writeFileSync } from 'node:fs'; const { chromium } = createRequire(import.meta.url)('playwright');
-const [, , ...so] = process.argv, OS = ['teo', 'nando'].filter((q) => !so.some((x) => x === 'teo' || x === 'nando') || so.includes(q)), peca = so.filter((x) => x !== 'teo' && x !== 'nando'), out = new URL('../public/assets/roupas/', import.meta.url).pathname; mkdirSync(out, { recursive: true });
+import { fileURLToPath } from 'node:url';
+const [, , ...so] = process.argv, OS = ['teo', 'nando'].filter((q) => !so.some((x) => x === 'teo' || x === 'nando') || so.includes(q)), peca = so.filter((x) => x !== 'teo' && x !== 'nando'), out = fileURLToPath(new URL('../public/assets/roupas/', import.meta.url)); mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), pg = await b.newPage({ viewport: { width: 480, height: 528 } }); pg.on('pageerror', (e) => console.log('erro', e.message.slice(0, 300))); await pg.goto((process.env.URL ?? 'http://127.0.0.1:5199/') + 'dev/people.html'); await pg.waitForFunction('window.ready', null, { timeout: 90000 });
 await pg.evaluate(async () => {
   Math.random = () => 0.5; /* nobody shifts their weight between the two shots */ const R = await import('/src/game/roupas.ts'), gl = document.getElementById('c'), Q = { corpo: [0.93, 0.98, 0], blusa: [1.17, 0.37, 0], calca: [0.53, 0.57, 0], pe: [0.17, 0.25, 0.42] };

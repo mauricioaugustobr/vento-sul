@@ -3,6 +3,9 @@ The words are ours; the prompts name no artist, song or label, which the terms f
 import json, os, subprocess, sys, threading
 from concurrent.futures import ThreadPoolExecutor
 A = sys.argv[1:]; opt = lambda n, d=None: A[A.index(n) + 1] if n in A else d; D = A[0]; os.makedirs(D, exist_ok=True); M = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'musicas.json'), encoding='utf8')); SO = [q for q in (opt('--so') or ','.join(M)).split(',') if q]; LIM = float(opt('--limite', 2000)); gasto = 0.; para = ''; trava = threading.Lock()
+unknown = sorted(set(SO) - M.keys())
+if unknown:
+    sys.exit('Faixas fora do catálogo da ElevenLabs (musicas.json): ' + ', '.join(unknown))
 def pedido(m):
     P = []
     for p in m['partes']:

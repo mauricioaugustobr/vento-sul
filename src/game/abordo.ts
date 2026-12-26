@@ -27,6 +27,8 @@ let vez = 0;
 export function abordo(g: Game, a: Acao, w: Vec): boolean {
   const P = g.player, m = P.me, d = g.dir, loja = (s: Shop) => g.hud?.open('loja', s), pausa = (secs: number, f: () => void) => { P.busy = secs + 0.9; g.hud?.fade(1, 0.5); g.combat.after(0.75, () => { f(); g.hud?.fade(0, 1); }); };
   switch (a) {
+    case 'piano':
+    case 'karaoke': g.hud?.recital(a); return true;
     case 'prato': loja({ kind: 'bar', title: T('À Deriva', 'À Deriva', 'À Deriva'), greet: T('Mesa para dois? A vista vai junto.', 'Table for two? The view comes with it.', '¿Mesa para dos? La vista va incluida.'), items: () => menu(g, PRATOS, 'come') }); return true;
     case 'drinque': loja({ kind: 'bar', title: T('Bar Maré Alta', 'High Tide Bar', 'Bar Marea Alta'), greet: T('Aqui ninguém enjoa. Ou quase.', 'Nobody gets seasick here. Almost.', 'Aquí nadie se marea. O casi.'), items: () => menu(g, BEBIDAS, 'bebe') }); return true;
     case 'roupas': if (d) loja({ ...roupas(g, d), title: T('Vento & Linho', 'Vento & Linho', 'Vento & Linho') }); return true;

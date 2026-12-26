@@ -1,12 +1,13 @@
 // Every language has every text, and every spoken line has its recording in Portuguese.
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { LANGS } from '../src/core/i18n.ts';
 import { collect } from '../tools/i18n/extract.mjs';
 import { check, langs } from '../tools/i18n/dicionarios.mjs';
 import { lines } from '../tools/voz/linhas.mjs';
 
-const inline = ['pt', 'en', 'es'], PUB = new URL('../public/', import.meta.url).pathname;
+const inline = ['pt', 'en', 'es'], PUB = fileURLToPath(new URL('../public/', import.meta.url));
 
 describe('languages', () => {
   it('offers a file for each language that is not in the source', () => { expect(Object.keys(LANGS).filter((l) => !inline.includes(l)).sort()).toEqual([...langs()].sort()); });

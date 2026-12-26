@@ -101,7 +101,7 @@ node tools/people/lod.mjs
 ## Sons e música
 
 - Efeitos novos são calculados em Python, com `tools/audio/sons.py` (a oficina de física do som está em `som.py`), e vão para `public/sons`. O que ainda não tem gravação é calculado pelo próprio jogo, em `src/audio`.
-- As 19 músicas são gravadas por `tools/audio/eleven.py` a partir das letras e dos estilos de `tools/audio/musicas.json`. O passo a passo, a licença e o caminho aberto estão em [MUSICAS.md](MUSICAS.md).
+- `tools/audio/eleven.py` produz as 19 faixas de `tools/audio/musicas.json`. O catálogo do Sound reúne os três primeiros instrumentais em `tools/audio/sound.json` e as 71 faixas regionais em `src/audio/regionais.json`. O jogo lê este último arquivo em `src/audio/stations.ts` e acrescenta cada música à emissora indicada pelo campo `radio`. Consulte [MUSICAS.md](MUSICAS.md) para ver as origens, a programação e as alternativas abertas.
 
 ## Movimentos
 `tools/mocap` baixa as gravações, passa cada uma para o esqueleto do jogo e grava tudo em `public/assets/mov.bin` (menos de meio megabyte). A lista do que é usado, com arquivo, início e fim, está em `tools/mocap/build.py`. As conversas são de duas pessoas gravadas juntas (18_08 e 19_08): quem fala usa os trechos `fala1` a `fala3`, quem escuta usa `ouve`. As poses paradas são colocadas no prumo (`plumb`), porque as marcas das gravações deixam todo mundo inclinado para a frente. `node tools/tetos.ts` mede a altura do teto de cada carro.

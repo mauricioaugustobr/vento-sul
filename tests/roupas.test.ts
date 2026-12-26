@@ -1,12 +1,15 @@
 // The wardrobe in layers: every garment exists for whoever may wear it, is bought, tried on and put on one by one, and old saved games keep their clothes.
 import { existsSync, statSync } from 'node:fs';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COLS, ROW } from '../src/actors/rig.ts';
 import { exportGame, fresh, importGame } from '../src/core/save.ts';
 import { Director } from '../src/game/director.ts';
 import type { Game } from '../src/game/game.ts';
-import { CAMADAS, DE_CASA, MODELOS, PADRAO, conjunto, cores, doConjunto, doTipo, existe, pecas, precoDe, retratoDe, tingidas, type Quem } from '../src/game/roupas.ts';
+import { CAMADAS, DE_CASA, MODELOS, PADRAO, conjunto, cores, doConjunto, doTipo, existe, pecas, precoDe, retratoDe, tingidas, tom, type Quem } from '../src/game/roupas.ts';
 import { roupas, armas } from '../src/game/shops.ts';
 import { COLETES, type Colete } from '../src/game/weapons.ts';
+import * as camisas from '../src/gfx/camisas.ts';
+import { LOCAIS } from '../src/gfx/estampas.ts';
 import { OUTFITS } from '../src/story/cast.ts';
 import { Mochila } from '../src/ui/mochila.ts';
 import { newGame, run } from './headless.ts';
@@ -37,6 +40,65 @@ describe('o guarda-roupa', () => {
   });
   it('as setas andam no cabide, sem pular de arara', () => { const m = new Mochila(g.player); m.abre('roupas'); const l = m.lin, n = m.pecas().filter((q) => q.lin === l).length; for (let i = 0; i < n; i++) { m.move(1, 0); expect(m.lin).toBe(l); } expect(m.atual!.uso).toBe(true); m.move(0, 1); expect(m.lin).toBe((l + 1) % 3); expect(m.atual!.uso).toBe(true); });
   it('o colete aparece no corpo e some quando se tira', () => { for (const c of Object.keys(COLETES) as Colete[]) { g.player.ganhaColete(c); expect(veste()).toContain(`teo.${c}_g`); } g.player.veste(''); expect(veste().length).toBe(3); expect(g.guarda.filas.get(g.par!.p.slot)!.quer.length).toBe(3); });
+});
+
+describe('as camisetas estampadas', () => {
+  const estampas = [
+    { blusa: 'camisa.8', id: 'aeroclube', nome: 'Aeroclube São Telmo' },
+    { blusa: 'camisa.9', id: 'maresia', nome: 'Rádio Maresia' },
+  ];
+  const camada = (slot: number) => g.crowd.data[(slot * ROW + COLS + 2) * 4 + 3];
+
+  it.each(estampas)('$nome alterna com a torcida e a camiseta lisa nos dois personagens', ({ blusa, id, nome }) => {
+    const m = new Mochila(g.player), pinta = vi.spyOn(camisas, 'pinta');
+    const troca = (aba: 'roupas' | 'torcidas', item: string) => {
+      m.abre(aba); m.aponta(m.pecas().find((q) => q.id === 'r' + item)!);
+      expect(m.confirma()).toBe('fica');
+    };
+    try {
+      g.dir!.ganha([blusa]);
+      expect(tom(blusa).nome[0]).toBe(nome);
+      expect(LOCAIS.find((q) => q.id === id)?.base).toBe('#' + tom(blusa).c.toString(16));
+      expect(camisas.camisa(id)).toBeUndefined();
+      for (const [n, quem] of OS.entries()) {
+        if (quem !== m.quem) m.outro();
+        const p = quem === 'teo' ? me() : g.par!.p;
+        troca('roupas', blusa);
+        expect(m.atual!.uso).toBe(true);
+        expect(S().veste[quem].blusa).toBe(blusa);
+        expect(p.pecas[2]).toBe(quem + '.camisa');
+        expect(p.camisa).toBe('');
+        expect(camada(p.slot)).toBe(2 + n);
+        expect(pinta).toHaveBeenLastCalledWith(n, id);
+        troca('torcidas', 'fogoro');
+        expect(pinta).toHaveBeenLastCalledWith(n, 'fogoro');
+        expect(p.camisa).toBe('fogoro');
+        expect(S().veste[quem].blusa).toBe(blusa);
+        troca('torcidas', 'fogoro');
+        expect(pinta).toHaveBeenLastCalledWith(n, id);
+        expect(p.camisa).toBe('');
+        troca('torcidas', 'fogoro');
+        troca('roupas', blusa);
+        expect(S().camisas[quem]).toBe('');
+        expect(pinta).toHaveBeenLastCalledWith(n, id);
+        troca('roupas', 'camisa.0');
+        expect(camada(p.slot)).toBe(1);
+      }
+    } finally { pinta.mockRestore(); }
+  });
+
+  it('restaura as estampas individuais depois de salvar e carregar o casal', () => {
+    const s = fresh();
+    s.armario.push('camisa.8', 'camisa.9');
+    s.veste.teo.blusa = 'camisa.8'; s.veste.nando.blusa = 'camisa.9';
+    const salvo = importGame(exportGame(s))!;
+    expect(salvo.armario).toEqual(expect.arrayContaining(['camisa.8', 'camisa.9']));
+    expect(salvo.veste).toEqual(s.veste);
+    expect(salvo.camisas).toEqual({ teo: '', nando: '' });
+    g.dir!.load(salvo);
+    expect(camada(me().slot)).toBe(2);
+    expect(camada(g.par!.p.slot)).toBe(3);
+  });
 });
 
 describe('a loja', () => {

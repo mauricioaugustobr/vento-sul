@@ -1,0 +1,21 @@
+.sintonia { display:grid; gap:6px; padding-bottom:4px }
+.sintonia p { color:var(--mist); font-size:.92em; margin-bottom:6px }
+.sintonia .emissora {
+  display:grid; grid-template-columns:49px 1fr 18px; gap:8px; align-items:center;
+  padding:5px 8px; width:100%; border:1px solid #ffffff19; border-radius:13px; background:#092731;
+}
+.sintonia .emissora[aria-pressed=true],.sintonia .emissora:hover,.sintonia .emissora:focus-visible {
+  border-color:var(--fm); background:var(--panel2);
+}
+.sintonia .dial {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  width:49px; height:49px; border-radius:50%; background:var(--fm); color:var(--deep);
+  font:700 20px/1 var(--num); box-shadow:inset 0 0 0 3px #0002;
+}
+.sintonia .dial small { font:700 11px/1.2 var(--txt); letter-spacing:2px; margin-left:2px }
+.sintonia .dial.off { background:#ffffff12; color:var(--mist) }
+.sintonia .dial.off .ic { width:25px; height:25px }
+.sintonia .faixa { min-width:0; display:grid; gap:3px; text-align:left; overflow-wrap:anywhere }
+.sintonia .faixa b { color:var(--foam); font:400 1.04em/1.15 var(--big) }
+.sintonia .faixa small { color:#c6dcda; font-size:.83em; line-height:1.18 }
+.sintonia .sintonizada { color:var(--fm); font-weight:700 }

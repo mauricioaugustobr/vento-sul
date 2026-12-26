@@ -19,11 +19,11 @@ Nothing to install, no account, no download page. Open the link and play.
 - **20 vehicles with their own physics**: cars, motorbike, van, bus, truck, buggy, speedboat, jet ski, trawler, plane, jet and helicopter.
 - **Trips across Brazil**: by plane, by coach or by road, with your car and your partner. Every city has five postcard sights to photograph and stamp in your passport. Open so far: **Ouro Alto** (stone streets, baroque churches, a steam train that takes passengers), **Candangópolis** (the capital shaped like a plane: parliament towers open up to the roof, a stained-glass cathedral, superblocks and a three-arch bridge), **São Garoa** (the metropolis: 700 buildings to enter, a museum hung from two red beams, a market hall, an elevated park, painted alleys and an X-shaped bridge), **Santa Ladeira** (the first capital, on two storeys joined by a working lift: port and market below, painted houses and a church covered in gold above, a round fort in the sea and a carnival lorry that plays on the beach) and **Barra do Boto** (a port in the middle of the rainforest: an opera house with gilded boxes one can walk into, an iron market, river boats full of hammocks, a floating town, the meeting of a black river and a brown one, a tower above the treetops and pink dolphins that leap).
 - **The works car with a ladder on the roof**: take the extension ladder, slide it out, lean it on a wall or a pole and climb on to the roofs.
-- **A whole cruise ship**: the *Rainha do Atlântico*, 186 metres long, lies at the Northern Quay with her gangway down. Six decks to walk, by stairs or lift: a lobby two decks high with a pianist, a theatre with a show, an arcade, a karaoke bar, the galley, the engine room, shops, a restaurant, corridors of cabins (yours has a balcony), a pool you can swim in, a gym, a spa and the bridge, where you may sound the horn.
+- Aboard the 186-metre **cruise ship** *Rainha do Atlântico*, you can play the piano in the two-storey lobby and sing karaoke at the bar. Explore all six decks by stairs or lift. There's a theatre with a show, an arcade, a galley, an engine room, shops, a restaurant, corridors of cabins (yours has a balcony), a pool you can swim in, a gym, a spa and the bridge, where you can sound the horn.
 - **A real wardrobe**: 23 cuts of tops, trousers and shoes, from tank top to suit jacket and from rubber boots to flip-flops, each in several colours and put on one by one, for both leads. Long trousers hide the shaft of a boot, and a vest shows on the body.
 - **Police that rely on witnesses**: they look for the clothes and the car somebody saw. Change either one and slip away.
 - **Eight cameras** on one key: free with the mouse, first person, at the wheel (your hands turn a real steering wheel), just behind, close, far, from above and a living map with street names and your route.
-- **Plenty of Brazil**: streets named after every state, 27 food stalls with one dish per state, 30 kites to find and fly from the rooftops, fan shirts for all 40 clubs of the two top divisions (made-up fan clubs, no badges) and six radio stations with 19 original tracks.
+- **Plenty of Brazil**: streets named after every state, 27 food stalls with one dish per state, 30 kites to find and fly from the rooftops, fan shirts for all 40 clubs of the two top divisions (made-up fan clubs, no badges) and six radio stations with 87 original tracks. Each state and the Federal District have at least three tracks in the [radio catalogue](docs/MUSICAS.md). Six more tracks accompany missions.
 - **Nine activities** outside the story: deliveries, taxi, races, regatta, flying through rings, rescue and parachuting.
 - **For anyone**: three difficulty levels, help with driving, flying and aiming, subtitles, large text, configurable keys, gamepad, phone and four levels of graphics quality.
 
@@ -66,7 +66,23 @@ Everyone speaks Brazilian Portuguese. Menus and subtitles come in **11 languages
 | Helicopter up and down | `Space`, `Ctrl` | `RB`, `LB` |
 | Plane | point with the mouse, `W` for power | stick and triggers |
 
-On a phone the buttons appear on screen and follow what you are doing. Every key can be changed under *Settings*.
+On a phone the buttons appear on screen and follow what you are doing. To change the keys listed above, open *Settings*.
+
+### Radio, garages and marina
+
+- Press `T` and open **Radio** on the phone to choose one of six stations or turn the radio off. Your browser remembers the selection. While driving, press `R` or right on the d-pad to cycle through the stations and the off position.
+- In São Telmo, open **Garage → Properties** on the phone to set a route to one of the five apartments for sale. Look for a yellow house on the map. Walk to the garage entrance, press `E` and choose **Buy property**. The game records who bought it and gives both characters access.
+- Each apartment has its own garage with two to four marked spaces. Stop at the green icon, press `E` and choose a space. Your vehicle stays there even after you reload the game. Changing the plates of a stolen vehicle costs money. Check the address and space under **Garage → Vehicles**. To leave, get in with `F` or choose **Take out** at that garage.
+- Find **Marina Docks** on the map or take a taxi there. Three marked piers have two trawlers, two speedboats and two jet skis. Walk up to a boat and press `F` to board it. Stop alongside the pier and press `F` again to step ashore.
+
+### Piano and karaoke on board
+
+As Téo or Nando, head to **North Docks** (Cais do Norte) in São Telmo. At the gangway of the *Rainha do Atlântico*, press `E` on the keyboard, `X` on the gamepad or tap **Go aboard**. Both activities are on deck 1, **Tide Square** (Praça das Marés). Use the same control near the piano or the microphone.
+
+- **Play piano** appears by the piano bench in the lobby. In **Free play**, click or tap the on-screen keys or press the letters shown on them. To play along, choose a piece from the **Repertoire** and follow the keys as they light up.
+- **Sing karaoke** appears in front of the microphone at **Bar Maré Alta** (High Tide Bar). Pick a song and follow the lyrics on screen. The next line appears underneath. You can sing with the microphone off.
+
+In either activity, press `Space` to pause or resume and select **Restart** to play from the beginning. On a gamepad, use the d-pad to navigate and `A` to select. To leave, press `Esc` on the keyboard, `B` on the gamepad or tap **×**. See the [sources for the repertoire](docs/TRANSATLANTICO.md) (in Portuguese).
 
 ## What you need
 
@@ -75,6 +91,8 @@ A current browser (Chrome, Edge, Firefox or Safari) with WebGL 2. It downloads a
 > **Known limit:** the game has been tested automatically in Chromium. Real graphics cards, phones and gamepads have had little testing so far. If something looks wrong, [open an issue](../../issues) and name the device and the browser.
 
 ## Privacy
+
+The karaoke microphone is off by default. To see your voice level, select **Enable microphone** and grant access in your browser. The game uses the microphone only to measure volume on your device. It never records or sends your audio. Select **Turn off microphone** at any time. The microphone also switches off when you leave karaoke or hide the game tab.
 
 The game keeps your progress in your browser only. The official site may count visits with Google Analytics: people in Europe are counted only if they accept, and anybody can refuse on the title screen or in *Settings*. What you do in the game is not sent.
 
@@ -97,10 +115,10 @@ To host your own copy for free, fork the repository, choose **GitHub Actions** u
 
 ## How it is made
 
-TypeScript, [three.js](https://threejs.org) for drawing and [Rapier](https://rapier.rs) for physics, with no ready-made game engine underneath. The 3D models are written in Python for Blender; `node tools/unpack.mjs` turns them into plain GLB files for Blender, Unity or Godot. Engines, shots, rain and footsteps are calculated on the fly. The 19 songs have words written for the game and were recorded with ElevenLabs.
+TypeScript, [three.js](https://threejs.org) for drawing and [Rapier](https://rapier.rs) for physics, with no ready-made game engine underneath. The 3D models are written in Python for Blender; `node tools/unpack.mjs` turns them into plain GLB files for Blender, Unity or Godot. Engines, shots, rain and footsteps are calculated on the fly. Of the 93 tracks, 74 are instrumentals generated with Sound and 19 were made with ElevenLabs. We wrote the lyrics for all ten vocal tracks.
 
 ## Licence and credits
 
-Code, models and texts are under the [MIT licence](LICENSE). Third-party parts are listed in [CREDITS.md](CREDITS.md). The recordings in `public/vozes` and `public/audio` are the exception: they were made with ElevenLabs and follow its terms, so they are only for playing Vento Sul. For an all-MIT version, the project's tools can make open voices and music: see [docs/VOZES.md](docs/VOZES.md) and [docs/MUSICAS.md](docs/MUSICAS.md) (in Portuguese). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Code, models and texts are under the [MIT licence](LICENSE). Third-party parts are listed in [CREDITS.md](CREDITS.md). The MIT licence excludes the recordings in `public/vozes` and `public/audio`. For information about their sources and open alternatives, see [docs/VOZES.md](docs/VOZES.md) and [docs/MUSICAS.md](docs/MUSICAS.md) (in Portuguese). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Vento Sul is an original game inspired by the open-world genre. It is not affiliated with Rockstar Games or Take-Two Interactive and uses none of their material. People, brands and places are fictional.

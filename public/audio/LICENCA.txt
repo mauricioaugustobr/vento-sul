@@ -1,7 +1,17 @@
-As gravações desta pasta foram geradas na ElevenLabs (ElevenLabs Music) com letras escritas para o Vento Sul.
+Sound — batida3.mp3, maresia3.mp3 e sertao3.mp3
+Esses três instrumentais e as faixas regionais listadas em src/audio/regionais.json foram gerados com o Sound.
+O projeto não concede licença adicional para essas gravações.
+
+ElevenLabs Music — 19 faixas listadas em tools/audio/musicas.json
+As outras 19 gravações desta pasta foram geradas na ElevenLabs (ElevenLabs Music), com letras próprias nas faixas cantadas.
 Elas NÃO estão sob a licença MIT do projeto: servem só para tocar dentro do jogo e seguem https://elevenlabs.io/music-terms.
 Não extraia, não redistribua e não use em outro projeto. Para uma trilha aberta (MIT), veja docs/MUSICAS.md.
 
-The recordings in this folder were made with ElevenLabs Music, with words written for Vento Sul.
+Sound — batida3.mp3, maresia3.mp3 and sertao3.mp3
+These three instrumentals and the regional tracks listed in src/audio/regionais.json were generated with Sound.
+This project grants no additional licence for these recordings.
+
+ElevenLabs Music — 19 tracks listed in tools/audio/musicas.json
+The other 19 recordings in this folder were made with ElevenLabs Music. Lyrics for the vocal tracks were written for Vento Sul.
 They are NOT under the project's MIT licence: they are only for playing the game and follow https://elevenlabs.io/music-terms.
 Do not extract, redistribute or reuse them. For an open soundtrack (MIT), see docs/MUSICAS.md.
