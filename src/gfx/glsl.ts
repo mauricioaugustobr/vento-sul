@@ -215,6 +215,9 @@ void main(){
   vK=floor(_pbr.z*255.+.5); vB=_pbr; vC=vec4(vK>19.5&&vK<20.5||vK>17.5&&vK<18.5?acol.rgb:toLin(acol.rgb),acol.a); vS=st;
 #ifdef SKIN
   vC1=vK<16.5?texelFetch(uBones,ivec2(90+int(vK-9.5),row),0).rgb:vec3(.5); vC2=texelFetch(uBones,ivec2(vK<10.5?91:95,row),0).rgb; // own tint; second one is the hair colour on skin and the accent colour on clothes
+  // Darken the enamel as the lips seal. Incisors follow only the head, so
+  // its quaternion with the jaw's (bone 5) measures opening at any head tilt.
+  if(vK>18.5&&vK<19.5) vB.w=smoothstep(.000003,.000055,1.-abs(dot(skQ,texelFetch(uBones,ivec2(10,row),0))));
   if(vK>17.5&&vK<18.5){ vec4 q=texelFetch(uBones,ivec2(92,row),0); vC1=q.rgb; vC2=vec3(q.a-2.); } // painted shirt: vC says where on the pattern, vC2 which layer (below zero: plain cloth)
 #endif
   mat3 R=mat3(M); float s2=dot(R[0],R[0]);
@@ -446,6 +449,10 @@ void main(){
       if(vB.x>.75){ s.m=0.; s.ao*=.5; s.a*=1.5; }
     }
   }
+  else if(vK>18.5&&vK<19.5){
+    // Upper incisors use their ivory vertex tint and mouth occlusion, no atlas.
+    s.a=vec3(1.); s.ao=vC.a; nt=vec2(0.);
+  }
   else if(eye){
     s.a=tc.rgb*mix(vec3(1.),2.*vC1,tc.a);
     s.cc=1.; nt=vec2(0.);
@@ -471,6 +478,10 @@ void main(){
 #endif
   vec3 c=shade(s,vP); c=mix(c,uFlash.rgb,uFlash.a);
 #ifdef SKIN
+  // Only the throat has a dark vertex tint among skin surfaces (face.py).
+  // Occlude reflections as well as albedo so the sky cannot light its inside.
+  if(vK<10.5&&vC.r<.2) c*=vec3(.16,.06,.045)*(.5+3.*vC.r);
+  if(vK>18.5&&vK<19.5) c*=vB.w;
   gl_FragColor=vec4(applyFog(c,vP),al);
 #else
   gl_FragColor=vec4(applyFog(c,vP),1.);

@@ -15,6 +15,7 @@ import { ITEM, heldMatrix } from './held.ts';
 import { GUNS, doProp, type Gun } from '../game/weapons.ts';
 import { REF, clip } from './clips.ts';
 import { Anim, actTime, type Hold } from './motion.ts';
+import { Fala } from './fala.ts';
 import { B, NB, qMul, qRot, type RigDef } from './rig.ts';
 
 const HM = new Matrix4(), pos = new Float32Array(NB * 3), rot = new Float32Array(NB * 4), t3 = [0, 0, 0], t4 = [0, 0, 0, 1], u4 = [0, 0, 0, 1], bodyOf = new Int8Array(NB).fill(-1); PARTS.forEach((p, i) => { bodyOf[p[0]] = i; });
@@ -36,12 +37,29 @@ export class Person {
   headPos(o: Vec = { x: 0, y: 0, z: 0 }): Vec { const r = this.an.r.point(B.head, 0, 0.1, 0.02, t3); o.x = r[0]; o.y = r[1]; o.z = r[2]; return o; }
   /** Point in front of the barrel of the gun being held. */
   muzzle(o: Vec, len = 0.3): Vec { heldMatrix(this.an.r, this.an.hold || 'pistola', HM); const e = HM.elements; o.x = e[12] + e[8] * len + e[4] * 0.05; o.y = e[13] + e[9] * len + e[5] * 0.05; o.z = e[14] + e[10] * len + e[6] * 0.05; return o; }
-  say(t: number) { this.talkT = t; }
+  fala: Fala | null = null;
+  say(t: number, pt?: string) {
+    this.fala?.parar();
+    this.fala = pt ? new Fala(pt, t) : null;
+    this.talkT = t;
+  }
+  private voz(dt: number) {
+    const f = this.fala, an = this.an;
+    if (this.dead || this.gone) f?.parar();
+    this.talkT = f ? f.avancar(dt) : Math.max(0, this.talkT - dt);
+    if (f && !f.ativa) this.fala = null;
+    an.boca = this.fala?.boca ?? null;
+    an.fala = this.talkT;
+    an.talk = an.boca ? Math.min(1, an.boca.abertura * 1.4 + an.boca.labio * 0.28)
+      : this.talkT > 0 ? 0.6 + 0.4 * Math.sin(this.age * 11 + this.n)
+      : this.murmura > 0 ? 0.45 + 0.35 * Math.sin(this.age * 9.3 + this.n) : 0;
+    this.murmura = Math.max(0, this.murmura - dt);
+  }
   /** seconds of small talk nobody hears: only the lips move */ murmura = 0;
 
   /** Advances the animation and hands the skeleton to the renderer. */
   tick(dt: number) {
-    const an = this.an, r = an.r, g = this.g; this.age += dt; if (this.frozen || this.slot < 0) { this.held(); return; } const c = g.eye, d = (this.dist = Math.hypot(this.p.x - c.x, this.p.y - c.y, this.p.z - c.z)); this.talkT = Math.max(0, this.talkT - dt); an.fala = this.talkT; an.talk = this.talkT > 0 ? 0.6 + 0.4 * Math.sin(this.age * 11 + this.n) : this.murmura > 0 ? 0.45 + 0.35 * Math.sin(this.age * 9.3 + this.n) : 0; this.murmura = Math.max(0, this.murmura - dt); this.stun = Math.max(0, this.stun - dt);
+    const an = this.an, r = an.r, g = this.g; this.age += dt; this.voz(dt); if (this.frozen || this.slot < 0) { this.held(); return; } const c = g.eye, d = (this.dist = Math.hypot(this.p.x - c.x, this.p.y - c.y, this.p.z - c.z)); this.stun = Math.max(0, this.stun - dt);
     if (this.rag) { this.fromRag(dt); g.crowd.put(this.slot, r); this.held(); return; } if (this.riseT > 0) this.riseT -= dt; an.far = d > 70;
     // people far away are animated less often
     this.acc += dt; const every = d > 90 ? 4 : d > 45 ? 2 : 1; if (++this.skip % every === 0) { const h = this.acc; this.acc = 0; if (this.boarding) this.climbIn(h); else if (this.auto) this.sit(h); else { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), turn = wrapPi(this.yaw - this.pyaw), yr = turn / Math.max(h, 1e-3), S = Math.sin(this.pyaw), C = Math.cos(this.pyaw), mx = this.p.x - this.lx, mz = this.p.z - this.lz; this.pyaw = this.yaw; this.lx = this.p.x; this.lz = this.p.z; const G = this.carried; an.moved = [(mx - G.x * h) * C - (mz - G.z * h) * S, (mx - G.x * h) * S + (mz - G.z * h) * C, turn]; an.limp = this.hp < this.max * 0.28 && !this.dead; an.update(h, this.v.x * k - this.v.z * s, this.v.x * s + this.v.z * k, clamp(yr, -6, 6)); } }

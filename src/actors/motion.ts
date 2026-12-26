@@ -2,6 +2,7 @@
 import { approach, clamp, damp, lerp, sat, smooth, wrapPi } from '../core/math.ts';
 import { REF, clip, fade, lay, planted, shift, type Clip } from './clips.ts';
 import { PianoHands, type PianoPose } from './piano.ts';
+import type { Boca } from './fonemas.ts';
 import type { Teto } from '../physics/specs.ts';
 import { B, NB, Rig, qAxis, qEuler, qMul, qRot, type Arr, type RigDef } from './rig.ts';
 
@@ -46,6 +47,8 @@ interface Pin { on: boolean; x: number; z: number; yaw: number; ox: number; oz: 
 const pin = (): Pin => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, y: 0, st: -1, X: 0, Z: 0, down: true, ball: false });
 
 export class Anim {
+  /** Current articulation from the voice track. Null for ambient motion. */
+  boca: Boca | null = null;
   /** Front crawl alternates left (0) and right (1). Breaststroke pulls with both hands (-1). */
   stroke: ((side: number, speed: number) => void) | null = null;
   private together = false;
@@ -102,7 +105,9 @@ export class Anim {
   private settle(dt: number) {
     const r = this.r, q = r.q, o = this.off; if (this.snap) { this.snap = false; for (let i = 0; i < NB * 4; i += 4) { const f = this.from; tmp[0] = -q[i]; tmp[1] = -q[i + 1]; tmp[2] = -q[i + 2]; tmp[3] = q[i + 3]; qMul(o, i, f, i, tmp, 0); if (o[i + 3] < 0) for (let k = 0; k < 4; k++) o[i + k] *= -1; } for (let i = 0; i < 3; i++) this.offH[i] = this.fromH[i] - r.hip[i]; }
     if (this.inT >= this.inD) { this.blend = 1; return; } this.inT += dt; const w = 1 - smooth(0, 1, this.inT / this.inD); this.blend = 1 - w; if (w <= 0) return;
-    for (let i = 0; i < NB * 4; i += 4) { const x = o[i] * w, y = o[i + 1] * w, z = o[i + 2] * w, c = 1 - w + o[i + 3] * w, l = 1 / Math.hypot(x, y, z, c); tmp[0] = x * l; tmp[1] = y * l; tmp[2] = z * l; tmp[3] = c * l; qMul(q, i, tmp, 0, q, i); } for (let i = 0; i < 3; i++) r.hip[i] += this.offH[i] * w;
+    // A body transition can last several syllables. Never carry a previous
+    // jaw angle into them, especially a consonant requiring a full seal.
+    for (let i = 0; i < NB * 4; i += 4) { if (i === jaw * 4) continue; const x = o[i] * w, y = o[i + 1] * w, z = o[i + 2] * w, c = 1 - w + o[i + 3] * w, l = 1 / Math.hypot(x, y, z, c); tmp[0] = x * l; tmp[1] = y * l; tmp[2] = z * l; tmp[3] = c * l; qMul(q, i, tmp, 0, q, i); } for (let i = 0; i < 3; i++) r.hip[i] += this.offH[i] * w;
   }
   private blend = 1; private gw = 0; private legs = false;
 
@@ -429,10 +434,47 @@ export class Anim {
   }
   /** Blinking, glances, speech and mood: smile above zero, frown below. */
   private face(dt: number) {
-    const r = this.r, t = this.t, S = r.d.smile, m = r.mv; this.blinkT -= dt; if (this.blinkT < -0.16) this.blinkT = 1.6 + Math.random() * 3.6; const shut = this.blinkT < 0 ? Math.sin((Math.PI * Math.min(0.16, -this.blinkT)) / 0.16) : 0, k = clamp(this.mood + (this.mood > -0.2 ? this.calm : 0), -1, 1), up = Math.max(0, k), dn = Math.max(0, -k), tk = this.talk > 0 ? this.talk : 0, a = Math.max(0, Math.sin(t * 17) * Math.sin(t * 7.3 + 1)), o = Math.max(0, Math.sin(t * 11.3 + 2) * Math.sin(t * 4.1));
+    const r = this.r, t = this.t, S = r.d.smile, m = r.mv;
+    this.blinkT -= dt;
+    if (this.blinkT < -0.16) this.blinkT = 1.6 + Math.random() * 3.6;
+    const shut = this.blinkT < 0 ? Math.sin((Math.PI * Math.min(0.16, -this.blinkT)) / 0.16) : 0;
+    const k = clamp(this.mood + (this.mood > -0.2 ? this.calm : 0), -1, 1), up = Math.max(0, k), dn = Math.max(0, -k), tk = Math.max(0, this.talk);
     if ((this.glT -= dt) <= 0) { /* eyes never rest: they jump from point to point, and a wide jump often comes with a blink */ const L = this.look, w = L ? 0.05 : 0.24; this.glT = (L ? 0.35 : 0.6) + Math.random() * (L ? 1.3 : 2.4); const x = (Math.random() - 0.5) * 2 * w, y = (Math.random() - 0.45) * w * 0.8; if (Math.abs(x - this.jx) > 0.2 && Math.random() < 0.4) this.blinkT = Math.min(this.blinkT, 0); this.jx = x; this.jy = y; }
-    { const q = Math.min(1, dt * 26); this.gx += (clamp(this.wy - this.lx + this.jx, -0.5, 0.5) - this.gx) * q; this.gy += (clamp(this.wp - this.ly + this.jy, -0.3, 0.35) - this.gy) * q; } r.set(lids, 0.57 * Math.max(shut, 0.16 * dn + 0.1 * up + clamp(this.gy, 0, 0.35) * 0.9)); r.set(jaw, tk * (0.03 + 0.15 * a + 0.05 * o)); const w = up * 0.9 + tk * 0.25 * o - dn * 0.55, lift = tk * 0.5 * a + up * 0.25, br = 0.35 * tk * Math.max(0, Math.sin(t * 1.9)) + 0.25 * up - 0.75 * dn;
-    for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, c = (i ? B.lipR : B.lipL) * 3, e = (i ? B.browR : B.browL) * 3; m[c] = s * S[0][0] * w; m[c + 1] = S[0][1] * w; m[c + 2] = S[0][2] * w; m[e + 1] = S[2][1] * br; r.set(i ? B.browR : B.browL, 0, 0, s * 0.16 * dn); } const u = B.lipU * 3; m[u] = S[1][0] * lift; m[u + 1] = S[1][1] * lift; m[u + 2] = S[1][2] * lift;
+    { const q = Math.min(1, dt * 26); this.gx += (clamp(this.wy - this.lx + this.jx, -0.5, 0.5) - this.gx) * q; this.gy += (clamp(this.wp - this.ly + this.jy, -0.3, 0.35) - this.gy) * q; } r.set(lids, 0.57 * Math.max(shut, 0.16 * dn + 0.1 * up + clamp(this.gy, 0, 0.35) * 0.9));
+    const br = 0.35 * tk * Math.max(0, Math.sin(t * 1.9)) + 0.25 * up - 0.75 * dn;
+    const pose = this.boca;
+    let w = up * 0.9 - dn * 0.55, lift = up * 0.25, width = 0, drop = 0, round = 0;
+    if (pose) {
+      // +Z is forward. Opening rotates the mandible down and slightly back.
+      // For rounded vowels bring the corners in and both lips forward.
+      const open = sat(pose.abertura);
+      round = sat(pose.bico);
+      width = clamp(pose.largura, -1, 1);
+      r.set(jaw, .15 * open);
+      m[jaw * 3 + 2] = .0045 * round + .0015 * open;
+      w *= 1 - .6 * round - .25 * open;
+      lift = sat(.78 * sat(pose.labio) + .12 * open + lift * (1 - round));
+      drop = .0035 * open + .001 * round;
+    } else {
+      // Distant chatter without a line keeps its small, unscripted movements.
+      const a = tk * Math.max(0, Math.sin(t * 17) * Math.sin(t * 7.3 + 1));
+      const o = tk * Math.max(0, Math.sin(t * 11.3 + 2) * Math.sin(t * 4.1));
+      r.set(jaw, tk * .03 + .15 * a + .05 * o);
+      w += .25 * o;
+      lift += .5 * a;
+    }
+    for (let i = 0; i < 2; i++) {
+      const s = i ? -1 : 1, c = (i ? B.lipR : B.lipL) * 3, e = (i ? B.browR : B.browL) * 3;
+      m[c] = s * S[0][0] * clamp(w + width, -1.2, 1.5);
+      m[c + 1] = S[0][1] * w - drop + .0015 * width;
+      m[c + 2] = S[0][2] * w + .004 * round - .001 * width;
+      m[e + 1] = S[2][1] * br;
+      r.set(i ? B.browR : B.browL, 0, 0, s * 0.16 * dn);
+    }
+    const u = B.lipU * 3;
+    m[u] = S[1][0] * lift;
+    m[u + 1] = S[1][1] * lift;
+    m[u + 2] = S[1][2] * lift + .007 * round;
     r.set(eyeL, this.gy, this.gx, 0); r.set(eyeR, this.gy, this.gx, 0); r.set(hair, 0.05 * this.g * Math.sin(this.phase * TAU * 2), 0.04 * this.g * Math.sin(this.phase * TAU), 0);
   }
 }

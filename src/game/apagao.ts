@@ -147,7 +147,7 @@ export class Ligacao {
   /** The page of the call is open and shows the words itself. */
   private get naTela() { return this.g.hud?.pages.top?.id === 'elen'; }
   private vai(s: Etapa, ...l: (Line | 'protocolo')[]) { this.st = s; this.t = 0; this.q.push(...l); }
-  private diz(l: Line, secs = 0) { const g = this.g, me = g.player.me, p = l[0] === me.id ? me : null, s = tr([l[1], l[2], l[3]]), d = secs || Math.max(1.05 + s.length * 0.052, (g.audio?.dub.secs(l[0], l[1]) ?? 0) + 0.12); this.espera = d + (secs ? 0 : 0.16); p?.say(d - 0.15); g.audio?.speak(l[0], l[1], p, d); return d; }
+  private diz(l: Line, secs = 0) { const g = this.g, me = g.player.me, p = l[0] === me.id ? me : null, s = tr([l[1], l[2], l[3]]), d = secs || Math.max(1.05 + s.length * 0.052, (g.audio?.dub.secs(l[0], l[1]) ?? 0) + 0.12); this.espera = d + (secs ? 0 : 0.16); p?.say(d - 0.15, l[1]); g.audio?.speak(l[0], l[1], p, d); return d; }
   /** A key on the dial. */
   tecla(c: string) { const g = this.g; g.audio?.tecla(c); if (this.st !== 'menu' || this.fim) return; this.q.length = 0; this.espera = 0; if (c === '1') this.entraNaFila(); else { this.vai('menu', c === '2' ? URA.conta : URA.erro, URA.menu); this.avisos++; } }
   private entraNaFila() { this.k = 0; this.lugar = this.F[0]; this.avisos = 0; this.vai('fila', URA.fila[0]); }

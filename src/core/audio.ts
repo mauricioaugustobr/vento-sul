@@ -2,6 +2,7 @@
 import { APARELHO } from './aparelho.ts';
 import type { Auto } from '../actors/auto.ts';
 import type { Person } from '../actors/person.ts';
+import type { Fala } from '../actors/fala.ts';
 import type { Job } from '../audio/make.ts';
 import { Dub } from '../audio/dub.ts';
 import { Sons } from '../audio/sons.ts';
@@ -129,8 +130,8 @@ export class Audio {
   at(n: string, x: number, y: number, z: number, v = 1, r = 1, d = 60) {
     const c = this.ctx; if (!c || c.state !== 'running' || this.g.paused) return; const q = this.where(x, y, z), ref = d * 0.17; if (q.d > d * 5) return; const k = (v * (VOL[n] ?? 0.8)) / (1 + (q.d / ref) * (q.d / ref)); if (k < 0.004) return; const L = this.get({ kind: 'sfx', name: n }); if (!L?.length) return; this.shoot(L[(Math.random() * L.length) | 0], k, q.pan, r * (0.96 + Math.random() * 0.08), clamp((17000 / (1 + Math.pow(q.d / (d * 0.55), 1.5))) * (q.front < -0.2 ? 0.75 : 1), 260, 17000), d >= 160 ? Math.min(6, q.d / V) : 0, this.world!);
   }
-  private shoot(b: AudioBuffer, k: number, pan: number, rate: number, lp: number, wait: number, bus: AudioNode) {
-    const c = this.ctx!, t = c.currentTime + wait; this.live = this.live.filter((l) => l.end > c.currentTime); if (this.live.length >= 30) { let w = this.live[0]; for (const l of this.live) if (l.k < w.k) w = l; if (w.k > k) return; try { w.s.stop(); } catch { /* gone */ } this.live.splice(this.live.indexOf(w), 1); } const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = k; p.pan.value = pan; if (lp < 15000) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); f.connect(g); } else s.connect(g); g.connect(p); p.connect(bus); s.start(t); this.live.push({ s, k, end: t + b.duration / rate }); s.onended = () => p.disconnect();
+  private shoot(b: AudioBuffer, k: number, pan: number, rate: number, lp: number, wait: number, bus: AudioNode, fala?: Fala | null) {
+    const c = this.ctx!, t = c.currentTime + wait; this.live = this.live.filter((l) => l.end > c.currentTime); if (this.live.length >= 30) { let w = this.live[0]; for (const l of this.live) if (l.k < w.k) w = l; if (w.k > k) return; try { w.s.stop(); } catch { /* gone */ } this.live.splice(this.live.indexOf(w), 1); } const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = k; p.pan.value = pan; if (lp < 15000) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); f.connect(g); } else s.connect(g); g.connect(p); p.connect(bus); fala?.gravacao(b, c, t, rate); s.start(t); this.live.push({ s, k, end: t + b.duration / rate }); s.onended = () => { fala?.parar(); p.disconnect(); };
   }
   ui(n: string) { const c = this.ctx; if (!c || c.state !== 'running') return; const L = this.get({ kind: 'sfx', name: 'ui_' + n }); if (L?.length) this.shoot(L[0], (LOUD[n] ?? 0.6) * 0.8, 0, 1, 17000, 0, this.uiBus); if ('passou ganhou falhou morte preso missao'.includes(n)) this.talk = Math.max(this.talk, 2.6); }
   // Keep the last choice per actor. Passing pedestrians should never reset the
@@ -179,7 +180,21 @@ export class Audio {
 
   /** A word in passing or an order: recorded when possible, a formant voice otherwise. */
   shout(p: Person, pt: string, kind: 'fala' | 'ordem') {
-    const c = this.ctx, g = this.g; if (!c || c.state !== 'running') return; if (g.set.speech !== 'dublagem') { if (g.set.speech === 'murmurio') this.voice(p, kind); return; } const clip = this.dub.clip(c, p.female ? 'f' : 'm', pt); if (!clip) { this.voice(p, kind); return; } const t0 = c.currentTime; void clip.then((b) => { if (!b || p.gone || c.currentTime - t0 > 0.6) return; const h = p.headPos(), far = kind === 'ordem' ? 24 : 9, q = this.where(h.x, h.y, h.z), k = (kind === 'ordem' ? 0.95 : 0.8) / (1 + (q.d / far) * (q.d / far)); if (k > 0.012) this.shoot(b, k, q.pan, 0.95 + ((p.n * 7) % 11) * 0.01, 14000 / (1 + q.d / 50), 0, this.vox); });
+    const c = this.ctx, g = this.g;
+    if (!c || c.state !== 'running') return;
+    if (g.set.speech !== 'dublagem') { if (g.set.speech === 'murmurio') this.voice(p, kind); return; }
+    const clip = this.dub.clip(c, p.female ? 'f' : 'm', pt);
+    if (!clip) { this.voice(p, kind); return; }
+    const t0 = c.currentTime, fala = p.fala;
+    fala?.aguardar(0.6);
+    void clip.then((b) => {
+      if (p.gone || p.dead || p.fala !== fala || fala && !fala.ativa) return;
+      fala?.texto();
+      if (!b || c.currentTime - t0 > 0.6) return;
+      const h = p.headPos(), far = kind === 'ordem' ? 24 : 9, q = this.where(h.x, h.y, h.z);
+      const k = (kind === 'ordem' ? 0.95 : 0.8) / (1 + (q.d / far) * (q.d / far));
+      if (k > 0.012) this.shoot(b, k, q.pan, 0.95 + ((p.n * 7) % 11) * 0.01, 14000 / (1 + q.d / 50), 0, this.vox, fala);
+    });
   }
 
   // ---- the telephone: tones of the exchange, straight from oscillators
@@ -193,20 +208,62 @@ export class Audio {
 
   // ---- speech
   dub = new Dub();
+  private falando: Fala | null = null;
+  private lendo = false;
   /** Lines are always spoken in Brazilian Portuguese; the subtitle follows the language of the menus. */
   speak(who: string, text: string, p: Person | null, secs: number) {
-    this.hush(); this.talk = secs + 0.1; const S = CAST[who], g = this.g, n = ++this.sayN; if (g.set.speech === 'aparelho' && this.device(who, text, secs)) return; const c = this.ctx; if (!c || c.state !== 'running' || g.set.speech === 'nenhuma') return; const clip = g.set.speech === 'dublagem' ? this.dub.clip(c, who, text) : null, t0 = c.currentTime; if (clip) { void clip.then((b) => { if (b && n === this.sayN && c.currentTime - t0 < 1.2) this.utter(b, p, 0.95); }); return; } const pitch = S?.pitch ?? 140, say = { pitch, rough: S?.rough ?? 0.2, speed: S?.speed ?? 1, secs, tract: pitch > 160 ? 1.13 : pitch > 135 ? 1.04 : 0.97, force: 0.12 };
-    this.need({ kind: 'voz', name: text, say }, (L) => { if (n === this.sayN && L[0]) this.utter(L[0], p, 0.62); });
+    this.hush();
+    this.talk = secs + 0.1;
+    const S = CAST[who], g = this.g, n = ++this.sayN, fala = this.falando = p?.fala ?? null;
+    if (g.set.speech === 'aparelho' && this.device(who, text, secs)) return;
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || g.set.speech === 'nenhuma') return;
+    const clip = g.set.speech === 'dublagem' ? this.dub.clip(c, who, text) : null, t0 = c.currentTime;
+    fala?.aguardar(1.2);
+    const pronto = (b: AudioBuffer | null, ganho: number) => {
+      if (n !== this.sayN || fala && !fala.ativa) return;
+      if (!b || c.currentTime - t0 >= 1.2) { fala?.texto(); return; }
+      this.utter(b, p, ganho);
+    };
+    if (clip) { void clip.then(b => pronto(b, 0.95)); return; }
+    const pitch = S?.pitch ?? 140, say = { pitch, rough: S?.rough ?? 0.2, speed: S?.speed ?? 1, secs, tract: pitch > 160 ? 1.13 : pitch > 135 ? 1.04 : 0.97, force: 0.12 };
+    this.need({ kind: 'voz', name: text, say }, (L) => pronto(L[0], 0.62));
   }
   /** Puts a spoken line in the room, or in a loudspeaker when nobody is there to say it. */
   private utter(b: AudioBuffer, p: Person | null, k: number) {
-    const c = this.ctx!, g = this.g, s = c.createBufferSource(), a = c.createGain(), pn = c.createStereoPanner(); s.buffer = b; if (p && !g.cam.shot) { const h = p.headPos(), q = this.where(h.x, h.y, h.z); k *= Math.max(0.35, 1 / (1 + (q.d / 14) * (q.d / 14))); pn.pan.value = q.pan * 0.6; } else if (p) { const h = p.headPos(); pn.pan.value = this.where(h.x, h.y, h.z).pan * 0.4; } if (!p) { const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420; hp.Q.value = 0.9; lp.type = 'lowpass'; lp.frequency.value = 2900; lp.Q.value = 1.1; s.connect(hp); hp.connect(lp); lp.connect(a); k *= 1.1; } else s.connect(a); a.gain.value = k; a.connect(pn); pn.connect(this.vox); s.start(); this.said = { s, g: a }; s.onended = () => { pn.disconnect(); if (this.said?.s === s) this.said = null; };
+    const c = this.ctx!, g = this.g, s = c.createBufferSource(), a = c.createGain(), pn = c.createStereoPanner(); s.buffer = b; if (p && !g.cam.shot) { const h = p.headPos(), q = this.where(h.x, h.y, h.z); k *= Math.max(0.35, 1 / (1 + (q.d / 14) * (q.d / 14))); pn.pan.value = q.pan * 0.6; } else if (p) { const h = p.headPos(); pn.pan.value = this.where(h.x, h.y, h.z).pan * 0.4; } if (!p) { const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420; hp.Q.value = 0.9; lp.type = 'lowpass'; lp.frequency.value = 2900; lp.Q.value = 1.1; s.connect(hp); hp.connect(lp); lp.connect(a); k *= 1.1; } else s.connect(a); a.gain.value = k; a.connect(pn); pn.connect(this.vox);
+    const fala = this.falando, inicio = c.currentTime;
+    fala?.gravacao(b, c, inicio);
+    s.start(inicio);
+    this.said = { s, g: a };
+    s.onended = () => { pn.disconnect(); fala?.parar(); if (this.said?.s === s) this.said = null; };
   }
   /** Reads the line with a voice of the player's own device. */
   private device(who: string, text: string, secs: number): boolean {
-    const Y = typeof speechSynthesis === 'undefined' ? null : speechSynthesis; if (!Y) return false; const pts = Y.getVoices().filter((v) => v.lang.toLowerCase().startsWith('pt')), br = pts.filter((v) => /br/i.test(v.lang)), all = br.length ? br : pts; if (!all.length) return false; const own = all.filter((v) => v.localService), L = own.length ? own : all, S = CAST[who], pitch = S?.pitch ?? 140, woman = pitch > 160, fem = L.filter((v) => /female|maria|luciana|francisca|vit[oó]ria|helo[ií]sa|let[ií]cia|zira|samantha|joana|helena|sabina|paulina|m[oó]nica|thalita/i.test(v.name)), men = L.filter((v) => !fem.includes(v)), P = woman ? (fem.length ? fem : L) : men.length ? men : L; let h = 0; for (const c of who) h += c.charCodeAt(0); const u = new SpeechSynthesisUtterance(text); u.voice = P[h % P.length]; u.lang = u.voice.lang; u.pitch = clamp(pitch / (woman ? 190 : 125), 0.55, 1.5); u.rate = clamp((text.length / Math.max(0.6, secs - 0.3) / 14.5) * (S?.speed ?? 1), 0.9, 1.55); u.volume = sat(this.g.set.voice * this.g.set.master); Y.cancel(); Y.speak(u); return true;
+    const Y = typeof speechSynthesis === 'undefined' ? null : speechSynthesis; if (!Y) return false; const pts = Y.getVoices().filter((v) => v.lang.toLowerCase().startsWith('pt')), br = pts.filter((v) => /br/i.test(v.lang)), all = br.length ? br : pts; if (!all.length) return false; const own = all.filter((v) => v.localService), L = own.length ? own : all, S = CAST[who], pitch = S?.pitch ?? 140, woman = pitch > 160, fem = L.filter((v) => /female|maria|luciana|francisca|vit[oó]ria|helo[ií]sa|let[ií]cia|zira|samantha|joana|helena|sabina|paulina|m[oó]nica|thalita/i.test(v.name)), men = L.filter((v) => !fem.includes(v)), P = woman ? (fem.length ? fem : L) : men.length ? men : L; let h = 0; for (const c of who) h += c.charCodeAt(0); const u = new SpeechSynthesisUtterance(text); u.voice = P[h % P.length]; u.lang = u.voice.lang; u.pitch = clamp(pitch / (woman ? 190 : 125), 0.55, 1.5); u.rate = clamp((text.length / Math.max(0.6, secs - 0.3) / 14.5) * (S?.speed ?? 1), 0.9, 1.55); u.volume = sat(this.g.set.voice * this.g.set.master);
+    const fala = this.falando, n = this.sayN;
+    Y.cancel();
+    this.lendo = true;
+    fala?.aguardar(1.2);
+    u.onstart = () => { if (this.sayN === n) fala?.palavra(0); };
+    u.onboundary = (e) => { if (this.sayN === n && e.name !== 'sentence') fala?.palavra(e.charIndex); };
+    u.onend = () => { if (this.sayN === n) { this.lendo = false; fala?.parar(); } };
+    u.onerror = () => { if (this.sayN === n) { this.lendo = false; fala?.texto(); } };
+    Y.speak(u); return true;
   }
-  hush() { this.sayN++; this.talk = Math.min(this.talk, 0.2); const q = this.said; this.said = null; if (q && this.ctx) { const t = this.ctx.currentTime; q.g.gain.setTargetAtTime(0, t, 0.02); try { q.s.stop(t + 0.12); } catch { /* finished */ } } if (this.g.set.speech === 'aparelho' && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); }
+  hush() {
+    this.sayN++;
+    this.falando?.parar(); this.falando = null;
+    this.talk = Math.min(this.talk, 0.2);
+    const q = this.said; this.said = null;
+    if (q && this.ctx) {
+      const t = this.ctx.currentTime;
+      q.g.gain.setTargetAtTime(0, t, 0.02);
+      try { q.s.stop(t + 0.12); } catch { /* finished */ }
+    }
+    if (this.lendo && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    this.lendo = false;
+  }
 
   // ---- music
   music(n: string | null) { this.want = n; }
