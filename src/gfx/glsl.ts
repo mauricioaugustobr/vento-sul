@@ -93,6 +93,7 @@ float lampSh(vec3 P,vec3 N){
 }
 #ifdef SKIN
 vec3 gT=vec3(0.); float gS=0.; // direction of the strand, how much this is hair
+float gC=0., gO=0.; // how sharply the skin bends: 0 forehead, 1 nose and lips; the shells of the ears, where light goes through
 #endif
 struct Surf{ vec3 a; vec3 n; float r; float m; float ao; vec3 e; float cc; float trans; };
 vec3 punct(Surf s,vec3 D,vec3 F0,vec3 V,vec3 L,vec3 c){ float nl=dot(s.n,L); nl=mix(max(nl,0.),max(nl*.5+.5,0.)*.7,s.trans); if(nl<=0.) return vec3(0.); vec3 H=normalize(L+V); float nh=max(dot(s.n,H),0.),a=max(s.r*s.r,.02); return c*nl*(D+F0*min(ggx(nh,a)*vis(nl,max(dot(s.n,V),.05),a),8.)); }
@@ -106,11 +107,20 @@ vec3 shade(Surf s,vec3 P){
   float sh=shadow(P,normalize(N+uSun*.5*s.trans))*(1.-.15*ins), a=max(s.r*s.r,.012), rl=dot(N,uSun), nl=max(rl,0.);
   // Keep contact shadow around the lids and nostrils even on low settings.
   sh*=mix(1.,.47+.41*smoothstep(.04,.89,s.ao),s.trans);
-  vec3 wr=clamp((rl+vec3(.23,.125,.08)*s.trans)/(1.+vec3(.23,.125,.08)*s.trans),0.,1.); c+=uSunC*sh*D*max(wr*mix(vec3(1.),wr,.35*s.trans)-nl,vec3(-.2*nl));
+  vec3 sob=vec3(.23,.125,.08)*s.trans*vec3(mix(.92,1.45,gC),mix(.92,1.1,gC),.95); vec3 wr=clamp((rl+sob)/(1.+sob),0.,1.); c+=uSunC*sh*D*max(wr*mix(vec3(1.),wr,.35*s.trans)-nl,vec3(-.2*nl));
 #else
   float sh=shadow(P,N)*(1.-.15*ins), a=max(s.r*s.r,.012), nl=max(dot(N,uSun),0.);
 #endif
   if(sh>0.&&nl>0.){ vec3 H=normalize(uSun+V); float nh=max(dot(N,H),0.),vh=max(dot(V,H),0.); float fk=pow(max(1.-vh,0.),5.); vec3 F=F0+(1.-F0)*fk*(1.-s.r*.7); c+=uSunC*nl*sh*(D+F*min(ggx(nh,a)*vis(nl,nv,a),40.)); if(s.cc>0.) c+=uSunC*nl*sh*s.cc*(.04+.96*fk)*min(ggx(nh,.004)*vis(nl,nv,.05),120.); }
+#ifdef SKIN
+  if(s.trans>.5){
+    // the film of oil on forehead, nose and lips: a second, tighter highlight over the soft one
+    float oleo=(.35+.65*smoothstep(-.15,.55,N.y))*(.6+.4*gC)*smoothstep(.62,.40,s.r);
+    if(sh>0.&&nl>0.){ vec3 H=normalize(uSun+V); c+=uSunC*nl*sh*.028*oleo*.42*min(ggx(max(dot(N,H),0.),.10)*vis(nl,nv,.10),40.); }
+    // against the light, ears glow red
+    float tras=max(dot(-N,uSun),0.); if(gO*tras>.02) c+=uSunC*D*vec3(1.15,.27,.12)*gO*tras*.40*shadow(P+uSun*.09,uSun)*(1.-ins);
+  }
+#endif
 #ifndef SKIN
   if(s.trans>0.) c+=uSunC*D*s.trans*max(dot(-N,uSun),0.)*.55*mix(1.,sh,.0);
 #endif
@@ -127,7 +137,7 @@ vec3 shade(Surf s,vec3 P){
   vec3 R=reflect(-V,N);
 #ifdef SKIN
   if(gS>0.){ vec3 b=cross(cross(gT,V),gT); R=reflect(-V,normalize(mix(N,b*sign(dot(b,N)+1e-4),.62)+gT*(gS-.5)*.22)); }
-  vec2 eb=envB(s.r,max(nv,.16)); // no bright seam along noses and cheeks
+  vec2 eb=envB(s.r,max(nv,mix(.16,.36,s.trans))); float molhado=0.; // no bright seam along noses, cheeks and jaws
 #else
   vec2 eb=envB(s.r,nv);
 #endif
@@ -143,11 +153,14 @@ vec3 shade(Surf s,vec3 P){
     // Corneal reflection of a broad light source, with a small bright core.
     float w=dot(N,normalize(V+up*.08+rt*.165));
     vec3 windowLight=mix(uAmbT,uInA,ins)+uSunC*sh*.08;
-    c+=windowLight*(.13*smoothstep(.975,.998,w)+1.6*smoothstep(.996,.9998,w));
-    c+=envCol(R,.10)*(.015+.4*pow(max(1.-nv,0.),5.))*so*mix(.5,.15,smoothstep(-.1,.5,R.y));
-    s.cc=0.;
+    c+=windowLight*(.022*smoothstep(.978,.998,w)+1.7*smoothstep(.9972,.9998,w));
+    c+=envCol(R,.14)*(.009+.4*pow(max(1.-nv,0.),5.))*so*mix(.5,.15,smoothstep(-.1,.5,R.y));
+    s.cc=0.; molhado=1.;
   }
-  if(s.trans>.5) c+=D*am*ao*pow(max(1.-nv,0.),3.)*.45; // down on the cheeks
+  if(s.trans>.5) c+=D*am*ao*ao*pow(max(1.-nv,0.),3.)*.30; // down on the cheeks
+#endif
+#ifdef SKIN
+  so*=1.-.82*molhado; so*=mix(1.,.45+.55*smoothstep(-.35,.25,R.y),s.trans); // chin and shoulders keep the light of the ground from the throat
 #endif
   c+=mix(envCol(R,s.r),uInA*.8,ins*smoothstep(.30,.75,s.r))*(F0*eb.x+eb.y)*so; if(s.cc>0.) c+=envCol(R,.02)*min(s.cc*(.04+.96*pow(max(1.-nv,0.),5.)),1.)*so;
   if(uAtm.w>.01&&ins<.5){ // street lighting: a baked map, read on the side the surface faces, plus the nearest lamp with its true direction and shadow
@@ -412,14 +425,21 @@ void main(){
     float beard=tn.a*(1.+.18*(1.-tn.a));
     s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,beard),tc.a);
     s.trans=1.-beard*.8;
+    // very dark skin still returns light: a lift that fades out towards the middle tones
+    s.a*=1.+.42*(1.-smoothstep(.012,.085,dot(s.a,vec3(.3,.6,.1))))*(1.-beard);
+    s.a*=1.-.27*smoothstep(.20,.52,dot(s.a,vec3(.3,.6,.1)))*(1.-beard); // fair skin is still darker than a white shirt
+    gC=clamp(length(fwidth(N))/max(length(fwidth(vP)),1e-5)*.0125-.12,0.,1.);
+    gO=smoothstep(.068,.078,abs(vLp.x))*smoothstep(1.585,1.605,vLp.y)*(1.-smoothstep(1.70,1.72,vLp.y))*step(vLp.z,.07);
     s.r=mix(s.r,1.,beard);
     float w=1.-smoothstep(.9,3.6,dist);
     if(w>0.){
-      vec4 pores=texture(uDet,vec3(vU*25.,16.));
+      // Pores keep their size, whatever room a face or a neck has on its sheet: two octaves are blended by how large a tile comes out on the body.
+      float lado=sqrt(length(cross(dFdx(vP),dFdy(vP)))/max(abs(dFdx(vU).x*dFdy(vU).y-dFdx(vU).y*dFdy(vU).x),1e-12))/25., oit=clamp(log2(lado/.0125),0.,3.99), oi=floor(oit);
+      vec4 pores=mix(texture(uDet,vec3(vU*25.*exp2(oi),16.)),texture(uDet,vec3(vU*25.*exp2(oi+1.),16.)),smoothstep(.2,.8,oit-oi));
       float blush=texture(uDet,vec3(vU*9.,16.)).a-.5;
       float skin=w*(1.-beard);
-      nt+=(pores.rg*2.-1.)*.38*skin;
-      s.r=clamp(s.r+(.62-pores.b)*.23*skin,.32,1.);
+      nt+=(pores.rg*2.-1.)*.46*skin;
+      s.r=clamp(s.r+(.62-pores.b)*.30*skin,.30,1.);
       s.a*=(1.+(pores.b-.62)*.19*skin)*(1.+blush*skin*vec3(.055,-.065,-.06));
     }
   }
@@ -431,7 +451,9 @@ void main(){
     al=clamp((al-(tn.a>.5?.5:.40))/w+.5+(h21(gl_FragCoord.xy)-.5)*.22,0.,1.);
     if(al<.1) discard;
     bool st=hair&&tn.a>.1&&tn.a<.4;
-    s.a=(st?vec3(tc.r):tc.rgb)*(hair?2.*vC1:vec3(1.));
+    // grey and white hair is grey between its strands too, not black
+    float claro=hair?smoothstep(.10,.36,dot(vC1,vec3(.333))):0.;
+    s.a=(st?vec3(mix(tc.r,.13+.52*tc.r,claro)):tc.rgb)*(hair?2.*vC1:vec3(1.));
     if(st){
       vec2 q=normalize(tc.gb*2.-1.+1e-4);
       float an=.5*atan(q.y,q.x);
@@ -456,7 +478,7 @@ void main(){
         float fade=(1.-smoothstep(.9,3.,dist))*(1.-smoothstep(.012,.037,fwidth(flow)));
         float fibre=sin(193.*flow+2.*sin(31.*flow))+sin(347.*flow+sin(angle*63.));
         float lock=sin(flow*69.+.75*sin(flow*13.));
-        float pattern=fade*(.11*fibre+.15*lock);
+        float pattern=fade*(.11*fibre+.15*lock)*(1.-.75*claro);
         s.a*=1.+pattern;
         s.r=clamp(s.r-.22*pattern,.42,.82);
         gS=clamp(gS+pattern,.02,1.);
@@ -466,20 +488,28 @@ void main(){
   }
   else if(vK>18.5&&vK<19.5){
     // Upper incisors use their ivory vertex tint and mouth occlusion, no atlas.
-    s.a=vec3(1.); s.ao=vC.a; nt=vec2(0.);
+    s.a=vec3(.60,.565,.50); s.ao=vC.a*.8; nt=vec2(0.);
   }
   else if(eye){
-    s.a=tc.rgb*mix(vec3(1.),2.*vC1,tc.a);
+    // Where the iris lies on the sheet, the same for everybody; p: from its middle to its rim = 1, left and up on the face.
+    const vec2 CI=vec2(.0864,.4034); const float RI=.0345;
+    vec2 p=(CI-vU).yx/RI; float r0=length(p); vec3 vl=V*vR, sl=uSun*vR;
+    // It lies behind the cornea: looked at from the side, it moves away under the dome.
+    vec2 q=p-vl.xy/max(vl.z,.45)*.30*max(1.-.85*r0*r0,0.);
+    vec4 ti=mix(tc,texture(uTA,vec3(CI-q.yx*RI,vL)),smoothstep(1.06,.96,r0));
+    float rq=length(q), perto=1.-smoothstep(1.1,3.2,dist), pr=mix(.29,.47,max(uAtm.w,inside(vP)*.6)), borda=fwidth(rq)+.03, pupila=smoothstep(pr-borda,pr+borda,rq), an=atan(q.y,q.x+1e-5);
+    s.a=ti.rgb*mix(vec3(1.),2.*vC1,ti.a);
+    // fibres, a dark rim, light gathered on the side away from the sun, the pupil wider at night
+    float fibra=.5*sin(an*41.+2.2*sin(rq*8.+an*3.))+.35*sin(an*73.+rq*11.)+.15*sin(an*17.);
+    s.a*=1.+ti.a*(.20*fibra*perto*smoothstep(pr,pr+.12,rq)*(1.-smoothstep(.8,1.,rq))+.55*smoothstep(.25,.8,rq)*max(dot(q/max(rq,.01),-sl.xy),0.)*step(0.,sl.z));
+    s.a*=mix(1.,1.-.62*smoothstep(.74,1.02,rq),ti.a); s.a*=mix(1.,mix(.03,1.,pupila),smoothstep(.4,.6,ti.a));
     s.cc=1.; nt=vec2(0.);
-    // Soft occlusion from upper lid and corners. A small sky reflection stays
-    // visible on the cornea when the stronger, view-dependent one is occluded.
-    s.a*=mix(vec3(1.),vec3(.30,.24,.22),smoothstep(.10,.52,ln.y));
+    // Soft occlusion from upper lid and corners; the white is never white.
+    s.a*=mix(vec3(1.),vec3(.26,.21,.19),smoothstep(.06,.50,ln.y));
     s.a*=mix(vec3(.62,.50,.47),vec3(1.),smoothstep(-.60,-.22,ln.y));
-    s.a*=mix(vec3(.80,.62,.58),vec3(1.),max(tc.a,1.-smoothstep(.55,.92,abs(ln.x))));
-    s.a*=mix(vec3(.90,.86,.84),vec3(1.26,1.2,1.13),tc.a);
-    s.ao=mix(.38,1.,s.ao)*.93;
-    float reflection=1.-smoothstep(.025,.095,length(ln.xy-vec2(-.155,.015)));
-    s.e=mix(uAmbS,uInA,inside(vP))*.95*reflection*smoothstep(.35,.82,dot(N,V));
+    s.a*=mix(vec3(.74,.54,.50),vec3(1.),max(ti.a,1.-smoothstep(.45,.90,abs(ln.x))));
+    s.a*=mix(vec3(.80,.755,.735),vec3(1.22,1.16,1.10),ti.a);
+    s.ao=mix(.34,1.,s.ao)*.93;
   }
   else { if(vK>17.5&&vK<18.5&&vC2.x>1.5){ s.a=dicoCloth(floor(vC.b*3.984+.5)); } else if(vK>17.5&&vK<18.5){ float p=floor(vC.b*3.984+.5); vec2 q=vec2((mod(p,2.)+clamp(vC.r,.002,.998))*.5,(p<1.5?clamp(vC.g,.002,.998)*608.:608.+clamp(vC.g,.004,.996)*240.)/848.); vec3 k=texture(uTC,vec3(q,max(vC2.x,0.))).rgb; s.a=tc.rgb*2.*(vC2.x<-.5?vC1:toLin(k)); } else s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); vec4 q=cube(vLp,ln,T,B); float w=smoothstep(7.,1.5,dist)*step(s.m,.5)*step(.45,s.r); vec3 d=det(q.xy*21.,15.); s.a*=1.+.26*(d.b-.5)*w; nt+=(d.rg*2.-1.)*.16*w; }
   if(vK<17.5||vK>18.5) s.a*=max(vC.rgb,0.); if(!eye) s.n=nmap(N,vP,vU,nt*(1.05-.25*length(nt)));

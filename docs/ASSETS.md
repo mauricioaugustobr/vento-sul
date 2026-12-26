@@ -107,6 +107,7 @@ python tools/people/build.py
 
 ```bash
 node tools/people/lod.mjs
+node tools/people/costura.mjs                                  # fecha a fresta entre rosto e pescoço, uma vez por arquivo novo
 ```
 
 ### Figurino do Dico do Catete

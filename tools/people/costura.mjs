@@ -1,0 +1,52 @@
+// Closes the hairline between pieces of skin: along the jaw the face and the neck lie on different sheets, and where one edge has a point that the other lacks, the background shows through. Points that almost meet are brought together, and an edge gets the points of its neighbour. Run it once on fresh files: the light of the leads' jaw is evened out each time.
+//   node tools/people/costura.mjs [file.glb …]     without names: every body in public/assets/p
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { NodeIO, Logger, Verbosity } from '@gltf-transform/core';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { quantize, reorder } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+
+const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../public/assets/p'), PELE = 10, JUNTO = 0.0006, BEIRA = 0.0016;
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]); const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder }).setLogger(new Logger(Verbosity.WARN));
+
+/** Attributes as plain arrays, one entry per vertex. */
+function le(p, S, T) {
+  const o = { n: p.getAttribute('POSITION').getCount(), idx: Array.from(p.getIndices().getArray()), a: {} }; for (const s of p.listSemantics()) { const q = p.getAttribute(s), k = q.getElementSize(), v = [], e = []; for (let i = 0; i < o.n; i++) { q.getElement(i, e); v.push(e.slice()); } o.a[s] = { v, k, q }; } o.a.POSITION.v = o.a.POSITION.v.map((v) => v.map((x, c) => x * S[c] + T[c])); return o;
+}
+const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function costura(g) {
+  const P = g.a.POSITION.v, N = g.a.NORMAL.v, K = g.a._PBR.v, pele = (i) => Math.round(K[i][2] * 255) === PELE; let juntos = 0, novos = 0;
+  /** Welded numbers of the vertices, and the edges of the skin that belong to one triangle only. */
+  const abre = () => { const M = new Map(), w = new Array(P.length), rep = []; for (let i = 0; i < P.length; i++) { const k = P[i].map((x) => Math.round(x * 2e4)).join(); if (!M.has(k)) { M.set(k, rep.length); rep.push(i); } w[i] = M.get(k); } const E = new Map(); for (let t = 0; t < g.idx.length; t += 3) { if (!pele(g.idx[t])) continue; for (let e = 0; e < 3; e++) { const a = w[g.idx[t + e]], b = w[g.idx[t + ((e + 1) % 3)]]; if (a === b) continue; const k = a < b ? a + ',' + b : b + ',' + a, q = E.get(k); if (q) q.c++; else E.set(k, { c: 1, t, e, a, b }); } } return { w, rep, L: [...E.values()].filter((q) => q.c === 1) }; };
+  for (let volta = 0; volta < 3; volta++) {
+    // points of two edges that all but touch become one, with one set of bones
+    let { w, rep, L } = abre(); const V = [...new Set(L.flatMap((q) => [q.a, q.b]))], todos = new Map(); for (let i = 0; i < P.length; i++) (todos.get(w[i]) ?? todos.set(w[i], []).get(w[i])).push(i);
+    const viz = new Set(L.map((q) => (q.a < q.b ? q.a + ',' + q.b : q.b + ',' + q.a))); const feito = new Set(); for (let i = 0; i < V.length; i++) for (let j = i + 1; j < V.length; j++) { const a = V[i], b = V[j]; if (feito.has(a) || feito.has(b) || viz.has(a < b ? a + ',' + b : b + ',' + a) || d2(P[rep[a]], P[rep[b]]) > JUNTO * JUNTO || dot(N[rep[a]], N[rep[b]]) < 0.2) continue; const m = P[rep[a]].slice(); for (const k of [...todos.get(a), ...todos.get(b)]) { P[k] = m.slice(); for (const s of ['JOINTS_0', 'WEIGHTS_0']) g.a[s].v[k] = g.a[s].v[rep[a]].slice(); } feito.add(a); feito.add(b); juntos++; }
+    // an edge takes over the points that lie along it
+    ({ w, rep, L } = abre()); const O = [...new Set(L.flatMap((q) => [q.a, q.b]))], corta = new Map(); for (const q of L) { const A = P[rep[q.a]], B = P[rep[q.b]], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = dot(u, u); if (l < 1e-9) continue; const na = N[g.idx[q.t + q.e]], C = []; for (const c of O) { if (c === q.a || c === q.b) continue; const Q = P[rep[c]], r = [Q[0] - A[0], Q[1] - A[1], Q[2] - A[2]], s = dot(r, u) / l; if (s < 0.015 || s > 0.985) continue; const f = [r[0] - u[0] * s, r[1] - u[1] * s, r[2] - u[2] * s]; if (dot(f, f) > BEIRA * BEIRA || dot(N[rep[c]], na) < 0.2) continue; C.push({ c, s }); } if (C.length && !corta.has(q.t)) corta.set(q.t, { ...q, C: C.sort((x, y) => x.s - y.s) }); }
+    if (!corta.size) break; const idx = []; for (let t = 0; t < g.idx.length; t += 3) { const q = corta.get(t); if (!q) { idx.push(g.idx[t], g.idx[t + 1], g.idx[t + 2]); continue; } const a = g.idx[t + q.e], b = g.idx[t + ((q.e + 1) % 3)], x = g.idx[t + ((q.e + 2) % 3)]; let ant = a; for (const { c, s } of q.C) { const n = P.length; for (const [nome, at] of Object.entries(g.a)) { const de = nome === 'POSITION' || nome === 'JOINTS_0' || nome === 'WEIGHTS_0' || nome === 'NORMAL' ? at.v[rep[c]] : at.v[a].map((v, k) => (nome === '_PBR' && k > 1 ? v : v + (at.v[b][k] - v) * s)); at.v.push(de.slice()); } idx.push(ant, n, x); ant = n; novos++; } idx.push(ant, b, x); } g.idx = idx;
+  }
+  return { juntos, novos, abertas: abre().L.length };
+}
+
+/** Where a face dips into a neck of its own (the two leads), both take on the light of the other near the line where they meet: no crease along the jaw. */
+function acorda(g) {
+  const P = g.a.POSITION.v, N = g.a.NORMAL.v, K = g.a._PBR.v, C = g.a.COLOR_0?.v, pele = (i) => Math.round(K[i][2] * 255) === PELE, folha = (i) => Math.round(K[i][3] * 255), F = new Map(); for (let t = 0; t < g.idx.length; t += 3) { const i = g.idx[t]; if (pele(i)) (F.get(folha(i)) ?? F.set(folha(i), []).get(folha(i))).push(t); }
+  const L = [...F.keys()], ALC = 0.013, novo = new Map(), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; if (L.length < 2) return 0;
+  /** Closest point of a triangle, as weights of its corners. */
+  const perto = (p, a, b, c) => { const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2_ = dot(ac, ap); if (d1 <= 0 && d2_ <= 0) return [1, 0, 0]; const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp); if (d3 >= 0 && d4 <= d3) return [0, 1, 0]; const vc = d1 * d4 - d3 * d2_; if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); return [1 - v, v, 0]; } const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp); if (d6 >= 0 && d5 <= d6) return [0, 0, 1]; const vb = d5 * d2_ - d1 * d6; if (vb <= 0 && d2_ >= 0 && d6 <= 0) { const w = d2_ / (d2_ - d6); return [1 - w, 0, w]; } const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / (d4 - d3 + d5 - d6); return [0, 1 - w, w]; } const k = 1 / (va + vb + vc); return [1 - (vb + vc) * k, vb * k, vc * k]; };
+  for (const f of L) { const seus = new Set(F.get(f).flatMap((t) => [g.idx[t], g.idx[t + 1], g.idx[t + 2]])), outros = L.filter((q) => q !== f).flatMap((q) => F.get(q)); for (const i of seus) { const p = P[i]; if (p[1] < 1.4 || p[1] > 1.68) continue; let bd = ALC, bn = null, bc = null; for (const t of outros) { const [a, b, c] = [g.idx[t], g.idx[t + 1], g.idx[t + 2]]; if (Math.abs(P[a][1] - p[1]) > 0.05 || Math.abs(P[a][0] - p[0]) > 0.05 || Math.abs(P[a][2] - p[2]) > 0.06) continue; const w = perto(p, P[a], P[b], P[c]), q = [0, 1, 2].map((k) => P[a][k] * w[0] + P[b][k] * w[1] + P[c][k] * w[2]), d = Math.sqrt(d2(p, q)); if (d >= bd || d < 1e-4) continue; const n = [0, 1, 2].map((k) => N[a][k] * w[0] + N[b][k] * w[1] + N[c][k] * w[2]); if (dot(n, N[i]) < 0.3) continue; bd = d; bn = n; if (C) bc = C[a].map((v, k) => v * w[0] + C[b][k] * w[1] + C[c][k] * w[2]); } if (bn) novo.set(i, { n: bn, c: bc, k: 0.5 * (1 - (bd / ALC) ** 2) ** 2 }); } }
+  for (const [i, q] of novo) { const m = N[i].map((v, k) => v + (q.n[k] - v) * q.k), l = Math.hypot(...m) || 1; q.m = m.map((v) => v / l); if (q.c) q.d = C[i].map((v, k) => v + (q.c[k] - v) * q.k); } for (const [i, q] of novo) { N[i] = q.m; if (q.d) C[i] = q.d; } return novo.size;
+}
+
+const nomes = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(DIR).filter((f) => f.endsWith('.glb') && f !== 'cavalo.glb');
+for (const f of nomes) {
+  const doc = await io.readBinary(new Uint8Array(readFileSync(join(DIR, f)))); let mudou = false; const conta = [];
+  for (const node of doc.getRoot().listNodes()) { const mesh = node.getMesh(); if (!mesh) continue; const lod = +(node.getName().split('.')[1] ?? 0); const p = mesh.listPrimitives()[0]; if (!p.getAttribute('JOINTS_0') || !p.getAttribute('_PBR')) continue; const g = le(p, node.getScale(), node.getTranslation()), antes = g.n; if (lod < 2) { const r = costura(g); const luz = /^(teo|nando)/.test(f) ? acorda(g) : 0; conta.push(`${node.getName()}: ${r.juntos} juntos, ${r.novos} novos${luz ? `, ${luz} acordados` : ''}`); if (r.juntos || r.novos || luz) mudou = true; }
+    if (g.a.POSITION.v.length > 65535) throw new Error(f + ': too many vertices'); node.setScale([1, 1, 1]).setTranslation([0, 0, 0]); for (const [s, at] of Object.entries(g.a)) { const q = at.q, n = at.v.length, flat = new Float32Array(n * at.k); at.v.forEach((v, i) => flat.set(v, i * at.k)); if (s === 'POSITION' || s === 'NORMAL' || s === 'TEXCOORD_0') { p.setAttribute(s, doc.createAccessor().setType(q.getType()).setArray(flat).setBuffer(q.getBuffer())); } else { const c = q.getComponentType(), T = c === 5121 ? Uint8Array : Uint16Array, m = q.getNormalized() ? (c === 5121 ? 255 : 65535) : 1; p.setAttribute(s, doc.createAccessor().setType(q.getType()).setNormalized(q.getNormalized()).setArray(T.from(flat, (x) => Math.round(x * m))).setBuffer(q.getBuffer())); } } p.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(g.idx)).setBuffer(p.getIndices().getBuffer())); void antes; }
+  if (!mudou) { console.log(f, 'sem frestas'); continue; }
+  for (const a of doc.getRoot().listAccessors()) if (!a.listParents().some((q) => q !== doc.getRoot())) a.dispose(); await doc.transform(reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 14, pattern: /^(POSITION|NORMAL|TEXCOORD)(_\d+)?$/ })); doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
+  const b = await io.writeBinary(doc), v = readFileSync(join(DIR, f)).length; writeFileSync(join(DIR, f), b); console.log(f, `${(v / 1024) | 0} -> ${(b.length / 1024) | 0} KB`, conta.join('; '));
+}
