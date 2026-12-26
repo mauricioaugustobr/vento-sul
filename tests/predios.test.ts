@@ -1,5 +1,5 @@
 // Buildings one can enter: the rooms fit the models, and a visit works from the pavement to the roof and back.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fresh } from '../src/core/save.ts';
 import { Director } from '../src/game/director.ts';
@@ -10,7 +10,7 @@ import { PREDIOS, casco, janelas, nomeDe, piso, sacada, teto } from '../src/worl
 import { newGame, run } from './headless.ts';
 
 const NAMES = Object.keys(PREDIOS);
-async function models(): Promise<Map<string, Geo>> { const o = new Map<string, Geo>(); for (const f of ['centro', 'orla', 'torres', 'x_ouroalto', 'x_candangopolis']) { const b = readFileSync(new URL(`../public/assets/b/${f}.glb`, import.meta.url)); for (const g of await parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)) if (g.lod === 0 && PREDIOS[g.name]) o.set(g.name, g); } return o; }
+async function models(): Promise<Map<string, Geo>> { const o = new Map<string, Geo>(); const dir = new URL('../public/assets/b/', import.meta.url); for (const f of readdirSync(dir)) { if (!/^(centro|orla|torres|x_\w+)\.glb$/.test(f)) continue; const b = readFileSync(new URL(f, dir)); for (const g of await parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)) if (g.lod === 0 && PREDIOS[g.name]) o.set(g.name, g); } return o; }
 /** Extent of all window glass of a model on one wall between two heights. */
 function panes(g: Geo, y0: number, y1: number, wall: (x: number, z: number, nx: number, nz: number) => number | null): [number, number][] { const L: [number, number][] = []; for (let t = 0; t < g.idx.length; t += 3) { const v = [g.idx[t], g.idx[t + 1], g.idx[t + 2]]; if (g.pbr[v[0] * 4 + 2] !== 20) continue; const y = v.map((i) => g.pos[i * 3 + 1]); if (Math.min(...y) < y0 || Math.max(...y) > y1) continue; const u = v.map((i) => wall(g.pos[i * 3], g.pos[i * 3 + 2], g.nor[i * 4], g.nor[i * 4 + 2])); if (u.some((q) => q === null)) continue; L.push([Math.min(...(u as number[])), Math.max(...(u as number[]))]); } L.sort((a, b) => a[0] - b[0]); const o: [number, number][] = []; for (const q of L) { const p = o[o.length - 1]; if (p && q[0] < p[1] + 0.02) p[1] = Math.max(p[1], q[1]); else o.push([...q]); } return o; }
 async function street(n: string, cidade = 'saotelmo'): Promise<{ g: Game; c: Game['predios']['casas'][0] }> { const g = await newGame({}, 60, cidade); g.spawnPlayer('teo', 0, 20, 0, 0); g.dir = new Director(g); g.dir.load({ ...fresh(), cidade }); g.police!.clear(true); const c = g.predios.casas.find((k) => k.i.n === n)!; const s = Math.sin(c.i.r), k = Math.cos(c.i.r), x = c.x + s * 3, z = c.z + k * 3; g.player.warp(x, g.phys.floor(x, z, c.i.y + 2) + 0.05, z, c.i.r + Math.PI); run(g, 0.6); return { g, c }; }
