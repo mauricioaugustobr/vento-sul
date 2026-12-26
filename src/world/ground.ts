@@ -3,7 +3,7 @@ import { clamp, clipAxis, hypot, inPoly, lerp, polyArea, type V2 } from '../core
 import { PITCH, type Block, type Inst, type Layout, type Zone } from './layout.ts';
 import { LARGURA_VAGA } from './imoveis.ts';
 import { CIDADE } from './map.ts';
-import type { RoadNet } from './roads.ts';
+import type { Edge, RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 
 export const KERB = 0.15;
@@ -54,9 +54,17 @@ export class Ground {
     if (o.solid !== false) this.boxes.push([x, y, z, hx, hy, hz, yaw]);
   }
 
+  /** Match the side walls to the exact road vertices, even on a curved or sloping bridge. */
+  private roadSections(e: Edge) {
+    const start = e.trim[0], end = e.len - e.trim[1], sections = [start];
+    for (const s of e.s) if (s > start + 0.6 && s < end - 0.6) sections.push(s);
+    sections.push(end);
+    return sections;
+  }
   private roads() {
     for (const e of this.net.edges) {
-      const h = e.id * 2, s0 = e.trim[0], s1 = e.len - e.trim[1]; if (s1 - s0 < 0.2) continue; const S = [s0]; for (let i = 0; i < e.s.length; i++) if (e.s[i] > s0 + 0.6 && e.s[i] < s1 - 0.6) S.push(e.s[i]); S.push(s1); const t = (BAIXA.has(e.ponte ?? '') ? (e.ponte === 'arco' ? T.sett : e.ponte === 'ferro' ? T.bridge : T.wood) : e.bridge ? T.bridge : ROAD[e.cls]) + 32 * ((e.cw[0] ? 1 : 0) + (e.cw[1] ? 2 : 0));
+      const h = e.id * 2, s0 = e.trim[0], s1 = e.len - e.trim[1]; if (s1 - s0 < 0.2) continue;
+      const S = this.roadSections(e), t = (BAIXA.has(e.ponte ?? '') ? (e.ponte === 'arco' ? T.sett : e.ponte === 'ferro' ? T.bridge : T.wood) : e.bridge ? T.bridge : ROAD[e.cls]) + 32 * ((e.cw[0] ? 1 : 0) + (e.cw[1] ? 2 : 0));
       let pl: number[] | null = null, pr: number[] = [], pc: number[] = []; for (const s of S) { const l = this.net.at(h, s, -e.hw), r = this.net.at(h, s, e.hw), c = this.net.at(h, s, 0), a = [l[0], l[2], l[1], -e.hw, s - s0, s1 - s], b = [r[0], r[2], r[1], e.hw, s - s0, s1 - s], m = [c[0], c[2] + 0.02, c[1], 0, s - s0, s1 - s]; if (pl) { this.quad(pl, a, m, pc, t, { up: true }); this.quad(pc, m, b, pr, t, { up: true }); } pl = a; pr = b; pc = m; }
     }
   }
@@ -202,15 +210,35 @@ export class Ground {
   /** Concrete parapet along the right-hand edge of a line of [x, z, y] points. */
   private parapet(L: number[][]) {
     const n = L.map((_, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(-(b[1] - a[1]) / l) * 0.35, ((b[0] - a[0]) / l) * 0.35]; }), I = (i: number, y: number) => [L[i][0], L[i][2] + y, L[i][1]], O = (i: number, y: number) => [L[i][0] + n[i][0], L[i][2] + y, L[i][1] + n[i][1]];
-    for (let i = 0; i + 1 < L.length; i++) { const j = i + 1; this.quad(I(i, 0), I(j, 0), I(j, 0.95), I(i, 0.95), T.concrete); this.quad(I(i, 0.95), I(j, 0.95), O(j, 0.95), O(i, 0.95), T.concrete); this.quad(O(i, 0.95), O(j, 0.95), O(j, -1), O(i, -1), T.concrete); }
+    for (let i = 0; i + 1 < L.length; i++) {
+      const j = i + 1;
+      this.quad(I(i, 0.95), I(j, 0.95), I(j, 0), I(i, 0), T.concrete);
+      this.quad(O(i, 0.95), O(j, 0.95), I(j, 0.95), I(i, 0.95), T.concrete);
+      this.quad(O(i, -1), O(j, -1), O(j, 0.95), O(i, 0.95), T.concrete);
+    }
     for (const i of [0, L.length - 1]) { this.quad(O(i, -0.2), I(i, -0.2), I(i, 0.95), O(i, 0.95), T.concrete); this.quad(I(i, -0.2), O(i, -0.2), O(i, 0.95), I(i, 0.95), T.concrete); }
   }
   private bridge() {
     // where a bridge meets the road, its parapet follows the rounded corner of the junction
     this.net.corners.forEach((c, h) => { const e = this.net.edges[h >> 1], f = this.net.edges[c.nx >> 1]; if (!e.bridge && !f.bridge) return; const A = this.net.at(h, e.len - this.net.trimEnd(h), e.hw), B = this.net.at(h, e.len - c.s1, e.hw), C = this.net.at(c.nx, c.s2, f.hw), D = this.net.at(c.nx, this.net.trimStart(c.nx), f.hw), K = c.arc.length, L = [A, B, ...c.arc.map((v, k) => [v[0], v[1], lerp(B[2], C[2], K > 1 ? k / (K - 1) : 0.5)]), C, D].filter((p, i, r) => !i || hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) > 0.05); if (L.length > 1) this.parapet(L); });
     for (const e of this.net.edges) {
-      if (!e.bridge) continue; if (BAIXA.has(e.ponte ?? '')) { this.ponteBaixa(e); continue; } const h = e.id * 2, W = e.hw, st: number[][] = [], S: number[] = []; for (let s = e.trim[0]; s < e.len - e.trim[1] - 0.5; s += 8) S.push(s); S.push(e.len - e.trim[1]); const at = (s: number, o: number, dy: number, u = 0): number[] => { const p = this.net.at(h, s, o); return [p[0], p[2] + dy, p[1], u, s, 0]; };
-      for (let i = 0; i + 1 < S.length; i++) { const a = S[i], b = S[i + 1]; for (const k of [-1, 1]) { const A = (o: number, y: number) => at(a, k * o, y), B = (o: number, y: number) => at(b, k * o, y), f = (p: number[], q: number[], r: number[], s: number[]) => (k > 0 ? this.quad(p, q, r, s, T.concrete) : this.quad(s, r, q, p, T.concrete)); f(A(W, 0), B(W, 0), B(W, 0.95), A(W, 0.95)); f(A(W, 0.95), B(W, 0.95), B(W + 0.35, 0.95), A(W + 0.35, 0.95)); f(A(W + 0.35, 0.95), B(W + 0.35, 0.95), B(W + 0.35, -1), A(W + 0.35, -1)); f(A(W + 0.35, -1), B(W + 0.35, -1), B(W * 0.55, -2.1), A(W * 0.55, -2.1)); } this.quad(at(a, -W * 0.55, -2.1), at(a, W * 0.55, -2.1), at(b, W * 0.55, -2.1), at(b, -W * 0.55, -2.1), T.concrete); }
+      if (!e.bridge) continue; if (BAIXA.has(e.ponte ?? '')) { this.ponteBaixa(e); continue; }
+      const h = e.id * 2, W = e.hw, st: number[][] = [], S = this.roadSections(e);
+      const at = (s: number, o: number, dy: number, u = 0): number[] => { const p = this.net.at(h, s, o); return [p[0], p[2] + dy, p[1], u, s, 0]; };
+      for (let i = 0; i + 1 < S.length; i++) {
+        const a = S[i], b = S[i + 1], girder = W * 0.55;
+        // Positive offsets are to the right. Mirror winding across the centreline
+        // so the parapets face out of the concrete and the entire soffit faces down.
+        for (const k of [-1, 1]) {
+          const A = (o: number, y: number) => at(a, k * o, y), B = (o: number, y: number) => at(b, k * o, y);
+          const face = (p: number[], q: number[], r: number[], s: number[]) => k < 0 ? this.quad(p, q, r, s, T.concrete) : this.quad(s, r, q, p, T.concrete);
+          face(A(W, 0), B(W, 0), B(W, 0.95), A(W, 0.95));
+          face(A(W, 0.95), B(W, 0.95), B(W + 0.35, 0.95), A(W + 0.35, 0.95));
+          face(A(W + 0.35, 0.95), B(W + 0.35, 0.95), B(W + 0.35, -1), A(W + 0.35, -1));
+          face(A(W + 0.35, -1), B(W + 0.35, -1), B(girder, -2.1), A(girder, -2.1));
+        }
+        this.quad(at(a, girder, -2.1), at(a, -girder, -2.1), at(b, -girder, -2.1), at(b, girder, -2.1), T.concrete);
+      }
       if (e.ponte === 'saltos') { this.saltos(e, st); for (const c of st) this.cable(c, 0.07); continue; }
       if (e.ponte === 'xis') { this.xis(e, st); for (const c of st) this.cable(c, 0.09, 0xffc21a); continue; }
       if (e.ponte === 'losango') { this.losango(e, st); for (const c of st) this.cable(c, 0.1, 0xf6f4ee); continue; }

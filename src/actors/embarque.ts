@@ -33,13 +33,24 @@ export function ladoDe(a: Auto, p: Vec) { if (a.kind !== 'moto') return; const b
  * Try the actual last pose, both sides and the ends before resorting to the roof. */
 export function exitAt(a: Auto, seat: number, pose?: Vec) {
   const { b, model } = a.v, { phys, sea, player } = a.g, p = b.p, pier = pierAt(a, seat);
-  const fits = (q: Vec) => player.walker.fits(q.x, q.y + 0.02, q.z);
+  const yaw = b.yaw(), c = Math.cos(yaw), s = Math.sin(yaw);
+  const fits = (q: Vec) => {
+    const { walker } = player;
+    if (!walker.fits(q.x, q.y + 0.02, q.z)) return false;
+    // Standing room alone can be a pocket between a car and three walls.
+    // Require one unobstructed step, allowing for a curb or a slight slope.
+    const step = (dx: number, dz: number) =>
+      walker.fits(q.x + dx * 0.35, q.y + 0.1, q.z + dz * 0.35) &&
+      walker.fits(q.x + dx * 0.7, q.y + 0.15, q.z + dz * 0.7);
+    return step(c, -s) || step(-c, s) || step(s, c) || step(-s, -c);
+  };
   if (pier && fits(pier)) return { ...pier, high: 0, dock: true };
-  const high = p.y - phys.floor(p.x, p.z, p.y + 0.5);
+  const water = sea.isWater(p.x, p.z) ? sea.height(p.x, p.z) : -Infinity;
+  const high = p.y - Math.max(phys.floor(p.x, p.z, p.y + 0.5), water);
   if (pose && Math.abs(pose.y - p.y) < 1.2 && fits(pose)) return { ...pose, high, dock: false };
 
   const [sx, , sz] = a.seats[seat].p, side = a.kind === 'moto' ? (seat ? -a.lado : a.lado) : Math.sign(sx) || 1;
-  const w = model.W / 2 + 0.48, l = model.L / 2 + 0.5, yaw = b.yaw(), c = Math.cos(yaw), s = Math.sin(yaw);
+  const w = model.W / 2 + 0.48, l = model.L / 2 + 0.5;
   // Measure from the upright footprint, even when the vehicle has rolled over.
   const tryPoint = (across: number, along: number, clearPath = true) => {
     const dx = across * c + along * s, dz = along * c - across * s, d = Math.hypot(dx, dz);
@@ -72,7 +83,9 @@ export function exitAt(a: Auto, seat: number, pose?: Vec) {
   // over placing the capsule inside solid geometry.
   for (let gap = 0.4; gap <= 3; gap += 0.5) {
     for (const sign of [side, -side]) {
-      const q = tryPoint(sign * (w + gap), sz, false) ?? tryPoint(0, sign * (l + gap), false);
+      const x = sign * (w + gap), z = l + gap;
+      const q = tryPoint(x, sz, false) ?? tryPoint(0, sign * z, false) ??
+        tryPoint(x, z, false) ?? tryPoint(x, -z, false);
       if (q) return q;
     }
   }
@@ -82,7 +95,8 @@ export function exitAt(a: Auto, seat: number, pose?: Vec) {
 export class Boarding {
   private elapsed = 0;
   /** Even the longest full door clip only takes 2.08 s for either hero. */
-  get stalled() { return this.elapsed > 3 || !Number.isFinite(this.into.t); }
+  static readonly limit = 3;
+  get stalled() { return this.elapsed > Boarding.limit || !Number.isFinite(this.into.t); }
   p: Person; a: Auto; seat: number; out: boolean; into: Into; rate: number; done = false; private side: number; private jacked = false;
   constructor(p: Person, a: Auto, seat: number, out: boolean, rate = 1) {
     this.p = p; this.a = a; this.seat = seat; this.out = out; this.rate = rate; const kind = wayIn(a, seat)!, S = a.seats[seat].p, st = standAt(a, seat), D = a.v.model.door ?? null; this.side = S[0] < 0 && kind !== 'moto' ? 1 : 0; a.sync(1); a.at(st.x, 0, st.z, t); const f = a.g.phys.floor(t.x, t.z, t.y + 1.1), gy = clamp(f - t.y, -0.5, 0.45), max = kind === 'porta' ? Math.min(1.16, Math.asin(clamp((room(a, seat) + 0.1) / (D!.length + 0.1), 0.45, 1))) : 0;

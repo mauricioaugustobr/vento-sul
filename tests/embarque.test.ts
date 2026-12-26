@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Auto } from '../src/actors/auto.ts';
 import type { Game } from '../src/game/game.ts';
 import { Par } from '../src/game/par.ts';
@@ -41,21 +41,23 @@ function start(out: boolean) {
   run(g, 0.2);
 }
 
-function free() {
+function free(keyboard = false) {
   const p = g.player;
-  expect(p.enter).toBeNull();
-  expect(p.auto).toBeNull();
-  expect(p.me.auto).toBeNull();
-  expect(p.me.boarding).toBeNull();
+  expect(p.enter === null).toBe(true);
+  expect(p.auto === null).toBe(true);
+  expect(p.me.auto === null).toBe(true);
+  expect(p.me.boarding === null).toBe(true);
   expect(p.me.an.into).toBeNull();
   expect(p.walker.enabled).toBe(true);
   expect(a.who.includes(p.me)).toBe(false);
   if (!a.gone) expect(a.hero).toBe(false);
   const start = { ...p.walker.p };
   g.cam.yaw = Math.atan2(start.x - x, start.z - z);
-  g.input.touch.my = 1;
+  if (keyboard) g.input['press']('KeyW');
+  else g.input.touch.my = 1;
   run(g, 0.8);
-  g.input.touch.my = 0;
+  if (keyboard) g.input['lift']('KeyW');
+  else g.input.touch.my = 0;
   expect(Math.hypot(p.x - start.x, p.z - start.z)).toBeGreaterThan(0.5);
 }
 
@@ -150,6 +152,65 @@ describe('Entrada e saída interrompidas', () => {
     park(); g.player.sitIn(a); run(g, 0.3);
     a.empty(g.player.me);
     run(g, 0.1); free();
+  });
+  it('desvincula o motorista mesmo se o carro já tiver liberado a vaga', () => {
+    park(); g.player.sitIn(a); run(g, 0.3);
+    a.who[0] = null;
+    run(g, 0.1);
+    expect(a.v.occupied).toBe(false);
+    free();
+  });
+  it('mantém a saída disponível se o controle perde o veículo do passageiro', () => {
+    park(); g.player.sitIn(a, 1); run(g, 0.3);
+    g.player.auto = null;
+    tap(); run(g, 2);
+    free();
+  });
+  it('cancela com F e volta a andar pelo teclado após perder o foco', () => {
+    park(); start(false);
+    const I = g.input;
+    I.clear(); I.device = 'teclado'; I['press']('KeyF');
+    g.update(1 / 30);
+    I['lift']('KeyF');
+    expect(g.player.me.boarding?.out).toBe(true);
+    run(g, 1);
+    free(true);
+  });
+  it('sai com Y do controle mesmo mantendo o botão pressionado no ônibus', () => {
+    park('circular'); g.player.sitIn(a, 1); run(g, 0.3);
+    const button = { pressed: true, value: 1 };
+    vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, mapping: 'standard', buttons: [, , , button], axes: [0, 0, 0, 0] }] });
+    try {
+      run(g, 0.6);
+      expect(g.input.device).toBe('gamepad');
+      free();
+    } finally {
+      button.pressed = false; g.input.poll(); g.input.end();
+      vi.unstubAllGlobals();
+    }
+  });
+  for (const out of [false, true]) {
+    const direction = out ? 'saída' : 'entrada';
+    it('libera a porta quando o controle interrompe a ' + direction, () => {
+      park(); start(out);
+      g.player.enter = null;
+      run(g, 0.15);
+      free();
+    });
+    it('limita a ' + direction + ' até se o relógio do clipe parar', () => {
+      park(); start(out);
+      g.player.me.boarding!.tick = () => {};
+      run(g, 3.2);
+      free();
+    });
+  }
+  it('solta a porta se o carro capotar enquanto o jogador entra', () => {
+    park(); start(false);
+    a.v.b.b.setTranslation({ x, y: y + a.v.model.H + 0.1, z }, true);
+    a.v.b.b.setRotation({ x: 0, y: 0, z: 1, w: 0 }, true);
+    run(g, 0.5);
+    expect(a.v.b.u.y).toBeLessThan(0);
+    free();
   });
   it('desfaz o embarque do casal e permite trocar de personagem outra vez', () => {
     park();

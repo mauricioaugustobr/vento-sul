@@ -1,5 +1,8 @@
 // The city: names, streets, places and stalls.
 import { describe, expect, it } from 'vitest';
+import { Raycaster, Vector3 } from 'three';
+import { groundBatch } from '../src/gfx/chunks.ts';
+import { mats } from '../src/gfx/materials.ts';
 import { SABORES, UF_STREETS } from '../src/world/brasil.ts';
 import { inPoly, obbHit, type Obb } from '../src/core/math.ts';
 import { Ground, T } from '../src/world/ground.ts';
@@ -31,6 +34,25 @@ describe('places', () => {
 });
 
 describe('ground', () => {
+  it('Ponte da Candeia is visible from below, above and both sides', () => {
+    const e = net.edges.find((edge) => edge.name === 'Ponte da Candeia' && edge.bridge)!;
+    const bridge = groundBatch(new Ground(net, ter, lay).chunks.values(), mats.ground());
+    for (const f of [0.5, 0.8, 0.875]) for (const off of [-0.8, 0, 0.8]) {
+      const [x, z, y] = net.at(e.id * 2, e.len * f, e.hw * off);
+      const cast = (dy: number) => new Raycaster(new Vector3(x, y - 3 * dy, z), new Vector3(0, dy, 0), 0, 3.5).intersectObject(bridge)[0];
+      const below = cast(1);
+      expect(below, `under span ${f}, offset ${off}`).toBeDefined();
+      expect(below.point.y).toBeLessThan(y - 1);
+      expect(below.face!.normal.y).toBeLessThan(-0.8);
+      expect(cast(-1).point.y).toBeCloseTo(y, 1);
+    }
+    const s = e.len * 0.8, [dx, dz] = net.dir(e.id * 2, s);
+    for (const side of [-1, 1]) {
+      const [x, z, y] = net.at(e.id * 2, s, (e.hw + 2) * side);
+      const ray = new Raycaster(new Vector3(x, y - 0.5, z), new Vector3(dz * side, 0, -dx * side), 0, 2);
+      expect(ray.intersectObject(bridge)[0]?.distance).toBeCloseTo(1.65, 1);
+    }
+  });
   it('kerbs show their front to the road', () => {
     let road = 0, away = 0; for (const { m } of new Ground(net, ter, lay).chunks.values()) for (let i = 0; i < m.idx.length; i += 3) { const a = m.idx[i]; if ((m.g[a * 4 + 3] & 31) !== T.kerb || Math.abs(m.nor[a * 4 + 1]) > 20 || m.col[a * 4 + 3] === 255) continue; const [x, z] = [0, 2].map((k) => (m.pos[m.idx[i] * 3 + k] + m.pos[m.idx[i + 1] * 3 + k] + m.pos[m.idx[i + 2] * 3 + k]) / 3), nx = (m.nor[a * 4] / 127) * 0.35, nz = (m.nor[a * 4 + 2] / 127) * 0.35; if (lay.roadDist(x + nx, z + nz, false) < lay.roadDist(x - nx, z - nz, false)) road++; else away++; }
     expect(road).toBeGreaterThan(5000); expect(away / road).toBeLessThan(0.01);

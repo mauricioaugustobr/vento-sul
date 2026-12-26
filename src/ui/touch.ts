@@ -33,7 +33,17 @@ export class Touch {
   }
   update() {
     if (!this.on) return; const g = this.H.g, P = g.player, I = g.input, a = P.auto, w = P.walker.mode, k = a ? (a.kind === 'moto' ? 'carro' : a.kind) : w === 'agua' ? 'agua' : w === 'escada' ? 'escada' : w === 'queda' || w === 'paraquedas' ? 'queda' : 'pe'; if (k !== this.set) this.build(k); const G = GUNS[P.gun], vis = (n: string, on: boolean) => { const e = this.b.get(n); if (e) show(e, on); }; const car = k === 'carro' || k === 'barco', gunny = atira(P.gun) || G.modo === 'joga' || P.gun === 'chinelo', side = leve(P.gun) || [...P.guns.keys()].some(leve);
-    if (k === 'pe') { vis('mirar', gunny); vis('recarregar', atira(P.gun) && !P.load); vis('atacar', !P.load); vis('pular', !P.load); vis('abaixar', !P.load); vis('correr', true); this.b.get('correr')?.classList.toggle('lit', P.correndo); if (P.load) vis('mirar', false); vis('veiculo', !!P.near); } if (k === 'agua') vis('veiculo', !!P.near); if (k === 'queda') { vis('pular', w === 'queda' ? P.chute : false); vis('mirar', w === 'queda'); vis('correr', w === 'queda' && g.voo.temAsas); } if (car) { vis('mirar', side); vis('atacar', side && this.aim); } if (k === 'carro' && a) vis('freio', true);
+    if (k === 'pe') { vis('mirar', gunny); vis('recarregar', atira(P.gun) && !P.load); vis('atacar', !P.load); vis('pular', !P.load); vis('abaixar', !P.load); vis('correr', true); this.b.get('correr')?.classList.toggle('lit', P.correndo); if (P.load) vis('mirar', false); }
+    if (k === 'pe' || k === 'agua') {
+      // The approach clears P.near, but the same button still cancels or speeds up the exit.
+      vis('veiculo', !!P.near || !!P.enter);
+      if (P.near || P.enter) {
+        const button = this.b.get('veiculo')!;
+        const label = tr(!P.enter ? T('Entrar', 'Get in', 'Entrar') : P.enter.stage === 2 ? T('Sair', 'Get out', 'Salir') : T('Cancelar', 'Cancel', 'Cancelar'));
+        if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+      }
+    }
+    if (k === 'queda') { vis('pular', w === 'queda' ? P.chute : false); vis('mirar', w === 'queda'); vis('correr', w === 'queda' && g.voo.temAsas); } if (car) { vis('mirar', side); vis('atacar', side && this.aim); } if (k === 'carro' && a) vis('freio', true);
     I.touch.mx = car ? clamp(this.x * 1.15, -1, 1) : this.x; I.touch.my = car ? this.gas - this.rev : this.y; if (!P.control) { I.touch.mx = I.touch.my = 0; }
   }
 }

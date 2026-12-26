@@ -726,9 +726,61 @@ float occ(vec2 u){ float d=textureLod(tD,u,0.).r, z=uNF.x*uNF.y/(uNF.y-d*(uNF.y-
  // exposure, bloom, vignette, saturation | contrast, grain, underwater, desaturate
 vec3 tm(vec3 x){ // filmic curve with gentle hue preservation
   mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777), Bm=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(Bm*x,0.,1.); }
-void main(){ vec2 u=vU; if(uG.z>0.) u+=vec2(sin(u.y*22.+uTime*2.),cos(u.x*19.+uTime*1.7))*.004*uG.z; vec3 c=max(texture(tA,u).rgb,0.);
+// Detect steps in a bounded brightness range: a specular highlight should not
+// drag the outline of a coat into the sky. The input is still linear HDR.
+float edgeLuma(vec3 c){
+  float v=max(0.,dot(c,vec3(.25,.65,.10))*uE.x);
+  return sqrt(v/(v+.34));
+}
+float edgeAt(vec2 uv){return edgeLuma(textureLod(tA,uv,0.).rgb);}
+vec3 resolveEdges(vec2 u,vec3 c){
+  vec2 dx=vec2(1./uRes.x,0.),dy=vec2(0.,1./uRes.y);
+  vec3 north=texture(tA,u+dy).rgb,south=texture(tA,u-dy).rgb;
+  vec3 east=texture(tA,u+dx).rgb,west=texture(tA,u-dx).rgb;
+  float m=edgeLuma(c),n=edgeLuma(north),s=edgeLuma(south),e=edgeLuma(east),w=edgeLuma(west);
+  float hi=max(m,max(max(n,s),max(e,w))),lo=min(m,min(min(n,s),min(e,w)));
+  float edge=smoothstep(.72,1.45,(hi-lo)/max(.048,.125*hi));
+  vec3 base=c;
 #ifdef SHARP
-  vec2 p=1./uRes; vec3 n=texture(tA,u+vec2(p.x,0.)).rgb+texture(tA,u-vec2(p.x,0.)).rgb+texture(tA,u+vec2(0.,p.y)).rgb+texture(tA,u-vec2(0.,p.y)).rgb; vec3 k=c-n*.25; c=max(c+clamp(k*.35,-.06*(c+.02),.06*(c+.02)),0.);
+  // Keep the cloth weave and face detail, without adding a rim at silhouettes.
+  vec3 k=c-(north+south+east+west)*.25;
+  base=max(c+clamp(k*.35,-.06*(c+.02),.06*(c+.02))*(1.-edge),0.);
+#endif
+#ifndef EDGE_AA
+  return base;
+#else
+  if(edge<=.001)return base;
+  float ne=edgeAt(u+dy+dx),nw=edgeAt(u+dy-dx),se=edgeAt(u-dy+dx),sw=edgeAt(u-dy-dx);
+  float acrossY=abs(nw+sw-2.*w)+2.*abs(n+s-2.*m)+abs(ne+se-2.*e);
+  float acrossX=abs(nw+ne-2.*n)+2.*abs(w+e-2.*m)+abs(sw+se-2.*s);
+  bool horizontal=acrossY>acrossX;
+  vec2 normal=horizontal?dy:dx,tangent=horizontal?dx:dy;
+  float a=horizontal?n:e,b=horizontal?s:w;
+  if(abs(m-b)>abs(m-a)){normal=-normal;a=b;}
+  float mid=.5*(m+a),threshold=max(.012,abs(m-a)*.26);
+  // Follow the edge to the nearest end of a stair. Only blend toward the
+  // other side when the end actually turns that way, preserving straight seams.
+  vec2 start=u+normal*.5;
+  float pos=1.,neg=1.,pa=edgeAt(start+tangent)-mid,na=edgeAt(start-tangent)-mid;
+  for(int i=0;i<2;i++){
+    float jump=i==0?1.5:2.5;
+    if(abs(pa)<threshold){pos+=jump;pa=edgeAt(start+tangent*pos)-mid;}
+    if(abs(na)<threshold){neg+=jump;na=edgeAt(start-tangent*neg)-mid;}
+  }
+  if(abs(pa)<threshold)pos+=3.;
+  if(abs(na)<threshold)neg+=3.;
+  float turn=pos<neg?pa:na;
+  float span=(turn*(m-mid)<0.)?.5-min(pos,neg)/(pos+neg):0.;
+  float mean=(2.*(n+s+w+e)+ne+nw+se+sw)/12.;
+  float coverage=smoothstep(.18,.76,abs(mean-m)/max(.001,hi-lo));
+  float offset=max(span,.39*coverage);
+  vec3 other=max(textureLod(tA,u+normal*offset,0.).rgb,0.);
+  return mix(base,other,edge);
+#endif
+}
+void main(){ vec2 u=vU; if(uG.z>0.) u+=vec2(sin(u.y*22.+uTime*2.),cos(u.x*19.+uTime*1.7))*.004*uG.z; vec3 c=max(texture(tA,u).rgb,0.);
+#if defined(SHARP) || defined(EDGE_AA)
+  c=resolveEdges(u,c);
 #endif
 #ifdef AO
   { float l=dot(c,vec3(.3,.5,.2))*uE.x; c*=mix(occ(u),1.,smoothstep(.55,2.6,l)*.72); }

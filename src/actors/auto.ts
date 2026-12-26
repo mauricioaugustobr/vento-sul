@@ -47,7 +47,21 @@ export class Auto {
   setHero(on: boolean) { if (on === this.hero) return; const vis = this.look.visible; this.hero = on; this.look.free(); this.look = new Look(this.g.fleet, this.id, this.c1, this.c2, { hero: on, kit: this.kit || undefined, box: this.box }); this.look.load(!!this.ladder); if (!vis) this.look.show(false); /* the parts of the new look have no place yet, and a car asleep is not posed again */ this.fx = 0; this.look.state = this.lit; this.look.pose(this.M, this.pose); }
   paint(c1: number, c2 = this.c2) { this.c1 = c1; this.c2 = c2; this.look.paint(c1, c2); }
   board(p: Person, seat = 0) { if (p.auto) p.auto.empty(p); const q = this.who[seat]; if (q) this.empty(q); this.who[seat] = p; p.auto = this; p.seat = seat; p.v.x = p.v.y = p.v.z = 0; if (seat === 0) { this.v.occupied = true; if (this.v.hp > 0) this.v.engineOn = true; } this.v.b.b.wakeUp(); }
-  empty(p: Person) { const i = this.who.indexOf(p); if (i < 0) return; this.who[i] = null; p.auto = null; p.an.body = 'pe'; if (i === 0) { this.v.occupied = false; const c = this.v.ctl; c.gas = c.rev = c.steer = c.pitch = c.roll = c.yaw = c.lift = 0; c.hand = false; if (this.kind === 'aviao') (this.v as Plane).aim = null; this.horn = 0; } }
+  empty(p: Person) {
+    // Seat and occupant can be released in either order. Never evict a replacement.
+    const i = this.who.indexOf(p);
+    if (i < 0 && p.auto !== this) return;
+    if (i >= 0) this.who[i] = null;
+    if (p.auto === this) { p.auto = null; p.an.body = 'pe'; }
+    if (i === 0 || (i < 0 && p.seat === 0 && !this.who[0])) {
+      this.v.occupied = false;
+      const c = this.v.ctl;
+      c.gas = c.rev = c.steer = c.pitch = c.roll = c.yaw = c.lift = 0;
+      c.hand = false;
+      if (this.kind === 'aviao') (this.v as Plane).aim = null;
+      this.horn = 0;
+    }
+  }
   /** World position of a local point, as drawn. */
   at(x: number, y: number, z: number, o: Vec): Vec { V.set(x, y, z).applyMatrix4(this.M); o.x = V.x; o.y = V.y; o.z = V.z; return o; }
   /** Where a person stands to use a seat: beside the door. */

@@ -3,6 +3,7 @@ import { BufferAttribute, BufferGeometry, Camera, CubeCamera, DepthTexture, Half
 import { AO_BLUR, AO_FRAG, DOWN_FRAG, FINAL_FRAG, UP_FRAG } from './glsl.ts';
 import { PASS, PLACA, STATS, juntaIguais } from './batch.ts';
 import { Q, U, applyQuality, fsMat } from './materials.ts';
+import { sceneSamples } from './samples.ts';
 
 /** Meshes carry their substitutes for the special passes in userData. */
 export interface Passes { depth?: Material; env?: Material; far?: boolean }
@@ -18,14 +19,29 @@ export class Pipeline {
   private mAO = fsMat(AO_FRAG, { tD: { value: null }, uP: { value: new Vector4() }, uQ: { value: new Vector4(0.3, 7000, 1.15, 2.1) } }, { NS: 12 }); private mBlur = fsMat(AO_BLUR, { tA: { value: null }, uP: { value: new Vector4() } }); private ao: WebGLRenderTarget[] = []; /** Street lamp whose shadows are drawn at night, its reach and height. */ lamp: { x: number; y: number; z: number; r: number; h: number } | null = null; private lampCam = new PerspectiveCamera(120, 1, 0.5, 30);
   private cube: WebGLCubeRenderTarget | null = null; private probe: CubeCamera | null = null; private face = 0; private frame = 0; private farPos = new Vector3(1e9, 0, 0); private farSun = new Vector3(); private w = 0; private h = 0; /** Point the shadows gather around. */ focus = new Vector3(); probePos = new Vector3();
 
-  constructor(canvas: HTMLCanvasElement, q: Quality) {
+  private supported: number[] = [];
+  private desktop: boolean;
+  private baseScale = 1;
+  get samples() { return this.hdr?.samples ?? 0; }
+  samplesAt(w: number, h: number) {
+    // Use the preset's initial resolution, so reducing the dynamic scale to
+    // recover frame rate never accidentally switches on more expensive AA.
+    return sceneSamples(this.supported, this.q.msaa, this.desktop, Math.round(w * this.baseScale) * Math.round(h * this.baseScale));
+  }
+  constructor(canvas: HTMLCanvasElement, q: Quality, desktop = false) {
     this.r = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.r.outputColorSpace = LinearSRGBColorSpace; this.r.autoClear = false; this.r.sortObjects = false; this.r.info.autoReset = false; PLACA.gl = this.r.getContext() as WebGL2RenderingContext; PLACA.mexeu = () => this.r.resetState(); juntaIguais(PLACA.gl); this.scene.matrixWorldAutoUpdate = true;
+    this.desktop = desktop;
+    const gl = PLACA.gl;
+    const counts = (format: number): Int32Array => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) ?? new Int32Array();
+    const depth = counts(gl.DEPTH_COMPONENT24);
+    this.supported = Array.from(counts(gl.RGBA16F)).filter(n => depth.includes(n));
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.fs = new Mesh(g, this.mDown); this.fs.frustumCulled = false; this.fsScene.add(this.fs); this.q = q; this.quality(q);
   }
   add(m: Mesh, p: Passes = {}, order = 0) { m.frustumCulled = m.frustumCulled && !(m as { isBatchedMesh?: boolean }).isBatchedMesh; m.renderOrder = order; this.items.push({ m, main: m.material as Material, p }); this.scene.add(m); }
   remove(m: Mesh) { this.items = this.items.filter((i) => i.m !== m); this.scene.remove(m); }
 
   quality(q: Quality) {
+    this.baseScale = q.scale;
     this.q = q; Q.SHQ = q.shq; Q.NPL = q.npl; Q.NSL = q.nsl; Q.env = q.env; applyQuality(); for (const s of this.sh) s.rt.dispose(); this.sh = [];
     for (const half of [46, 230]) { const rt = new WebGLRenderTarget(q.shadow, q.shadow, { format: RGBAFormat, type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false }), d = new DepthTexture(q.shadow, q.shadow, UnsignedIntType); d.compareFunction = LessEqualCompare; d.minFilter = d.magFilter = LinearFilter; rt.depthTexture = d; const c = new OrthographicCamera(-half, half, half, -half, 1, 900); this.sh.push({ rt, cam: c, half, res: q.shadow }); }
     U.uS0.value = this.sh[0].rt.depthTexture; U.uS1.value = this.sh[1].rt.depthTexture; U.uSh.value.set(1 / q.shadow, 1 / q.shadow, 1, 0); this.farPos.x = 1e9; this.cube?.dispose(); this.cube = null; U.uEnv.value = null;
@@ -34,8 +50,12 @@ export class Pipeline {
   }
   resize(w: number, h: number, force = false) {
     if (!force && w === this.w && h === this.h) return; this.w = w; this.h = h; const s = this.q.scale, W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * Math.max(1, s)), Math.round(h * Math.max(1, s)), false); this.size.set(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
-    this.hdr?.dispose(); for (const t of [...this.down, ...this.up]) t.dispose(); this.down = []; this.up = []; this.hdr = new WebGLRenderTarget(W, H, { type: HalfFloatType, samples: this.q.msaa, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); for (const t of this.ao) t.dispose(); this.ao = []; if (this.q.ao > 0) { const d = new DepthTexture(W, H, UnsignedIntType); d.minFilter = d.magFilter = NearestFilter; this.hdr.depthTexture = d; for (let i = 0; i < 2; i++) this.ao.push(new WebGLRenderTarget(W >> 1, H >> 1, { type: HalfFloatType, format: RGFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false, generateMipmaps: false })); this.mAO.defines.NS = this.q.ao; this.mAO.needsUpdate = true; this.final.defines.AO = 1; } else delete this.final.defines.AO; let a = W >> 1, b = H >> 1; for (let i = 0; i < 6 && a > 6 && b > 6; i++) { const o = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false } as const; this.down.push(new WebGLRenderTarget(a, b, o)); this.up.push(new WebGLRenderTarget(a, b, o)); a >>= 1; b >>= 1; }
-    (this.final.uniforms.uRes.value as Vector2).set(W, H); if (this.q.sharp) this.final.defines.SHARP = 1; else delete this.final.defines.SHARP; this.final.needsUpdate = true;
+    this.hdr?.dispose(); for (const t of [...this.down, ...this.up]) t.dispose(); this.down = []; this.up = []; this.hdr = new WebGLRenderTarget(W, H, { type: HalfFloatType, samples: this.samplesAt(w, h), minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); for (const t of this.ao) t.dispose(); this.ao = []; if (this.q.ao > 0) { const d = new DepthTexture(W, H, UnsignedIntType); d.minFilter = d.magFilter = NearestFilter; this.hdr.depthTexture = d; for (let i = 0; i < 2; i++) this.ao.push(new WebGLRenderTarget(W >> 1, H >> 1, { type: HalfFloatType, format: RGFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false, generateMipmaps: false })); this.mAO.defines.NS = this.q.ao; this.mAO.needsUpdate = true; this.final.defines.AO = 1; } else delete this.final.defines.AO; let a = W >> 1, b = H >> 1; for (let i = 0; i < 6 && a > 6 && b > 6; i++) { const o = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false } as const; this.down.push(new WebGLRenderTarget(a, b, o)); this.up.push(new WebGLRenderTarget(a, b, o)); a >>= 1; b >>= 1; }
+    (this.final.uniforms.uRes.value as Vector2).set(W, H);
+    const flags = this.final.defines;
+    if (this.q.sharp) flags.SHARP = 1; else delete flags.SHARP;
+    if (!this.hdr.samples) flags.EDGE_AA = 1; else delete flags.EDGE_AA;
+    this.final.needsUpdate = true;
   }
 
   /** Near shadow map seen from a street lamp that looks straight down. */

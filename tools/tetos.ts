@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parseGLB } from '../src/gfx/glb.ts';
 
 const M = JSON.parse(readFileSync(new URL('../src/physics/models.json', import.meta.url), 'utf8')), out: Record<string, { z: number; h: number[][] }> = {};
-/** Cars with a roof that comes close to somebody's head; buses and lorries have plenty of room. */
-const CARS = ['marujo', 'pipoca', 'hum', 'jangada', 'boiadeiro', 'vendaval', 'relampago', 'trovao', 'joaninha'], C = 0.02, STEP = 0.08, SKIN = 0.025;
+/** Low roofs and enclosed cockpits; buses and lorries have plenty of room. */
+const CARS = ['marujo', 'pipoca', 'hum', 'jangada', 'boiadeiro', 'vendaval', 'relampago', 'trovao', 'joaninha', 'carcara', 'andorinha', 'beijaflor'], C = 0.02, STEP = 0.08, SKIN = 0.025;
 for (const id of CARS) {
   const b = readFileSync(new URL(`../public/assets/v/${id}.glb`, import.meta.url)), top = new Map<string, number>();
   for (const g of await parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)) {

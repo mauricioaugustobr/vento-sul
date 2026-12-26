@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { Auto } from '../src/actors/auto.ts';
-import { pierAt } from '../src/actors/embarque.ts';
+import { exitAt, pierAt } from '../src/actors/embarque.ts';
 import type { Game } from '../src/game/game.ts';
 import { LAYER, mask, RAPIER } from '../src/physics/world.ts';
 import { level, newGame, run } from './headless.ts';
@@ -100,15 +100,59 @@ describe('Desembarque em espaço livre', () => {
     moveAway();
     expect(g.player.walker.mode).toBe('agua');
   });
-
-  it('salta do Andorinha em voo sem ficar preso na asa', () => {
-    drive('andorinha', x, y + 60, z);
-    leave();
-    const w = g.player.walker, start = w.p.y;
-    expect(w.mode).toBe('queda');
-    run(g, 1);
+  it('descarta um vão fechado mesmo quando cabe uma pessoa em pé junto à porta', () => {
+    drive('marujo', x, y + 0.05, z);
+    const sx = Math.sign(a.seats[0].p[0]) || 1;
+    const door = x + sx * (a.v.model.W / 2 + .48), seatZ = z + a.seats[0].p[2];
+    obstacle = g.phys.bloco([
+      [door + sx * .42, y + 1.1, seatZ, .06, 1.1, .54, 0],
+      ...[-1, 1].map(sign => [door, y + 1.1, seatZ + sign * .42, .44, 1.1, .06, 0]),
+    ]);
+    run(g, .12);
+    expect(g.player.walker.fits(door, y + .02, seatZ)).toBe(true);
+    g.player.leave(true);
     expectClear();
-    expect(w.mode).toBe('queda');
-    expect(start - w.p.y).toBeGreaterThan(2);
+    moveAway();
   });
+  it('acha uma saída diagonal quando há pilares em ambos os lados e nas duas pontas', () => {
+    drive('marujo', x, y + 0.05, z);
+    const w = a.v.model.W / 2, l = a.v.model.L / 2;
+    obstacle = g.phys.bloco([
+      [x, y + 2.3, z, 5, 0.1, 6, 0],
+      ...[-1, 1].flatMap(sign => [
+        [x + sign * (w + 1.9), y + 1.1, z, 1.8, 1.1, l + 0.4, 0],
+        [x, y + 1.1, z + sign * (l + 1.9), w + 0.4, 1.1, 1.8, 0],
+      ]),
+    ]);
+    run(g, 0.1);
+    leave();
+    moveAway();
+  });
+  for (const id of ['espuma', 'arraia', 'traineira']) {
+    it('o fundo do mar não transforma a saída de ' + id + ' em salto de paraquedas', () => {
+      const s = g.lay.spots.cais;
+      drive(id, s.x, 0.1, s.z + 150);
+      expect(g.sea.isWater(s.x, s.z + 150)).toBe(true);
+      expect(exitAt(a, 0).high).toBeLessThan(2);
+      const jumps = g.player.stats.saltos;
+      leave();
+      expect(g.player.stats.saltos).toBe(jumps);
+      expect(g.player.walker.mode).not.toBe('queda');
+      moveAway();
+      expect(g.player.walker.mode).toBe('agua');
+    });
+  }
+
+  for (const id of ['andorinha', 'beijaflor']) {
+    it('salta de ' + id + ' em voo sem ficar preso na aeronave', () => {
+      drive(id, x, y + 60, z);
+      leave();
+      const w = g.player.walker, start = w.p.y;
+      expect(w.mode).toBe('queda');
+      run(g, 1);
+      expectClear();
+      expect(w.mode).toBe('queda');
+      expect(start - w.p.y).toBeGreaterThan(2);
+    });
+  }
 });

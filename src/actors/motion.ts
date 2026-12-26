@@ -68,7 +68,21 @@ export class Anim {
 
   /** vx, vz: velocity in the body's own frame (left, forward); yr: turning rate. */
   update(dt: number, vx: number, vz: number, yr: number) {
-    const r = this.r, k = damp(14, dt); this.t += dt; if (this.body !== this.prevBody) { const quick = this.body === 'ar' || this.prevBody === 'ar'; if (!(this.inT < this.inD && this.inD > 0.6)) this.ease(quick ? 0.16 : 0.3); if (this.body === 'ar') { this.airT = 0; this.v0 = Math.max(0, this.vy); this.run = smooth(1.4, 3.2, Math.hypot(this.vx, this.vz)); } this.prevBody = this.body; for (const p of this.pins) { p.on = false; p.ox = p.oz = p.oy = 0; p.st = -1; } }
+    const r = this.r, k = damp(14, dt);
+    this.t += dt;
+    if (this.body !== this.prevBody) {
+      const quick = this.body === 'ar' || this.prevBody === 'ar';
+      // A directly assigned passenger already has a seat-space root. Blending the
+      // standing pose would add a second hip height for several frames.
+      const seat = this.body === 'volante' || this.body === 'carona' || this.body === 'manche';
+      if (seat && this.prevBody !== 'entra') {
+        this.ease(0);
+        this.wasLoop = this.loop; // Don't restart that blend when a standing gesture ends.
+      } else if (!(this.inT < this.inD && this.inD > 0.6)) this.ease(quick ? 0.16 : 0.3);
+      if (this.body === 'ar') { this.airT = 0; this.v0 = Math.max(0, this.vy); this.run = smooth(1.4, 3.2, Math.hypot(this.vx, this.vz)); }
+      this.prevBody = this.body;
+      for (const p of this.pins) { p.on = false; p.ox = p.oz = p.oy = 0; p.st = -1; }
+    }
     const pz = this.vz; this.vx += (vx - this.vx) * k; this.vz += (vz - this.vz) * k; this.acc += (clamp((this.vz - pz) / Math.max(dt, 1e-3), -16, 16) - this.acc) * damp(9, dt); this.yr += (yr - this.yr) * damp(8, dt); this.cr += (this.crouch - this.cr) * damp(8, dt); if (this.cr < 0.004) this.cr = 0; this.aimW = approach(this.aimW, this.aiming ? 1 : 0, dt * 5.5); this.lw = approach(this.lw, this.loop ? 1 : 0, dt * 3); this.hw = approach(this.hw, this.hold ? 1 : 0, dt * 5); this.land = Math.max(0, this.land - dt * 2.6); this.lt += dt; this.recoil *= Math.exp(-dt * 14); this.guard = Math.max(0, this.guard - dt); this.gd = approach(this.gd, this.guard > 0 && !this.hold ? 1 : 0, dt * 4); if (this.loop !== this.wasLoop) { if (this.wasLoop) this.ease(0.45); this.wasLoop = this.loop; } this.last.set(r.q); for (let i = 0; i < 3; i++) this.lastH[i] = r.hip[i]; this.mid = true; r.clear(); this.legs = false;
     let entry: number | undefined;
     if (this.body !== 'nado') this.together = false;
@@ -79,7 +93,7 @@ export class Anim {
       if (!this.piano || this.piano.seat >= 0.2) this.legs = false;
       (this.pianist ??= new PianoHands()).pose(r, this.piano, this.t, dt);
     }
-    r.fk(); this.solve(dt); this.flow(dt);
+    r.fk(); if (this.ride.teto) this.clearRoof(this.ride.teto); this.solve(dt); this.flow(dt);
     if (entry !== undefined && vx * vx + vz * vz > 0.36) this.stroke?.(entry, Math.hypot(vx, vz));
     if (seated) this.pianist!.reach(r, this.t);
     this.moved = null; this.mid = false;
@@ -196,6 +210,21 @@ export class Anim {
     const sit = moto ? at(0.75, 1.3) : at(0.86 + o, 1.06 + o), f = clip('senta'); if (!moto) lay(f, (0.2 + 1.9 * sat((t / k - 0.92 - o) / 0.78)) * f.fps, sit, q, null, null, sd < 0); const fin = moto ? at(0.62, 1.4) : at(1.42 + o, 1.96 + o); if (fin > 0) { this.iq.set(q); r.clear(); const b = this.body; this.body = moto ? (G.garupa ? 'garupa' : 'moto') : 'volante'; this.riding(); this.body = b; for (let i = 0; i < NB * 4; i += 4) mixTo(this.iq, i, q, i, fin); }
     // the way of the hips: beside the door, in the opening, on the seat (car coordinates, left side)
     const st = d.hipY - 0.025, P0 = moto ? [sx + 0.46, gy + st, S[2] + 0.06] : [hx + 0.36, gy + st, hz - len - 0.07], P1 = moto ? [sx + 0.36, gy + st, S[2]] : [hx + 0.24, gy + st - 0.05, S[2] + 0.13], P2 = [sx, S[1] + 0.1 * H, S[2] + (moto ? 0.02 : 0)]; let x: number, y: number, z: number; if (moto) { const a = at(0.42, 1.12), u = Math.sin(Math.PI * a); x = lerp(P0[0], P2[0], a); y = lerp(P0[1], P2[1], a) + 0.13 * u; z = lerp(P0[2], P2[2], a) - 0.03 * u; } else { const a = at(0.40 + o, 0.96 + o), b = at(0.98 + o, 1.5 + o), e = at(1.02 + o, 1.6 + o); x = lerp(lerp(P0[0], P1[0], a), P2[0], b); y = lerp(lerp(P0[1], P1[1], a), P2[1], e); z = lerp(lerp(P0[2], P1[2], a), P2[2], b) - 0.05 * Math.sin(Math.PI * e); if (car) { /* half a step back while the door swings past */ const k = at(0.34, 0.5) * (1 - at(0.56, 0.86)); x += 0.08 * k; z -= 0.06 * k; } }
+    if (car && D && this.ride.teto) {
+      // Reach from outside the door and lower the head before crossing the sill.
+      // The seat adjustment calculated by riding() must survive the hip path.
+      const cross = at(.85, 1.10) * (1 - at(1.12, 1.52));
+      // Step back further for a low door, within arm's reach of the handle.
+      const back = .15 * smooth(.18, .55, gy + st + .79 * H - D.top);
+      x += back * at(.04, .24) * (1 - at(.47, .75)) + .22 * cross;
+      z -= .24 * cross;
+      y -= .085 * cross;
+      if (fin > 0) {
+        const seated = at(1.42, 1.62);
+        y = lerp(y, S[1] + d.off[1] + r.hip[1], seated);
+        z = lerp(z, S[2] + d.off[2] + r.hip[2], seated);
+      }
+    }
     const face = moto ? lerp(-0.5, 0, at(0.2, 0.8)) : car ? lerp(lerp(-1.18, -0.4, at(0.42, 0.98)), 0, at(1.0, 1.55)) : lerp(-0.75, 0, at(0.4, 1.0)), duck = moto ? 0.35 * Math.sin(Math.PI * at(0.3, 1.2)) : Math.sin(Math.PI * at(0.92 + o, 1.72 + o)); r.hip[0] = (x * sd - S[0]) - d.off[0]; r.hip[1] = y - S[1] - d.off[1]; r.hip[2] = z - S[2] - d.off[2];
     r.add(hips, 0.16 * duck, 0, sd * (0.18 * duck)); { const a = (face * sd) / 2; tmp[0] = 0; tmp[1] = Math.sin(a); tmp[2] = 0; tmp[3] = Math.cos(a); qMul(q, 0, tmp, 0, q, 0); } const lean = car ? at(0.04, 0.26) * (1 - at(0.5, 0.8)) : 0, low = D ? clamp(gy + st + 0.46 * H - (D.pivot[1] + D.handle[1]) - 0.36, 0, 0.45) * lean : 0; r.hip[1] -= low * 0.32; r.add(hips, low * 0.75, 0, 0); r.add(spine, low * 0.5); r.add(chest, low * 0.35); r.add(head, -low * 0.5); r.add(spine, 0.12 * duck + 0.16 * lean, 0, sd * 0.10 * duck); r.add(chest, 0.10 * duck + 0.18 * lean, -sd * 0.12 * lean, sd * 0.12 * duck); r.add(neck, 0.16 * duck, 0, sd * 0.08 * duck); if (!moto) { /* eyes on the handle, then on the seat */ const w = 1 - at(1.5 + o, 1.9 + o); if (w > 0) this.overlay(w, [neck, head], () => { const g = 1 - at(0.6, 1); r.set(neck, 0.16 + 0.08 * duck, sd * 0.16 * g, 0); r.set(head, 0.2 + 0.1 * duck, sd * (0.22 * g - 0.12 * duck), sd * 0.06 * duck); }); }
     // feet: outer one first beside the sill, inner one straight into the car, then the outer one follows
@@ -216,7 +245,13 @@ export class Anim {
   private up = 0; private down = 0;
   private riding() {
     const r = this.r, d = r.d, k = this.ride, b = this.body, moto = b === 'moto' || b === 'garupa', jet = b === 'jet', stand = b === 'leme', br = Math.sin(this.t * 1.7) * 0.012; if (stand) { this.vx = this.vz = 0; this.stand(0.016); return; } r.hip[0] = 0; r.hip[1] = -d.hipY + 0.1 * d.h; r.hip[2] = moto || jet ? 0.02 : 0;
-    const bici = b === 'moto' && k.crank !== undefined, up = bici ? (this.up += ((k.push ?? 0) - this.up) * 0.12) : 0; const fw = moto ? (b === 'moto' ? (bici ? 0.30 + up * 0.42 : 0.55) : 0.12) + k.tilt * 0.25 : jet ? 0.32 : -0.16; const banco = (b === 'volante' || b === 'carona') && !!k.teto; r.set(hips, fw * 0.5 - (moto || jet ? 0 : 0.06), 0, k.lean * 0.35); r.set(spine, fw * 0.35 + br, 0, k.lean * 0.3); r.set(chest, fw * 0.25 + 0.05, k.turn * 0.06, 0); r.set(neck, -fw * 0.55 - (moto ? 0 : -0.1), 0, -k.lean * 0.3); r.set(head, -fw * 0.4, k.turn * 0.25, -k.lean * 0.3); if (bici) { const s = Math.sin(k.crank!), w = 0.35 + up; r.hip[0] = -s * 0.016 * w; r.hip[1] += up * 0.17 + 0.006 * Math.cos(2 * k.crank!) * w; r.hip[2] += up * 0.24; const F = (this.down += ((k.foot ?? 0) - this.down) * 0.14); r.hip[0] += 0.05 * F; r.hip[1] -= 0.07 * F; r.hip[2] += 0.10 * F; r.add(hips, 0, s * 0.05 * w, s * 0.055 * w); r.add(chest, 0, -s * 0.05 * w, -s * 0.05 * w); }
+    const bici = b === 'moto' && k.crank !== undefined, up = bici ? (this.up += ((k.push ?? 0) - this.up) * 0.12) : 0; const fw = moto ? (b === 'moto' ? (bici ? 0.30 + up * 0.42 : 0.55) : 0.12) + k.tilt * 0.25 : jet ? 0.32 : -0.16; const banco = (b === 'volante' || b === 'carona' || b === 'manche') && !!k.teto;
+    // On a bench the seat and belt support the trunk through a corner.
+    const sway = banco ? .13 * k.lean : k.lean;
+    // Steering is measured in wheel radians. The shoulders follow only the
+    // visible wheel's range, even while manoeuvring at full steering lock.
+    const turn = banco ? clamp(k.turn, -1.1, 1.1) : k.turn;
+    r.set(hips, fw * 0.5 - (moto || jet ? 0 : 0.06), 0, sway * 0.35); r.set(spine, fw * 0.35 + br, 0, sway * 0.3); r.set(chest, fw * 0.25 + 0.05, turn * 0.06, 0); r.set(neck, -fw * 0.55 - (moto ? 0 : -0.1), 0, -sway * 0.3); r.set(head, -fw * 0.4, turn * 0.25, -sway * 0.3); if (bici) { const s = Math.sin(k.crank!), w = 0.35 + up; r.hip[0] = -s * 0.016 * w; r.hip[1] += up * 0.17 + 0.006 * Math.cos(2 * k.crank!) * w; r.hip[2] += up * 0.24; const F = (this.down += ((k.foot ?? 0) - this.down) * 0.14); r.hip[0] += 0.05 * F; r.hip[1] -= 0.07 * F; r.hip[2] += 0.10 * F; r.add(hips, 0, s * 0.05 * w, s * 0.055 * w); r.add(chest, 0, -s * 0.05 * w, -s * 0.05 * w); }
     for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, th = i ? thighR : thighL; if (moto || jet) { r.set(th, -1.3, 0, s * 0.42); r.set(th + 1, 1.75); r.set(th + 2, 0); } else { r.set(th, -1.42 + (i ? -0.04 : 0.03), 0, s * 0.1); r.set(th + 1, 1.15); r.set(th + 2, -0.1); } r.arm(i, 0.55, 0.2, 0); r.elbow(i, 1.1); r.grip(i, 0.75); if (b === 'carona' || b === 'garupa') { r.arm(i, b === 'garupa' ? 0.7 : 0.45, 0.1, -0.2); r.elbow(i, b === 'garupa' ? 1.15 : 0.95); r.grip(i, 0.3); } }
     if (banco) this.acomoda();
   }
@@ -225,11 +260,44 @@ export class Anim {
   /** Makes themselves comfortable under a low roof: first the back leans against the seat, then they slide down a little, and only then the head goes down and to the middle of the car. As much as it takes, found out once for each seat. */
   private acomoda() {
     const k = this.ride, T = k.teto!, r = this.r; const novo = this.acomT !== T || this.acomS !== k.seat; if (novo) { this.acomT = T; this.acomS = k.seat; this.acom = 0; } const lean = Math.max(0, (k.encosto ?? 17) - 12) / 57.3, q = novo ? new Float32Array(r.q) : null, h = novo ? [...r.hip] : null;
-    for (;;) { const u = this.acom / 24, sink = 0.075 * sat(u * 2.4), rec = lean + 0.17 * sat(u * 1.8), nod = 0.8 * sat((u - 0.3) / 0.7), roll = 0.26 * sat((u - 0.4) / 0.6) * Math.sign(k.seat[0]); r.hip[1] -= sink; r.hip[2] += sink * 0.7 + 0.05 * sat(u * 1.8); r.add(hips, -rec * 0.55); r.add(spine, -rec * 0.45); r.add(neck, rec * 0.5 + nod * 0.55, 0, roll * 0.5); r.add(head, rec * 0.4 + nod * 0.45, 0, roll * 0.5); if (!novo || this.acom >= 24) return; r.fk(); if (this.cabe(T, k.seat)) return; r.q.set(q!); for (let i = 0; i < 3; i++) r.hip[i] = h![i]; this.acom++; }
+    for (;;) { const u = this.acom / 24, sink = 0.075 * sat(u * 2.4), rec = lean + 0.17 * sat(u * 1.8), nod = 0.8 * sat((u - 0.3) / 0.7), roll = 0.26 * sat((u - 0.4) / 0.6) * Math.sign(k.seat[0]); r.hip[1] -= sink; r.hip[2] += sink * 0.7 + 0.05 * sat(u * 1.8); r.add(hips, -rec * 0.55); r.add(spine, -rec * 0.45); r.add(neck, rec * 0.5 + nod * 0.55, 0, roll * 0.5); r.add(head, rec * 0.4 + nod * 0.45, 0, roll * 0.5); if (!novo || this.acom >= 24) return; r.fk(); if (!this.excess(T, k.seat)) return; r.q.set(q!); for (let i = 0; i < 3; i++) r.hip[i] = h![i]; this.acom++; }
   }
-  /** Is the whole head under the roof, with a finger to spare? */
-  private cabe(T: Teto, s: number[]): boolean {
-    const r = this.r, o = head * 3; for (const c of r.d.casco) { qRot(va, 0, r.W, head * 4, c[0], c[1], c[2]); const x = Math.abs(s[0] + r.P[o] + va[0]) / 0.08, y = s[1] + r.P[o + 1] + va[1], z = (s[2] + r.P[o + 2] + va[2] - T.z) / 0.08, i = clamp(Math.floor(z), 0, T.h.length - 2), j = clamp(Math.floor(x), 0, T.h[0].length - 2), f = sat(z - i), g = sat(x - j), a = lerp(T.h[i][j], T.h[i + 1][j], f), b = lerp(T.h[i][j + 1], T.h[i + 1][j + 1], f); if (y > lerp(a, b, g) - 0.012) return false; } return true;
+  /** The stored fit is for resting in the seat. Check the final pose after
+   * steering, looking sideways and blending, before the hands reach the wheel. */
+  private clearRoof(teto: Teto) {
+    const { seat } = this.ride, b = this.body;
+    if (b !== 'volante' && b !== 'carona' && b !== 'manche' && b !== 'entra') return;
+    const door = b === 'entra' ? this.into?.door : undefined;
+    const extra = this.excess(teto, seat, door);
+    if (extra > 0) {
+      // Translate the whole skeleton without stretching the neck. IK then
+      // anchors hands and feet relative to the car, not relative to the hips.
+      this.r.hip[1] -= extra;
+      this.r.fk();
+    }
+  }
+  /** Minimum drop to fit every sampled point on the crown and hair. */
+  private excess(T: Teto, s: number[], door?: DoorData | null): number {
+    const r = this.r, o = head * 3;
+    let drop = 0;
+    for (const c of r.d.casco) {
+      qRot(va, 0, r.W, head * 4, c[0], c[1], c[2]);
+      const side = Math.abs(s[0] + r.P[o] + va[0]), x = side / .08;
+      const y = s[1] + r.P[o + 1] + va[1], z = (s[2] + r.P[o + 2] + va[2] - T.z) / .08;
+      const i = clamp(Math.floor(z), 0, T.h.length - 2), j = clamp(Math.floor(x), 0, T.h[0].length - 2);
+      const f = sat(z - i), g = sat(x - j);
+      const a = lerp(T.h[i][j], T.h[i + 1][j], f), b = lerp(T.h[i][j + 1], T.h[i + 1][j + 1], f);
+      let roof = lerp(a, b, g), weight = 1;
+      if (door) {
+        // The outer columns include the closed glass. With the door open
+        // the head passes under the lintel, then rises outside the frame.
+        const edge = Math.abs(door.pivot[0]);
+        roof = lerp(roof, Math.max(roof, door.top - .075), smooth(.09, .18, side - Math.abs(s[0])));
+        weight = 1 - smooth(edge + .01, edge + .16, side);
+      }
+      drop = Math.max(drop, (y - roof + .016) * weight);
+    }
+    return drop;
   }
 
   // ---- gestures that loop
