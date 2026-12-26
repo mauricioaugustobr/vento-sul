@@ -235,7 +235,7 @@ export class Layout {
     for (let i = 0; i < 5; i++) this.parked.push({ x: -30 - i * 6.4, y, z: 624.4, r: Q, k: i < 3 ? 'taxi' : 'lot' }); for (let i = 0; i < 8; i++) this.parked.push({ x: -36 + i * 3.1, y, z: 603, r: Math.PI, k: 'lot' }); this.reserve([-43, 624.4, 17, 1.4, 0]); this.reserve([-25, 603, 13, 2.8, 0]); this.rng = keep;
   }
   /** Where trips to other cities begin: the gantry over the highway and the bus station beside the airfield. */
-  private saidas() { const keep = this.rng, y = RUNWAY.y; this.rng = new Rng(4040); trevo(this, -430, -583, [-1, 0.3]); rodoviaria(this, -20, -696, 0, y); this.rng = keep; }
+  private saidas() { const keep = this.rng; this.rng = new Rng(4040); trevo(this, -430, -583, [-1, 0.3]); rodoviaria(this, -20, -696, 0, this.ter.y(-20, -696) + 0.02); this.rng = keep; }
   bicicletario() {
     const put = (x: number, z: number, r: number, n: number) => { const c = Math.cos(r), s = Math.sin(r); for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * 0.82, u = x + c * a, v = z - s * a; if (this.isFree([u, v, 0.35, 0.9, r], 0.05)) this.bikes.push({ x: u, y: this.ground(u, v), z: v, r }); } };
     for (const e of this.net.edges) if (e.name === 'Av. Beira-Mar' && e.len > 40 && e.id % 2 === 0) { const h = e.id * 2 + (this.ter.shore(...(this.net.at(e.id * 2, e.len / 2, 30).slice(0, 2) as [number, number])) < this.ter.shore(...(this.net.at(e.id * 2 + 1, e.len / 2, 30).slice(0, 2) as [number, number])) ? 0 : 1), p = this.net.at(h, e.len * 0.62, e.hw + 5.2), t = this.net.dir(h, e.len * 0.62); put(p[0], p[1], Math.atan2(-t[1], t[0]), 4); } const q = this.spots.praca; if (q) put(q.x + 3, q.z + 7, 0.3, 3); const f = this.spots.embarque; if (f) put(f.x + 22, f.z - 2.4, 0, 3);

@@ -103,4 +103,4 @@ async function start() {
   visitas.anota('abertura', { segundos: Math.round(performance.now() / 1000), aparelho: mobile ? 'celular' : 'computador', qualidade: name, cidade: CIDADE.id, idioma: lang(), nivel_leve: leve });
   (window as unknown as { VS: object }).VS = { g, hud, dir, step: (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) { hud.pages.tick(dt); if (g.paused) g.audio?.idle(); g.update(dt); } }, draw: () => g.draw(1 / 30), title: (i: number) => { vi = i; view1(i); }, ritmo, ready: true };
 }
-start().catch((e: unknown) => { console.error(e); stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });
+start().catch((e: unknown) => { console.error(e); if ((window as unknown as { VSdenovo?: () => boolean }).VSdenovo?.()) return; stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });

@@ -84,7 +84,7 @@ export function coastDist(x: number, z: number): number {
 
 /** Flat areas: [x0, z0, x1, z1, height, soft margin]. */
 const PLANOS: [number, number, number, number, number, number][] = [
-  [-215, -1000, 760, -690, 11, 55], [-300, 500, 500, 640, 3.4, 30], [560, 470, 760, 520, 3.4, 20], [600, 890, 690, 955, 13, 30], [-232, -232, -150, -168, 58, 26], [-960, 870, -905, 925, 32, 22],
+  [-215, -1000, 760, -690, 11, 55], [-300, 500, 500, 640, 3.4, 30], [560, 470, 760, 520, 3.4, 20], [600, 890, 690, 955, 13, 30], [-232, -232, -150, -168, 58, 26], [-960, 870, -905, 925, 32, 22], /* bus station, helicopter pad on the island */ [-46, -712, 6, -666, 9.0, 14], [692, 918, 728, 950, 12.9, 12],
 ];
 
 /** Natural ground before roads are carved in. */
