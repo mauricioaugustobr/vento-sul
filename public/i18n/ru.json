@@ -1714,8 +1714,6 @@
  "Conjuntos": "Комплекты",
  "Feito por x.com/mauriciouser": "Автор: x.com/mauriciouser",
  "Contar minha visita": "Учитывать мой визит",
- "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google Analytics считает визиты и время использования. Твои действия в игре не отправляются.",
- "Usamos o Google Analytics para contar as visitas.": "Мы считаем визиты с помощью Google Analytics.",
  "Tudo bem": "Хорошо",
  "Não contar": "Не учитывать",
  "Você já está bem": "Вы уже в порядке",
@@ -1929,5 +1927,7 @@
  "Voltar de barco para o porto": "Вернуться на лодке в порт",
  "X-caboquinho": "Сэндвич с тукумой и сыром",
  "O aparelho interrompeu o desenho do jogo. Está tudo salvo.": "Устройство прервало отрисовку игры. Всё сохранено.",
- "Voltar ao jogo": "Вернуться в игру"
+ "Voltar ao jogo": "Вернуться в игру",
+ "O Google Analytics conta visitas, cliques nos menus e missões. Seu nome e seu e-mail nunca são enviados.": "Google Analytics считает визиты, клики в меню и задания. Твоё имя и адрес почты никогда не отправляются.",
+ "Usamos o Google Analytics para contar visitas e cliques.": "Мы считаем визиты и клики с помощью Google Analytics."
 }

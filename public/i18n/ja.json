@@ -1714,8 +1714,6 @@
  "Conjuntos": "セット",
  "Feito por x.com/mauriciouser": "制作：x.com/mauriciouser",
  "Contar minha visita": "アクセスを集計する",
- "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google アナリティクスは訪問数と利用時間を集計します。ゲーム内の行動は送信されません。",
- "Usamos o Google Analytics para contar as visitas.": "訪問数の集計に Google アナリティクスを使っています。",
  "Tudo bem": "わかりました",
  "Não contar": "集計しない",
  "Você já está bem": "もう元気です",
@@ -1929,5 +1927,7 @@
  "Voltar de barco para o porto": "船で港へ戻る",
  "X-caboquinho": "ツクマンとチーズのサンド",
  "O aparelho interrompeu o desenho do jogo. Está tudo salvo.": "端末がゲームの描画を中断しました。すべて保存されています。",
- "Voltar ao jogo": "ゲームに戻る"
+ "Voltar ao jogo": "ゲームに戻る",
+ "O Google Analytics conta visitas, cliques nos menus e missões. Seu nome e seu e-mail nunca são enviados.": "Google アナリティクスは訪問、メニューのクリック、ミッションを数えます。名前やメールアドレスが送信されることはありません。",
+ "Usamos o Google Analytics para contar visitas e cliques.": "訪問数とクリック数の集計に Google アナリティクスを使っています。"
 }

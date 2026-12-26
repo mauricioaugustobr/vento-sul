@@ -1714,8 +1714,6 @@
  "Conjuntos": "Sets",
  "Feito por x.com/mauriciouser": "Gemacht von x.com/mauriciouser",
  "Contar minha visita": "Meinen Besuch zählen",
- "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google Analytics zählt Besuche und Nutzungsdauer. Was du im Spiel tust, wird nicht gesendet.",
- "Usamos o Google Analytics para contar as visitas.": "Wir zählen Besuche mit Google Analytics.",
  "Tudo bem": "In Ordnung",
  "Não contar": "Nicht zählen",
  "Você já está bem": "Dir geht es schon gut",
@@ -1929,5 +1927,7 @@
  "Voltar de barco para o porto": "Mit dem Boot zum Hafen zurückfahren",
  "X-caboquinho": "Tucumã-Käse-Sandwich",
  "O aparelho interrompeu o desenho do jogo. Está tudo salvo.": "Das Gerät hat die Grafik des Spiels unterbrochen. Alles ist gespeichert.",
- "Voltar ao jogo": "Zurück zum Spiel"
+ "Voltar ao jogo": "Zurück zum Spiel",
+ "O Google Analytics conta visitas, cliques nos menus e missões. Seu nome e seu e-mail nunca são enviados.": "Google Analytics zählt Besuche, Klicks in den Menüs und Missionen. Dein Name und deine E-Mail-Adresse werden nie gesendet.",
+ "Usamos o Google Analytics para contar visitas e cliques.": "Wir zählen Besuche und Klicks mit Google Analytics."
 }

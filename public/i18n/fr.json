@@ -1714,8 +1714,6 @@
  "Conjuntos": "Ensembles",
  "Feito por x.com/mauriciouser": "Fait par x.com/mauriciouser",
  "Contar minha visita": "Compter ma visite",
- "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google Analytics compte les visites et le temps passé. Ce que tu fais dans le jeu n’est pas envoyé.",
- "Usamos o Google Analytics para contar as visitas.": "Nous comptons les visites avec Google Analytics.",
  "Tudo bem": "D’accord",
  "Não contar": "Ne pas me compter",
  "Você já está bem": "Vous êtes déjà en forme",
@@ -1929,5 +1927,7 @@
  "Voltar de barco para o porto": "Rentrer au port en bateau",
  "X-caboquinho": "Sandwich tucumã-fromage",
  "O aparelho interrompeu o desenho do jogo. Está tudo salvo.": "L’appareil a interrompu l’affichage du jeu. Tout est sauvegardé.",
- "Voltar ao jogo": "Revenir au jeu"
+ "Voltar ao jogo": "Revenir au jeu",
+ "O Google Analytics conta visitas, cliques nos menus e missões. Seu nome e seu e-mail nunca são enviados.": "Google Analytics compte les visites, les clics dans les menus et les missions. Ton nom et ton e-mail ne sont jamais envoyés.",
+ "Usamos o Google Analytics para contar visitas e cliques.": "Nous comptons les visites et les clics avec Google Analytics."
 }

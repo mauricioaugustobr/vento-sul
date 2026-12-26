@@ -1714,8 +1714,6 @@
  "Conjuntos": "套装",
  "Feito por x.com/mauriciouser": "作者：x.com/mauriciouser",
  "Contar minha visita": "统计我的访问",
- "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "谷歌分析统计访问次数和使用时长。你在游戏中的操作不会被发送。",
- "Usamos o Google Analytics para contar as visitas.": "我们使用谷歌分析统计访问次数。",
  "Tudo bem": "好的",
  "Não contar": "不统计",
  "Você já está bem": "你已经很好了",
@@ -1929,5 +1927,7 @@
  "Voltar de barco para o porto": "乘船返回港口",
  "X-caboquinho": "图库芒奶酪三明治",
  "O aparelho interrompeu o desenho do jogo. Está tudo salvo.": "设备中断了游戏画面的绘制。所有内容都已保存。",
- "Voltar ao jogo": "返回游戏"
+ "Voltar ao jogo": "返回游戏",
+ "O Google Analytics conta visitas, cliques nos menus e missões. Seu nome e seu e-mail nunca são enviados.": "Google Analytics 会统计访问、菜单点击和任务。你的姓名和电子邮件绝不会被发送。",
+ "Usamos o Google Analytics para contar visitas e cliques.": "我们使用 Google Analytics 统计访问量和点击量。"
 }

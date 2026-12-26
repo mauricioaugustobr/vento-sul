@@ -1,4 +1,5 @@
 // From city to city: how far and how dear, who may leave, what comes along, and where one gets off. The trip itself is a fresh start of the page with the map of the other city.
+import { visitas } from '../core/visitas.ts';
 import { fmt, money, type Txt } from '../core/i18n.ts';
 import { storeGame, type Save } from '../core/save.ts';
 import { CIDADE } from '../world/map.ts';
@@ -29,7 +30,7 @@ export function parte(g: Game, id: string, m: Modo): boolean {
   const d = g.dir!, P = g.player, no = preso(g); if (no) { g.hud?.toast(T('Agora não dá', 'Not right now', 'Ahora no'), no, 'erro'); return false; } const t = trajeto(destino(CIDADE.id), destino(id), m); if (!pay(g, t.preco)) return false;
   const a = m === 'estrada' ? P.auto : null; d.store(true); const s = d.save; s.cidade = id; s.chega = m; s.time = (s.time + t.horas) % 24; s.weather = 'limpo'; s.carona = null;
   if (a) { let dono = -1; for (const [i, q] of d.owned) if (q === a) dono = i; s.carona = { id: a.id, c1: a.c1, c2: a.c2, kit: a.kit, box: a.box, hp: a.v.hp, dirt: Math.min(1, a.dirt + 0.25), dono }; }
-  storeGame(s); g.hud?.viaja(id); return true;
+  visitas.anota('viagem', { de: CIDADE.id, para: id, modo: m }); storeGame(s); g.hud?.viaja(id); return true;
 }
 
 /** Spot for each way of arriving; the first one that exists counts. */

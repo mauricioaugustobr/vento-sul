@@ -1714,8 +1714,6 @@
  "Conjuntos": "세트",
  "Feito por x.com/mauriciouser": "제작: x.com/mauriciouser",
  "Contar minha visita": "내 방문 집계",
- "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google 애널리틱스가 방문 수와 이용 시간을 집계합니다. 게임 속 행동은 전송되지 않습니다.",
- "Usamos o Google Analytics para contar as visitas.": "방문 수 집계에 Google 애널리틱스를 사용합니다.",
  "Tudo bem": "괜찮아요",
  "Não contar": "집계 안 함",
  "Você já está bem": "이미 건강해요",
@@ -1929,5 +1927,7 @@
  "Voltar de barco para o porto": "배를 타고 항구로 돌아가기",
  "X-caboquinho": "투쿠망 치즈 샌드위치",
  "O aparelho interrompeu o desenho do jogo. Está tudo salvo.": "기기가 게임 화면 그리기를 중단했습니다. 모두 저장되어 있습니다.",
- "Voltar ao jogo": "게임으로 돌아가기"
+ "Voltar ao jogo": "게임으로 돌아가기",
+ "O Google Analytics conta visitas, cliques nos menus e missões. Seu nome e seu e-mail nunca são enviados.": "Google 애널리틱스는 방문, 메뉴 클릭, 임무를 셉니다. 이름과 이메일은 절대 전송되지 않습니다.",
+ "Usamos o Google Analytics para contar visitas e cliques.": "방문과 클릭 수를 세기 위해 Google 애널리틱스를 사용합니다."
 }

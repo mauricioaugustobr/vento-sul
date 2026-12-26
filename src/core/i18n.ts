@@ -18,8 +18,10 @@ export const lang = () => code;
 export const locale = () => LANGS[code][1];
 /** The first language of the browser that the game has. */
 export function firstLang(): Lang { if (typeof navigator === 'undefined') return 'pt'; for (const q of navigator.languages?.length ? navigator.languages : [navigator.language || 'en']) { const l = q.toLowerCase().split('-')[0]; if (l in LANGS) return l as Lang; if (l === 'gl') return 'pt'; if (l === 'ca' || l === 'eu') return 'es'; } return 'en'; }
+/** Remembers which Portuguese text a translation came from: the visit counter needs one name for a button in all languages. */
+let fonte: Map<string, string> | null = null; export const guardaFonte = () => { fonte ??= new Map(); }; export const original = (s: string): string => fonte?.get(s) ?? s;
 /** Picks the current language and fills {name} placeholders. */
-export function tr(t: Txt | string, v?: Record<string, Val>): string { let s = typeof t === 'string' ? t : (dict ? (dict[t[0]] ?? t[1]) : t[cur]) ?? t[0]; if (v) for (const k in v) { const q = v[k]; s = s.replaceAll(`{${k}}`, typeof q === 'object' ? tr(q) : String(q)); } return s; }
+export function tr(t: Txt | string, v?: Record<string, Val>): string { let s = typeof t === 'string' ? t : (dict ? (dict[t[0]] ?? t[1]) : t[cur]) ?? t[0]; if (fonte && code !== 'pt' && typeof t !== 'string') fonte.set(s, t[0]); if (v) for (const k in v) { const q = v[k]; s = s.replaceAll(`{${k}}`, typeof q === 'object' ? tr(q) : String(q)); } return s; }
 /** A text with its {placeholders} already filled, for whoever expects a Txt. */
 export const fmt = (t: Txt, v: Record<string, Val>): Txt => { const s = tr(t, v); return [s, s, s]; };
 /** What follows a position: 1st, 1º, 1er, 1位. */

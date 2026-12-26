@@ -132,7 +132,7 @@ Um navegador atual (Chrome, Edge, Firefox ou Safari) com WebGL 2. O jogo baixa c
 
 O microfone do karaokê começa desligado. Para ver o volume da sua voz, selecione **Ativar microfone** e autorize o acesso no navegador. O jogo usa o microfone só para medir o volume no seu aparelho, sem gravar nem enviar o áudio. Você pode selecionar **Desligar microfone** a qualquer momento. Ele também desliga ao sair do karaokê ou ocultar a aba do jogo.
 
-O jogo guarda o progresso só no seu navegador. O site oficial pode contar as visitas com o Google Analytics: quem está na Europa só entra na conta se aceitar, e qualquer pessoa pode recusar no aviso da tela inicial ou em *Ajustes*. O que você faz no jogo não é enviado.
+O jogo guarda o progresso só no seu navegador. O site oficial pode contar as visitas com o Google Analytics: quem está na Europa só entra na conta se aceitar, e qualquer pessoa pode recusar no aviso da tela inicial ou em *Ajustes*. Além das visitas, ele conta os cliques nos menus, as missões começadas e terminadas e as viagens entre cidades. Nome e e-mail nunca são enviados.
 
 As cópias do jogo não mandam nada para essa conta. Para contar as visitas da sua, troque o código e o endereço em `src/core/visitas.ts`.
 

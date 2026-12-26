@@ -1714,8 +1714,6 @@
  "Conjuntos": "Zestawy",
  "Feito por x.com/mauriciouser": "Autor: x.com/mauriciouser",
  "Contar minha visita": "Licz moją wizytę",
- "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google Analytics liczy wizyty i czas korzystania. To, co robisz w grze, nie jest wysyłane.",
- "Usamos o Google Analytics para contar as visitas.": "Liczymy wizyty za pomocą Google Analytics.",
  "Tudo bem": "W porządku",
  "Não contar": "Nie licz mnie",
  "Você já está bem": "Już czujesz się dobrze",
@@ -1929,5 +1927,7 @@
  "Voltar de barco para o porto": "Wróć łodzią do portu",
  "X-caboquinho": "Kanapka z tucumą i serem",
  "O aparelho interrompeu o desenho do jogo. Está tudo salvo.": "Urządzenie przerwało rysowanie gry. Wszystko jest zapisane.",
- "Voltar ao jogo": "Wróć do gry"
+ "Voltar ao jogo": "Wróć do gry",
+ "O Google Analytics conta visitas, cliques nos menus e missões. Seu nome e seu e-mail nunca são enviados.": "Google Analytics zlicza odwiedziny, kliknięcia w menu i misje. Twoje imię i e-mail nigdy nie są wysyłane.",
+ "Usamos o Google Analytics para contar visitas e cliques.": "Używamy Google Analytics do zliczania odwiedzin i kliknięć."
 }

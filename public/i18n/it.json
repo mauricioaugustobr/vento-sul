@@ -1714,8 +1714,6 @@
  "Conjuntos": "Completi",
  "Feito por x.com/mauriciouser": "Fatto da x.com/mauriciouser",
  "Contar minha visita": "Conta la mia visita",
- "O Google Analytics conta visitas e tempo de uso. O que você faz no jogo não é enviado.": "Google Analytics conta le visite e il tempo di utilizzo. Quello che fai nel gioco non viene inviato.",
- "Usamos o Google Analytics para contar as visitas.": "Usiamo Google Analytics per contare le visite.",
  "Tudo bem": "Va bene",
  "Não contar": "Non contarmi",
  "Você já está bem": "Stai già bene",
@@ -1929,5 +1927,7 @@
  "Voltar de barco para o porto": "Torna al porto in barca",
  "X-caboquinho": "Panino con tucumã e formaggio",
  "O aparelho interrompeu o desenho do jogo. Está tudo salvo.": "Il dispositivo ha interrotto la grafica del gioco. È tutto salvato.",
- "Voltar ao jogo": "Torna al gioco"
+ "Voltar ao jogo": "Torna al gioco",
+ "O Google Analytics conta visitas, cliques nos menus e missões. Seu nome e seu e-mail nunca são enviados.": "Google Analytics conta visite, clic nei menu e missioni. Il tuo nome e la tua e-mail non vengono mai inviati.",
+ "Usamos o Google Analytics para contar visitas e cliques.": "Usiamo Google Analytics per contare visite e clic."
 }
