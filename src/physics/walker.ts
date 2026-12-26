@@ -24,11 +24,18 @@ export class Walker implements Sim {
   constructor(P: Phys, x: number, y: number, z: number, sea: SeaLike | null = null) {
     this.P = P; this.sea = sea; this.body = P.w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + MID, z)); this.col = P.w.createCollider(RAPIER.ColliderDesc.capsule(HALF, R).setCollisionGroups(mask(LAYER.body, LAYER.prop)).setFriction(0), this.body); const k = (this.kcc = P.w.createCharacterController(0.02)); k.setUp({ x: 0, y: 1, z: 0 }); k.setMaxSlopeClimbAngle(0.92); k.setMinSlopeSlideAngle(0.86); k.disableAutostep(); k.disableSnapToGround(); k.setApplyImpulsesToDynamicBodies(false); k.setCharacterMass(80); this.place(x, y, z); P.sims.add(this);
   }
-  place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); Object.assign(this.p0, this.p); Object.assign(this.v, { x: 0, y: 0, z: 0 }); this.yaw = yaw; this.mode = 'chao'; this.stair = null; this.groundCar = null; this.chute = this.asas = 0; this.planar = this.firme = false; this.velame = VELAMES.quadrado; this.airT = this.coyote = this.jumpBuf = 0; this.jump = false; this.sync(true); }
+  place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); Object.assign(this.p0, this.p); Object.assign(this.v, { x: 0, y: 0, z: 0 }); this.yaw = yaw; this.mode = 'chao'; this.stair = null; this.sai = null; this.groundCar = null; this.chute = this.asas = 0; this.planar = this.firme = false; this.velame = VELAMES.quadrado; this.airT = this.coyote = this.jumpBuf = 0; this.jump = false; this.sync(true); }
   /** Test the whole walking capsule before handing control back, including the vehicle itself. */
   fits(x: number, y: number, z: number) {
     return !this.P.w.intersectionWithShape({ x, y: y + MID, z }, { x: 0, y: 0, z: 0, w: 1 }, this.col.shape, undefined, A_PE, this.col);
   }
+  /** Does somebody standing here overlap this vehicle? */
+  toca(x: number, y: number, z: number, v: Vehicle) {
+    return !!this.P.w.intersectionWithShape({ x, y: y + MID, z }, { x: 0, y: 0, z: 0, w: 1 }, this.col.shape, undefined, mask(LAYER.body, LAYER.car), this.col, undefined, (c) => this.P.owner.get(c.handle) === v);
+  }
+  /** On the way out of something solid, where the usual walking cannot help. */
+  sai: { t: number; dur: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number } | null = null;
+  desliza(x: number, y: number, z: number) { const p = this.p, d = Math.hypot(x - p.x, z - p.z); this.sai = { t: 0, dur: clamp(d / 4.5, 0.12, 0.5), x0: p.x, y0: p.y, z0: p.z, x1: x, y1: y, z1: z }; Object.assign(this.v, { x: 0, y: 0, z: 0 }); }
   private sync(hard = false) { this.tr.x = this.p.x; this.tr.y = this.p.y + MID; this.tr.z = this.p.z; if (hard) this.body.setTranslation(this.tr, true); else this.body.setNextKinematicTranslation(this.tr); }
   /** Apply an on-foot contact without resetting a jump, swim or other input.
    * Both interpolation endpoints and the Rapier capsule must stay outside. */
@@ -55,6 +62,7 @@ export class Walker implements Sim {
   pre(h: number) {
     Object.assign(this.p0, this.p); if (!this.enabled || this.mode === 'preso') return; const { p, v, P } = this, sea = this.sea; this.jumpBuf -= h; if (this.jump) { this.jump = false; this.jumpBuf = 0.14; }
     const tq = sea?.tanque?.(p.x, p.y, p.z); this.water = tq ? tq.y : sea && p.y < 5 && sea.isWater(p.x, p.z) ? sea.height(p.x, p.z) : -99; this.depth = this.water - p.y;
+    if (this.sai) { const c = this.sai; c.t += h; const k = smooth(0, 1, sat(c.t / c.dur)); p.x = lerp(c.x0, c.x1, k); p.y = lerp(c.y0, c.y1, k); p.z = lerp(c.z0, c.z1, k); this.airT = 0; if (c.t >= c.dur) { this.sai = null; if (this.mode === 'ar') this.mode = 'chao'; } this.sync(true); return; }
     if (this.mode === 'escalando') { const c = this.climb; c.t += h; const k = sat(c.t / c.dur), a = smooth(0, 0.68, k), b = smooth(0.45, 1, k); p.x = lerp(c.x0, c.x1, b); p.z = lerp(c.z0, c.z1, b); p.y = c.over > Math.max(c.y0, c.y1) ? (k < 0.58 ? lerp(c.y0, c.over, smooth(0, 0.58, k)) : lerp(c.over, c.y1, smooth(0.62, 1, k))) : lerp(c.y0, c.y1, a); v.x = v.y = v.z = 0; if (k >= 1) { this.mode = 'chao'; this.airT = 0; } this.sync(); return; }
     if (this.mode === 'escada') { this.rungs(h); return; }
     if (this.depth > 1.3 && this.mode !== 'agua') { this.onSplash?.(-v.y); this.mode = 'agua'; this.chute = 0; v.y *= 0.35; } if (this.mode === 'agua') { this.swim(h); return; }

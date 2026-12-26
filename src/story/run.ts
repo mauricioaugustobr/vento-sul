@@ -5,6 +5,7 @@ import type { Auto, Role } from '../actors/auto.ts';
 import { Driver } from '../actors/driver.ts';
 import { Fighter, Squad } from '../actors/fighter.ts';
 import { Legs, between } from '../actors/legs.ts';
+import { dentroDe, estaciona, fora } from '../actors/solto.ts';
 import type { Loop } from '../actors/motion.ts';
 import type { Person } from '../actors/person.ts';
 import type { Shot } from '../game/camera.ts';
@@ -163,7 +164,7 @@ export class Run {
   /** A cutscene. Skipping runs the rest of it at once, so the outcome is always the same. */
   *scene(body: () => Flow, o: { fadeIn?: boolean; fadeOut?: boolean } = {}): Flow {
     const g = this.g, P = g.player; this.film = true; this.skipping = false; this.filmT = 0; this.skipT = -1; g.fx.smoke.n = 0; P.control = false; P.aiming = false; g.hud?.cinema(true); g.hud?.prompt(null); if (o.fadeIn !== false) g.hud?.fade(0, 0.6); const it = body(); let r = it.next(); while (!r.done) { const w: Wait = r.value; if (typeof w === 'number') { let t = w; while (t > 0 && !this.skipping) { yield 0; t -= this.dt; } } else { let lim = 40; while (!w() && !this.skipping && lim > 0) { yield 0; lim -= this.dt; } } r = it.next(); }
-    for (const a of this.cast.values()) { if (a.goal && !a.p.auto) { const q = a.goal, y = g.phys.floor(q.x, q.z, a.p.p.y + 3); a.p.place(q.x, y, q.z, Math.atan2(q.x - a.p.p.x, q.z - a.p.p.z)); a.goal = null; const f = a.then; a.then = null; f?.(); } a.eyes = null; } if (g.par) { const c = g.par.actor; c.goal = null; c.eyes = null; c.yaw = null; c.then = null; c.loop = ''; g.par.p.an.loop = ''; g.par.p.watch(null); } this.calar(); g.hud?.line(null); P.script = null; P.me.watch(null); P.me.an.loop = ''; g.cam.play(null); this.film = false; this.skipping = false; P.control = true; g.hud?.cinema(false); if (!P.auto) g.cam.snap(P.me.yaw);
+    for (const a of this.cast.values()) { if (a.goal && !a.p.auto) { const q = a.goal, y = g.phys.floor(q.x, q.z, a.p.p.y + 3); a.p.place(q.x, y, q.z, Math.atan2(q.x - a.p.p.x, q.z - a.p.p.z)); a.goal = null; const f = a.then; a.then = null; f?.(); } a.eyes = null; } if (g.par) { const c = g.par.actor; c.goal = null; c.eyes = null; c.yaw = null; c.then = null; c.loop = ''; g.par.p.an.loop = ''; g.par.p.watch(null); } this.calar(); g.hud?.line(null); P.script = null; P.me.watch(null); P.me.an.loop = ''; g.cam.play(null); this.film = false; this.skipping = false; this.soltos(); P.control = true; g.hud?.cinema(false); if (!P.auto) g.cam.snap(P.me.yaw);
   }
   /** The one the scene is about. The story is Téo's homecoming, so she leads the scenes whoever is being played. */
   private get lead(): Person { return this.who('teo') ?? this.me; }
@@ -171,18 +172,27 @@ export class Run {
   private move(p: Person, x: number, z: number, yaw: number, y: number) { const g = this.g; if (p === this.me) { g.player.warp(x, y, z, yaw); p.an.ease(0); } else if (g.par && p === g.par.p) g.par.beside(x, y - 0.02, z, yaw); else p.place(x, y, z, yaw); }
   /** Puts the couple somewhere, on foot: the lead on the spot, the other one close by. */
   put(x: number, z: number, yaw: number, y?: number) {
-    const g = this.g, Y = g.phys.floor(x, z, (y ?? g.lay.ground(x, z)) + 1.6) + 0.02; if (g.par?.away) g.par.beside(x, Y, z, yaw); const p = this.lead, q = g.par ? (p === this.me ? g.par.p : this.me) : null; this.move(p, x, z, yaw, Y); if (!q) return; if (g.par) { g.par.stay = false; g.par.actor.goal = null; g.par.actor.eyes = null; g.par.actor.yaw = null; g.par.actor.loop = ''; }
+    const g = this.g, Y = g.phys.floor(x, z, (y ?? g.lay.ground(x, z)) + 1.6) + 0.02; if (g.par?.away) g.par.beside(x, Y, z, yaw); const p = this.lead, q = g.par ? (p === this.me ? g.par.p : this.me) : null; this.vaga(x, z, Y); this.move(p, x, z, yaw, Y); if (!q) return; if (g.par) { g.par.stay = false; g.par.actor.goal = null; g.par.actor.eyes = null; g.par.actor.yaw = null; g.par.actor.loop = ''; }
     const s = this.berth(p, q); this.move(q, s[0], s[1], s[2], s[3]); if (q === g.par?.p) g.par.actor.yaw = s[2];
   }
+  /** No vehicle stays on the mark of a scene: those of strangers leave, the player's own waits a few steps away. */
+  private vaga(x: number, z: number, y: number) {
+    const g = this.g, meus = new Set(this.cars.values()); for (const a of [...g.autos]) {
+      if (a.gone || meus.has(a) || Math.abs(a.v.b.p.y - y) > 4) continue; const b = a.v.b, m = a.v.model, dx = x - b.p.x, dz = z - b.p.z, lx = Math.abs(dx * b.l.x + dz * b.l.z) - Math.min(m.W, 3.4) / 2, lz = Math.abs(dx * b.f.x + dz * b.f.z) - m.L / 2; if (Math.hypot(Math.max(0, lx), Math.max(0, lz)) > 1.9) continue;
+      if (!g.owned(a) && a !== g.player.auto && a !== g.player.lastAuto) g.traffic?.clear(b.p.x, b.p.z, 0.4); if (!a.gone && g.autos.includes(a)) estaciona(g, a, x, z);
+    }
+  }
+  /** After a scene both stand where they can walk. */
+  private soltos() { const g = this.g, P = g.player; if (!P.auto && P.walker.enabled && !P.me.down) { const p = P.walker.p; if (!P.walker.fits(p.x, p.y + 0.02, p.z)) { const q = fora(g, p); if (q) P.warp(q.x, q.y + 0.02, q.z, P.me.yaw); } } const c = g.par; if (c && !c.away && !c.p.auto && !c.p.down) { const p = c.p.p, a = dentroDe(g, p); if (a || !P.walker.fits(p.x, p.y + 0.02, p.z)) { const q = fora(g, p, a); if (q) c.beside(q.x, q.y, q.z, c.p.yaw); } } }
   /** Takes the couple out of the picture, or back into it. */
   veil(on: boolean) { const g = this.g; g.player.me.show(!on); if (g.par && !g.par.away) g.par.p.show(!on); }
   /** Where the other one of the couple stands: at the side, never in the line of the camera or of somebody else. */
   private berth(p: Person, q: Person, from?: Vec, to?: Vec): [number, number, number, number] {
     const g = this.g, a = p.yaw, c = Math.cos(a), s = Math.sin(a); let best: [number, number, number, number] = [p.p.x - s * 1.1, p.p.z - c * 1.1, a, p.p.y], bs = -1e9;
     for (const [l, f] of [[1.05, -0.35], [-1.05, -0.35], [0.8, -1.05], [-0.8, -1.05], [1.7, -0.5], [-1.7, -0.5], [0, -1.5], [1.4, 0.5], [-1.4, 0.5], [2.4, -0.8], [-2.4, -0.8]]) {
-      const x = p.p.x + c * l + s * f, z = p.p.z - s * l + c * f, y = g.phys.floor(x, z, p.p.y + 1.2); if (Math.abs(y - p.p.y) > 0.5 || g.sea.isWater(x, z)) continue; const d = Math.hypot(l, f); if (g.phys.ray(p.p.x, p.p.y + 0.9, p.p.z, (x - p.p.x) / d, 0, (z - p.p.z) / d, d + 0.3, mask(0xffff, LAYER.world | LAYER.car))) continue; let k = -d * 0.5;
+      const x = p.p.x + c * l + s * f, z = p.p.z - s * l + c * f, y = g.phys.floor(x, z, p.p.y + 1.2); if (Math.abs(y - p.p.y) > 0.5 || g.sea.isWater(x, z) || !g.player.walker.fits(x, y + 0.02, z)) continue; const d = Math.hypot(l, f); if (g.phys.ray(p.p.x, p.p.y + 0.9, p.p.z, (x - p.p.x) / d, 0, (z - p.p.z) / d, d + 0.3, mask(0xffff, LAYER.world | LAYER.car))) continue; let k = -d * 0.5;
       for (const o of this.cast.values()) if (!o.p.auto) { const e = Math.hypot(o.p.p.x - x, o.p.p.z - z); if (e < 0.95) k -= (0.95 - e) * 6; } if (from && to) for (const t of [to, p.p, ...[...this.cast.values()].filter((o) => Math.hypot(o.p.p.x - to.x, o.p.p.z - to.z) < 2.5).map((o) => o.p.p)]) { const dx = t.x - from.x, dz = t.z - from.z, L = dx * dx + dz * dz || 1, u = clamp(((x - from.x) * dx + (z - from.z) * dz) / L, 0, 1), e = Math.hypot(from.x + dx * u - x, from.z + dz * u - z); if (e < 0.62 && u < 0.97) k -= (0.62 - e) * 12; } if (k > bs) { bs = k; best = [x, z, a, y + 0.02]; }
-    } void q; return best;
+    } void q; if (bs < -1e8) { const l = fora(g, { x: best[0], y: p.p.y, z: best[1] }); if (l) best = [l.x, l.z, a, l.y + 0.02]; } return best;
   }
   /** The companion steps out of the picture when they would hide somebody. */
   private aside(from: Vec, to: Vec) {

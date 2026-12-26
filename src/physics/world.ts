@@ -116,6 +116,8 @@ export class Phys {
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number, groups = mask(0xffff, LAYER.world), body?: RAPIER.RigidBody, col?: RAPIER.Collider): Hit | null {
     const r = this.ray0; r.origin.x = x; r.origin.y = y; r.origin.z = z; r.dir.x = dx; r.dir.y = dy; r.dir.z = dz; const c = this.w.castRayAndGetNormal(r, max, true, undefined, groups, col, body, this.oco && this.noOco(x, y, z) ? this.semTerra : undefined); return c ? this.read(c, x, y, z, dx, dy, dz) : null;
   }
+  /** Is there room for a box standing on (x, y, z)? Half sizes across, up and along; `menos` is the body that may be there. */
+  livre(x: number, y: number, z: number, yaw: number, hx: number, hy: number, hz: number, groups: number, menos?: RAPIER.RigidBody): boolean { const h = Math.max(0.2, hy - 0.2); return !this.w.intersectionWithShape({ x, y: y + 0.4 + h, z }, yawQ(yaw), new RAPIER.Cuboid(hx, h, hz), undefined, groups, undefined, menos); }
   /** Height of the first walkable thing under (x, z), searching down from `from`. */
   floor(x: number, z: number, from = 400, groups = mask(0xffff, LAYER.world)): number { const c = this.ray(x, from, z, 0, -1, 0, from + 60, groups); return c ? c.y : this.ter.y(x, z); }
   surface(c: Hit): SurfName {
