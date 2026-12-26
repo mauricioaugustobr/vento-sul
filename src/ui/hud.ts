@@ -5,7 +5,7 @@ import { recitalPage } from './recital.ts';
 import { liftPage } from './elevador.ts';
 import { Vector3 } from 'three';
 import { approach, clamp, sat, wrapPi } from '../core/math.ts';
-import { fmt, money, ordinal, tr, type Txt } from '../core/i18n.ts';
+import { fmt, lang, money, ordinal, tr, type Txt } from '../core/i18n.ts';
 import { CAST } from '../story/cast.ts';
 import { SPEC } from '../physics/specs.ts';
 import type { Plane } from '../physics/air.ts';
@@ -30,7 +30,7 @@ import { phonePage } from './phone.ts';
 import { photoPage } from './photo.ts';
 import { cidadesPage } from './cidades.ts';
 import { viagemPage } from './viagem.ts';
-import type { Modo } from '../world/cidades/index.ts';
+import { destino, type Modo } from '../world/cidades/index.ts';
 import { shopPage } from './shop.ts';
 import type { Shop } from '../game/shops.ts';
 import { Touch } from './touch.ts';
@@ -51,12 +51,12 @@ export class Hud {
     this.g = g; this.ui = ui; this.chart = chart ?? new Chart(g, APARELHO.movel ? 0.5 : 0.8); this.mini = new Minimap(g, this.chart, this.gps); this.voo = new Sobrevoo(g, this.gps); const e = this.e, H = (k: string, cls: string, ...kids: Parameters<typeof h>[2][]) => (e[k] = h('div', cls, ...kids));
     this.box = h('div', 'hud', this.voo.cv,
       H('marks', 'layer'), H('eyes', 'layer'), H('bubs', 'layer'), H('hurt', 'hurt'), H('luneta', 'luneta', h('i'), h('i'), h('b')), H('cross', 'cross', h('i'), h('i'), h('i'), h('i'), h('b')), H('hit', 'hitm', h('i'), h('i')),
-      h('div', 'tl', H('mis', 'mis'), H('obj', 'obj'), H('prog', 'prog'), H('bars', 'bars'), H('board', 'board'), H('hint', 'hint')),
+      h('div', 'tl', H('prox', 'prox'), H('mis', 'mis'), H('obj', 'obj'), H('prog', 'prog'), H('bars', 'bars'), H('board', 'board'), H('hint', 'hint')),
       H('clock', 'countdown'),
       h('div', 'tr', H('cash', 'cash'), H('time', 'time'), H('law', 'law', ...[0, 1, 2, 3, 4].map(() => icon('sirene')), H('desc', 'desc')), H('toasts', 'toasts')),
       h('div', 'bl', H('air', 'gauge air', h('i')), H('sta', 'gauge sta', h('i')), this.mini.cv, H('duo', 'duo'), H('where', 'where')),
       h('div', 'br', H('car', 'car'), H('gun', 'gun')), H('act', 'act'), H('fps', 'fps'));
-    H('sub', 'sub'); H('bars2', 'film', h('i'), h('i')); H('skip', 'skip'); H('banner', 'banner'); H('result', 'result'); H('fade', 'fade'); H('flash', 'flash'); ui.append(e.fade, this.box, e.bars2, e.sub, e.skip, e.banner, e.result, e.flash); e.result.hidden = e.banner.hidden = e.skip.hidden = e.act.hidden = e.hint.hidden = e.clock.hidden = e.board.hidden = e.prog.hidden = e.obj.hidden = e.mis.hidden = true;
+    H('sub', 'sub'); H('bars2', 'film', h('i'), h('i')); H('skip', 'skip'); H('banner', 'banner'); H('result', 'result'); H('fade', 'fade'); H('flash', 'flash'); H('pag', 'folha'); e.pag.hidden = true; ui.append(e.fade, this.box, e.bars2, e.pag, e.sub, e.skip, e.banner, e.result, e.flash); e.result.hidden = e.banner.hidden = e.skip.hidden = e.act.hidden = e.hint.hidden = e.clock.hidden = e.board.hidden = e.prog.hidden = e.obj.hidden = e.mis.hidden = true;
     e.act.addEventListener('pointerdown', (q) => { q.preventDefault(); g.input.tap('interagir', true); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) e.act.addEventListener(k, () => g.input.tap('interagir', false)); e.gun.addEventListener('pointerdown', (q) => { if (g.input.device !== 'toque' || this.film || g.player.me.down) return; q.preventDefault(); this.open('mochila'); }); e.skip.addEventListener('pointerdown', (q) => { q.preventDefault(); g.input.tap('pularcena', true); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) e.skip.addEventListener(k, () => g.input.tap('pularcena', false)); this.mini.cv.addEventListener('pointerdown', () => { if (g.input.device === 'toque') this.open('mapa'); });
     e.duo.addEventListener('pointerdown', (q) => { q.preventDefault(); g.par?.swap(); }); this.markers = new Markers(g); this.pages = new Pages(this); this.touch = new Touch(this); addEventListener('resize', () => this.mini.resize()); this.mini.resize(); this.style(); this.weapon(); g.input.onLock = (on) => { if (!on && !this.pages.open && g.input.wantLock && !document.hidden && g.dir && !g.player.me.dead) this.open('pausa'); };
   }
@@ -73,6 +73,15 @@ export class Hud {
   bubble(p: Person, t: string) { const old = this.bub.find((b) => b.p === p); if (old) { put(old.el, t); old.t = 1.4 + t.length * 0.055; return; } if (this.bub.length > 5) this.bub.shift()!.el.remove(); const el = h('div', 'bub', t); this.e.bubs.append(el); this.bub.push({ p, el, t: 1.4 + t.length * 0.055 }); }
   wanted(l: number) { if (l > this.lvl) { this.e.law.classList.remove('up'); void this.e.law.offsetWidth; this.e.law.classList.add('up'); } this.lvl = l; }
   objective(t: string | null) { this.objText = t; const o = this.e.obj; if (!t) { show(o, false); return; } show(o, true); if (o.dataset.t !== t) { o.dataset.t = t; o.replaceChildren(h('i', 'dot'), h('span', '', rich(this.g.input, t))); o.classList.remove('new'); void o.offsetWidth; o.classList.add('new'); } }
+  /** A page torn from the captain's logbook, held up to the camera; 0 puts it away. */
+  pagina(n: number, t: string) { const e = this.e.pag; if (!n) { e.classList.remove('on'); setTimeout(() => { if (!e.classList.contains('on')) show(e, false); }, 450); return; } e.replaceChildren(h('small', '', tr(T('Diário de bordo, página {n} de 9', 'Logbook, page {n} of 9', 'Diario de vuelo, página {n} de 9'), { n })), h('p', '', t)); show(e, true); void e.offsetWidth; e.classList.add('on'); }
+  private proxT = 0;
+  /** Between two chapters: which one comes next, and where. */
+  private proximo() {
+    const g = this.g, D = g.dir, e = this.e.prox; if (this.T < this.proxT) return; this.proxT = this.T + 0.5; const aqui = D && !D.run && !D.quiet && g.set.hints ? D.offers[0] : undefined, d = aqui ?? (D && !D.run && !D.quiet && g.set.hints ? D.longe[0] : undefined); show(e, !!d && !this.objText); if (!d || !D) return;
+    const s = D.spotOf(d), l = Math.hypot(s.x - g.player.x, s.z - g.player.z), k = d.id + '|' + lang() + '|' + (aqui ? Math.round(l / 10) : ''); if (e.dataset.k === k) return; e.dataset.k = k;
+    e.replaceChildren(h('b', '', tr(T('Capítulo {n}', 'Chapter {n}', 'Capítulo {n}'), { n: d.n }) + ': ' + tr(d.title)), h('span', '', aqui ? tr(T('Siga a bandeira laranja no mapa', 'Follow the orange flag on the map', 'Sigue la bandera naranja en el mapa')) + ' · ' + (l < 1000 ? Math.round(l / 10) * 10 + ' m' : (l / 1000).toFixed(1) + ' km') : tr(T('Em {c}. Vá pela estrada, pela rodoviária ou pelo aeroporto.', 'In {c}. Go by road, from the bus station or from the airport.', 'En {c}. Ve por carretera, desde la terminal o desde el aeropuerto.'), { c: destino(d.cidade ?? 'saotelmo').nome })));
+  }
   hint(t: Txt | string, secs = 7) { if (!this.g.set.hints) return; this.hintS = t; this.hintT = secs; this.e.hint.replaceChildren(rich(this.g.input, t)); show(this.e.hint, true); }
   /** What the key for using things would do now; `alt` is a second choice, on the reload key. The last word of a frame counts. */
   prompt(t: Txt | null, hold = false, alt: Txt | null = null) { const a = this.ask; if (a.t !== t || a.hold !== hold || a.alt !== alt) this.ask = { t, hold, alt }; }
@@ -136,7 +145,7 @@ export class Hud {
   }
   /** Mission widgets: clock, bars, progress and race board. */
   private run() {
-    const r = this.g.dir?.run ?? null, e = this.e; const t = r && !r.def.side ? tr(r.def.title) : ''; put(e.mis, t); show(e.mis, !!t && !!this.objText); const c = r?.clock; show(e.clock, !!c); if (c) { const s = Math.max(0, c.left), k = tr(c.text), m = span(Math.ceil(s)); if (e.clock.dataset.k !== k + m) { e.clock.dataset.k = k + m; e.clock.replaceChildren(h('span', '', k), h('b', '', m)); } e.clock.classList.toggle('late', s < 15); }
+    const r = this.g.dir?.run ?? null, e = this.e; this.proximo(); const t = r && !r.def.side ? tr(r.def.title) : ''; put(e.mis, t); show(e.mis, !!t && !!this.objText); const c = r?.clock; show(e.clock, !!c); if (c) { const s = Math.max(0, c.left), k = tr(c.text), m = span(Math.ceil(s)); if (e.clock.dataset.k !== k + m) { e.clock.dataset.k = k + m; e.clock.replaceChildren(h('span', '', k), h('b', '', m)); } e.clock.classList.toggle('late', s < 15); }
     const B = r?.bars ?? []; while (e.bars.children.length > B.length) e.bars.lastElementChild!.remove(); while (e.bars.children.length < B.length) e.bars.append(h('div', 'bar', h('span'), h('i', '', h('i')))); B.forEach((b, i) => { const q = e.bars.children[i]; put(q.firstElementChild as HTMLElement, tr(b.text)); ((q.lastElementChild as HTMLElement).firstElementChild as HTMLElement).style.transform = `scaleX(${sat(b.f()).toFixed(3)})`; });
     const p = r?.progress; show(e.prog, !!p); if (p) { if (!e.prog.firstElementChild) e.prog.append(h('span'), h('i', '', h('i'))); put(e.prog.firstElementChild as HTMLElement, tr(p.text)); ((e.prog.lastElementChild as HTMLElement).firstElementChild as HTMLElement).style.transform = `scaleX(${sat(p.f).toFixed(3)})`; }
     const b = r?.board; show(e.board, !!b); if (b) { const k = `${b.pos}|${b.of}|${b.gate}|${b.lap}`; if (e.board.dataset.k !== k) { e.board.dataset.k = k; const ord = ordinal(b.pos); e.board.replaceChildren(h('div', 'pos', h('b', '', b.pos), h('sup', '', ord), h('span', '', ' / ' + b.of)), h('div', 'ri', b.laps > 1 ? h('div', '', tr(['Volta', 'Lap', 'Vuelta']) + ` ${b.lap}/${b.laps}`) : null, h('div', '', tr(['Portão', 'Gate', 'Puerta']) + ` ${b.gate}/${b.gates}`), h('div', 'rt', ''))); } put(e.board.querySelector('.rt') as HTMLElement, span(b.t, 1)); }

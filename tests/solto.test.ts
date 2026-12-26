@@ -44,7 +44,7 @@ describe('ninguém fica preso dentro de um veículo', () => {
   });
 
   it.each(['nando', 'teo'] as const)('Asa Quebrada: %s chega de carro em cima da marca e sai andando da cena', (hero) => {
-    const D = g.dir!, P = g.player, d = MISSIONS.find((m) => m.id === 'm6')!, q = D.spotOf(d); D.couple(hero); D.save.done = MISSIONS.slice(0, 5).map((m) => m.id); P.warp(q.x + 5, g.phys.floor(q.x + 5, q.z, q.y + 1.6) + 0.03, q.z, 0); g.par!.join(); const a = g.auto('joaninha', q.x - 0.4, g.phys.floor(q.x, q.z, q.y + 2) + 0.2, q.z - 0.2, 0.4); a.keep = true; carros.push(a); run(g, 0.5);
+    const D = g.dir!, P = g.player, d = MISSIONS.find((m) => m.id === 'm6')!, q = D.spotOf(d); D.couple(hero); D.save.done = MISSIONS.slice(0, MISSIONS.indexOf(d)).map((m) => m.id); P.warp(q.x + 5, g.phys.floor(q.x + 5, q.z, q.y + 1.6) + 0.03, q.z, 0); g.par!.join(); const a = g.auto('joaninha', q.x - 0.4, g.phys.floor(q.x, q.z, q.y + 2) + 0.2, q.z - 0.2, 0.4); a.keep = true; carros.push(a); run(g, 0.5);
     D.start(d); for (let t = 0; t < 20 && D.run && (D.run.film || D.run.t < 0.2); t += 0.1) { if (D.run.film) D.run.skipping = true; run(g, 0.1); } expect(D.run?.film).toBe(false); expect(P.me.id).toBe(hero); expect(dentroDe(g, P.walker.p)).toBeNull(); expect(dentroDe(g, g.par!.p.p)).toBeNull(); expect(a.gone, 'o carro do jogador continua por perto').toBe(false); expect(Math.hypot(a.v.b.p.x - q.x, a.v.b.p.z - q.z)).toBeLessThan(30); expect(anda()).toBeGreaterThan(1.4);
   });
 });

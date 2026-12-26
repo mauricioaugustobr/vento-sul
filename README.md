@@ -15,7 +15,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 ## O que tem no jogo
 
 - **Jogue com ela ou com ele**: Téo e Nando vivem a mesma história, juntos. Escolha um ao começar e troque quando quiser; o outro anda junto, entra no carro e briga do seu lado.
-- **Uma história completa**: 10 missões dubladas em português do Brasil, com perseguições, voos, barcos e uma tempestade no final.
+- **Uma história em dez capítulos que atravessa o país**: 16 missões em São Telmo e em outras seis cidades, com perseguições, voos, barcos, um trem a vapor, uma briga no palco de um teatro e uma tempestade no final. A história inteira está em [docs/HISTORIA.md](docs/HISTORIA.md).
 - **Gente com cara de gente**: cada personagem tem um rosto próprio, e todos se mexem com movimentos gravados de pessoas reais. Na calçada, um fala enquanto o outro escuta; no carro, cada um se ajeita no banco conforme o teto.
 - **Cidade aberta**: orla, centro, cidade velha, morro, porto, mangue, serra, ilha e aeroclube, com dia, tarde, noite, chuva e temporal.
 - **23 veículos com física própria**: carros, moto, bicicleta, van, ônibus, caminhão, buggy, lancha, jet ski, traineira, avião, jato, avião de passageiros e helicóptero. A moto deita 45° na curva, empina, aguenta salto e leva garupa: o par sobe pelo outro lado e a moto espera. Avião e helicóptero voam com ajuda: seguram a altura, viram para onde você olha, decolam e pousam sem drama e desviam de prédios e do chão (dá para desligar nas opções).
@@ -192,7 +192,7 @@ Correções, traduções, missões, veículos e ideias são bem-vindos. Comece p
 - UPA 24 horas, com fila para o médico e o raio X quebrado
 - Abertura e diário que deixem a história mais clara
 - Mais leveza em computadores e celulares simples
-- As outras quatro cidades do mapa
+- As outras cidades do mapa, até haver uma para cada estado, além de São Telmo
 
 ## Licença e créditos
 

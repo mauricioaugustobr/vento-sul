@@ -1,6 +1,6 @@
 // Start-up: loading screen, building the city, title screen over the living world, new game or continue.
 import '@fontsource/barlow-condensed/500.css'; import '@fontsource/barlow-condensed/600.css'; import '@fontsource/barlow-condensed/700.css'; import '@fontsource/barlow/400.css'; import '@fontsource/barlow/500.css'; import '@fontsource/barlow/600.css';
-import '@fontsource/lobster/400.css'; import '@fontsource/righteous/400.css'; import '@fontsource/alfa-slab-one/400.css'; import '@fontsource/archivo-black/400.css'; import '@fontsource/pacifico/400.css'; import '@fontsource/bungee/400.css'; import '@fontsource/anton/400.css';
+import '@fontsource/caveat/500.css'; import '@fontsource/lobster/400.css'; import '@fontsource/righteous/400.css'; import '@fontsource/alfa-slab-one/400.css'; import '@fontsource/archivo-black/400.css'; import '@fontsource/pacifico/400.css'; import '@fontsource/bungee/400.css'; import '@fontsource/anton/400.css';
 // Cyrillic letters, fetched only when a text needs them
 import '@fontsource/fira-sans/cyrillic-400.css'; import '@fontsource/fira-sans/cyrillic-500.css'; import '@fontsource/fira-sans/cyrillic-600.css'; import '@fontsource/fira-sans-condensed/cyrillic-500.css'; import '@fontsource/fira-sans-condensed/cyrillic-600.css'; import '@fontsource/fira-sans-condensed/cyrillic-700.css'; import '@fontsource/russo-one/cyrillic-400.css';
 import './ui/style.css';
@@ -101,6 +101,6 @@ async function start() {
   document.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && !title && !document.fullscreenElement) cheia(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ritmo?.volta(); if (document.hidden && !title && !hud.pages.open && !direct) hud.open('pausa'); });
   visitas.anota('abertura', { segundos: Math.round(performance.now() / 1000), aparelho: mobile ? 'celular' : 'computador', qualidade: name, cidade: CIDADE.id, idioma: lang(), nivel_leve: leve });
-  (window as unknown as { VS: object }).VS = { g, hud, dir, step: (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) { hud.pages.tick(dt); if (g.paused) g.audio?.idle(); g.update(dt); } }, draw: () => g.draw(1 / 30), title: (i: number) => { vi = i; view1(i); }, ritmo, ready: true };
+  (window as unknown as { VS: object }).VS = { g, hud, dir, missoes: MISSIONS, step: (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) { hud.pages.tick(dt); if (g.paused) g.audio?.idle(); g.update(dt); } }, draw: () => g.draw(1 / 30), title: (i: number) => { vi = i; view1(i); }, ritmo, ready: true };
 }
 start().catch((e: unknown) => { console.error(e); if ((window as unknown as { VSdenovo?: () => boolean }).VSdenovo?.()) return; stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });

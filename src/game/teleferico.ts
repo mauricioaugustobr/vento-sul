@@ -16,7 +16,7 @@ const V = 2.7, R = 1.75, PASSO = 12.5, FLECHA = 0.017, M = new Matrix4(), P = ne
 const PE = 2.747, LADO = 0.34, ASSENTO: Assento = { y: 0.447, z: -0.06, tras: 0.1, ar: true, barra: [0.697, 0.33] };
 export class Teleferico {
   g: Game; readonly L: Cabo; private s: number[] = [0]; readonly len: number; readonly volta: number; readonly n: number; /** way the first chair has come */ u = 0; private d: [number, number]; private h: number[] = []; private fios: number[] = []; private gente: { p: Person; k: number; lado: number }[] = [];
-  /** the player's chair, and at which station it left */ vou: { k: number; de: 0 | 1; t: number } | null = null; private t = 0;
+  /** the player's chair, and at which station it left */ vou: { k: number; de: 0 | 1; t: number } | null = null; private t = 0; /** the story is in a hurry */ pressa = 1;
   constructor(g: Game, L: Cabo) {
     this.g = g; this.L = L; const p = L.p, n = p.length, a = p[0], b = p[n - 1], l = hypot(b[0] - a[0], b[2] - a[2]); this.d = [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; for (let i = 1; i < n; i++) this.s.push(hypot(p[i][0] - a[0], p[i][2] - a[2])); this.len = l; this.volta = 2 * l + TAU * R; this.n = Math.round(this.volta / PASSO);
   }
@@ -37,17 +37,19 @@ export class Teleferico {
     const g = this.g, P = g.player; if (this.vou) return this.vou.t > 3 ? { name: T('Chegar logo', 'Skip the ride', 'Llegar ya'), use: () => this.desce(), alt: null } : null;
     if (P.auto || P.me.down || !P.control || P.locked || P.walker.mode !== 'chao' || g.dir?.run || g.police?.level) return null; for (const k of [0, 1] as const) { const s = g.lay.spots[this.L.sai[k]]; if (s && hypot(P.x - s.x, P.z - s.z) < 3.4 && Math.abs(P.y - s.y) < 2.5) return { name: fmt(T('Andar no teleférico · {n}', 'Ride the chairlift · {n}', 'Subir a la telesilla · {n}'), { n: money(this.L.preco) }), use: () => this.sobe(k), alt: null }; } return null;
   }
-  private sobe(de: 0 | 1) {
-    const g = this.g, P = g.player; if (!pay(g, this.L.preco)) return; g.hud?.fade(1, 0.35); P.locked = true; g.combat.after(0.45, () => {
+  /** For the story: takes the couple along from one of the stations. */
+  embarca(de: 0 | 1) { this.sobe(de, true); }
+  private sobe(de: 0 | 1, gratis = false) {
+    const g = this.g, P = g.player; if (!gratis && !pay(g, this.L.preco)) return; g.hud?.fade(1, 0.35); P.locked = true; g.combat.after(0.45, () => {
       // the chair that has just left the station
       const u0 = de ? this.len + Math.PI * R + 4 : 4; let k = 0, bd = 1e9; for (let i = 0; i < this.n; i++) { const u = (((this.u + i * (this.volta / this.n) - u0) % this.volta) + this.volta) % this.volta; if (u < bd) { bd = u; k = i; } } for (const q of this.gente.filter((q) => q.k === k)) g.dismiss(q.p); this.gente = this.gente.filter((q) => q.k !== k);
       this.vou = { k, de, t: 0 }; P.me.an.loop = 'sentado'; P.me.an.assento = ASSENTO; P.me.an.crouch = 0; P.walker.enable(false); P.walker.mode = 'preso'; if (g.par) { g.par.solta(); g.par.stay = true; g.par.p.an.loop = 'sentado'; g.par.p.an.assento = ASSENTO; } this.leva(); g.hud?.fade(0, 0.6); g.hud?.toast(this.L.nomes[de ? 0 : 1], T('Segura firme e não olhe para baixo.', 'Hold tight and don’t look down.', 'Agárrate fuerte y no mires abajo.'), 'lugar'); });
   }
   private desce() {
-    const g = this.g, P = g.player, w = this.vou; if (!w) return; const S = g.lay.spots[this.L.sai[w.de ? 0 : 1]]; this.vou = { ...w, t: -1e9 }; g.hud?.fade(1, 0.3); g.combat.after(0.4, () => { this.vou = null; P.me.an.loop = ''; P.me.an.assento = null; P.locked = false; P.warp(S.x, g.phys.floor(S.x, S.z, S.y + 1.7) + 0.04, S.z, S.r); if (g.par) { g.par.stay = false; g.par.p.an.loop = ''; g.par.p.an.assento = null; g.par.join(); } g.hud?.fade(0, 0.6); });
+    const g = this.g, P = g.player, w = this.vou; if (!w) return; const S = g.lay.spots[this.L.sai[w.de ? 0 : 1]]; this.vou = { ...w, t: -1e9 }; g.hud?.fade(1, 0.3); g.combat.after(0.4, () => { this.vou = null; this.pressa = 1; P.me.an.loop = ''; P.me.an.assento = null; P.locked = false; P.warp(S.x, g.phys.floor(S.x, S.z, S.y + 1.7) + 0.04, S.z, S.r); if (g.par) { g.par.stay = false; g.par.p.an.loop = ''; g.par.p.an.assento = null; g.par.join(); } g.hud?.fade(0, 0.6); });
   }
   update(dt: number) {
-    const g = this.g, c = g.cam.pos, [ax, , az] = this.L.p[0], [dx, dz] = this.d, s = Math.max(0, Math.min(this.len, (c.x - ax) * dx + (c.z - az) * dz)), longe = hypot(c.x - ax - dx * s, c.z - az - dz * s); this.u = (this.u + V * dt) % this.volta; this.t += dt;
+    const g = this.g, c = g.cam.pos, [ax, , az] = this.L.p[0], [dx, dz] = this.d, s = Math.max(0, Math.min(this.len, (c.x - ax) * dx + (c.z - az) * dz)), longe = hypot(c.x - ax - dx * s, c.z - az - dz * s); this.u = (this.u + V * (this.vou ? this.pressa : 1) * dt) % this.volta; this.t += dt;
     if (longe > 900) { if (this.h.length) { for (const i of [...this.h, ...this.fios]) g.props.free(i); this.h.length = this.fios.length = 0; } } else {
       if (!this.h.length) { for (let k = 0; k < this.n; k++) this.h.push(g.props.alloc('cad_t', 0xffffff, 0xffffff, 700)); this.estende(); }
       for (let k = 0; k < this.n; k++) if (this.h[k] >= 0) { g.props.put(this.h[k], this.matriz(k).m); }

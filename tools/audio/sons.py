@@ -221,6 +221,22 @@ def gole():
     return o
 
 
+# ------------------------------------------------------------------ the audience
+@one('plateia', 72)
+def aplauso():
+    """An audience in a theatre: seventy pairs of hands, each at its own pace and distance, a few whistles, the hall around them."""
+    o = []
+    for v in range(2):
+        T = 7.4; x = np.zeros(sec(T)); fim = T - 1.3
+        for i in range(70):
+            d = rr(0, 1) ** .6; r = rr(3.1, 4.7); f = rr(820, 2500); q = rr(.0016, .0044); a = rr(0, .7) + .25 * (i % 5 == 0); out = fim - rr(0, 2.6) * (i % 3 != 0); g = (1 - .72 * d) * rr(.6, 1)
+            while a < out:
+                n = env(bp(white(.03), f * rr(.92, 1.09), rr(.7, 1.3)), .0002, q * rr(.7, 1.4)) + .5 * env(hp(white(.03), 3200), .0002, .0012); put(x, lp(n, 9000 - 5200 * d) * g, a, rr(.7, 1.15) * min(1, .45 + a)); a += rr(.9, 1.1) / r
+        for i in range(3): t = tt(.62); w = np.sin(2 * np.pi * np.cumsum(np.interp(t / .62, [0, .25, .6, 1], np.array([1750, 2650, 2300, 1500]) * rr(.9, 1.1))) / SR) * np.sin(np.pi * t / .62) ** .7 + .2 * bp(white(.62), 2400, 3) * np.sin(np.pi * t / .62); put(x, w, 1.3 + 1.5 * i + rr(0, .5), .16)
+        o.append(fin(wet(x, room(1.3, .02, 6500), .32), .55, 0, 1.2, 160))
+    return o
+
+
 @lap('predio', 56)
 def interno():
     """Quiet of a room in the city: air conditioning somewhere, the street behind the panes."""

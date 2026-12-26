@@ -178,13 +178,13 @@ export class Audio {
   /** Short human sounds: pain, fright, a scream, a word in passing, an order. */
   voice(p: Person, kind: string) { const c = this.ctx; if (!c || c.state !== 'running') return; const h = p.headPos(), far = kind === 'grito' ? 110 : kind === 'ordem' ? 90 : 42, q = this.where(h.x, h.y, h.z), k = (kind === 'fala' ? 0.42 : 0.6) / (1 + (q.d / (far * 0.17)) * (q.d / (far * 0.17))); if (k < 0.01) return; const b = (p.n * 7) % 4, pitch = p === this.g.player.me ? 205 : p.female ? 182 + b * 17 : 104 + b * 12, req: Req = { kind: 'grito', name: kind, pitch, tract: p.female ? 1.15 : 0.96 + b * 0.03, k: ((p.n * 13 + ((Math.random() * 2) | 0) * 5) % 10) / 10 }, pan = q.pan; this.need(req, (L) => this.shoot(L[0], k, pan, 1, 12000 / (1 + q.d / 60), 0, this.vox)); }
 
-  /** A word in passing or an order: recorded when possible, a formant voice otherwise. */
+  /** A word in passing or an order, when it has been recorded. */
   shout(p: Person, pt: string, kind: 'fala' | 'ordem') {
     const c = this.ctx, g = this.g;
     if (!c || c.state !== 'running') return;
-    if (g.set.speech !== 'dublagem') { if (g.set.speech === 'murmurio') this.voice(p, kind); return; }
+    if (g.set.speech !== 'dublagem') return;
     const clip = this.dub.clip(c, p.female ? 'f' : 'm', pt);
-    if (!clip) { this.voice(p, kind); return; }
+    if (!clip) return;
     const t0 = c.currentTime, fala = p.fala;
     fala?.aguardar(0.6);
     void clip.then((b) => {
@@ -214,7 +214,7 @@ export class Audio {
   speak(who: string, text: string, p: Person | null, secs: number) {
     this.hush();
     this.talk = secs + 0.1;
-    const S = CAST[who], g = this.g, n = ++this.sayN, fala = this.falando = p?.fala ?? null;
+    const g = this.g, n = ++this.sayN, fala = this.falando = p?.fala ?? null;
     if (g.set.speech === 'aparelho' && this.device(who, text, secs)) return;
     const c = this.ctx;
     if (!c || c.state !== 'running' || g.set.speech === 'nenhuma') return;
@@ -226,8 +226,7 @@ export class Audio {
       this.utter(b, p, ganho);
     };
     if (clip) { void clip.then(b => pronto(b, 0.95)); return; }
-    const pitch = S?.pitch ?? 140, say = { pitch, rough: S?.rough ?? 0.2, speed: S?.speed ?? 1, secs, tract: pitch > 160 ? 1.13 : pitch > 135 ? 1.04 : 0.97, force: 0.12 };
-    this.need({ kind: 'voz', name: text, say }, (L) => pronto(L[0], 0.62));
+    fala?.texto(); // not recorded yet: the lips move, the subtitle tells, and no machine pretends to be a person
   }
   /** Puts a spoken line in the room, or in a loudspeaker when nobody is there to say it. */
   private utter(b: AudioBuffer, p: Person | null, k: number) {

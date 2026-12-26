@@ -1,0 +1,74 @@
+// Chapter 6, Barra do Boto: the river dolphins stay away from something, and the something sits in the opera house.
+import type { Txt } from '../../core/i18n.ts';
+import type { Person } from '../../actors/person.ts';
+import { outfit, someone } from '../../actors/looks.ts';
+import { V, embark, head, street, tips, type P2 } from '../kit.ts';
+import type { Def, Flow, Run } from '../run.ts';
+import { amigo, caca, fundo, poe, conversa, encontro, espera, junto, livre, pagina, perdeu, perto } from './comum.ts';
+
+const PICAPE: Txt = ['A picape ficou destruída.', 'The pickup was destroyed.', 'La camioneta quedó destruida.'], Q = 'raimunda';
+const picape = (m: Run, x: number, z: number, tx: number, tz: number) => espera(m, 'carro', 'boiadeiro', x, z, [tx, tz], { c1: 0x3f6b4a, c2: 0xe9e4d6, must: PICAPE });
+/** Places inside the opera house: metres to the left and to the front of its middle. */
+const casa = (m: Run) => { const L = m.g.lay, t = L.inst.find((q) => q.n === 'teatro_o')!; return { r: t.r, chao: t.y + 1.9, tabuas: t.y + 3.07, em: (a: number, b: number): P2 => L.local(t, a, b) as P2 }; };
+/** The audience of a rehearsal: a dozen people in the first rows. */
+function plateia(m: Run): Person[] {
+  const T = casa(m), r = m.g.rnd, L: Person[] = []; let n = 0; for (const [f, i, s] of [[0, 1, 1], [0, 2, 1], [0, 5, 1], [0, 1, -1], [0, 4, -1], [0, 5, -1], [1, 0, 1], [1, 3, 1], [1, 2, -1], [1, 3, -1], [2, 1, 1], [2, 4, 1], [2, 0, -1], [2, 5, -1]]) {
+    const [x, z] = T.em(s * (1.42 + i * 0.64), -5.6 + f * 1.25), id = someone('velha', r), c = m.actor('pl' + n++, x, z, T.r + Math.PI, { id, y: T.chao, loop: 'sentado', outfit: outfit(id, r) }); c.p.place(x, T.chao, z, T.r + Math.PI); c.p.an.assento = { y: 0.5, z: 0.02, tras: 0.2 }; L.push(c.p);
+  } m.each(() => { for (const p of L) if (!p.gone) p.andar = T.chao; }); return L;
+}
+
+function* piloto(m: Run): Flow {
+  const s = m.spot('hangar'), t = m.spot('torre'), at = perto(m, s, 2.4, 2.2); picape(m, s.x, s.z, t.x, t.z);
+  yield* encontro(m, Q, at, ['Encontre a comandante Raimunda no hangar', 'Meet Captain Raimunda at the hangar', 'Encuentra a la comandante Raimunda en el hangar'], [
+    ['raimunda', 'Você anda igual ao Amaral: um pé no chão e o outro pedindo licença.', 'You walk just like Amaral: one foot on the ground and the other asking to leave.', 'Caminas igual que Amaral: un pie en el suelo y el otro pidiendo permiso.'],
+    ['teo', 'A senhora voou com ele?', 'You flew with him?', '¿Usted voló con él?'],
+    ['raimunda', 'Quinze anos. Remédio pra dentro da mata, gente pra fora. E você, voa?', 'Fifteen years. Medicine into the forest, people out of it. And you, do you fly?', 'Quince años. Medicina hacia adentro de la selva, gente hacia afuera. ¿Y tú, vuelas?'],
+    ['teo', 'Não mais.', 'Not any more.', 'Ya no.'],
+    ['raimunda', 'Hum. O manche espera.', 'Hm. The yoke can wait.', 'Mm. El mando espera.'],
+    ['nando', 'A Iara falou de um receptor.', 'Iara mentioned a receiver.', 'Iara habló de un receptor.'],
+    ['raimunda', 'É pra seguir boto. Cada um leva um sinalzinho no dorso. Só que o bicho sumiu daqui da frente. E boto não mente: onde ele não vai, tem coisa ruim.', 'It’s for tracking river dolphins. Each one carries a little beacon on its back. But they’ve vanished from our waterfront. And dolphins don’t lie: where they won’t go, something is wrong.', 'Es para seguir delfines de río. Cada uno lleva una señalcita en el lomo. Pero desaparecieron de aquí enfrente. Y el delfín no miente: donde él no va, hay algo malo.'],
+    ['raimunda', 'Foi depois da noite em que tocou o alarme da cheia, sem uma gota de chuva. O povo das palafitas saiu de canoa. De manhã, as casas tinham dono novo.', 'It began the night the flood alarm went off without a drop of rain. The people of the stilt houses left by canoe. By morning, the houses had a new owner.', 'Fue después de la noche en que sonó la alarma de crecida, sin una gota de lluvia. La gente de los palafitos se fue en canoa. Por la mañana, las casas tenían dueño nuevo.'],
+    ['teo', 'Maré Nova.', 'Maré Nova.', 'Maré Nova.'],
+    ['raimunda', 'Então vem. Este receptor acha boto, e acha o que espanta boto também. Mas precisa de altura.', 'Come on, then. This receiver finds dolphins, and it finds what scares them too. But it needs height.', 'Entonces ven. Este receptor encuentra delfines, y también lo que los espanta. Pero necesita altura.'],
+  ]);
+}
+function* mata(m: Run): Flow {
+  const s = m.spot('hangar'), t = m.spot('torre'), at = perto(m, s, 2.4, 2.2), k = picape(m, s.x, s.z, t.x, t.z); amigo(m, Q, at); yield* m.ride(k, ['Entre na picape da comandante', 'Get in the captain’s pickup', 'Sube a la camioneta de la comandante']); m.goal(['Espere a comandante entrar', 'Wait for the captain to get in', 'Espera a que la comandante suba']); yield* embark(m, Q, k, 1); perdeu(m, k);
+  m.chat(['raimunda', 'Nesta pista teu pai pousou com chuva, sem luz e com uma grávida a bordo. O menino se chama Amaral.', 'On this runway your father landed in the rain, with no lights and a pregnant woman aboard. The boy’s name is Amaral.', 'En esta pista tu padre aterrizó con lluvia, sin luz y con una embarazada a bordo. El niño se llama Amaral.'], ['teo', 'Ele nunca me contou.', 'He never told me.', 'Nunca me lo contó.'], ['raimunda', 'Contou pra mim. Falou que você ia achar exagero.', 'He told me about it. He said you’d think he was exaggerating.', 'Me lo contó a mí. Dijo que ibas a pensar que exageraba.']);
+  const e = street(m, t.x, t.z, [t.x + 30, t.z]); yield* m.reach(V(e.x, e.y, e.z), 14, ['Leve a comandante até a torre da mata', 'Take the captain to the tower in the forest', 'Lleva a la comandante a la torre de la selva'], { car: k, slow: true });
+}
+/** Forty metres up, above the crowns of the trees. */
+function* copas(m: Run): Flow {
+  const g = m.g, P = g.player, t = m.spot('torre'), o = m.spot('torreTopo'), n = m.spot('teatro'), k = picape(m, t.x, t.z, n.x, n.z), c = junto(m, Q, k); m.hint(['Desça do carro com {veiculo}.', 'Get out of the car with {veiculo}.', 'Baja del coche con {veiculo}.'], 6);
+  yield* m.press(V(t.x, t.y, t.z), 2.6, ['Suba a torre até as copas', 'Climb the tower to the treetops', 'Sube la torre hasta las copas'], ['Subir a torre', 'Climb the tower', 'Subir la torre']);
+  const vai = function* (x: number, z: number, y: number, r: number): Flow { m.fade(1, 0.35); yield 0.45; if (P.auto) P.leave(true); if (c.p.auto) k.empty(c.p); P.warp(x, g.phys.floor(x, z, y + 1.5) + 0.04, z, r); const [a, b] = livre(m, x + 0.9, z + 0.5, y, 0, 3); c.p.place(a, g.phys.floor(a, b, y + 1.5), b, r); g.par?.join(); m.fade(0, 0.5); yield 0.3; };
+  yield* vai(o.x, o.z, o.y, o.r); m.goal(['Ligue o receptor no alto da torre', 'Switch on the receiver at the top of the tower', 'Enciende el receptor en lo alto de la torre']); yield* m.press(V(o.x, o.y, o.z), 3, ['Ligue o receptor no alto da torre', 'Switch on the receiver at the top of the tower', 'Enciende el receptor en lo alto de la torre'], ['Ligar o receptor', 'Switch on the receiver', 'Encender el receptor']); g.audio?.ui('foto');
+  yield* m.scene(function* () {
+    m.cam(V(o.x + 13, o.y + 7, o.z - 15), V(o.x, o.y + 1, o.z), 9, V(o.x + 3, o.y + 5, o.z - 12), undefined, 46); yield* m.say(['raimunda', 'Primeiro sinal: boto, no encontro das águas. Segundo sinal: boto, no igarapé.', 'First signal: dolphin, at the meeting of the waters. Second signal: dolphin, in the creek.', 'Primera señal: delfín, en el encuentro de las aguas. Segunda señal: delfín, en el arroyo.']);
+    m.close(Q, 1, 1.15); yield* m.say(['raimunda', 'E este aqui não respira, não mergulha e não para. Boto não é.', 'And this one doesn’t breathe, doesn’t dive and doesn’t stop. That’s no dolphin.', 'Y este no respira, no se sumerge y no para. Delfín no es.']); m.close('teo', -1, 1.15); yield* m.say(['teo', 'Vem de dentro da cidade. Do Teatro.', 'It’s coming from inside the city. From the opera house.', 'Viene de adentro de la ciudad. Del Teatro.'], ['nando', 'Quem esconde um bloqueador num teatro?', 'Who hides a jammer in an opera house?', '¿Quién esconde un inhibidor en un teatro?']); m.close(Q, -1, 1.1); yield* m.say(['raimunda', 'Quem sabe que lá dentro todo barulho parece ensaio.', 'Somebody who knows that in there every noise sounds like a rehearsal.', 'Quien sabe que ahí adentro todo ruido parece ensayo.']);
+  }); yield* vai(t.x, t.z, t.y, t.r);
+}
+function* descida(m: Run): Flow {
+  const t = m.spot('torre'), n = m.spot('teatro'), k = picape(m, t.x, t.z, n.x, n.z); junto(m, Q, k); m.g.audio?.music('acao'); yield* m.ride(k, ['Volte para a picape', 'Get back to the pickup', 'Vuelve a la camioneta']); perdeu(m, k); caca(m, { n: 1, total: 3, every: 12, delay: 7 }, 'nando');
+  const e = street(m, n.x, n.z, [n.x + 30, n.z]); yield* m.reach(V(e.x, e.y, e.z), 14, ['Vá até o Teatro da Floresta', 'Go to the Forest Opera House', 'Ve al Teatro de la Selva'], { car: k, slow: true }); m.g.audio?.music(null);
+}
+function* palco(m: Run): Flow {
+  const g = m.g, T = casa(m), n = m.spot('teatro'), k = picape(m, n.x, n.z, n.x + 30, n.z); plateia(m); const L = [[-5, -12.4], [-1.8, -11.4], [2.4, -12], [5.4, -13.4]].map(([a, b], i) => { const [x, z] = T.em(a, b), f = m.foe(x, z, T.r, i % 2 ? 'taco' : 'punho', { y: T.tabuas, hp: 74, squad: 'palco', still: true }); f.mind = 'parado'; return f; }); const [ax, az] = T.em(7, -16.6); m.bag.caixa = m.thing('servidor', ax, T.tabuas, az, T.r, 0x2b2f36, 0x8a8f96, 0.8); void k;
+  const [cx, cz] = T.em(0, 3); yield* m.reach(V(cx, T.chao, cz), 4.5, ['Entre no teatro e vá até a plateia', 'Go into the opera house, to the stalls', 'Entra al teatro y ve hasta la platea'], { foot: true, beam: true });
+  yield* m.scene(function* () {
+    const [px, pz] = T.em(0, -2.6); m.put(px, pz, T.r + Math.PI, T.chao); const [ox, oz] = T.em(-6, 3), [lx, lz] = T.em(0, -13); m.cam(V(ox, T.chao + 4.2, oz), V(lx, T.tabuas + 1, lz), 5, V(ox + 1.5, T.chao + 3.4, oz - 1), undefined, 48); yield* m.say(['povo', 'Psiu! Vai começar o segundo ato!', 'Shh! The second act is about to begin!', '¡Chist! ¡Va a empezar el segundo acto!']); m.close(L[1].p, 1, 1.4); yield* m.say(['capanga', 'Fim do espetáculo, moça.', 'The show’s over, lady.', 'Se acabó el espectáculo, señorita.']); m.close('teo', -1, 1.1); yield* m.say(['teo', 'Que pena. Eu acabei de chegar.', 'What a shame. I just got here.', 'Qué lástima. Acabo de llegar.']);
+  });
+  tips(m, [[0.2, ['Suba no palco: corra até a borda e aperte {pular}.', 'Get onto the stage: run to its edge and press {pular}.', 'Sube al escenario: corre hasta el borde y pulsa {pular}.'], 8]]); g.audio?.music('acao'); for (const f of L) { f.mind = 'posto'; f.engage(m.me); } yield* m.beat(L, ['Vença os homens da Escudo no palco', 'Beat the Escudo men on the stage', 'Vence a los hombres de Escudo en el escenario']); g.audio?.music(null);
+}
+function* bravo(m: Run): Flow {
+  const g = m.g, T = casa(m), L = plateia(m), [ax, az] = T.em(7, -16.6); m.thing('servidor', ax, T.tabuas, az, T.r, 0x2b2f36, 0x8a8f96, 0.8); const [bx, bz] = T.em(5.8, -15.9);
+  yield* m.press(V(bx, T.tabuas, bz), 2.4, ['Desligue o bloqueador, no canto do palco', 'Switch off the jammer in the corner of the stage', 'Apaga el inhibidor, en el rincón del escenario'], ['Desligar o bloqueador', 'Switch off the jammer', 'Apagar el inhibidor']); g.player.me.an.play('empurra');
+  yield* m.scene(function* () {
+    yield 0.7; const [px, pz] = T.em(0.4, -11.6); m.put(px, pz, T.r, T.tabuas); const [qx, qz] = T.em(2.2, -11.9), c = amigo(m, Q, { x: qx, z: qz, r: T.r, y: T.tabuas }); const [ox, oz] = T.em(-3.4, -14.8), [lx, lz] = T.em(1.6, -2); m.cam(V(ox, T.tabuas + 2.7, oz), V(lx, T.chao + 1.2, lz), 8, V(ox + 1.2, T.tabuas + 2.2, oz + 0.5), undefined, 52); yield 0.9;
+    g.audio?.ui('aplauso'); L.forEach((p, i) => { p.an.palmas = 1; if (i % 3 !== 1) { p.an.loop = ''; p.an.assento = null; } }); yield 1.4; yield* m.say(['povo', 'Bravo! Bravo!', 'Bravo! Bravo!', '¡Bravo! ¡Bravo!']); yield 1.6; m.two('nando', Q, 1, 2.4, 8, 40); yield* m.say(['nando', 'Obrigado, obrigado. Ensaiamos muito.', 'Thank you, thank you. We rehearsed a lot.', 'Gracias, gracias. Ensayamos mucho.']); for (const p of L) p.an.palmas = 0;
+    c.eyes = m.me; poe(m, 'nando', T.em(-1.5, -13), T.tabuas, T.r); fundo(T.em(0, -19.5)); yield* conversa(m, Q, ['raimunda', 'Trinta anos de teatro e eu nunca vi briga tão bem ensaiada.', 'Thirty years of opera and I never saw a fight so well rehearsed.', 'Treinta años de teatro y nunca vi una pelea tan bien ensayada.'], ['raimunda', 'Toma. Teu pai deixou comigo o receptor e isto. Ele falou: um é pra Iara, o outro é pra ela.', 'Here. Your father left me the receiver and this. He said: one is for Iara, the other is for her.', 'Toma. Tu padre me dejó el receptor y esto. Dijo: uno es para Iara, el otro es para ella.']);
+    yield* pagina(m, 5, ['Dia 27, Barra do Boto. Tocaram o alarme da cheia numa noite de estrela. O aparelho está no teatro, onde ninguém desconfia de barulho. Este receptor escuta o que o bloqueador tenta calar. Quem voar com ele acha a mão que aperta o botão. Eu queria que fosse ela.', 'Day 27, Barra do Boto. They set off the flood alarm on a starry night. The device is in the opera house, where nobody is suspicious of noise. This receiver hears what the jammer tries to silence. Whoever flies with it will find the hand that pushes the button. I wish it could be her.', 'Día 27, Barra do Boto. Hicieron sonar la alarma de crecida en una noche de estrellas. El aparato está en el teatro, donde nadie desconfía del ruido. Este receptor escucha lo que el inhibidor intenta callar. Quien vuele con él encontrará la mano que aprieta el botón. Ojalá fuera ella.']);
+    yield* conversa(m, Q, ['teo', 'Eu não voo mais, comandante.', 'I don’t fly any more, Captain.', 'Yo ya no vuelo, comandante.'], ['raimunda', 'Eu não falei nada, menina.', 'I didn’t say a thing, girl.', 'Yo no dije nada, niña.'], ['nando', 'Ela não falou nada.', 'She didn’t say a thing.', 'Ella no dijo nada.']); fundo();
+  });
+}
+export const BARRA_DO_BOTO: Def = { id: 'v6', n: 6, cidade: 'barradoboto', title: ['Onde o Boto Não Vai', 'Where the Dolphins Won’t Go', 'Donde el Delfín No Va'], who: 'iara', at: 'hangar', brief: ['Bloqueador eu sei o que é. Falta achar quem manda nele. Existe um receptor assim em Barra do Boto: procura a comandante Raimunda.', 'I know what a jammer is. Now we need to find who controls it. There’s a receiver for that in Barra do Boto: look for Captain Raimunda.', 'Sé lo que es un inhibidor. Falta encontrar a quien lo controla. Hay un receptor así en Barra do Boto: busca a la comandante Raimunda.'], reward: 2300, need: [], hour: 15.5, weather: 'nublado', par: 700, gift: ['Página 5 do diário e o receptor', 'Page 5 of the logbook and the receiver', 'Página 5 del diario y el receptor'], stages: [piloto, mata, copas, descida, palco, bravo] };

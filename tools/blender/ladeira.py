@@ -186,5 +186,65 @@ def banca_a(L, seed=1):
     P.light((0, -.4, 2.0), 'fff0d0', 5); return P
 
 
-REG = dict(elevador_l=elevador_l, igr_o=lambda L: barroca(L), igr_p=lambda L: barroca(L, Mat('7fb2dc', .8), 13., 31., 11., 2, 'agulha', False, Mat('eceae0', .7)), farol_b=farol_b, forte_r=forte_r, trio=trio, mercado_b=mercado_b, saveiro=saveiro, banca_a=banca_a, banca_b=lambda L: banca_a(L, 2))
+def cargueiro(L):
+    """The ship without a flag: a tired coaster of 64 metres, two holds with boxes on top, deck cranes, bridge aft. Fresh paint covers a name on its bows and its stern, but the letters still stand out."""
+    from bebida import letras
+    P = Prefab(11.4, 66, 24, seed=9); b, rg = P.b, P.rg; CASCO = Mat('20272f', .55); ZARC = Mat('6f2d22', .8); FAIXA = Mat('b9b3a2', .7); CONV = Mat('5f3a2d', .85); CASA = Mat('d8d2c0', .7); CASA2 = Mat('c6bfab', .75); FERR = Mat('6a3b22', .95); FERR2 = Mat('8a4c28', .95); GUIN = Mat('b98a2c', .6); PRT = Mat('17191c', .5); TINTA = Mat('262f39', .32); LARJ = Mat('d8622a', .5); VID = Mat('16242b', .1); LUZ = Mat('ffdf9a', .4, 0, 'lamp'); n = 40 if L == 0 else 20 if L == 1 else 10
+    proa = lambda z: -29.0 - 2.9 * (max(0., z + 2.4) / 8.1) ** 1.3 # the stem leans forward
+    def larg(t, z): k = max(0., min(1., (z + 2.55) / 2.0)); e = 1.05 - .42 * max(0., min(1., (z + .3) / 6)); return 5.5 * min(1., (max(0., t) / .27) ** e) * (1 - .2 * max(0., (t - .84) / .16) ** 2) * k ** .42 # half breadth, t from stem to stern
+    def meia(y, z): return larg((y - proa(z)) / (32 - proa(z)), z)
+    def em(t, z): return (larg(t, z), proa(z) + (32 - proa(z)) * t, z)
+    def deck(y): return 5.7 + .6 * max(0., (-28 - y) / 4) if y < -23.5 else 4.5 if y > 15.5 else 3.3
+    TT = np.linspace(0, 1, n) ** 1.45; Yd = lambda t: proa(5.7) + (32 - proa(5.7)) * t
+    G = np.array([[em(t, z) for z in (deck(Yd(t)), deck(Yd(t)) * .78 + .1, deck(Yd(t)) * .45 + .2, .42)] for t in TT]); W = np.array([[em(t, z) for z in (.42, -.1, -1.0, -1.8)] + [(0, em(t, -1.8)[1], -2.4)] for t in TT]); Y = [em(t, 3.3)[1] for t in TT]
+    for s in (-1, 1):
+        b.grid(G * (s, 1, 1), CASCO, flip=s < 0); b.grid(W * (s, 1, 1), ZARC, flip=s < 0)
+        if L < 2: b.tube([(s * (q[0] + .012), q[1], .46) for q in (em(t, .46) for t in TT)], .05, FAIXA, 4, caps=False); b.tube([(s * q[0][0], q[0][1], q[0][2] + .02) for q in G], .09, CASCO, 5, caps=False)
+    D = np.array([[(-max(0., q[0][0] - .06), q[0][1], q[0][2] - .02), (max(0., q[0][0] - .06), q[0][1], q[0][2] - .02)] for q in G]); b.grid(D, CONV, flip=True); b.add([(-meia(32, 4.5), 32, 4.5), (meia(32, 4.5), 32, 4.5), (meia(32, .3), 32, .3), (meia(32, -1), 32, -1), (0, 32, -2.4), (-meia(32, -1), 32, -1), (-meia(32, .3), 32, .3)], [(0, 1, 2, 3, 4, 5, 6)], CASCO)
+    for y, h0, h1 in ((-23.5, 3.3, 5.7), (15.5, 3.3, 4.5)): b.box((0, y, (h0 + h1) / 2), (2 * meia(y, 3.4) - .1, .14, h1 - h0), CASA2 if y > 0 else CASCO)
+    # bulwark round the bow, rails amidships and aft
+    B = [t for t in np.linspace(0, 1, 16 if L == 0 else 8) ** 1.4 * .132]; H = np.array([[em(t, 5.7 + .6 * max(0., 1 - t / .06)), em(t, 6.75 + .6 * max(0., 1 - t / .06))] for t in B])
+    for s in (-1, 1): b.grid(H * (s, 1, 1), CASCO, flip=s > 0); b.grid(H * (s, 1, 1) - (s * .05, 0, 0), CASA2, flip=s < 0); b.tube([(s * q[1][0], q[1][1], q[1][2]) for q in H], .06, CASA2, 5 if L == 0 else 3)
+    if L < 2:
+        for s in (-1, 1):
+            for y0, y1 in ((-23.3, 15.3), (15.7, 31.8)):
+                R = np.linspace(y0, y1, max(3, int((y1 - y0) / (2.1 if L == 0 else 4.2)))); [b.tube([(s * (meia(y, deck(y0 + 1)) - .14), y, deck(y0 + 1) + z) for y in R], .025 if z < 1 else .035, CASA, 4 if L == 0 else 3, caps=False) for z in ((.35, .68, 1.0) if L == 0 else (.5, 1.0))]; [b.tube([(s * (meia(y, deck(y0 + 1)) - .14), y, deck(y0 + 1)), (s * (meia(y, deck(y0 + 1)) - .14), y, deck(y0 + 1) + 1)], .03, CASA, 4 if L == 0 else 3) for y in R]
+    # rust: runs from the scuppers, the anchors and the deck edge
+    if L < 2:
+        for i in range(46 if L == 0 else 20):
+            s = 1 if i % 2 else -1; y = rg.uniform(-28, 31); z1 = rg.choice([deck(y) - .15, 1.6, 2.4]); l = rg.uniform(.5, 1.0) * (z1 - .35); w = rg.uniform(.05, .24); m = FERR if i % 3 else FERR2; q = [(yy, zz) for yy, zz in ((y - w, z1), (y + w, z1), (y + w * .35, z1 - l), (y - w * .3, z1 - l * .92))]; b.add([(s * (meia(yy, zz) + .014), yy, zz) for yy, zz in q], [(0, 3, 2, 1) if s > 0 else (0, 1, 2, 3)], m)
+        for s in (-1, 1): y, z = -28.2, 4.0; x = meia(y, z); b.revolve([(.0, .1), (.42, .1), (.5, 0), (.5, -.1)], PRT, 12, 'x', (s * x, y, z)) if L == 0 else None; b.tube([(s * (x + .12), y, z), (s * (meia(y, 2.6) + .16), y, 2.6)], .12, PRT, 6); b.tube([(s * (meia(y, 2.7) + .18), y - .75, 2.95), (s * (meia(y, 2.4) + .2), y - .4, 2.4), (s * (meia(y, 2.4) + .2), y + .4, 2.4), (s * (meia(y, 2.7) + .18), y + .75, 2.95)], .13, PRT, 6)
+    # the name under the paint: a fresh patch, and letters that still stand proud
+    V, T = letras('OCTÁVIA II', 'archivo', 1 if L else 2); T3 = [tuple(t) for t in T]
+    def nome(f, alt, m, eps): b.add([f(x * alt, y * alt, eps) for x, y in V], T3, m)
+    for s in (-1, 1):
+        f = lambda u, v, e, s=s: (s * (meia(-22.6 + s * u, 2.25 + v) + e), -22.6 + s * u, 2.25 + v); K = np.array([[f(u, v, .018) for u in np.linspace(-3.6, 3.6, 9)] for v in (-.72, 0, .72)]); b.grid(K, TINTA, flip=False); nome(f, .82, CASCO, .035) if L < 2 else None
+    g = lambda u, v, e: (-u, 32 + e, 2.75 + v); b.add([g(u, v, .02) for u, v in ((-3.7, -.75), (3.7, -.75), (3.7, .75), (-3.7, .75))], [(0, 1, 2, 3)], TINTA); nome(g, .86, CASCO, .045) if L < 2 else None
+    # holds with their covers, and what stands on them
+    for y0, y1 in ((-20.5, -7.5), (1.0, 14.0)):
+        b.box((0, (y0 + y1) / 2, 3.75), (7.4, y1 - y0, 1.0), CASA2, .05, 1); P.solid(0, (y0 + y1) / 2, 3.2, 7.4, y1 - y0, 1.1); k = 7 if L == 0 else 3 if L == 1 else 0; [b.box((0, y0 + (y1 - y0) * (i + .5) / k, 4.32), (7.5, (y1 - y0) / k - .12, .16), FERR if i % 4 == 2 else Mat('7c4a34', .85), .03 if L == 0 else 0, 1) for i in range(k)]
+    CORES = ['7a2f27', '2f5a74', '3f6b4a', '8a7a3a', '5a5f66', '94532a']
+    for i, (x, y, z) in enumerate([(-1.35, -17, 4.42), (1.35, -17, 4.42), (-1.35, -17, 7.02), (1.35, -10.7, 4.42), (-1.35, 4.4, 4.42), (1.35, 4.4, 4.42), (1.35, 4.4, 7.02), (-1.35, 10.7, 4.42), (1.35, 10.7, 4.42)]):
+        m = Mat(CORES[i % 6], .75); b.box((x, y, z + 1.3), (2.44, 6.06, 2.6), m, .03 if L == 0 else 0, 1); P.solid(x, y, z, 2.44, 6.06, 2.6)
+        if L == 0: [b.box((x + s * 1.225, y - 2.75 + j * .5, z + 1.3), (.05, .2, 2.3), m, skip=('bottom', 'top')) for s in (-1, 1) for j in range(12)]; [b.box((x, y + s * 3.035, z + 1.3), (2.3, .04, 2.4), Mat(CORES[(i + 3) % 6], .8)) for s in (-1, 1)]; [b.tube([(x + q, y - 3.08, z + .15), (x + q, y - 3.08, z + 2.45)], .025, METAL, 4) for q in (-.35, .35)]
+    # two deck cranes at rest
+    for y, d in ((-5.6, -1), (-22.6, 1)):
+        z = deck(y) - .05 if y > -23 else 3.3; b.revolve([(.0, z), (.95, z), (.8, z + 1.2), (.62, z + 1.4), (.62, z + 7.6), (0, z + 7.6)], GUIN, 14 if L == 0 else 7, 'z', (0, y, 0)); P.solid(0, y, 3.2, 1.6, 1.6, 8); b.box((0, y, z + 8.4), (2.0, 2.4, 1.7), GUIN, .08, 1); b.box((-.62, y + d * 1.0, z + 8.6), (.9, .9, 1.1), VID, .04, 1)
+        E = (0, y + d * (11.4 if d > 0 else 12.6), z + 6.4); q = 7 if L == 0 else 3
+        for s in (-1, 1): b.tube([(s * .55, y + d * 1.1, z + 8.0), (s * .16, E[1], E[2])], .1, GUIN, 5); b.tube([(s * .55, y + d * 1.1, z + 8.9), (s * .16, E[1], E[2] + .4)], .08, GUIN, 4)
+        if L < 2: [b.tube([(-.55 + .39 * i / q, y + d * 1.1 + (E[1] - y - d * 1.1) * i / q, z + 8.0 - 1.6 * i / q), (.55 - .39 * (i + 1) / q, y + d * 1.1 + (E[1] - y - d * 1.1) * (i + 1) / q, z + 8.9 - (2.1) * (i + 1) / q)], .04, GUIN, 3) for i in range(q)]; b.tube([(0, y, z + 10.4), (0, E[1], E[2] + .4)], .025, PRT, 3); b.tube([(0, y, z + 9.2), (0, y, z + 10.5)], .12, GUIN, 5); b.tube([(0, E[1], E[2]), (0, E[1], E[2] - 1.6)], .02, PRT, 3); b.box((0, E[1], E[2] - 1.8), (.3, .16, .45), PRT, .04, 1)
+    # the house aft: three decks, bridge with wings, funnel, boats
+    for (x, d, z, h, y) in ((8.6, 11.2, 4.5, 2.7, 22.6), (8.0, 9.4, 7.2, 2.6, 22.9), (7.4, 6.4, 9.8, 2.7, 21.6)):
+        b.box((0, y, z + h / 2), (x, d, h), CASA, .06, 1); b.box((0, y, z + h + .06), (x + .9, d + .8, .12), CASA2, .02, 1); P.solid(0, y, z, x, d, h)
+        if L < 2 and z < 9.5: [b.revolve([(.0, .03), (.2, .03), (.27, .0), (.27, -.05)], VID if j % 3 else LUZ, 10 if L == 0 else 6, 'x', (s * (x / 2 + .01), y - d / 2 + 1.0 + j * (d - 2) / 5, z + 1.65)) if s > 0 else b.revolve([(.0, -.03), (.2, -.03), (.27, .0), (.27, .05)], VID if j % 4 else LUZ, 10 if L == 0 else 6, 'x', (-(x / 2 + .01), y - d / 2 + 1.0 + j * (d - 2) / 5, z + 1.65)) for s in (-1, 1) for j in range(6)]
+    P.solid(0, 21.6, 12.4, 11.4, 3.4, .2); b.box((0, 21.0, 12.62), (11.6, 4.4, .14), CASA2, .02, 1); F = Face(b, (-3.55, 18.36, 11.05), (1, 0, 0), L); [F.box(i * 1.02, 0, i * 1.02 + .9, 1.05, 0, .05, VID if i % 3 else LUZ) for i in range(7)]; [b.box((s * 3.74, 19.4 + j * 1.25, 11.57), (.05, 1.05, 1.0), VID) for s in (-1, 1) for j in range(3)] if L < 2 else None
+    for s in (-1, 1): b.box((s * 4.65, 19.6, 10.3), (1.9, 2.6, 1.05), CASA, .04, 1); b.box((s * 5.0, 26.2, 8.35), (1.75, 5.0, 1.15), LARJ, .4, 3 if L == 0 else 1); b.box((s * 5.0, 26.2, 9.05), (1.5, 3.4, .5), LARJ, .22, 2 if L == 0 else 1); [b.tube([(s * 4.2, 24.4 + 3.6 * j, 7.3), (s * 4.5, 24.4 + 3.6 * j, 10.2), (s * 5.2, 24.4 + 3.6 * j, 10.4), (s * 5.2, 24.4 + 3.6 * j, 9.3)], .09, CASA2, 5) for j in (0, 1)] if L < 2 else None
+    b.box((0, 26.6, 11.6), (2.7, 3.4, 4.4), PRT, .5, 3 if L == 0 else 1); b.box((0, 26.6, 12.4), (2.76, 3.46, 1.1), TINTA, .5, 3 if L == 0 else 1); P.solid(0, 26.6, 9.6, 2.7, 3.4, 4.4); [b.tube([(x, 26.4 + .7 * j, 13.6), (x, 26.6 + .7 * j, 14.7)], .19, PRT, 7) for x in (-.5, .5) for j in (0, 1)]
+    b.tube([(0, 22.6, 12.5), (0, 22.6, 19.8)], [.2, .09], CASA2, 8 if L == 0 else 5)
+    if L < 2: b.box((0, 22.4, 16.4), (3.0, .22, .26), CASA, .05, 1); b.box((0, 22.4, 18.1), (1.9, .16, .2), CASA, .05, 1); b.tube([(-1.6, 22.6, 15.4), (1.6, 22.6, 15.4)], .06, CASA2, 5); [b.tube([(x, 22.6, 15.4), (x, 22.6, 17.4)], .015, PRT, 3) for x in (-1.5, 1.5)]; b.sphere((0, 22.6, 19.9), .16, VERMB, 6, 8); [b.tube([(0, 22.6, 19.4), (x, y, z)], .012, PRT, 3) for x, y, z in ((0, -22.6, 13.2), (3.6, 30.8, 5.5), (-3.6, 30.8, 5.5))]
+    P.light((0, 17.4, 9.0), 'ffd9a0', 11); P.light((0, -4.0, 9.4), 'ffd9a0', 12); P.light((0, 22.6, 20.0), 'ff5a48', 3.0)
+    P.solid(0, 1.5, -2.6, 10.6, 60, 5.9); P.solid(0, -27.6, -2.6, 5.6, 8.4, 8.3); P.solid(0, 24, 3.2, 9.4, 15.6, 1.35); P.x['air'] = 0; return P
+
+
+REG = dict(cargueiro=cargueiro, elevador_l=elevador_l, igr_o=lambda L: barroca(L), igr_p=lambda L: barroca(L, Mat('7fb2dc', .8), 13., 31., 11., 2, 'agulha', False, Mat('eceae0', .7)), farol_b=farol_b, forte_r=forte_r, trio=trio, mercado_b=mercado_b, saveiro=saveiro, banca_a=banca_a, banca_b=lambda L: banca_a(L, 2))
 if __name__ == '__main__': run(REG)
