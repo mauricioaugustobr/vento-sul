@@ -1,12 +1,13 @@
 // Movement of a character. Recordings of real people (clips.ts) give the pose; on top of them the feet are pinned to the ground, the hands reach for what they hold and the head looks around.
 import { approach, clamp, damp, lerp, sat, smooth, wrapPi } from '../core/math.ts';
 import { REF, clip, fade, lay, planted, shift, type Clip } from './clips.ts';
+import { GOLE, type Copo } from './copo.ts';
 import { PianoHands, type PianoPose } from './piano.ts';
 import type { Boca } from './fonemas.ts';
 import type { Teto } from '../physics/specs.ts';
 import { B, NB, Rig, qAxis, qEuler, qMul, qRot, type Arr, type RigDef } from './rig.ts';
 
-export type Hold = '' | 'pistola' | 'fuzil' | 'taco' | 'sinal' | 'celular' | 'ligar' | 'filmar' | 'sacola' | 'caixa' | 'lanterna' | 'escada' | 'trilhos' | 'joga' | 'pipa';
+export type Hold = '' | 'pistola' | 'fuzil' | 'taco' | 'sinal' | 'celular' | 'ligar' | 'filmar' | 'sacola' | 'caixa' | 'lanterna' | 'escada' | 'trilhos' | 'joga' | 'pipa' | 'copo';
 export type Loop = '' | 'conversa' | 'explica' | 'discute' | 'ouve' | 'bracos' | 'cintura' | 'maos' | 'medo' | 'danca' | 'lambada' | 'salsa' | 'twist' | 'macarena' | 'sentado' | 'chao' | 'deitado' | 'encostado' | 'fuma' | 'acena' | 'trabalha' | 'aperta' | 'pinta' | 'varre' | 'chora' | 'ri' | 'pesca' | 'amarrado' | 'guarda' | 'toca';
 export type Act = '' | 'soco1' | 'soco2' | 'soco3' | 'chute' | 'taco' | 'atira' | 'recarrega' | 'lanca' | 'pega' | 'entrega' | 'dano' | 'aponta' | 'festeja' | 'conserta' | 'empurra' | 'sim' | 'nao' | 'porta' | 'come' | 'bebe' | 'bola' | 'pouso' | 'rola' | 'levanta_f' | 'levanta_c' | 'golpe' | 'chinelada';
 /** Single actions. d: seconds in the game; c: recording, a..b: the part of it that is played; all: the whole body even while walking; up: only from the waist up; free: the feet are not pinned. */
@@ -62,6 +63,8 @@ export class Anim {
   conviva?: (r: Rig, dt: number) => boolean;
   /** The seat under somebody whose loop is "sentado"; without one it is a bench of the street. */
   assento: Assento | null = null;
+  /** The drink in the right hand, how near it is to the mouth, and the clock of the sip: below zero until the next one. */
+  copo: Copo | null = null; gole = 0; goleT = -3; /** height of the table it stands on between two sips */ mesa = 0;
   r: Rig; /** somersault and spin of a free fall, radians, and how far the wings of the suit are spread */ giro = [0, 0]; asas = 0; t = Math.random() * 60; phase = Math.random(); body: Body = 'pe'; hold: Hold = ''; loop: Loop = ''; act: Act = ''; at = 0; side = 0; crouch = 0; /** aiming direction in model space and weight */ aim = [0, 0, 1]; aimW = 0; aiming = false; /** where the left hand holds a long weapon, and how far its stock keeps the right one from the shoulder */ apoio = 0.33; alto = 0.02; coronha = 0; /** how far the hand has pulled the kite line in, 0..1 */ puxao = 0; /** look target in model space (metres) or null */ look: Arr | null = null; talk = 0; mood = 0; ride: Ride = { seat: [0, 0.5, 0], turn: 0, lean: 0, tilt: 0 }; climb = 0; climbH = 1; swim = 0; /** on a ladder: distance climbed, speed, sine and cosine of its slope */ stair = { s: 0, v: 0, sn: 0.956, cs: 0.292 }; /** what the hands hold on to, in model space: left, right */ grab = [[0.2, 1.2, 0.4], [-0.2, 1.2, 0.4]]; /** ground height under each foot relative to the root */ gl = 0; gr = 0; steps: ((side: number, force: number) => void) | null = null;
   /** getting in or out */ into: Into | null = null; /** vertical speed, for jumps */ vy = 0; /** how far the root really moved since the last update (left, forward) and turned; null = use the speeds */ moved: number[] | null = null; /** far from the camera: no work on feet and hands */ far = false; /** how badly hurt: changes the walk */ limp = false; /** talking: 0 = nobody to talk to, 1 = listening, 2 = speaking */ vez = 0; /** seconds of speech left */ fala = 0; style: Style; /** hands up for a fight */ guard = 0;
   private vx = 0; private vz = 0; private yr = 0; private g = 0; private lx = 0; private ly = 0; private blinkT = 2; /** where the eyes want to go beyond the head, the current glance and when the next one comes */ private wy = 0; private wp = 0; private gx = 0; private gy = 0; private jx = 0; private jy = 0; private glT = 1; private readonly calm = 0.06 + 0.16 * Math.random(); private lw = 0; private hw = 0; private cr = 0; private land = 0; private sg = 0; private from = new Float32Array(NB * 4); private off = new Float32Array(NB * 4); private snap = false; private inT = 0; private inD = 0; private fromH = [0, 0, 0]; private last = new Float32Array(NB * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)); private lastH = [0, 0, 0]; private mid = false; private wasLoop: Loop = ''; /** hands on their way from one pose to the next: what they do now, seconds, how long it takes; then for each arm the elbow, the hand and its rotation as last drawn and as they were when it began */ private hk = ''; /** counts the transitions */ private nova = 0; private ht = 9; private hd = 0.3; private hl = [new Float32Array(10), new Float32Array(10)]; private hs = [new Float32Array(10), new Float32Array(10)]; private offH = [0, 0, 0]; private wob = Math.random() * 9; recoil = 0; private hurt = [0, 0]; private bank = 0; private prevBody: Body = 'pe';
@@ -96,7 +99,7 @@ export class Anim {
     let entry: number | undefined;
     if (this.body !== 'nado') this.together = false;
     switch (this.body) { case 'pe': this.stand(dt); break; case 'ar': this.air(dt); break; case 'nado': entry = this.swimming(dt); break; case 'queda': this.freefall(); break; case 'paraquedas': this.canopy(); break; case 'asa': this.glider(); break; case 'escala': this.climbing(); break; case 'degrau': this.rungs(); break; case 'entra': this.getIn(); break; default: this.riding(); }
-    if (this.act) { this.at += dt; if (this.at > (ACTS[this.act]?.d ?? 0.5)) this.act = ''; } if (this.hold === 'fuzil' && this.aimW > 0 && (this.body === 'pe' || this.body === 'ar')) { /* side-on behind the stock: the left shoulder comes forward, the eyes stay on the target */ const w = smooth(0, 1, this.aimW) * sat((this.apoio - 0.1) / 0.12); r.add(spine, 0, -0.2 * w, 0); r.add(chest, 0, -0.27 * w, 0); r.add(neck, 0, 0.22 * w, 0); r.add(head, 0, 0.25 * w, 0); } this.headLook(dt); this.face(dt); this.settle(dt);
+    if (this.act) { this.at += dt; if (this.at > (ACTS[this.act]?.d ?? 0.5)) this.act = ''; } if (this.hold === 'fuzil' && this.aimW > 0 && (this.body === 'pe' || this.body === 'ar')) { /* side-on behind the stock: the left shoulder comes forward, the eyes stay on the target */ const w = smooth(0, 1, this.aimW) * sat((this.apoio - 0.1) / 0.12); r.add(spine, 0, -0.2 * w, 0); r.add(chest, 0, -0.27 * w, 0); r.add(neck, 0, 0.22 * w, 0); r.add(head, 0, 0.25 * w, 0); } this.sorve(dt); this.headLook(dt); this.face(dt); this.settle(dt);
     const seated = this.body === 'pe' && (this.piano ? this.piano.seat > 0 : this.loop === 'toca');
     if (seated) {
       if (!this.piano || this.piano.seat >= 0.2) this.legs = false;
@@ -382,8 +385,22 @@ export class Anim {
     else if (h === 'taco') { r.grip(1, 1); r.tail(handR + 1, 3); }
     else if (h === 'joga') { if (a > 0) { const [x, y, z] = at(-0.2, -0.3, 0.17 + sw); this.reach(1, x, y, z, a * k, -lx * 0.9 - A[0] * 0.3, -0.5, -lz * 0.9 - A[2] * 0.3, -A[0] * 0.55, 0.85, -A[2] * 0.55, lx, 0.1, lz); const [u, v, q] = at(0.45, 0.1, 0.02 + sw); this.reach(0, u, v, q, a * k, lx * 0.6, -1, lz * 0.6, A[0], A[1] + 0.12, A[2], 0, 1, 0); r.tail(handL + 1, 3); } r.grip(1, 0.78, 0.6); r.tail(handR + 1, 3); }
     else if (h === 'pipa') { /* the reel rests at the belly; the other hand holds the line towards the kite and tugs at it */ const Lk = this.look ?? [0, 2.4, 2], ex = Lk[0], ey = Lk[1] - cy, ez = Lk[2], el = Math.hypot(ex, ey, ez) || 1, f = [ex / el, Math.max(0.1, ey / el), Math.max(0.25, ez / el)], q = this.puxao, r0 = 0.43 - 0.2 * q; this.reach(1, cx - 0.12, cy - 0.31, cz + 0.27, k, -0.9, -0.5, -0.5, 0.75, 0.05, 0.66, 0.1, 1, 0); this.reach(0, cx + 0.05 + f[0] * r0, cy - 0.17 - 0.1 * q + f[1] * r0 * 0.8, cz + 0.12 + f[2] * r0, k, 0.8, -1, -0.1, f[0] * 0.5 - 0.35, 0.72, f[2] * 0.6 + 0.2, -0.5, 0.55, 0.65); r.grip(1, 0.95, 0.6); r.grip(0, 0.94, 0.95); r.tail(handR + 1, 3); r.tail(handL + 1, 3); }
+    else if (h === 'copo' && this.copo) this.brinda(k, cx, cy, cz);
     else if (h === 'escada') { const q = this.grab[1]; this.clutch(1, q[0], q[1], q[2], k, -0.9, -0.55, -0.35, 0.25, -0.95, 0.1, 0, 0.1, 1, 0.9); }
     else if (h === 'trilhos') for (let i = 0; i < 2; i++) { const q = this.grab[i], sd = i ? -1 : 1; this.clutch(i, q[0], q[1], q[2], k, sd * 0.8, -1, -0.2, -sd * 0.35, 0.1, 0.93, 0, 1, 0.05, 0.92); }
+  }
+  /** A sip every now and then: the clock, and the head that goes with it. */
+  private sorve(dt: number) {
+    if (this.hold !== 'copo' || !this.copo) { this.gole = 0; return; } if ((this.goleT += dt) > GOLE) this.goleT = -5 - Math.random() * 11; const t = this.goleT, g = (this.gole = smooth(0, 0.75, t) * (1 - smooth(GOLE - 0.8, GOLE, t))); if (g <= 0) return; const e = this.copo.canudo ? 0.05 : -0.13 - 0.13 * smooth(0.7, GOLE - 0.8, t); this.r.add(neck, e * 0.6 * g); this.r.add(head, e * g);
+  }
+  /** Cup or can: held before the body or standing on the table, and up to the lips for a sip. */
+  private brinda(k: number, cx: number, cy: number, cz: number) {
+    const r = this.r, P = r.P, C = this.copo!, g = this.gole, s = this.t * 1.3 + this.wob, F = [0, 0, 0]; qRot(F, 0, r.W, head * 4, 0, 0, 1); const fl = Math.hypot(F[0], F[2]) || 1, fx = F[0] / fl, fz = F[2] / fl; // the way the face looks
+    const tip = g > 0 ? lerp(C.tomba[0], C.tomba[1], smooth(0.7, GOLE - 0.8, this.goleT)) : 0, U = [-fx * Math.sin(tip), Math.cos(tip), -fz * Math.sin(tip)], A = [0.42 * fz + 0.91 * fx, 0.08, -0.42 * fx + 0.91 * fz]; let q = A[0] * U[0] + A[1] * U[1] + A[2] * U[2]; for (let i = 0; i < 3; i++) A[i] -= U[i] * q; q = Math.hypot(A[0], A[1], A[2]); for (let i = 0; i < 3; i++) A[i] /= q;
+    const N = [U[1] * A[2] - U[2] * A[1], U[2] * A[0] - U[0] * A[2], U[0] * A[1] - U[1] * A[0]], b = r.d.boca, M = [0, 0, 0], W = [0, 0, 0]; qRot(M, 0, r.W, head * 4, 0, b[0], C.canudo ? b[1] - 0.005 : b[1] + 0.35 * (b[2] - b[1])); for (let i = 0; i < 3; i++) M[i] += P[head * 3 + i]; // between the lips; from there back to the wrist
+    if (C.canudo) { const u = Math.cos(C.gira), v = Math.sin(C.gira), [x, y, z] = C.canudo; for (let i = 0; i < 3; i++) W[i] = M[i] + (A[i] * u + N[i] * v) * x - U[i] * y - (N[i] * u - A[i] * v) * z; } else { const [y, z] = C.borda!, V = [-fx * Math.cos(tip), -Math.sin(tip), -fz * Math.cos(tip)]; for (let i = 0; i < 3; i++) W[i] = M[i] - U[i] * y - V[i] * z; } for (let i = 0; i < 3; i++) W[i] += U[i] * C.meio - A[i] * 0.07 - N[i] * C.longe;
+    const m = this.mesa, X = m ? P[hips * 3] - 0.15 : cx - 0.13 + Math.sin(s) * 0.006, Y = m ? m + C.meio + 0.004 : cy - 0.25 + Math.sin(s * 0.7) * 0.006, Z = m ? P[hips * 3 + 2] + 0.45 : cz + 0.235;
+    this.reach(1, lerp(X, W[0], g), lerp(Y, W[1], g), lerp(Z, W[2], g), k, -0.8, -0.95, -0.1, lerp(0.34, A[0], g), lerp(0.04, A[1], g), lerp(0.94, A[2], g), lerp(0, U[0], g), lerp(1, U[1], g), lerp(0, U[2], g)); r.grip(1, 0.5 * k + 0.17, 0.46 * k + 0.17, 0.9); r.tail(handR + 1, 3);
   }
   /** The left palm lies under the fore-end of the weapon in the right hand, fingers around its far side. */
   private segura(k: number) {
@@ -482,6 +499,7 @@ export class Anim {
       r.set(jaw, tk * .03 + .15 * a + .05 * o);
       w += .25 * o;
       lift += .5 * a;
+      if (this.gole > 0.6) { const q = (this.gole - 0.6) / 0.4; if (this.copo?.canudo) { round = .95 * q; width = -.8 * q; } else { round = .5 * q; width = -.35 * q; r.set(jaw, .05 * q); } }
     }
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, c = (i ? B.lipR : B.lipL) * 3, e = (i ? B.browR : B.browL) * 3;

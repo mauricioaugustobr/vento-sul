@@ -60,7 +60,7 @@ import { Voos } from './voos.ts';
 
 export type Crime = 'tiro' | 'agressao' | 'morte' | 'atropelamento' | 'roubo' | 'vandalismo' | 'explosao' | 'ameaca' | 'batida' | 'policial' | 'invasao' | 'velocidade';
 export interface World { net: RoadNet; ter: Terrain; lay: Layout; view: WorldView; assets: Assets }
-export const THINGS = new Set([...Object.keys(STUFF), ...ORDER.map((k) => GUNS[k].prop), 'chave', 'celular', 'lanterna_m', 'sacola', 'carretilha', ...PIPAS.map((q) => q.m), 'drive', 'paraquedas', 'velame_br', 'velame_calcadao', 'velame_bandeirinhas', 'velame_onca', 'velame_frevo', 'velame_chao', 'asa_delta', 'urubu', 'alvo', 'caixa_ceu', 'bondinho', 'rampa', 'gerador', 'servidor', 'antena', 'bandeira', 'canoa', 'barraca', 'boia', 'pacote', 'cavalete', 'container', 'pallet', 'biruta', 'cadeira', 'guardasol', 'escada_b', 'escada_v', 'maria_f', 'vagao', 'boto_v', 'cad_t', 'cabo_t'].filter((n) => n in PREFABS));
+export const THINGS = new Set([...Object.keys(STUFF), ...ORDER.map((k) => GUNS[k].prop), 'chave', 'celular', 'lanterna_m', 'sacola', 'carretilha', 'guaravila', 'jesuino', ...PIPAS.map((q) => q.m), 'drive', 'paraquedas', 'velame_br', 'velame_calcadao', 'velame_bandeirinhas', 'velame_onca', 'velame_frevo', 'velame_chao', 'asa_delta', 'urubu', 'alvo', 'caixa_ceu', 'bondinho', 'rampa', 'gerador', 'servidor', 'antena', 'bandeira', 'canoa', 'barraca', 'boia', 'pacote', 'cavalete', 'container', 'pallet', 'biruta', 'cadeira', 'guardasol', 'escada_b', 'escada_v', 'maria_f', 'vagao', 'boto_v', 'cad_t', 'cabo_t'].filter((n) => n in PREFABS));
 const A: Vec = { x: 0, y: 0, z: 0 }, B: Vec = { x: 0, y: 0, z: 0 };
 
 export class Game {

@@ -28,6 +28,7 @@ import { mapPage } from './mapa.ts';
 import { pausePage } from './menu.ts';
 import { phonePage } from './phone.ts';
 import { photoPage } from './photo.ts';
+import { cidadesPage } from './cidades.ts';
 import { viagemPage } from './viagem.ts';
 import type { Modo } from '../world/cidades/index.ts';
 import { shopPage } from './shop.ts';
@@ -94,7 +95,7 @@ export class Hud {
   banner(t: Txt | string, s: Txt | string = '', k = '') { const e = this.e.banner; e.className = 'banner ' + k; e.replaceChildren(...(k === 'missao' ? [h('div', 'bt', h('small', '', tr(s)), h('h2', '', tr(t)), h('i', 'stripes'))] : [h('h2', '', tr(t)), s ? h('small', '', tr(s)) : h('i')])); show(e, true); void e.offsetWidth; e.classList.add('on'); this.bannerT = k === 'contagem' ? 0.95 : k === 'missao' ? 4.4 : 3.2; }
   fail(f: FailInfo | null) { if (!f) { this.pages.shut('falha'); return; } this.line(null); this.pages.push(failPage(this, f)); }
   /** Opens a page on top of the current one. */
-  open2(p: string) { if (p === 'mapa') { this.pages.remember(); this.pages.push(mapPage(this)); } }
+  open2(p: string) { if (p === 'mapa') { this.pages.remember(); this.pages.push(mapPage(this)); } if (p === 'cidades') { this.pages.remember(); this.pages.push(cidadesPage(this)); } }
   open(p: string, a?: unknown) { if (this.pages.open && p !== 'loja') return; if (p === 'loja') this.pages.push(shopPage(this, a as Shop)); else if (p === 'pausa') this.pages.push(pausePage(this)); else if (p === 'mapa') this.pages.push(mapPage(this)); else if (p === 'mochila') this.pages.push(bagPage(this, a as Aba | undefined)); else if (p === 'celular') this.pages.push(phonePage(this)); else if (p === 'foto') this.pages.push(photoPage(this)); else if (p === 'elevador') this.pages.push(liftPage(this)); else if (p === 'escada') this.pages.push(liftPage(this, true)); else if (p === 'elen') this.pages.push(callPage(this)); else if (p === 'viagem') this.pages.push(viagemPage(this, a as Modo)); }
   /** The game is stored: the page starts again with the map of the other city. */
   viaja(id: string) { this.fade(1, 0.5); try { sessionStorage.setItem('vento-sul.viagem', id); } catch { /* the title screen will do */ } setTimeout(() => { const u = new URL(location.href); if (u.searchParams.has('cidade')) { u.searchParams.delete('cidade'); location.replace(u); } else location.reload(); }, 620); }

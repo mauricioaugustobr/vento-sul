@@ -71,8 +71,8 @@ export class Person {
 
   /** Draws whatever is in the hand. */
   private held() {
-    const an = this.an, want = this.hidden || (this.rag && !this.dead) || this.gone ? '' : this.item || (an.hold ? ITEM[an.hold] : ''), P = this.g.props; if (want !== this.propId) { if (this.prop >= 0) P.free(this.prop); this.prop = -1; this.propId = want; if (want) { const k = doProp(want), G = k && GUNS[k], c = this.pinta; this.prop = P.alloc(want, G ? (c && c.c1 >= 0 ? c.c1 : G.c1) : this.itemTint, G ? (c && c.c2 >= 0 ? c.c2 : G.c2) : 0x333333, 90); if (G) { an.apoio = G.apoio; an.alto = G.alto; an.coronha = G.coronha; } } }
-    if (this.prop >= 0 && !this.down) P.put(this.prop, heldMatrix(an.r, an.hold || 'pistola', HM, an.act === 'taco' || an.act === 'golpe' || an.act === 'chinelada')); else if (this.prop >= 0) P.hide(this.prop);
+    const an = this.an, want = this.hidden || (this.rag && !this.dead) || this.gone ? '' : an.hold === 'copo' ? an.copo?.n ?? '' : this.item || (an.hold ? ITEM[an.hold] ?? '' : ''), P = this.g.props; if (want !== this.propId) { if (this.prop >= 0) P.free(this.prop); this.prop = -1; this.propId = want; if (want) { const k = doProp(want), G = k && GUNS[k], c = this.pinta; this.prop = P.alloc(want, G ? (c && c.c1 >= 0 ? c.c1 : G.c1) : this.itemTint, G ? (c && c.c2 >= 0 ? c.c2 : G.c2) : 0x333333, an.hold === 'copo' ? 45 : 90); if (G) { an.apoio = G.apoio; an.alto = G.alto; an.coronha = G.coronha; } } }
+    if (this.prop >= 0 && !this.down) P.put(this.prop, heldMatrix(an.r, an.hold || 'pistola', HM, an.act === 'taco' || an.act === 'golpe' || an.act === 'chinelada', an.copo)); else if (this.prop >= 0) P.hide(this.prop);
   }
   /** Draws the thing in the hand anew, for example after a paint job. */
   repinta() { this.propId = ''; if (this.prop >= 0) this.g.props.free(this.prop); this.prop = -1; }

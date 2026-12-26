@@ -14,6 +14,7 @@ import { Boarding, exitAt, ladoDe, pierAt, room, standAt, wayIn } from './embarq
 import { fora } from './solto.ts';
 import { Person } from './person.ts';
 import type { Outfit } from '../gfx/crowd.ts';
+import { COPOS, GOLE, type Bebida } from './copo.ts';
 
 /** stage 0: on the way to the door, 1: getting in, 2: getting out; end: the end of the car one walks around; quick: no movement for this seat */
 type Entering = { a: Auto; seat: number; t: number; stage: 0 | 1 | 2; end: number; quick: boolean; reversing?: boolean; pausedDriver?: { person: Person; brain: Auto['brain'] } };
@@ -48,9 +49,15 @@ export class Player {
   /** Everything carried, as plain data, and back again. */
   carga(): Carga { if (this.colete) this.coletes[this.colete] = this.me.armor; return { guns: [...this.guns].map(([k, v]) => [k, { ...v, extra: { ...v.extra } }]), gun: this.gun, coletes: { ...this.coletes }, colete: this.colete, coisas: { ...this.coisas } }; }
   poe(c: Carga) { this.guns = new Map(c.guns.filter(([k]) => k in GUNS).map(([k, v]) => [k, { ...v, extra: { ...v.extra } }])); if (!this.guns.has('punho')) this.guns.set('punho', { mag: 0, ammo: 0 }); this.gun = this.guns.has(c.gun) ? c.gun : 'punho'; this.antes = 'punho'; this.me.pinta = PINTURAS[this.guns.get(this.gun)!.tinta ?? 0]; this.coletes = { ...c.coletes }; this.colete = ''; this.me.armor = 0; this.veste(c.colete); this.coisas = { ...c.coisas }; this.g.hud?.weapon(); }
+  /** The drink in the hand, and the seconds until it is empty. */ copo: Bebida | '' = ''; private copoT = 0;
+  /** Drinks something cold: life and breath at once, and the hand brings it to the mouth. */
+  bebe(c: Bebida) {
+    const m = this.me, w = this.walker, g = this.g; m.hp = Math.min(m.max, m.hp + COISAS[c].vida!); this.stamina = 1; g.audio?.at(c === 'jesuino' ? 'lata_abre' : 'canudo_fura', this.x, this.y + 1.3, this.z, 0.8, 1, 12); if (this.auto || w.mode !== 'chao' || m.down || m.dead) return;
+    this.copo = c; this.copoT = GOLE + 0.55; m.an.copo = COPOS[c]; m.an.mesa = 0; m.an.goleT = -0.45; m.an.act = ''; this.cool = Math.max(this.cool, 0.9); g.combat.after(1.35, () => { if (this.copo === c) g.audio?.at('gole', this.x, this.y + 1.5, this.z, 0.7, 1, 8); });
+  }
   /** Uses something from the bag. False when there is nothing to use it for. */
   usa(c: Coisa): boolean {
-    const g = this.g, m = this.me, D = COISAS[c]; if (c === 'lanterna') { if (!this.coisas.lanterna) return false; this.luz = !this.luz; g.audio?.ui('clica'); return true; } if (c === 'celular') { g.hud?.open('celular'); return true; } if (c === 'paraquedas') return false; const n = this.coisas[c] ?? 0; if (!n || m.dead || m.down) return false; if (D.vida) { if (m.hp >= m.max - 0.5) return false; m.hp = Math.min(m.max, m.hp + D.vida); } if (c === 'guarana') { this.pique = 40; this.stamina = 1; } this.coisas[c] = n - 1;
+    const g = this.g, m = this.me, D = COISAS[c]; if (c === 'lanterna') { if (!this.coisas.lanterna) return false; this.luz = !this.luz; g.audio?.ui('clica'); return true; } if (c === 'celular') { g.hud?.open('celular'); return true; } if (c === 'paraquedas') return false; const n = this.coisas[c] ?? 0; if (!n || m.dead || m.down) return false; if (c === 'guaravila' || c === 'jesuino') { if (this.copo) return false; this.coisas[c] = n - 1; this.bebe(c); return true; } if (D.vida) { if (m.hp >= m.max - 0.5) return false; m.hp = Math.min(m.max, m.hp + D.vida); } if (c === 'guarana') { this.pique = 40; this.stamina = 1; } this.coisas[c] = n - 1;
     if (!this.auto) { m.an.play(c === 'coco' || c === 'guarana' ? 'bebe' : c === 'curativo' ? 'pega' : 'come'); this.cool = Math.max(this.cool, 0.9); } g.audio?.ui('compra'); return true;
   }
   /** Something for the bag. */
@@ -219,7 +226,7 @@ export class Player {
       if (free && !this.auto && w.mode === 'queda' && I.hits('pular')) w.press();
       return;
     }
-    this.busy -= dt;
+    this.busy -= dt; if (this.copo && ((this.copoT -= dt) <= 0 || (free && this.copoT < GOLE && (I.held('atacar') || I.held('mirar'))))) this.copo = '';
     // The jumping school may still be fading in after the player has leapt.
     if (free && this.busy > 0 && w.mode === 'queda' && I.hits('pular')) w.press();
     if (!free || this.busy > 0) { w.wish.x = w.wish.z = 0; if (this.busy <= 0) w.face = null; w.steer = w.brake = 0; this.aiming = false; m.an.aiming = false; this.crouched = false; const q = this.script; if (q) { const dx = q.x - w.p.x, dz = q.z - w.p.z, d = Math.hypot(dx, dz), v = Math.min(q.speed, d * 2.4 + 0.3); if (d < 0.3) this.script = null; else { w.wish.x = (dx / d) * v; w.wish.z = (dz / d) * v; } } if (this.busy > 0 || g.cam.shot) { m.an.hold = this.grab; m.item = ''; } else this.arms(); return; }
@@ -241,7 +248,7 @@ export class Player {
   private health(dt: number) { const m = this.me, w = this.walker; this.regen -= dt; if (this.regen < 0 && !m.dead && m.hp < m.max * 0.5) m.hp = Math.min(m.max * 0.5, m.hp + dt * 3.2); const sub = !this.auto && w.mode === 'agua' && w.water - w.p.y > 1.75; this.breath = approach(this.breath, sub ? 0 : 1, dt * (sub ? 0.03 : 0.4)); if (this.breath <= 0) m.hurt(dt * 9, null, 'agua'); if (this.auto && this.auto.v.flood > 0.9 && this.auto.kind !== 'barco') this.breath = approach(this.breath, 0, dt * 0.06); }
   private fallen(dt: number) { const m = this.me, r = m.rag; if (m.dead || !r) return; if (r.still > 0.45 || (m.downT > 1.1 && this.stick > 0.5 && r.still > 0.1) || m.downT > 6 || (r.inWater && m.downT > 0.7)) { const wet = r.inWater; m.rise(); this.walker.enable(true); this.walker.place(m.p.x, wet ? m.p.y - 0.4 : m.p.y, m.p.z, m.yaw); this.walker.yaw = m.yaw; } void dt; }
 
-  private arms(): boolean { if (this.vitrine) { const V = GUNS[this.vitrine]; this.me.an.hold = V.hold; this.me.item = V.prop; return false; } if (this.grab) { this.me.an.hold = this.grab; this.me.item = ''; return false; } const G = GUNS[this.gun], an = this.me.an, w = this.walker, busy = this.filming, fone = !!this.g.apagao?.linha && !this.aiming && w.mode === 'chao'; if (fone && !busy) { an.hold = 'ligar'; this.me.item = ''; return false; } if (an.hold === 'ligar' || an.hold === 'joga' || an.hold === 'lanterna' || an.hold === 'pipa') an.hold = ''; if (this.foraDaMao()) { an.hold = ''; this.me.item = ''; return this.bang > 0; } if (this.luz && !busy && this.gun === 'punho' && (w.mode === 'chao' || w.mode === 'ar')) { an.hold = 'lanterna'; this.me.item = 'lanterna_m'; return this.bang > 0; } /* the hand holds what was chosen and nothing else: with the fists, nothing at all */ an.hold = busy ? 'filmar' : w.mode === 'chao' || w.mode === 'ar' ? G.hold : ''; this.me.item = !busy && an.hold ? G.prop : ''; return this.bang > 0; }
+  private arms(): boolean { if (this.copo && this.walker.mode !== 'chao') this.copo = ''; if (this.copo) { this.me.an.hold = 'copo'; this.me.item = ''; return false; } if (this.me.an.hold === 'copo') this.me.an.hold = ''; if (this.vitrine) { const V = GUNS[this.vitrine]; this.me.an.hold = V.hold; this.me.item = V.prop; return false; } if (this.grab) { this.me.an.hold = this.grab; this.me.item = ''; return false; } const G = GUNS[this.gun], an = this.me.an, w = this.walker, busy = this.filming, fone = !!this.g.apagao?.linha && !this.aiming && w.mode === 'chao'; if (fone && !busy) { an.hold = 'ligar'; this.me.item = ''; return false; } if (an.hold === 'ligar' || an.hold === 'joga' || an.hold === 'lanterna' || an.hold === 'pipa') an.hold = ''; if (this.foraDaMao()) { an.hold = ''; this.me.item = ''; return this.bang > 0; } if (this.luz && !busy && this.gun === 'punho' && (w.mode === 'chao' || w.mode === 'ar')) { an.hold = 'lanterna'; this.me.item = 'lanterna_m'; return this.bang > 0; } /* the hand holds what was chosen and nothing else: with the fists, nothing at all */ an.hold = busy ? 'filmar' : w.mode === 'chao' || w.mode === 'ar' ? G.hold : ''; this.me.item = !busy && an.hold ? G.prop : ''; return this.bang > 0; }
   /** The hand is empty for a moment: thrown away, or the flip-flop still on its way back. */
   private foraDaMao(): boolean { const G = GUNS[this.gun]; return this.vazia > 0 || (this.gun === 'chinelo' && this.g.arsenal.fora(this.me)) || (G.modo === 'joga' && !this.serve(this.gun)); }
   private vazia = 0;

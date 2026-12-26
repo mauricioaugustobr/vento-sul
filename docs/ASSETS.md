@@ -44,6 +44,7 @@ Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`
 | `mobilia.py` | móveis de lugares grandes: fliperama, sinuca, restaurante, cozinha, teatro, piano, academia, piscina, terminal de embarque |
 | `voo.py` | velames com estampas, asa-delta e rampa, urubu, alvo, barraca da escola, caixa que cai do céu |
 | `aero.py` | aeroporto: saguão, pontes de embarque, escada, caminhão-tanque, bagagem |
+| `bebida.py` | bebidas geladas: o copinho Guaravila (branco, com ondas de cor, nome na diagonal e gotas d'água), a lata Guaraná Jesuíno com azulejos, o isopor do ambulante com guarda-sol e a geladeira de porta de bar. As letras são recortadas das fontes da página; `itens.py` faz os retratos para a loja e a mochila |
 | `props.py`, `feira.py`, `escada.py` | objetos de rua, barracas de comida, a escada |
 | `flora.py`, `leaves.py` | plantas |
 | `detail.py` | texturas de detalhe do chão e das paredes |

@@ -183,6 +183,44 @@ def agua_copo():
     return [fin(wet(x, room(.3, .01, 6000), .1), .62, 0, .15, 80)]
 
 
+# ------------------------------------------------------------------ cold drinks
+@one('bebida')
+def lata_abre():
+    """A can: the tab clicks, the lid gives way with a hiss, the tab folds back, the soda crackles."""
+    o = []
+    for v in range(2):
+        T = 1.7; x = np.zeros(sec(T)); put(x, modes(.12, [(3150 + 120 * v, 1, .018), (5230, .6, .012), (7900, .35, .008)], .0002), .01, .5); at = .075 + .02 * v
+        put(x, modes(.22, [(1420, 1, .03), (2380 + 90 * v, .9, .024), (4100, .5, .015)], .0002), at, .9); put(x, env(hp(white(.05), 1800), .0004, .008), at, 1.5); h = white(.5); t = tt(.5); put(x, moving(h, [(np.interp(t, [0, .1, .5], [6400, 4300, 3100]), 1.3, 1.)]) * np.exp(-t / .085) * 2.2 + hp(h, 6500) * np.exp(-t / .05) * .8, at + .002, .9)
+        put(x, modes(.18, [(1760, 1, .028), (2920, .7, .02), (5100, .3, .01)], .0002), at + .19, .55)
+        for i in range(150): d = rr(0, 1) ** 1.7 * 1.25; k = rr(.0012, .006); f = rr(3600, 10500); q = tt(k * 4); put(x, np.sin(2 * np.pi * f * q) * np.exp(-q / k), at + .1 + d, rr(.02, .12) * (1 - d / 1.4))
+        put(x, hp(white(1.2), 5200) * np.exp(-tt(1.2) / .4), at + .1, .07); o.append(fin(wet(x, room(.25, .008, 9000), .08), .7, .5, .2, 180))
+    return o
+
+
+@one('bebida')
+def canudo_fura():
+    """The straw goes through the foil of a sealed cup: a pop, the foil creases, the straw rubs on its way down."""
+    o = []
+    for v in range(2):
+        T = .95; x = np.zeros(sec(T)); put(x, sweep(.12, 520 - 40 * v, 170, 45, .022), .02, .9); put(x, env(bp(white(.05), 2100, .8), .0004, .006), .02, 1.3); put(x, modes(.1, [(640, 1, .016), (1480, .5, .01)], .0003), .021, .5)
+        for i in range(16): put(x, env(hp(white(.02), rr(2600, 5200)), .0003, rr(.0015, .004)), .035 + rr(0, .24), rr(.12, .5))
+        t = tt(.17); put(x, moving(white(.17), [(np.interp(t, [0, .17], [820, 1650 + 150 * v]), 9, 1.)]) * np.sin(np.pi * t / .17) ** .8 * (1 + .5 * np.sin(2 * np.pi * 74 * t)), .20, .9)
+        for i in range(4): k = tt(.05); f = rr(420, 900); put(x, np.sin(2 * np.pi * (f * k + f * 3.2 * k * k)) * np.exp(-k / .012), .38 + i * .07 + rr(0, .03), rr(.12, .3))
+        o.append(fin(wet(x, room(.2, .007, 9000), .07), .6, .4, .1, 110))
+    return o
+
+
+@one('bebida')
+def gole():
+    """Drinking: a draught through the lips, then three swallows and a small breath out."""
+    o = []
+    for v in range(2):
+        T = 2.1; x = np.zeros(sec(T)); t = tt(.5); put(x, moving(white(.5), [(np.interp(t, [0, .2, .5], [1500, 2500, 1900]), 4, 1.), (np.interp(t, [0, .5], [760, 980]), 6, .8)]) * np.interp(t, [0, .08, .4, .5], [0, 1, .8, 0]) * (1 + .4 * np.sin(2 * np.pi * (31 + 3 * v) * t)), 0, .28)
+        for i in range(3): n = .13 + .01 * i; g = env(np.sin(2 * np.pi * np.cumsum(np.interp(tt(n) / n, [0, .4, 1], [165 + 8 * v, 245, 118])) / SR), .012, .045); put(x, g, .46 + i * .37, .62); put(x, env(bp(white(.05), 1500, 1), .002, .009), .46 + i * .37, .22)
+        t = tt(.42); put(x, bp(white(.42), 1100, .7) * np.sin(np.pi * t / .42) ** 1.4, 1.62, .10); o.append(fin(wet(x, room(.2, .008, 6000), .06), .5, 0, .15, 80))
+    return o
+
+
 @lap('predio', 56)
 def interno():
     """Quiet of a room in the city: air conditioning somewhere, the street behind the panes."""

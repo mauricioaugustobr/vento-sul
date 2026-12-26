@@ -33,6 +33,9 @@ export function parte(g: Game, id: string, m: Modo): boolean {
   visitas.anota('viagem', { de: CIDADE.id, para: id, modo: m }); storeGame(s); g.hud?.viaja(id); return true;
 }
 
+/** Straight to a city from a menu: no ticket, no station, and whatever the two of them carry comes along. */
+export function pula(H: { viaja(id: string): void }, s: Save, id: string) { const d = destino(id); s.cidade = id; s.chega = d.modos.includes('onibus') ? 'onibus' : d.modos[0]; s.weather = 'limpo'; s.carona = null; visitas.anota('viagem', { de: CIDADE.id, para: id, modo: 'menu' }); storeGame(s); H.viaja(id); }
+
 /** Spot for each way of arriving; the first one that exists counts. */
 const CHEGADAS: Record<Modo, string[]> = { estrada: ['estrada', 'rodoviaria', 'chegada'], onibus: ['rodoviaria', 'estrada', 'chegada'], aviao: ['embarque', 'chegada'], navio: ['navio', 'chegada'] };
 export const desembarca = {

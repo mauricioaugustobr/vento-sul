@@ -6,6 +6,7 @@ import { CIDADE, PITCH, ZONAS, zonaDe, HILLS, ISLE, PLACES, RUNWAY, SIZE, X0, Z0
 import type { Face, RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 import { CAIS } from './casco.ts';
+import { bebidas } from './ambulantes.ts';
 import { apartamentos, type Imovel } from './imoveis.ts';
 import { PREDIOS } from './predios.ts';
 import { PREFABS, type PrefabMeta, type SignDef } from './prefabs.ts';
@@ -38,15 +39,17 @@ export class Layout {
   /** The three public pontoons, separate from the mission and delivery berth. */
   cais: Pier[] = [];
   imoveis: Imovel[] = [];
+  /** Cold drinks: kiosks, people with a cooler, fridges at the doors of bars. */
+  quiosques: Spot[] = []; isopores: Spot[] = []; geladeiras: Spot[] = [];
 
   constructor(net: RoadNet, ter: Terrain) {
     this.net = net; this.ter = ter;
     for (const e of net.edges) for (let i = 0; i + 1 < e.p.length; i++) { const a = e.p[i], b = e.p[i + 1], w = e.hw + Math.max(...e.walk) + 6; this.segs.addBox(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, [e.id, i]); }
-    if (CIDADE.monta) { this.zones(); CIDADE.monta(this); for (const [uf, at] of CIDADE.sabores ?? []) if (!this.sabor(SABORES.findIndex((s) => s.uf === uf), at)) this.apertos.push('barraca ' + uf); return; }
+    if (CIDADE.monta) { this.zones(); CIDADE.monta(this); for (const [uf, at] of CIDADE.sabores ?? []) if (!this.sabor(SABORES.findIndex((s) => s.uf === uf), at)) this.apertos.push('barraca ' + uf); bebidas(this); return; }
     this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre(); this.navio(); this.saidas();
     // Last so that adding the signs does not move the procedurally placed buildings.
     for (const p of this.cais) this.put('placa_obra', p.x + 4.8, p.z - 5.8, Math.PI, { s: 0.84 });
-    this.imoveis = apartamentos(this);
+    this.imoveis = apartamentos(this); bebidas(this);
   }
 
   // ---- helpers

@@ -3,7 +3,7 @@
 import json, os, subprocess, sys, tempfile
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
-L = json.load(open(sys.argv[1])); D, OUT = sys.argv[2], sys.argv[3]; os.makedirs(OUT, exist_ok=True); PACKS = ['ato1', 'ato2', 'ato3', 'atividades', 'sabores', 'rua']; SR = 24000
+L = json.load(open(sys.argv[1])); D, OUT = sys.argv[2], sys.argv[3]; os.makedirs(OUT, exist_ok=True); PACKS = ['ato1', 'ato2', 'ato3', 'atividades', 'sabores', 'rua', 'gelados']; SR = 24000
 
 def level(a, sr):
     """silence cut at both ends, then the same loudness for every line: active parts at -20 dBFS, peaks softly limited"""

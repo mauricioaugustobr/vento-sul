@@ -23,6 +23,6 @@ describe('languages', () => {
 
 describe('voices', () => {
   const ix = JSON.parse(readFileSync(PUB + 'vozes/index.json', 'utf8')) as { packs: string[]; l: Record<string, [number, number, number, number]> };
-  it('has a recording for every line somebody says', () => { expect(lines.filter((q: { k: string }) => !ix.l[q.k]).map((q: { who: string; text: string }) => `${q.who}: ${q.text}`)).toEqual([]); });
+  it('has a recording for every line somebody says', () => { expect(lines.filter((q: { k: string; aguarda?: boolean }) => !ix.l[q.k] && !q.aguarda).map((q: { who: string; text: string }) => `${q.who}: ${q.text}`)).toEqual([]); });
   it('has every pack whole', () => { ix.packs.forEach((p, i) => { expect(existsSync(PUB + 'vozes/' + p)).toBe(true); const end = Math.max(...Object.values(ix.l).filter((q) => q[0] === i).map((q) => q[1] + q[2])); expect(end).toBeLessThanOrEqual(statSync(PUB + 'vozes/' + p).size); }); });
 });

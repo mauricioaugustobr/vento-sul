@@ -76,10 +76,12 @@ export const COLETES: Record<Colete, { name: Txt; desc: Txt; max: number; peso: 
   pesado: { name: ['Colete pesado', 'Heavy vest', 'Chaleco pesado'], desc: ['Segura até explosão. Correr fica mais difícil.', 'Even holds blasts. Running gets harder.', 'Aguanta hasta explosiones. Correr cuesta más.'], max: 150, peso: 0.09, todo: true, price: 1500 },
 };
 /** Things kept in the bag that are not weapons. */
-export type Coisa = 'coco' | 'paodequeijo' | 'curativo' | 'guarana' | 'lanterna' | 'paraquedas' | 'celular';
-export const COISAS: Record<Coisa, { name: Txt; desc: Txt; icon: string; /** life given back */ vida?: number; price: number; max: number }> = {
+export type Coisa = 'coco' | 'guaravila' | 'jesuino' | 'paodequeijo' | 'curativo' | 'guarana' | 'lanterna' | 'paraquedas' | 'celular';
+export const COISAS: Record<Coisa, { name: Txt; desc: Txt; icon: string; /** life given back */ vida?: number; price: number; max: number; /** has a picture of its own */ foto?: boolean }> = {
   paodequeijo: { name: ['Pão de queijo', 'Cheese bread', 'Pan de queso'], desc: ['Quentinho. +15 de vida.', 'Warm. +15 health.', 'Calentito. +15 de vida.'], icon: 'sabor', vida: 15, price: 5, max: 12 },
   coco: { name: ['Água de coco', 'Coconut water', 'Agua de coco'], desc: ['Gelada, no canudinho. +30 de vida.', 'Ice cold, with a straw. +30 health.', 'Helada, con pajita. +30 de vida.'], icon: 'bar', vida: 30, price: 10, max: 10 },
+  guaravila: { name: ['Guaravila', 'Guaravila', 'Guaravila'], desc: ['O copinho de guaraná que o carioca toma na praia. +20 de vida e fôlego novo.', 'The little cup of guaraná that Rio drinks on the beach. +20 health and fresh breath.', 'El vasito de guaraná que Río toma en la playa. +20 de vida y aliento nuevo.'], icon: 'bar', vida: 20, price: 4, max: 12, foto: true },
+  jesuino: { name: ['Guaraná Jesuíno', 'Guaraná Jesuíno', 'Guaraná Jesuíno'], desc: ['Cor-de-rosa e doce, com cravo e canela, do jeito do Maranhão. +25 de vida e fôlego novo.', 'Pink and sweet, with clove and cinnamon, the Maranhão way. +25 health and fresh breath.', 'Rosado y dulce, con clavo y canela, al estilo de Maranhão. +25 de vida y aliento nuevo.'], icon: 'bar', vida: 25, price: 6, max: 12, foto: true },
   curativo: { name: ['Kit de curativos', 'First aid kit', 'Botiquín'], desc: ['Gaze, esparadrapo e merthiolate. +80 de vida.', 'Gauze, tape and antiseptic. +80 health.', 'Gasa, esparadrapo y antiséptico. +80 de vida.'], icon: 'hospital', vida: 80, price: 60, max: 5 },
   guarana: { name: ['Guaraná em pó', 'Guarana powder', 'Guaraná en polvo'], desc: ['Fôlego que não acaba por 40 segundos.', 'Endless breath for 40 seconds.', 'Aliento sin fin durante 40 segundos.'], icon: 'raio', price: 18, max: 8 },
   lanterna: { name: ['Lanterna', 'Torch', 'Linterna'], desc: ['Acende e apaga. Ótima quando a luz cai.', 'Turns on and off. Great when the power goes.', 'Se enciende y se apaga. Ideal cuando se va la luz.'], icon: 'lanterna', price: 45, max: 1 },
