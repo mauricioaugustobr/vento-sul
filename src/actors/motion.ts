@@ -42,6 +42,10 @@ const STYLE: Record<string, Partial<Style>> = { teo: { idle: ['parado', 'parado_
 const { hips, spine, chest, neck, head, jaw, lids, clavL, armL, foreL, handL, fingL, clavR, armR, foreR, handR, thighL, shinL, footL, thighR, shinR, footR, hair, eyeL, eyeR } = B;
 const tmp = [0, 0, 0, 1], sv = new Float32Array(NB * 4), va = [0, 0, 0], vb = [0, 0, 0], vc = [0, 0, 0], TAU = Math.PI * 2, fr = (x: number) => x - Math.floor(x), gq = new Float32Array(NB * 4), gh = [0, 0, 0], bh = [0, 0, 0];
 const UPPER = [spine, chest, neck, head, clavL, armL, foreL, handL, fingL, fingL + 1, fingL + 2, clavR, armR, foreR, handR, handR + 1, handR + 2, handR + 3, B.idxL, B.idx2L, B.idxR, B.idx2R], TOP = new Uint8Array(NB), LOW = new Uint8Array(NB).fill(1), ARMS = new Uint8Array(NB), /** the free arm of somebody on the phone */ ESQ = new Uint8Array(NB), ALLB = Array.from({ length: NB }, (_, i) => i); for (const b of UPPER) { TOP[b] = 1; LOW[b] = 0; ARMS[b] = b > head ? 1 : 0; } for (const b of [clavL, armL, foreL, handL, fingL, fingL + 1, fingL + 2, B.idxL, B.idx2L]) ESQ[b] = 1;
+/** What somebody sits on: height of the cushion above the feet, where the pelvis rests in front of (+) or behind (-) the middle of the body, how far the back leans, feet that hang in the air, and a bar to hold on to (height, distance). */
+export interface Assento { y: number; z: number; tras: number; ar?: boolean; barra?: [number, number] }
+/** The benches of the streets. */
+const BANCO: Assento = { y: 0.447, z: -0.065, tras: 0.19 }, SENTA = [hips, spine, chest, neck, head, thighL, shinL, footL, footL + 1, thighR, shinR, footR, footR + 1];
 /** A foot on the ground: where it is pinned (model space), its heading, how far that is from where the recording wants it, and a step that brings it back. */
 interface Pin { on: boolean; x: number; z: number; yaw: number; ox: number; oz: number; oy: number; y: number; st: number; X: number; Z: number; down: boolean; ball: boolean }
 const pin = (): Pin => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, y: 0, st: -1, X: 0, Z: 0, down: true, ball: false });
@@ -56,6 +60,8 @@ export class Anim {
   private pianist?: PianoHands;
   /** A local activity can replace the standing leg cycle (swimming, stationary bike). */
   conviva?: (r: Rig, dt: number) => boolean;
+  /** The seat under somebody whose loop is "sentado"; without one it is a bench of the street. */
+  assento: Assento | null = null;
   r: Rig; /** somersault and spin of a free fall, radians, and how far the wings of the suit are spread */ giro = [0, 0]; asas = 0; t = Math.random() * 60; phase = Math.random(); body: Body = 'pe'; hold: Hold = ''; loop: Loop = ''; act: Act = ''; at = 0; side = 0; crouch = 0; /** aiming direction in model space and weight */ aim = [0, 0, 1]; aimW = 0; aiming = false; /** where the left hand holds a long weapon, and how far its stock keeps the right one from the shoulder */ apoio = 0.33; alto = 0.02; coronha = 0; /** how far the hand has pulled the kite line in, 0..1 */ puxao = 0; /** look target in model space (metres) or null */ look: Arr | null = null; talk = 0; mood = 0; ride: Ride = { seat: [0, 0.5, 0], turn: 0, lean: 0, tilt: 0 }; climb = 0; climbH = 1; swim = 0; /** on a ladder: distance climbed, speed, sine and cosine of its slope */ stair = { s: 0, v: 0, sn: 0.956, cs: 0.292 }; /** what the hands hold on to, in model space: left, right */ grab = [[0.2, 1.2, 0.4], [-0.2, 1.2, 0.4]]; /** ground height under each foot relative to the root */ gl = 0; gr = 0; steps: ((side: number, force: number) => void) | null = null;
   /** getting in or out */ into: Into | null = null; /** vertical speed, for jumps */ vy = 0; /** how far the root really moved since the last update (left, forward) and turned; null = use the speeds */ moved: number[] | null = null; /** far from the camera: no work on feet and hands */ far = false; /** how badly hurt: changes the walk */ limp = false; /** talking: 0 = nobody to talk to, 1 = listening, 2 = speaking */ vez = 0; /** seconds of speech left */ fala = 0; style: Style; /** hands up for a fight */ guard = 0;
   private vx = 0; private vz = 0; private yr = 0; private g = 0; private lx = 0; private ly = 0; private blinkT = 2; /** where the eyes want to go beyond the head, the current glance and when the next one comes */ private wy = 0; private wp = 0; private gx = 0; private gy = 0; private jx = 0; private jy = 0; private glT = 1; private readonly calm = 0.06 + 0.16 * Math.random(); private lw = 0; private hw = 0; private cr = 0; private land = 0; private sg = 0; private from = new Float32Array(NB * 4); private off = new Float32Array(NB * 4); private snap = false; private inT = 0; private inD = 0; private fromH = [0, 0, 0]; private last = new Float32Array(NB * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)); private lastH = [0, 0, 0]; private mid = false; private wasLoop: Loop = ''; /** hands on their way from one pose to the next: what they do now, seconds, how long it takes; then for each arm the elbow, the hand and its rotation as last drawn and as they were when it began */ private hk = ''; /** counts the transitions */ private nova = 0; private ht = 9; private hd = 0.3; private hl = [new Float32Array(10), new Float32Array(10)]; private hs = [new Float32Array(10), new Float32Array(10)]; private offH = [0, 0, 0]; private wob = Math.random() * 9; recoil = 0; private hurt = [0, 0]; private bank = 0; private prevBody: Body = 'pe';
@@ -316,13 +322,27 @@ export class Anim {
         case 'medo': r.set(spine, 0.3); r.set(chest, 0.25); r.set(head, 0.35 + 0.02 * Math.sin(t * 19), 0, 0); for (let i = 0; i < 2; i++) { r.arm(i, 2.2, 0.35, 0.3); r.elbow(i, 2.25 + 0.04 * Math.sin(t * 17 + i)); r.grip(i, 0.4); } break;
         case 'amarrado': for (let i = 0; i < 2; i++) { r.arm(i, -0.55, 0.1, -0.2); r.elbow(i, 0.5); r.grip(i, 0.8); } r.set(head, 0.2); break;
         case 'encostado': r.set(chest, -0.02); r.arm(0, 0.72, 0.02, 0.75); r.elbow(0, 1.95); r.arm(1, 0.62, 0.02, 0.8); r.elbow(1, 1.9); break;
-        case 'sentado': r.arm(0, 0.35, 0.12); r.elbow(0, 0.85); r.arm(1, 0.35, 0.12); r.elbow(1, 0.85); r.set(chest, 0.06, 0.1 * Math.sin(t * 0.4), 0); break;
+        case 'sentado': for (let i = 0; i < 2; i++) { r.arm(i, 0.35, 0.12); r.elbow(i, 0.85); r.grip(i, this.assento?.barra ? 0.72 : 0.16); } break;
         case 'deitado': for (let i = 0; i < 2; i++) { r.arm(i, 0.1, i ? 0.35 : 2.4); r.elbow(i, i ? 0.25 : 1.7); r.grip(i, 0.2); } break;
       }
     });
-    if (L === 'sentado') { const c = clip('sentado'), d = r.d; lay(c, t * c.fps * 0.5, w, r.q, null, LOW); r.hip[1] = lerp(r.hip[1], -d.hipY + 0.5, w); r.hip[2] = lerp(r.hip[2], -0.1, w); if (w > 0.5) this.con[0] = this.con[1] = true; }
+    if (L === 'sentado') this.senta(w, t);
     if (L === 'deitado') { this.legs = false; r.hip[1] = -r.d.hipY + 0.13; r.set(hips, -Math.PI / 2 + 0.02, 0, 0); r.set(spine, 0); r.set(chest, 0.04); r.set(head, 0.25, 0.3 * Math.sin(this.wob), 0); r.set(thighL, -0.05, 0, 0.06); r.set(shinL, 0.05); r.set(thighR, -0.75, 0, -0.05); r.set(shinR, 1.35); r.set(footL, 0.5); r.set(footR, 0.15); }
     if (L === 'medo' && this.crouch < 0.5) this.crouch = 0.8;
+  }
+
+  /** Sits upright: the pelvis on the cushion, the back against its rest, thighs level, feet flat on the floor or hanging. The feet are not pinned to the ground, so that a seat may move. */
+  private senta(w: number, t: number) {
+    const r = this.r, d = r.d, A = this.assento ?? BANCO, k = A.tras, u = this.wob, alto = A.y + 0.098 * d.h, Y = alto + d.thighY - d.hipY, o = d.off, rumo = (b: number) => Math.atan2(o[b * 3 + 2], -o[b * 3 + 1]);
+    r.hip[0] = lerp(r.hip[0], 0, w); r.hip[1] = lerp(r.hip[1], alto - d.hipY, w); r.hip[2] = lerp(r.hip[2], A.z, w);
+    this.overlay(w, SENTA, () => {
+      r.set(hips, -k, 0, 0); r.set(spine, 0.02 + 0.007 * Math.sin(t * 1.6), 0.03 * Math.sin(t * 0.31), 0); r.set(chest, 0.05 + 0.014 * Math.sin(t * 1.6 + 0.5), 0.05 * Math.sin(t * 0.37 + 1), 0); r.set(neck, k * 0.35); r.set(head, k * 0.4 + 0.03 * Math.sin(t * 0.7), 0.16 * Math.sin(t * 0.43 + 2) * Math.sin(t * 0.17), 0);
+      for (let i = 0; i < 2; i++) {
+        const b = i ? thighR : thighL, s = i ? -1 : 1, q = A.ar ? 0.3 + 0.13 * Math.sin(t * 1.15 + i * 1.7) : 0.05 + 0.13 * Math.sin(u * 3.7 + i * 2.3), a = A.ar ? 1.47 : Math.acos(clamp((Y - d.ank - d.L2 * Math.cos(q)) / d.L1, -0.3, 0.55)), coxa = -a + rumo(b + 1), perna = -q + rumo(b + 2);
+        r.set(b, coxa + k, 0, s * ((d.female ? 0.035 : 0.11) + 0.02 * Math.sin(u * 5 + i))); r.set(b + 1, perna - coxa); r.set(b + 2, (A.ar ? 0.32 : 0) - perna); r.set(b + 3, 0);
+      }
+    });
+    if (w > 0.5) { this.legs = false; for (const p of this.pins) { p.on = false; p.ox = p.oz = p.oy = 0; } }
   }
 
   // ---- single actions
@@ -389,7 +409,7 @@ export class Anim {
       case 'bracos': case 'encostado': this.reach(0, cx - 0.115, cy - 0.25 + br, cz + 0.17 + F, w, 0.9, -0.55, 0.15, -1, 0.12, -0.12, 0, 1, 0.1); this.reach(1, cx + 0.105, cy - 0.21 + br, cz + 0.215 + F, w, -0.9, -0.55, 0.15, 1, 0.1, -0.25, 0, 1, 0.1); r.grip(0, 0.35); r.grip(1, 0.35); r.tail(handL + 1, 3); r.tail(handR + 1, 3); break;
       case 'cintura': for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; this.reach(i, hx + s * 0.175, hy + 0.1, hz + 0.035, w, s, 0.05, -0.35, -s * 0.35, -0.45, 0.8, 0, 0.8, -0.6); } break;
       case 'chora': for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; this.reach(i, P[head * 3] + s * 0.05, P[head * 3 + 1] - 0.02, P[head * 3 + 2] + 0.13, w, s * 0.6, -1, 0.1, -s * 0.15, 1, -0.15, s * 0.9, 0, -0.4); } break;
-      case 'sentado': if (this.conviva) break; for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, k = (i ? shinR : shinL) * 3; this.reach(i, P[k] * 0.9 + s * 0.02, P[k + 1] + 0.085, P[k + 2] - 0.1, w, s, -0.4, -0.5, -s * 0.15, -0.25, 1, -s, 0.3, 0); } break;
+      case 'sentado': { if (this.conviva) break; const B = this.assento?.barra; for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, k = (i ? shinR : shinL) * 3, c = (i ? thighR : thighL) * 3, a = 0.5; if (B) this.reach(i, s * 0.15, B[0] + 0.012, B[1] - 0.055, w, s * 0.8, -1, -0.25, 0, -0.28, 1, -s, 0.12, 0); else this.reach(i, P[c] + (P[k] - P[c]) * a + s * 0.012, P[c + 1] + (P[k + 1] - P[c + 1]) * a + 0.092, P[c + 2] + (P[k + 2] - P[c + 2]) * a, w, s, -0.4, -0.5, -s * 0.2, -0.12, 1, -s, 0.3, 0); } break; }
     }
   }
   /** Moves a hand to (x,y,z) with weight w; (px..) elbow side; (ax..) pointing direction, (ux..) thumb side. */

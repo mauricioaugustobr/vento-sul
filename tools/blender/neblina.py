@@ -363,8 +363,19 @@ def telef_e(L):
 
 
 def cad_t(L):
-    """Double chair that hangs from the cable: origin at the cable."""
-    P = Prefab(1.4, 1., .2, seed=17); b = P.b; RD_ = Mat('c8322b', .5); b.tube([(0, 0, .05), (0, 0, -1.1), (0, .35, -1.4), (0, .35, -2.0)], .035, METAL, 6 if L == 0 else 3); b.box((0, .05, -2.3), (1.25, .5, .07), RD_, .02, 1); b.box((0, .32, -1.98), (1.25, .06, .6), RD_, .02, 1); [b.tube([(s * .6, .3, -1.75), (s * .6, -.22, -1.95), (s * .6, -.2, -2.3)], .025, METAL, 5 if L == 0 else 3) for s in (-1, 1)] if L < 2 else None; P.h = .2; P.x['air'] = 1; return P
+    """Double chair that hangs from the cable: origin at the cable. The seat is at -2.30, the backrest .21 behind the middle, the safety bar .33 in front of it and .25 above the cushion; the pose of the passengers (ASSENTO in teleferico.ts) uses these numbers."""
+    P = Prefab(1.6, 1., .2, seed=17); b = P.b; VM = Mat('b8281f', .55); VE = Mat('8f1f1b', .6); PR = Mat('2b2b2e', .5, .4); n = 8 if L == 0 else 4 if L == 1 else 3; T = lambda q, r, m=METAL: b.tube([tuple(v) for v in (catmull(np.array(q, float), 4) if L == 0 and len(q) > 2 else q)], r, m, n)
+    T([(0, 0, .06), (0, 0, -.6), (0, .06, -.82), (0, .30, -1.12), (0, .37, -1.34), (0, .37, -1.95)], .034); b.box((0, 0, .02), (.12, .34, .12), PR, .02 if L == 0 else 0, 1)
+    # cushion and back, padded, with a seam between the two places
+    for s in (-1, 1): b.box((s * .355, .0, -2.335), (.70, .47, .07), VM, .03 if L == 0 else 0, 3 if L == 0 else 1); a = -.10; R_ = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]]); b.box((s * .355, .262, -1.98), (.70, .06, .56), VM, .028 if L == 0 else 0, 3 if L == 0 else 1, rot=R_)
+    if L < 2:
+        T([(-.73, .315, -2.24), (.73, .315, -2.24)], .02, PR); T([(-.73, .36, -1.80), (.73, .36, -1.80)], .02, PR); b.box((0, .33, -1.98), (1.36, .03, .5), VE, .01 if L == 0 else 0, 1)
+        for s in (-1, 1): # frame, armrest, hinge of the safety bar
+            T([(s * .74, .36, -1.72), (s * .74, .33, -2.05), (s * .74, .26, -2.37), (s * .74, -.20, -2.385)], .022); T([(s * .74, .33, -2.0), (s * .74, .0, -2.03), (s * .74, -.19, -2.08), (s * .74, -.21, -2.38)], .02); b.box((s * .74, .08, -2.005), (.055, .30, .035), PR, .012 if L == 0 else 0, 1); b.sphere((s * .775, .30, -1.93), .035, PR, 6, 9)
+            T([(s * .775, .30, -1.93), (s * .775, .02, -1.90), (s * .775, -.22, -1.97), (s * .74, -.33, -2.05), (s * .60, -.33, -2.05), (0, -.33, -2.05)], .017)
+        T([(-.74, .02, -2.385), (.74, .02, -2.385)], .02, PR)
+    else: b.box((0, -.33, -2.05), (1.5, .04, .04), METAL)
+    return P
 
 
 def torre_t(L):

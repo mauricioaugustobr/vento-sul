@@ -5,6 +5,7 @@ import type RAPIER_ from '@dimforge/rapier3d-compat';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { yawQ } from '../physics/world.ts';
 import { PREFABS } from '../world/layout.ts';
+import type { Assento } from '../actors/motion.ts';
 import type { Person } from '../actors/person.ts';
 import { someone, outfit } from '../actors/looks.ts';
 import type { Game } from './game.ts';
@@ -14,6 +15,8 @@ const T = (a: string, b: string, c: string): Txt => [a, b, c];
 export interface Linha { /** the way of the engine, first stop first */ p: V2[]; y: number; /** where the nose of the engine stands at each stop, metres along the line */ paradas: [number, number]; nomes: [Txt, Txt]; /** where passengers get off at each stop */ sai: [string, string]; preco: number }
 interface Carro { n: string; off: number; h: number; b: RAPIER_.RigidBody; x: number; y: number; z: number; yaw: number }
 const V = 8.6, BANCOS = 6, PASSO = 10.9;
+/** Wooden benches with a straight back. */
+const BANCO: Assento = { y: 0.475, z: 0.01, tras: 0.06 };
 export class Trem {
   g: Game; s: number; v = 0; alvo = 0; fase: 'parado' | 'anda' = 'parado'; t = 14; carros: Carro[] = []; private c: number[] = [0]; private L: Linha; private chuf = 0; private gente: { p: Person; k: number; i: number; lado: number }[] = []; /** seat of the player: carriage, bench, side */ vou: { k: number; i: number; lado: number; desce: boolean } | null = null; private vivo = false; private fumo = 0;
   constructor(g: Game, L: Linha) {
@@ -34,10 +37,10 @@ export class Trem {
   }
   private livre(): { k: number; i: number; lado: number } | null { for (const i of [1, 2, 0, 3, 4, 5]) for (const k of [0, 1, 2]) if (![-1, 1].some((l) => this.gente.some((q) => q.k === k && q.i === i && q.lado === l))) return { k, i, lado: -1 }; return null; }
   private sobe() {
-    const g = this.g, P = g.player, q = this.livre(); if (!q || !pay(g, this.L.preco)) return; g.hud?.fade(1, 0.35); P.locked = true; g.combat.after(0.45, () => { this.vou = { ...q, desce: false }; P.me.an.loop = 'sentado'; P.me.an.crouch = 0; P.walker.enable(false); P.walker.mode = 'preso'; if (g.par) { g.par.solta(); g.par.stay = true; g.par.p.an.loop = 'sentado'; } this.t = Math.min(this.t, 4); g.hud?.fade(0, 0.6); g.hud?.toast(this.L.nomes[this.parada ? 0 : 1], T('Próxima parada', 'Next stop', 'Próxima parada'), 'lugar'); });
+    const g = this.g, P = g.player, q = this.livre(); if (!q || !pay(g, this.L.preco)) return; g.hud?.fade(1, 0.35); P.locked = true; g.combat.after(0.45, () => { this.vou = { ...q, desce: false }; P.me.an.loop = 'sentado'; P.me.an.assento = BANCO; P.me.an.crouch = 0; P.walker.enable(false); P.walker.mode = 'preso'; if (g.par) { g.par.solta(); g.par.stay = true; g.par.p.an.loop = 'sentado'; g.par.p.an.assento = BANCO; } this.t = Math.min(this.t, 4); g.hud?.fade(0, 0.6); g.hud?.toast(this.L.nomes[this.parada ? 0 : 1], T('Próxima parada', 'Next stop', 'Próxima parada'), 'lugar'); });
   }
   private desce() {
-    const g = this.g, P = g.player, S = g.lay.spots[this.L.sai[this.parada]]; if (!S) return; g.hud?.fade(1, 0.3); g.combat.after(0.4, () => { this.vou = null; P.me.an.loop = ''; P.locked = false; P.warp(S.x, g.phys.floor(S.x, S.z, S.y + 1.7) + 0.04, S.z, S.r); if (g.par) { g.par.stay = false; g.par.p.an.loop = ''; g.par.join(); } g.hud?.fade(0, 0.6); });
+    const g = this.g, P = g.player, S = g.lay.spots[this.L.sai[this.parada]]; if (!S) return; g.hud?.fade(1, 0.3); g.combat.after(0.4, () => { this.vou = null; P.me.an.loop = ''; P.me.an.assento = null; P.locked = false; P.warp(S.x, g.phys.floor(S.x, S.z, S.y + 1.7) + 0.04, S.z, S.r); if (g.par) { g.par.stay = false; g.par.p.an.loop = ''; g.par.p.an.assento = null; g.par.join(); } g.hud?.fade(0, 0.6); });
   }
   private parte() { const g = this.g; this.alvo = this.parada ? 0 : 1; this.fase = 'anda'; this.apita(); void g; }
   private apita() { const q = this.carros[0]; this.g.audio?.at('trem_apito', q.x, q.y + 4, q.z, 1, 1, 700); this.g.fx.puff(q.x + Math.sin(q.yaw) * 1.4, q.y + 3.5, q.z + Math.cos(q.yaw) * 1.4, 9, 0.5, [0.95, 0.95, 0.95], 0.4, 1.4, 1.2, 2.4); }
@@ -58,7 +61,7 @@ export class Trem {
   /** A few sightseers on the benches. */
   private passageiros(d: number, _dt: number) {
     const g = this.g; if (d > 170 || g.dir?.quiet && !this.vou) { for (const q of this.gente) g.dismiss(q.p); this.gente.length = 0; return; }
-    if (!this.gente.length && d < 150 && g.crowd.left > 14) { const r = g.rnd; for (const [k, i, l] of [[0, 0, 1], [0, 3, -1], [0, 4, 1], [1, 0, -1], [1, 0, 1], [1, 3, 1], [1, 5, -1], [2, 0, 1], [2, 2, -1], [2, 4, -1], [2, 4, 1]]) { const id = someone('velha', r), b = this.banco(k, i, l), p = g.person(id, b.x, b.y, b.z, b.yaw, outfit(id, r), 'civil'); p.an.loop = 'sentado'; this.gente.push({ p, k, i, lado: l }); } }
+    if (!this.gente.length && d < 150 && g.crowd.left > 14) { const r = g.rnd; for (const [k, i, l] of [[0, 0, 1], [0, 3, -1], [0, 4, 1], [1, 0, -1], [1, 0, 1], [1, 3, 1], [1, 5, -1], [2, 0, 1], [2, 2, -1], [2, 4, -1], [2, 4, 1]]) { const id = someone('velha', r), b = this.banco(k, i, l), p = g.person(id, b.x, b.y, b.z, b.yaw, outfit(id, r), 'civil'); p.an.loop = 'sentado'; p.an.assento = BANCO; this.gente.push({ p, k, i, lado: l }); } }
     this.gente = this.gente.filter((q) => { if (q.p.gone) return false; if (q.p.down) return true; const b = this.banco(q.k, q.i, q.lado); q.p.p.x = b.x; q.p.p.y = b.y; q.p.p.z = b.z; q.p.yaw = b.yaw; q.p.andar = b.y; q.p.an.loop = 'sentado'; return true; });
   }
   private leva(w: { k: number; i: number; lado: number }) {
