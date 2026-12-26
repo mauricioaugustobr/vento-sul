@@ -28,8 +28,7 @@ def congresso(L):
     if L < 2:
         for s in (-1, 1): b.tube([(s * 6.8, y0 - 21.5, 1.0), (s * 6.8, y0 + .3, h + .95)], .04, METAL, 6); [b.tube([(s * 6.8, y0 - 22 + t * 22.3, t * h), (s * 6.8, y0 - 22 + t * 22.3, t * h + 1.)], .03, METAL, 4, caps=False) for t in np.linspace(.03, .97, 16 if L == 0 else 6)]
     c1, c2 = (-31, y + 1, h), (30, y + 1, h); cupula(b, 13.5, 6.8, W_, c1, n); cupula(b, 19., 7.6, W_, c2, n, True)
-    for c, r, hh in ((c1, 12., 5.2), (c2, 16.5, 8.)):
-        for a in (0, math.pi / 4): P.solid(c[0], c[1], h, r * 1.7 if a == 0 else r * 1.3, r * 1.3 if a == 0 else r * 1.7, hh)
+    for c, pf in ((c1, [(13.5 * math.cos(t), 6.8 * math.sin(t)) for t in np.linspace(0, math.pi / 2, 7)]), (c2, [(19. * math.cos(t), 7.6 * (1 - math.sin(t))) for t in np.linspace(0, math.pi / 2, 7)] + [(19.05, 8.2)])): P.casco([(c[0] + q * math.cos(a), c[1] + q * math.sin(a), h + z) for q, z in pf for a in (np.arange(20) * 2 * math.pi / 20 if q > .01 else (0,))])
     if L == 0:
         for s in range(0, 11): b.box((-w / 2 + 6 + s * (w - 12) / 10, y0 + .4, h + .12), (.5, .5, .16), LAMP); P.light((-w / 2 + 6 + s * (w - 12) / 10, y0 + 1, h + .8), 'fff2d8', 9) if s % 3 == 0 else None
     P.light((0, y0 - 2, 5), 'fff2d8', 16); return P
@@ -67,7 +66,7 @@ def catedral(L):
             estatua(b, 'orador', (x, yy, z), h, ALU, i * 1.3, 0 if L == 0 else 1); b.tube([(x, yy, z + h * .9), (x * .3, yy * .3, 26)], .02, METAL, 4)
             for s in (-1, 1): a = i * 1.3; u = np.array([math.cos(a), math.sin(a), 0]) * s; v = np.array([math.sin(a), -math.cos(a), 0]) * -.12; b0 = np.array([x, yy, z + h * .78]) + v; b.add([b0, b0 + u * h * .35 + (0, 0, h * .22), b0 + u * h * .72 + (0, 0, h * .1), b0 + u * h * .6 - (0, 0, h * .18), b0 + u * h * .3 - (0, 0, h * .3), b0 - (0, 0, h * .18)], [(0, 1, 2, 3, 4, 5), (5, 4, 3, 2, 1, 0)], ALU)
         for i in range(4): x = (-1 if i < 2 else 1) * 6.2; yy = -29.5 - 5.2 * (i % 2); b.box((x, yy, .5), (1.4, 1.4, 1.0), CONCR, .05, 1); estatua(b, ('padre', 'guarda', 'orador', 'padre')[i], (x, yy, 1.0), 3.1, BRONZE2, 0, 0 if L == 0 else 1); P.solid(x, yy, 0, 1.4, 1.4, 4)
-    P.light((0, 3, 9), 'cfe6ff', 24); P.light((0, -30, 4), 'fff0d0', 12); return P
+    P.olho((0, 0, 1.7), (4., -10., 1.7), (-9., 2., 1.7), (9., 2., 1.7), (0, 10., 1.7)); P.light((0, 3, 9), 'cfe6ff', 24); P.light((0, -30, 4), 'fff0d0', 12); return P
 
 
 def minist(L, seed=1):
@@ -134,12 +133,11 @@ def palacio(L):
 def museu_c(L):
     """White dome of the museum with its ramp that comes out and goes back in."""
     P = Prefab(62, 62, 22, seed=5); b = P.b; n = 56 if L == 0 else 28 if L == 1 else 14; R = 25.; b.revolve([(R * math.cos(t), 20.5 * math.sin(t)) for t in np.linspace(0, math.pi / 2, 14 if L == 0 else 8 if L == 1 else 5)], W_, n, 'z', (0, 0, 0)); b.revolve([(30, 0), (30, .14), (0, .14)], MARB, n, 'z', (0, 0, 0))
-    for a, r, h in ((0, 24, 7), (math.pi / 6, 24, 7), (math.pi / 3, 24, 7)): P.solid(0, 0, 0, r * 1.62, r * 1.08, h, a); P.solid(0, 0, 0, r * 1.08, r * 1.62, h, a)
-    P.solid(0, 0, 7, 32, 32, 7); P.solid(0, 0, 14, 18, 18, 5.5)
+    roda = np.arange(24) * 2 * math.pi / 24; P.casco([(R * math.cos(t) * math.cos(a), R * math.cos(t) * math.sin(a), 20.5 * math.sin(t)) for t in np.linspace(0, math.pi / 2, 7)[:-1] for a in roda] + [(0, 0, 20.5)]); P.casco([(30 * math.cos(a), 30 * math.sin(a), z) for z in (-1., .14) for a in roda])
     A = [(28.6 * math.cos(t), 28.6 * math.sin(t), 8.6 + 2.4 * math.sin((t + math.pi * .85) * 2)) for t in np.linspace(-math.pi * .86, -math.pi * .30, 26 if L == 0 else 10)]; A = [(20 * math.cos(-math.pi * .92), 20 * math.sin(-math.pi * .92), 8.0)] + A + [(20 * math.cos(-math.pi * .24), 20 * math.sin(-math.pi * .24), 9.)]
     c = np.array(A); 
     for i in range(len(c) - 1):
-        p, q = c[i], c[i + 1]; o = lambda v: np.array([v[0], v[1], 0]) / np.linalg.norm(v[:2]); V = [p - o(p) * 1.8, p + o(p) * 1.8, q + o(q) * 1.8, q - o(q) * 1.8]; V = V + [v - (0, 0, .5) for v in V]; b.add(V, [(0, 1, 2, 3), (7, 6, 5, 4), (1, 5, 6, 2), (4, 0, 3, 7)], W_)
+        p, q = c[i], c[i + 1]; o = lambda v: np.array([v[0], v[1], 0]) / np.linalg.norm(v[:2]); V = [p - o(p) * 1.8, p + o(p) * 1.8, q + o(q) * 1.8, q - o(q) * 1.8]; V = V + [v - (0, 0, .5) for v in V]; b.add(V, [(0, 1, 2, 3), (7, 6, 5, 4), (1, 5, 6, 2), (4, 0, 3, 7)], W_); P.casco(V)
         if L < 2: b.add([p + o(p) * 1.75, q + o(q) * 1.75, q + o(q) * 1.75 + (0, 0, 1.05), p + o(p) * 1.75 + (0, 0, 1.05)], [(0, 1, 2, 3), (3, 2, 1, 0)], W_)
     F = Face(b, (-4.5, -24.8, .14), (1, 0, 0)); F.box(0, 0, 9, 4.6, -3, 1.4, W_); F.glass(.5, .1, 8.5, 4.1, 1.42, GLB, 'saguao', 6, 0, 3); P.sign(F, 1.2, 4.12, 7.8, 4.56, 1.43, 'nome'); P.solid(0, -24, 0, 9, 5, 4.8); P.light((0, -28, 4), 'fff0d0', 12); return P
 
@@ -196,8 +194,9 @@ def candangos(L):
 def teatro_p(L):
     """National theatre: a cut pyramid, its sloping sides covered with concrete cubes that catch the light."""
     P = Prefab(74, 62, 25, seed=7); b, rg = P.b, P.rg; B = [(-36, -30), (36, -30), (36, 30), (-36, 30)]; T = [(-22, -9), (22, -9), (22, 17), (-22, 17)]; h = 24.
+    fora = []
     for k in range(4):
-        p, q = np.array([*B[k], 0.]), np.array([*B[(k + 1) % 4], 0.]); r, s = np.array([*T[(k + 1) % 4], h]), np.array([*T[k], h]); b.add([p, q, r, s], [(0, 1, 2, 3)], CONCR); n = np.cross(q - p, s - p); n /= np.linalg.norm(n)
+        p, q = np.array([*B[k], 0.]), np.array([*B[(k + 1) % 4], 0.]); r, s = np.array([*T[(k + 1) % 4], h]), np.array([*T[k], h]); b.add([p, q, r, s], [(0, 1, 2, 3)], CONCR); n = np.cross(q - p, s - p); n /= np.linalg.norm(n); fora += [v + np.array((n[0], n[1], 0.)) * (1. if k % 2 else .35) / (n[0] ** 2 + n[1] ** 2) for v in (p, q, r, s)]
         if k % 2 == 0: # front and back are glass between ribs
             m = 24 if L == 0 else 12
             for i in range(m): a, c = (i + .08) / m, (i + .92) / m; f = lambda u, v, d=0.: (p + (q - p) * u) * (1 - v) + (s + (r - s) * u) * v + n * d; b.add([f(a, .06, .06), f(c, .06, .06), f(c, .93, .06), f(a, .93, .06)], [(0, 1, 2, 3)], pane(f(a, .06), (q - p) / np.linalg.norm(q - p), 2.6, 25., GLB, 'fachada', floors=6, sp=.14, spc=4)); b.add([f(c, 0), f((i + 1.08) / m, 0), f((i + 1.08) / m, 1), f(c, 1), f(c, 0, .7), f((i + 1.08) / m, 0, .7), f((i + 1.08) / m, 1, .7), f(c, 1, .7)], [(4, 5, 6, 7), (0, 4, 7, 3), (5, 1, 2, 6)], CONCR) if L < 2 and i < m - 1 else None
@@ -207,8 +206,8 @@ def teatro_p(L):
                 for j in range(nv):
                     u, v = (i + .5 + rg.uniform(-.16, .16)) / nu, (j + .5 + rg.uniform(-.16, .16)) / nv; o = (p + (q - p) * u) * (1 - v) + (s + (r - s) * u) * v; e = (q - p) / np.linalg.norm(q - p); w = rg.uniform(.7, 1.5) * (1 if L == 0 else 1.7); d = rg.uniform(.5, 1.6); up = np.cross(n, e); V = [o + e * a * w + up * c * w + n * t for t in (0, d) for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; b.add(V, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], W2)
     b.add([(*t, h) for t in T], [(0, 1, 2, 3)], ROOF); b.box((0, 6, h + 1.4), (22, 12, 2.8), CONCR); F = Face(b, (-7, -31.4, 0), (1, 0, 0)); F.box(0, 0, 14, 4.4, -5, 1.6, W_); F.glass(.6, .1, 13.4, 3.6, 1.62, GLT, 'saguao', 9, 0, 3); P.sign(F, 2.5, 3.65, 11.5, 4.3, 1.63, 'nome')
-    for i in range(5): t = i / 5; P.solid(0, 2 * t * 4 * .8, i * h / 5, 72 - 28 * t - 4, 60 - 34 * t - 4, h / 5 + .02)
-    P.solid(0, -30, 0, 14, 5, 4.5); P.light((0, -36, 5), 'fff0d0', 14); return P
+    P.casco(fora); P.solid(0, 6, h, 22, 12, 2.8)
+    P.solid(0, -30, 0, 14, 6.1, 4.5); P.light((0, -36, 5), 'fff0d0', 14); return P
 
 
 def coreto_passarela(L):

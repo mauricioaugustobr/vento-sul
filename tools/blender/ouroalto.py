@@ -132,7 +132,7 @@ def igr_b(L):
             op = k % (n // 2 if L else 7) in ((0, 3) if L == 0 else (1,)) and L < 2; h = [(q.L / 2 - .42, 12.4, q.L / 2 + .42, 15.0, .42)] if op else []; q.wall(0, 0, q.L, zt, h, WALL, L, .4)
             if h: q.rect(*h[0][:4], DARK, -.42 if L == 0 else .01); moldura(q, h[0], T, .12, .08, L, False)
         for z, pr in ((0, [(.12, 0), (.12, .45), (0, .5)]), (11.4, [(0, 0), (.12, .06), (.12, .18), (0, .24)]), (zt - .6, [(0, 0), (.12, .08), (.12, .2), (.34, .36), (.34, .5), (0, .6)])): b.revolve([(R_ + e, z + h) for e, h in pr], T, n * 2 if L == 0 else n, 'z', (cx, cy, 0)) if L < 2 else None
-        b.revolve([(2.7, 0), (2.72, .16), (2.5, .5), (2.35, 1.3), (1.9, 2.1), (1.25, 2.6), (.8, 3.0), (.62, 3.5), (.62, 3.9), (.8, 4.0), (.55, 4.5), (.2, 4.9), (.1, 5.4), (0, 5.4)], T, 20 if L == 0 else 8, 'z', (cx, cy, zt)); b.box((cx, cy, zt + 5.9), (.1, .1, 1.1), IRON); b.box((cx, cy, zt + 6.1), (.6, .09, .09), IRON); P.solid(cx, cy, 0, 4.0, 4.0, zt + 2)
+        b.revolve([(2.7, 0), (2.72, .16), (2.5, .5), (2.35, 1.3), (1.9, 2.1), (1.25, 2.6), (.8, 3.0), (.62, 3.5), (.62, 3.9), (.8, 4.0), (.55, 4.5), (.2, 4.9), (.1, 5.4), (0, 5.4)], T, 20 if L == 0 else 8, 'z', (cx, cy, zt)); b.box((cx, cy, zt + 5.9), (.1, .1, 1.1), IRON); b.box((cx, cy, zt + 6.1), (.6, .09, .09), IRON); [P.casco([(cx + q * math.cos(a), cy + q * math.sin(a), z) for q, z in pf for a in np.arange(16) * math.pi / 8]) for pf in (((2.5, 0), (2.4, zt)), ((2.7, zt), (2.35, zt + 1.3), (.8, zt + 3.)))]
         if L == 0: b.revolve([(.12, .8), (.28, .62), (.38, .15), (.52, 0)], BRASS, 12, 'z', (cx, cy, 13.1))
     # nave, transept-like sacristies, roofs
     w, d = 11.6, 27.; yc = y0 + 1.5 + d / 2; N = faces(b, w, d, 0, yc)
@@ -145,7 +145,7 @@ def igr_b(L):
     for k, Q in enumerate(q): H2, g2 = rows(Q, .8, Q.L - .8, max(2, round(Q.L / 3.6)), 0, 1, 6, 1.2, 2.2, 1.6, rg, L, arch=.3, nz=3, ty='liso'); Q.wall(0, 0, Q.L, 6.6, H2, WALL, L, .25); g2(); Q.mould(0, Q.L, 6.15, CORN, T, True) if L < 2 else None; [Q.box(x, 0, x + .45, 6.2, 0, .12, T) for x in (0, Q.L - .45)] if L < 2 else None
     hip_roof(b, 14.6, 8.4, 6.6, 2.3, TILE, 0, yc + d / 2 + 1.2, .45, L)
     for k, r in enumerate((7.4, 6.6, 5.8)): b.extrude([(-r, y0 - 3.4 + k * .4), (r, y0 - 3.4 + k * .4), (r, y0 + 2.4), (-r, y0 + 2.4)], k * .15, (k + 1) * .15, STONE)
-    P.solid(0, yc, 0, w, d, H + 2.4); P.solid(0, yc + d / 2 + 1.2, 0, 14.6, 8.4, 7); P.solid(0, y0 + 1.2, 0, 7, 1.6, H + 3); P.light(C.p(C.L / 2, 6.0, 2.2), 'ffd59a', 13); return P
+    P.solid(0, yc, 0, w, d, H + 2.4); P.solid(0, yc + d / 2 + 1.2, 0, 14.6, 8.4, 7); P.casco([(x, y, z) for x, y in front + [(5.4, y0 + 2.6), (-5.4, y0 + 2.6)] for z in (0, H + 3)]); [P.solid(s * 2.25, y0 - .02, 0, .84, .76, 5.9) for s in (-1, 1)]; [P.solid(0, y0 - .5 + k * .2, 0, 2 * r, 5.8 - k * .4, (k + 1) * .15) for k, r in enumerate((7.4, 6.6, 5.8))]; P.light(C.p(C.L / 2, 6.0, 2.2), 'ffd59a', 13); return P
 
 
 def capela(L):
@@ -322,7 +322,7 @@ def mina(L):
         # gate folded back
         for s in (-1, 1): [b.tube([(s * 1.75 + s * .02, -.1 - q, .1), (s * 1.75 + s * .02, -.1 - q, 2.6)], .02, IRON, 5) for q in np.linspace(.05, 1.4, 8)]; [b.tube([(s * 1.77, -.12, z), (s * 1.77, -1.52, z)], .025, IRON, 5) for z in (.2, 1.3, 2.5)]
     for x0, x1 in ((0, 4.4), (7.6, 12)): P.solid(-6 + (x0 + x1) / 2, .5, 0, x1 - x0, 1.0, 5.4)
-    P.solid(0, .5, 3.9, 3.4, 1.0, 1.5); [P.solid(s * 1.75, 3.5, 0, .3, 6.5, 4) for s in (-1, 1)]; P.solid(0, 6.6, 0, 3.6, .3, 4); P.solid(0, 3.5, 3.95, 3.6, 6.5, .3); b.box((0, 3.6, 4.6), (12, 6.4, 1.5), STONED, .3, 1); b.box((-4, 3.6, 2), (4.4, 6.2, 4), STONED); b.box((4, 3.6, 2), (4.4, 6.2, 4), STONED); return P
+    P.olho((0, 1., 1.7), (0, 4.2, 1.7), (.8, 2.6, 1.7)); P.solid(0, .5, 3.9, 3.4, 1.0, 1.5); [P.solid(s * 1.75, 3.5, 0, .3, 6.5, 4) for s in (-1, 1)]; P.solid(0, 6.6, 0, 3.6, .3, 4); P.solid(0, 3.6, 3.95, 12, 6.4, 1.4); [P.solid(s * 4, 3.6, 0, 4.4, 6.2, 5.3) for s in (-1, 1)]; b.box((0, 3.6, 4.6), (12, 6.4, 1.5), STONED, .3, 1); b.box((-4, 3.6, 2), (4.4, 6.2, 4), STONED); b.box((4, 3.6, 2), (4.4, 6.2, 4), STONED); return P
 
 
 def coluna(L):

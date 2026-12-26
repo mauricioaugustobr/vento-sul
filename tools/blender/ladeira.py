@@ -47,23 +47,29 @@ def elevador_l(L, ponte=47.):
 
 
 def farol_b(L):
-    """Lighthouse in black and white on the terrace of a small star fort."""
-    P = Prefab(44, 44, 38, seed=4); b = P.b; n = 5; h = 6.4; A = []
+    """Lighthouse in black and white on the terrace of a small star fort. A flight of stairs leads up to a gap in the parapet."""
+    P = Prefab(44, 50, 38, seed=4); b = P.b; n = 5; h = 6.4; A = []
     for k in range(n * 2): a = math.pi * (k + .5) / n - math.pi / 2; r = 20.5 if k % 2 else 13.8; A.append((r * math.cos(a), r * math.sin(a)))
-    B_ = [(x * .93, y * .93) for x, y in A]; m = len(A)
+    B_ = [(x * .93, y * .93) for x, y in A]; m = len(A); em = lambda a, c, u: (a[0] + (c[0] - a[0]) * u, a[1] + (c[1] - a[1]) * u); D_ = [(x * .93, y * .93) for x, y in B_]
     for i in range(m):
-        p, q, r, s = A[i], A[(i + 1) % m], B_[(i + 1) % m], B_[i]; b.add([(*p, 0), (*q, 0), (*r, h), (*s, h)], [(0, 1, 2, 3)], BRANCO); b.add([(*s, h), (*r, h), (*r, h + 1.1), (*s, h + 1.1)], [(0, 1, 2, 3)], BRANCO); t = [(x * .93, y * .93) for x, y in (s, r)]; b.add([(*s, h + 1.1), (*r, h + 1.1), (*t[1], h + 1.1), (*t[0], h + 1.1), (*t[0], h), (*t[1], h)], [(0, 1, 2, 3), (4, 3, 2, 5)], BRANCO); b.tube([(*p, .3), (*q, .3)], .25, PEDRA2, 5, caps=False) if L < 2 else None; b.tube([(*s, h - .1), (*r, h - .1)], .16, PEDRA2, 6 if L == 0 else 4, caps=False)
-        mid = ((s[0] + r[0]) / 2 * .965, (s[1] + r[1]) / 2 * .965); l = math.hypot(r[0] - s[0], r[1] - s[1]); P.solid(mid[0], mid[1], h, l, .8, 1.15, math.atan2(r[1] - s[1], r[0] - s[0])); P.solid(mid[0] * .84, mid[1] * .84, 0, l * 1.02, 5.2, h, math.atan2(r[1] - s[1], r[0] - s[0]))
+        p, q, r, s = A[i], A[(i + 1) % m], B_[(i + 1) % m], B_[i]; b.add([(*p, 0), (*q, 0), (*r, h), (*s, h)], [(0, 1, 2, 3)], BRANCO); b.tube([(*p, .3), (*q, .3)], .25, PEDRA2, 5, caps=False) if L < 2 else None; vao = 1.75 / math.dist(r, s) if i == m - 1 else 0
+        P.casco([(0, 0, -2), (0, 0, h), (*p, -2), (*q, -2), (*p, 0), (*q, 0), (*r, h), (*s, h)])
+        for u0, u1 in ((0, .5 - vao), (.5 + vao, 1)) if vao else ((0, 1),): # the parapet
+            f0, f1, d0, d1 = em(s, r, u0), em(s, r, u1), em(D_[i], D_[(i + 1) % m], u0), em(D_[i], D_[(i + 1) % m], u1); V = [(*f0, h), (*f1, h), (*f1, h + 1.1), (*f0, h + 1.1), (*d1, h + 1.1), (*d0, h + 1.1), (*d0, h), (*d1, h)]; b.add(V, [(0, 1, 2, 3), (3, 2, 4, 5), (6, 5, 4, 7)] + ([(1, 7, 4, 2)] if u1 < 1 else []) + ([(6, 0, 3, 5)] if u0 > 0 else []), BRANCO); P.casco(V); b.tube([(*f0, h - .1), (*f1, h - .1)], .16, PEDRA2, 6 if L == 0 else 4, caps=False)
         if i % 2 and L < 2: # sentry box on every point
             x, y = p[0] * .94, p[1] * .94; b.revolve([(.0, h - 1.6), (.95, h - .2), (.95, h + 2.2), (1.15, h + 2.3), (.0, h + 3.6)], BRANCO, 10 if L == 0 else 6, 'z', (x, y, 0)); b.sphere((x, y, h + 3.7), .16, PEDRA2, 4, 6); P.solid(x, y, h, 1.7, 1.7, 2.4)
-    b.add([(x * .93, y * .93, h) for x, y in B_], [tuple(range(m))], PEDRA); [P.solid(0, 0, 0, 17, 17, h, a) for a in (0, math.pi / 4)]
-    # stair up the front, through the wall
-    stairs(b, (0, -21.5, 0), (0, -11.2, h), 3.2, PEDRA2, 36); [P.solid(0, -21.5 + 10.3 * (i + .5) / 36, 0, 3.2, 10.3 / 36, h * (i + 1) / 36) for i in range(36)]
-    if L < 2: [b.tube([(s * 1.55, -21.4, .95), (s * 1.55, -13, h + .1)], .04, METAL, 5) for s in (-1, 1)]
+    b.add([(x * .93, y * .93, h) for x, y in B_], [tuple(range(m))], PEDRA)
+    # the stairs stand outside, square to the wall, and end at the gap
+    s, r = np.array(B_[-1]), np.array(B_[0]); u = (r - s) / np.linalg.norm(r - s); o = np.array((u[1], -u[0])); t1 = em(s, r, .5) + o * .15; t0 = t1 + o * 10.4; nd = 37; z0 = -.35; ang = math.atan2(u[1], u[0]); g_ = [em(s, r, .5 - .155), em(s, r, .5 + .155), em(D_[-1], D_[0], .5 + .155), em(D_[-1], D_[0], .5 - .155)]
+    stairs(b, (*t0, z0), (*t1, h), 3.2, PEDRA2, nd); b.add([(*g_[0], h + .004), (*g_[1], h + .004), (*g_[2], h + .004), (*g_[3], h + .004)], [(0, 1, 2, 3)], PEDRA)
+    for i in range(nd): c = t0 + (t1 - t0) * (i + .5) / nd; P.solid(c[0], c[1], -1.2, 3.2, 10.4 / nd + .01, z0 + (h - z0) * (i + 1) / nd + 1.2, ang)
+    for e in (-1, 1): # masonry sides that climb with the steps
+        q0, q1 = t0 + u * e * 1.75, t1 + u * e * 1.75; V = [(*(q + u * w), z) for w in (-.15, .15) for q, z in ((q0, -1.), (q1, -1.), (q1, h + .95), (q0 , z0 + 1.05))]; b.add(V, [(0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7), (4, 0, 3, 7), (1, 5, 6, 2)], BRANCO); P.casco(V)
+        if L < 2: b.tube([(*q0, z0 + 1.08), (*q1, h + .98)], .17, PEDRA2, 6 if L == 0 else 4); b.box((*q0, z0 + .75), (.55, .55, 1.6), PEDRA2, .04, 1, None); b.sphere((*q0, z0 + 1.75), .24, PEDRA2, 5 if L == 0 else 4, 8 if L == 0 else 6)
     # the tower
-    H, r0, r1 = 24., 3.5, 2.55; nb = 5; k = 28 if L == 0 else 14 if L == 1 else 8; rr = lambda t: r0 + (r1 - r0) * t; P.solid(0, 0, h, 6.2, 6.2, H)
+    H, r0, r1 = 24., 3.5, 2.55; nb = 5; k = 28 if L == 0 else 14 if L == 1 else 8; rr = lambda t: r0 + (r1 - r0) * t; z = h + H; roda = np.arange(20) * math.pi / 10; [P.casco([(q * math.cos(a), q * math.sin(a), zz) for q, zz in pf for a in roda]) for pf in (((r0, h), (r1, z)), ((r1, z), (3.5, z + .5), (3.5, z + .75)), ((1.75, z + .7), (1.75, z + 3.6), (2., z + 3.6), (.3, z + 5.7)))]
     for i in range(nb): b.revolve([(rr(i / nb), h + H * i / nb), (rr((i + 1) / nb), h + H * (i + 1) / nb)], BRANCO if i % 2 else PRETO, k, 'z', (0, 0, 0))
-    z = h + H; b.revolve([(r1, 0), (3.5, .5), (3.5, .75), (0, .75)], BRANCO, k, 'z', (0, 0, z)); b.revolve([(1.75, 0), (1.75, .7)], BRANCO, k, 'z', (0, 0, z + .7)); b.revolve([(1.62, 0), (1.62, 2.3)], Mat('bfe3ea', .08), k, 'z', (0, 0, z + 1.4)); b.revolve([(2.0, 0), (1.9, .25), (1.2, 1.1), (.3, 1.6), (.3, 2.0), (0, 2.1)], VERMB, k, 'z', (0, 0, z + 3.6)); b.sphere((0, 0, z + 2.5), .7, Mat('fff2c0', .3, 0, 'lamp'), 6, 10)
+    b.revolve([(r1, 0), (3.5, .5), (3.5, .75), (0, .75)], BRANCO, k, 'z', (0, 0, z)); b.revolve([(1.75, 0), (1.75, .7)], BRANCO, k, 'z', (0, 0, z + .7)); b.revolve([(1.62, 0), (1.62, 2.3)], Mat('bfe3ea', .08), k, 'z', (0, 0, z + 1.4)); b.revolve([(2.0, 0), (1.9, .25), (1.2, 1.1), (.3, 1.6), (.3, 2.0), (0, 2.1)], VERMB, k, 'z', (0, 0, z + 3.6)); b.sphere((0, 0, z + 2.5), .7, Mat('fff2c0', .3, 0, 'lamp'), 6, 10)
     if L < 2: [b.tube([(3.4 * math.cos(a), 3.4 * math.sin(a), z + u) for a in np.linspace(0, 2 * math.pi, 25 if L == 0 else 13)], .03, METAL, 5 if L == 0 else 3, caps=False) for u in (1.2, 1.75)]; [b.tube([(3.4 * math.cos(a), 3.4 * math.sin(a), z + .7), (3.4 * math.cos(a), 3.4 * math.sin(a), z + 1.75)], .022, METAL, 4, caps=False) for a in np.arange(16) * math.pi / 8]; [b.tube([(1.66 * math.cos(a), 1.66 * math.sin(a), z + 1.4), (1.66 * math.cos(a), 1.66 * math.sin(a), z + 3.7)], .05, BRANCO, 4, caps=False) for a in np.arange(10) * math.pi / 5]
     F = Face(b, (-.8, -r0 + .02, h), (1, 0, 0), L); F.box(-.25, 0, 1.85, 2.7, -.3, .25, PEDRA2); F.rect(0, 0, 1.6, 2.35, WOODD, .26); [Face(b, (-.4, -rr(t) + .03, h + H * t), (1, 0, 0), L).glass(0, 0, .8, 1.2, .02, GL, 'liso', 1, 0, 1) for t in (.3, .5, .7)] if L < 2 else None
     P.light((0, 0, z + 2.5), 'fff0c0', 12); P.light((0, -14, h + 3), 'ffe8c4', 12); P.x['farol'] = [0, z + 2.5, 0]; return P
@@ -85,7 +91,7 @@ def forte_r(L):
     b.revolve([(R1 + .5, .0), (0, .0)], PEDRA, n, 'z', (0, 0, .02)); b.add([(-2.3, -R0 - 1, .02), (2.3, -R0 - 1, .02), (2.3, -R1 + 1, .02), (-2.3, -R1 + 1, .02)], [(0, 1, 2, 3)], PEDRA); P.solid(0, 0, -2.5, 2 * R1 * .72, 2 * R1 * .72, 2.52); P.solid(0, 0, -2.5, 2 * R1 * .98, 2 * R1 * .2, 2.52); P.solid(0, 0, -2.5, 2 * R1 * .2, 2 * R1 * 1.02, 2.52); [P.solid(0, 0, -2.5, 2 * R1 * .9, 2 * R1 * .4, 2.52, a) for a in (.35, -.35, math.pi / 2 + .35, math.pi / 2 - .35)]; P.solid(0, -(R0 + R1) / 2 - .6, -2.5, 4.6, R0 - R1 + 3, 2.52)
     stairs(b, (6.5, -R1 + 1.6, 0), (16.5, -R1 + 6.8, h), 2.4, PEDRA2, 48, True); d = np.array((10., 5.2)) / math.hypot(10, 5.2); l = math.hypot(10, 5.2); [P.solid(6.5 + d[0] * l * (i + .5) / 48, -R1 + 1.6 + d[1] * l * (i + .5) / 48, 0, l / 48 + .02, 2.4, h * (i + 1) / 48, math.atan2(d[1], d[0])) for i in range(48)]; q = np.array((16.5, -R1 + 6.8)) + d * 1.6; b.box((q[0], q[1], h - .2), (4.2, 3.4, .4), PEDRA2, 0, 1, math.atan2(d[1], d[0])) if False else None; P.solid(q[0] + .6, q[1] - .6, h - .5, 5., 4., .5); b.add([(q[0] - 1.9, q[1] - 2.6, h), (q[0] + 3.1, q[1] - 2.6, h), (q[0] + 3.1, q[1] + 1.4, h), (q[0] - 1.9, q[1] + 1.4, h)], [(0, 1, 2, 3)], PEDRA)
     # inner ring: barracks with a roof one looks down on, a well
-    k = 40 if L == 0 else 20 if L == 1 else 10; b.revolve([(13.5, 0), (13.5, 5.4), (14.0, 5.6), (14.0, 5.9), (9.5, 7.6), (5.4, 5.9), (5.0, 5.6), (5.4, 5.4), (5.4, 0)], BRANCO, k, 'z', (0, 0, 0)); b.revolve([(14.1, 5.92), (9.5, 7.66), (5.0, 5.92)], TILE, k, 'z', (0, 0, 0)); [P.solid(9.5 * math.cos(a), 9.5 * math.sin(a), 0, 8.2, 5.4, 7, a) for a in np.arange(12) * math.pi / 6]
+    k = 40 if L == 0 else 20 if L == 1 else 10; b.revolve([(13.5, 0), (13.5, 5.4), (14.0, 5.6), (14.0, 5.9), (9.5, 7.6), (5.4, 5.9), (5.0, 5.6), (5.4, 5.4), (5.4, 0)], BRANCO, k, 'z', (0, 0, 0)); b.revolve([(14.1, 5.92), (9.5, 7.66), (5.0, 5.92)], TILE, k, 'z', (0, 0, 0)); [P.casco([(r_ * math.cos(a + e), r_ * math.sin(a + e), z_) for e in (-math.pi / 16, 0, math.pi / 16) for r_, z_ in ((5.4, 0), (5.4, 5.5), (9.5, 7.6), (13.5, 5.5), (13.5, 0))]) for a in np.arange(16) * math.pi / 8]
     if L < 2:
         for i in range(12): a = i * math.pi / 6 + math.pi / 12; u = (-math.sin(a), math.cos(a), 0); c = (13.5 * math.cos(a) * .999, 13.5 * math.sin(a) * .999); Q = Face(b, (c[0] - u[0] * .8, c[1] - u[1] * .8, 0), u, L); Q.box(-.2, 0, 1.8, 2.7, -.3, .14, PEDRA2) if i % 3 == 0 else Q.box(.1, 1.1, 1.5, 2.7, -.3, .14, PEDRA2); Q.rect(0, 0, 1.6, 2.5, GREEN, .15) if i % 3 == 0 else Q.glass(.3, 1.3, 1.3, 2.5, .15, GL, 'casa', 2, 1, 1)
         for i in range(10): # cannon in the embrasures
@@ -150,7 +156,7 @@ def mercado_b(L):
         for x in np.linspace(x0 + 6, x1 - 2, 6):
             for y in (-5, 5): b.box((x, y, h1 / 2), (.6, .6, h1), BRANCO, .03, 1); b.box((x, y, h1 - .4), (1.0, 1.0, .5), OCRE); P.solid(x, y, 0, .6, .6, h1)
             b.box((x, 0, h1 - .3), (.35, 2 * Y - 1, .4), WOOD)
-        [P.light((x, 0, h1 - 1.0), 'ffe6bc', 13) for x in (-19, -8, 3, 14)]
+        P.olho(*[(x, y, 1.9) for x in (-20., -4., 12.) for y in (-10., 0., 10.)], (19., 0, 1.9)); [P.light((x, 0, h1 - 1.0), 'ffe6bc', 13) for x in (-19, -8, 3, 14)]
     Q = Face(b, (cx - 6, -Y - .56, H - .3), (1, 0, 0), L); Q.box(0, 0, 12, 1.9, -.3, .1, BRANCO); P.sign(Q, .5, .25, 11.5, 1.6, .12, 'nome'); return P
 
 

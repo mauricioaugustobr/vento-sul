@@ -70,7 +70,7 @@ def gotica(L, W=27., C=60., N=12.5, ha=10.5, hn=21., torre=8.6, hb=40., sp=24., 
     for s in (-1, 1):
         # aisle wall outside and inside, with a coloured lancet and a buttress in every bay
         A = Face(b, (hw, ya, z0), (0, 1, 0), L) if s > 0 else Face(b, (-hw, y1, z0), (0, -1, 0), L); I = Face(b, (hw - .7, y1, z0), (0, -1, 0), L) if s > 0 else Face(b, (-hw + .7, ya, z0), (0, 1, 0), L); l = C - torre; A.rect(0, 0, l, ha - z0, M); A.box(0, 0, l, 1.1, 0, .14, M2, ('left', 'right')); A.box(0, ha - z0 - .5, l, ha - z0 + .3, -.3, .22, M2)
-        if L < 2: I.rect(0, 0, l, ha + 3, M)
+        if L < 2: I.rect(0, 0, l, ha - z0 + .1, M)
         for i in range(nb):
             xc = bw * (i + .5); lanceta(A, xc, 2.4, 1.9, 6., L, i + 3, .03, M2)
             if L < 2: lanceta(I, l - xc, 2.4, 1.9, 6., L, i + 3, .03, M2)
@@ -147,6 +147,7 @@ def gotica(L, W=27., C=60., N=12.5, ha=10.5, hn=21., torre=8.6, hb=40., sp=24., 
         z = z0 + .48; b.box((0, y1 - 6., z + .5), (3.2, 1.0, 1.), MARMORE, .04, 1); b.box((0, y1 - 6., z + 1.05), (3.7, 1.3, .12), MARMORE, .02, 1); P.solid(0, y1 - 6., 0, 3.7, 1.3, z + 1.1); b.box((0, y1 - 1.3, z + 1.9), (6.4, .7, 3.8), WOODD, .04, 1); [b.box((x, y1 - 1.7, z + 2.1), (1.5, .2, 2.9), OURO, .04, 1) for x in (-2.1, 0, 2.1)]; b.box((0, y1 - 1.75, z + 5.2), (.2, .16, 2.6), OURO); b.box((0, y1 - 1.75, z + 5.6), (1.4, .16, .2), OURO); P.solid(0, y1 - 1.3, 0, 6.4, .9, 5)
         if L == 0: [pinaculo(b, x, y1 - 1.3, z + 3.8, .5, 2.0, OURO) for x in (-2.9, -1.1, 1.1, 2.9)]; [b.tube([(x, y1 - 6., z + 1.1), (x, y1 - 6., z + 1.55)], .03, BRASS, 6) for x in (-1.5, -1.1, 1.1, 1.5)]
         for i in range(1, nb, 2): y = ya + bw * i; b.tube([(0, y, hn - 1.4), (0, y, 8.3)], .02, IRON, 4, caps=False); b.revolve([(.9, 0), (.95, .06), (.9, .12), (.82, .06), (.9, 0)], IRON, 16 if L == 0 else 8, 'z', (0, y, 8.0)); [b.sphere((.9 * math.cos(a), y + .9 * math.sin(a), 8.25), .1, LAMP, 4, 6) for a in np.arange(8) * math.pi / 4] if L == 0 else None; P.light((0, y, 7.6), 'ffdca8', 13)
+    P.olho(*[(0, y, z0 + 1.7) for y in (y0 + 3, *np.linspace(ya + 2, y1 - 11, 4))], *[(s * (hw + hh) / 2, y, z0 + 1.7) for s in (-1, 1) for y in np.linspace(ya + 3, y1 - 4, 4)])
     P.light((0, y1 - 7, 6), 'ffe2b8', 12); P.light((0, y0 - 3, 5), 'ffe8c4', 13); P.x['entra'] = 1; return P
 
 
@@ -252,6 +253,7 @@ def barroca(L, cor=WALL, W=15., C=37., H=12.5, seed=1, torre='bulbo', ouro=True,
         else: b.add([(x + a * t * .53, y + c * t * .53, zt) for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [(x, y, zt + 6.4)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], AZC if ouro else M2)
         if L < 2: [pinaculo(b, x + a * (t / 2 - .3), y + c * (t / 2 - .3), zt - .1, .6, 2.6, M2, L) for a in (-1, 1) for c in (-1, 1)]; b.tube([(x, y, zt + 6.2), (x, y, zt + 7.6)], .05, IRON, 4)
     P.light((0, y0 - 3, 4), 'ffe8c4', 11); P.x['entra'] = 1
+    P.olho(*[(0, y, 1.9) for y in (-C / 2 + 5., -C * .15, C * .08, C / 2 - 6., C / 2 - 4.)])
     if L == 2: return P
     # inside
     G_ = OURO if ouro else cor; z = z0; b.add([(-hx, y0 + 1, z + .01), (hx, y0 + 1, z + .01), (hx, y1 - .6, z + .01), (-hx, y1 - .6, z + .01)], [(0, 1, 2, 3)], PISO); hi = H - 1.2

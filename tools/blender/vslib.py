@@ -284,18 +284,18 @@ class Builder:
 
     def split_doubles(self, tol=1e-5, gap=.0012):
         """Cloth and paper drawn as two faces back to back would lose one of them to mesh validation: move the pair apart."""
-        V, w = self._welded(tol); seen = {}; new = []; n = len(V)
+        V, w = self._welded(tol); seen = {}; new = []; n = len(V); self.duplos = set()
         for i, f in enumerate(self.F):
             k = tuple(sorted(w[f].tolist()))
             if k not in seen: seen[k] = i; continue
-            g = self.F[seen[k]]; q = V[f]; N = np.cross(q[1] - q[0], q[2] - q[0]); q2 = V[g]; N2 = np.cross(q2[1] - q2[0], q2[2] - q2[0]); l = np.linalg.norm(N)
+            g = self.F[seen[k]]; q = V[f]; N = np.cross(q[1:-1] - q[0], q[2:] - q[0]).sum(0); q2 = V[g]; N2 = np.cross(q2[1:-1] - q2[0], q2[2:] - q2[0]).sum(0); l = np.linalg.norm(N)   # of the whole outline: its first corner may be a hollow one
             if l < 1e-12 or N @ N2 > 0: continue
-            new.append(q + N / l * gap); self.F[i] = list(range(n, n + len(f))); n += len(f)
+            new.append(q + N / l * gap); self.F[i] = list(range(n, n + len(f))); n += len(f); self.duplos |= {i, seen[k]}
         if new: self.V.append(np.concatenate(new)); self.n = n
         return self
 
-    def outward(self, tol=1e-5, around=None):
-        """Turns every piece to its visible side. A piece is a set of faces joined by edges on which they agree; closed pieces are judged by their volume, open shells by the side that sees more sky (the ground hides it, and so does the object they sit on: around)."""
+    def outward(self, tol=1e-5, around=None, olhos=()):
+        """Turns every piece to its visible side. A piece is a set of faces joined by edges on which they agree; closed pieces are judged by their volume, open shells by the side that sees more sky (the ground hides it, and so does the object they sit on: around). olhos: where somebody may stand inside. What is seen from there is turned towards them, and gets a second side when it is seen from outside as well."""
         from scipy.sparse import coo_matrix
         from scipy.sparse.csgraph import connected_components
         from mathutils import Vector
@@ -307,13 +307,18 @@ class Builder:
         a, b, f, d = np.concatenate(ea), np.concatenate(eb), np.concatenate(ef), np.concatenate(sg); ok = a != b; a, b, f, d = a[ok], b[ok], f[ok], d[ok]; key = a.astype(np.int64) * (w.max() + 1) + b; o = np.argsort(key, kind='stable'); key, f, d = key[o], f[o], d[o]; _, st, ct = np.unique(key, return_index=True, return_counts=True); m = len(self.F)
         two = st[ct == 2]; two = two[(f[two] != f[two + 1]) & (d[two] != d[two + 1])]; G = coo_matrix((np.ones(len(two)), (f[two], f[two + 1])), shape=(m, m)); nc, lab = connected_components(G, directed=False)
         joined = np.zeros(len(f), bool); joined[two] = joined[two + 1] = True; bad = np.zeros(nc, bool); bad[lab[f[~joined]]] = True
-        N = np.zeros((m, 3)); vol = np.zeros(nc)
+        N = np.zeros((m, 3)); vol = np.zeros(nc); pares = []; ja = np.zeros(nc, bool); ja[lab[list(getattr(self, 'duplos', ()))]] = True   # sheets drawn with both sides already
         for i, g in enumerate(self.F): P = V[g]; N[i] = np.cross(P[1:-1] - P[0], P[2:] - P[0]).sum(0) / 2; vol[lab[i]] += N[i] @ P[0] / 3
         area = np.linalg.norm(N, axis=1); turn = ~bad & (vol < -1e-12)
         if bad.any():
             clear = {i for i, q in enumerate(self.mats) if q.kind == KIND['glass']}; co = [Vector(x) for x in V] + ([v.co for v in around.data.vertices] if around else []); fa = [[i + len(V) for i in p.vertices] for p in around.data.polygons if OBJ_MATS[around.name][p.material_index].kind != KIND['glass']] if around else []
             opaque = BVHTree.FromPolygons(co, [f for f, k in zip(self.F, self.FM) if k not in clear] + fa); every = BVHTree.FromPolygons(co, self.F + fa) if clear & set(self.FM) else opaque   # one sees through a lens: only glass itself is hidden by glass
             g = np.random.default_rng(9); order = np.argsort(lab, kind='stable'); cut = np.searchsorted(lab[order], np.arange(nc + 1)); ext = float(np.ptp(V, axis=0).max()); z0 = V[:, 2].min()
+            visto = np.zeros((nc, 2)); op = [i for i, k in enumerate(self.FM) if k not in clear]   # what the eyes meet first, from its front and from behind
+            for e in olhos:
+                for k in range(1100):
+                    z = 1 - (2 * k + 1) / 1100; r = math.sqrt(1 - z * z); u = np.array((r * math.cos(k * 2.399963), r * math.sin(k * 2.399963), z)); i = opaque.ray_cast(Vector(e), Vector(u))[2]
+                    if i is not None and i < len(op): visto[lab[op[i]], 0 if N[op[i]] @ u < 0 else 1] += 1
             for c in np.flatnonzero(bad):
                 me = order[cut[c]:cut[c + 1]]; me = me[area[me] > 1e-12]
                 if not len(me): continue
@@ -328,17 +333,30 @@ class Builder:
                             if k > 0: A += r
                             else: B += r
                 turn[c] = B > A * 1.6 and B - A > .06 * 9 * len(me)
+                if len(olhos) and not ja[c]:
+                    al = order[cut[c]:cut[c + 1]]; al = al[area[al] > 1e-12]; fr, tr = visto[c]
+                    if fr + tr > 1:
+                        if fr < .04 * tr or tr < .04 * fr: turn[c] = tr > fr
+                        else: pares.append(c)
+                        if c not in pares and (A if tr > fr else B) > .05 * 9 * len(me): pares.append(c)
+                    if os.environ.get('OLHOS') and area[al].sum() > float(os.environ['OLHOS']): print('  %7.1f m2 em %s: frente %d, costas %d, ceu %.0f/%.0f -> %s%s' % (area[al].sum(), np.round(V[self.F[al[0]]].mean(0), 1), fr, tr, A, B, 'vira' if turn[c] else 'fica', ' + dois lados' if c in pares else ''))
+        turn &= ~(ja & bad)   # each of the two knows its side; in a large building the rays would start behind the other one
         for i in np.flatnonzero(turn[lab]): self.F[i] = self.F[i][::-1]
+        for c in pares: # the other side of a sheet: the same faces turned round, a hair behind
+            fs = order[cut[c]:cut[c + 1]]; ids = np.unique(np.concatenate([self.F[i] for i in fs])); nr = np.zeros((w.max() + 1, 3))
+            for i in fs: np.add.at(nr, w[self.F[i]], N[i] * (-1 if turn[c] else 1))
+            q = nr[w[ids]]; q /= np.maximum(np.linalg.norm(q, axis=1), 1e-12)[:, None]; mp = dict(zip(ids.tolist(), range(self.n, self.n + len(ids)))); self.V.append(V[ids] - q * .0016); self.n += len(ids)
+            for i in fs: self.F.append([mp[int(k)] for k in self.F[i]][::-1]); self.FM.append(self.FM[i])
         return self
 
     # ---- to / from Blender
     def verts(self):
         return np.concatenate(self.V) if self.V else np.zeros((0, 3))
 
-    def to_obj(self, name='m', weld=1e-5, orient=False, around=None):
+    def to_obj(self, name='m', weld=1e-5, orient=False, around=None, olhos=()):
         me = bpy.data.meshes.new(name)
         self.split_doubles(weld or 1e-5)
-        if orient and not getattr(self, 'fixed', False): self.outward(weld or 1e-5, around)
+        if orient and not getattr(self, 'fixed', False): self.outward(weld or 1e-5, around, olhos)
         me.from_pydata(self.verts().tolist(), [], self.F)
         for i in range(len(self.mats)):
             me.materials.append(slot(i))

@@ -119,7 +119,7 @@ def barraco(L, seed=1, lv=2):
         for i in range(6): a = x - w * .42 + i * w * .09; hh = rg.uniform(.45, .8); b.add([(a, ya, z + 1.66), (a + .42, ya, z + 1.65), (a + .40, ya + .06, z + 1.65 - hh), (a + .03, ya - .04, z + 1.64 - hh)], [(0, 1, 2, 3), (3, 2, 1, 0)], Mat(cs[int(rg.integers(6))], .9, 0, 'cloth'))
         for px in (-.42, .42): b.tube([(x + w * px * (1 if px < 0 else .4), ya, z), (x + w * px * (1 if px < 0 else .4), ya, z + 1.75)], .025, WOOD, 5)
     if lv > 1:                                                                     # outside stair
-        x0 = W / 2 + .55; stairs(b, (x0, -D / 2 + .3, 0), (x0, D / 2 - 1.0, 2.75), .9, CONC, None if L == 0 else 4); b.box((W / 2 + .5, D / 2 - .5, 2.80), (1.1, 1.0, .16), CONC); P.solid(x0, 0, -1, .9, D - 1.4, 1.6)
+        x0 = W / 2 + .55; stairs(b, (x0, -D / 2 + .3, 0), (x0, D / 2 - 1.0, 2.75), .9, CONC, None if L == 0 else 4); b.box((W / 2 + .5, D / 2 - .5, 2.80), (1.1, 1.0, .16), CONC); P.casco([(x0 + e, y_, z_) for e in (-.45, .45) for y_, z_ in ((-D / 2 + .3, -1), (D / 2 - 1.0, -1), (-D / 2 + .3, .1), (D / 2 - 1.0, 2.75))]); P.solid(W / 2 + .5, D / 2 - .5, 2.6, 1.1, 1.0, .28)
     P.h = z + 1.8; P.w = W + 1.2; P.d = D; return P
 
 
@@ -132,7 +132,7 @@ def predio(L, w=16, d=14, floors=9, style='sacada', seed=1):
             for y in (-d / 2 + .9, d / 2 - .9):
                 if L < 2:
                     for s in (-1, 1): b.tube([(x + s * .10, y, 0), (x + s * .85, y, h0 - .4)], [.17, .27], OFFW, 8 if L == 0 else 4, caps=False)
-                P.solid(x, y, 0, .5, .5, h0)
+                P.casco([(x + s * e, y + q, z) for e, z in ((.27, 0), (1.12, h0 - .4)) for s in (-1, 1) for q in (-.24, .24)])
         P.solid(0, d * .08, 0, ix, iy, h0); P.solid(0, 0, h0 - .4, w, d, H - h0 + 1)
     else:
         Q = G[0]; ho = []; k = max(2, round(w / 4.2)); s = w / k
@@ -318,7 +318,7 @@ def hotel(L, style='onda', w=38, d=15, floors=12, seed=1):
     k = 7; ho = [(w * i / k + .4, .05, w * (i + 1) / k - .4, 3.9, 0) for i in range(k)]; G[0].wall(0, 0, w, h0, ho, STONE, L, .3); [G[0].glaze(a, z0, c, z1, rg, L, .25, 4, 1, METAL, .07, ty='saguao') for a, z0, c, z1, _ in ho]
     for Q in G[1:]: Q.rect(0, 0, Q.L, h0, STONE)
     if L < 2: G[0].box(w * .28, 4.0, w * .72, 4.45, 0, 4.2, WALL2); [b.tube([G[0].p(x, 0, 3.8), G[0].p(x, 4, 3.8)], .16, WALL2, 8) for x in (w * .30, w * .70)]; G[0].box(-.2, h0 - .3, w + .2, h0, 0, .8, OFFW)
-    P.sign(G[0], w * .5 - 4, 4.5, w * .5 + 4, 5.9, 4.0, 'hotel'); P.solid(0, y0, 0, w, d, H + 1)
+    P.sign(G[0], w * .5 - 4, 4.5, w * .5 + 4, 5.9, 4.0, 'hotel'); P.solid(0, y0, 0, w, d, H + 1); [P.pilar(e * w, y0 - d / 2 - 3.8, 0, .34, .34, 4.) for e in (-.2, .2)]; P.pilar(0, y0 - d / 2 - 2.1, 4., w * .44, 4.2, .45)
     H1, g1 = rows(F, 0, w, n, 0, floors, fh, bay * .80, 2.3, .08, rg, L, nx=2, fm=ALU, sl=None); F.wall(0, 0, w, floors * fh, H1, WALL, L, .15); g1()
     m = {'onda': 36, 'deco': 28, 'reto': 4}[style] if L == 0 else {'onda': 18, 'deco': 14, 'reto': 2}[style] if L == 1 else 0
     for f in range(floors + 1):
@@ -377,13 +377,13 @@ def casa(L, seed=1, w=11, d=10, floors=1):
     hip_roof(b, w, d, H, 2.1, TILE if seed % 2 else TILED, 0, y, .7, L, gable=seed % 3 == 0)
     F = Fs[0]                                                                      # veranda and garage
     if L < 2:
-        z = 2.55; b.add([F.p(.2, z + .35, 0), F.p(w * .62, z + .35, 0), F.p(w * .62, z - .15, 2.4), F.p(.2, z - .15, 2.4)], [(3, 2, 1, 0), (0, 1, 2, 3)], TILE if seed % 2 else TILED); [F.box(x, 0, x + .22, z - .15, 2.05, 2.28, WALL2) for x in (.3, w * .3, w * .62 - .35)]; F.box(0, 0, w * .64, .14, 0, 2.6, STONE)
+        z = 2.55; b.add([F.p(.2, z + .35, 0), F.p(w * .62, z + .35, 0), F.p(w * .62, z - .15, 2.4), F.p(.2, z - .15, 2.4)], [(3, 2, 1, 0), (0, 1, 2, 3)], TILE if seed % 2 else TILED); [F.box(x, 0, x + .22, z - .15, 2.05, 2.28, WALL2) for x in (.3, w * .3, w * .62 - .35)]; [P.solid(x + .11 - w / 2, y - d / 2 - 2.165, 0, .24, .24, z - .15) for x in (.3, w * .3, w * .62 - .35)]; F.box(0, 0, w * .64, .14, 0, 2.6, STONE)
     gy = -(d + 9) / 2 + .15; W = w + 3; h = 1.9; X = -W / 2                            # street wall with gate
     G = Face(b, (X, gy, 0), (1, 0, 0), W); gx = W * .62; [G.box(a, 0, c, h, -.18, 0, WALL) for a, c in ((0, 1.2), (2.2, gx), (gx + 3.1, W))]; b.add([G.p(0, 0, -.18), G.p(W, 0, -.18), G.p(W, h, -.18), G.p(0, h, -.18)], [(3, 2, 1, 0)], WALL) if L == 2 else None
     for a, c in ((0, 1.2), (2.2, gx), (gx + 3.1, W)): b.add([G.p(a, 0, -.18), G.p(c, 0, -.18), G.p(c, h, -.18), G.p(a, h, -.18)], [(3, 2, 1, 0)], WALL); G.box(a - .04, h, c + .04, h + .10, -.24, .06, WALL2); P.solid((a + c) / 2 + X, gy + .09, 0, c - a, .2, h)
     if L < 2:
-        G.box(1.2, .05, 2.2, h, -.12, -.06, SHUT[seed % 6])
-        for i in range(12 if L == 0 else 4): x = gx + 3.1 * (i + .5) / (12 if L == 0 else 4); G.box(x - (.10 if L == 0 else .3), .08, x + (.10 if L == 0 else .3), h - .1, -.12, -.08, SHUT[seed % 6])
+        G.box(1.2, .05, 2.2, h, -.12, -.06, SHUT[seed % 6], costas=True)
+        for i in range(12 if L == 0 else 4): x = gx + 3.1 * (i + .5) / (12 if L == 0 else 4); G.box(x - (.10 if L == 0 else .3), .08, x + (.10 if L == 0 else .3), h - .1, -.12, -.08, SHUT[seed % 6], costas=True)
         for sx in (-1, 1): b.box((sx * (W / 2 - .09), 0, h / 2), (.18, d + 8.7, h), WALL)
     P.solid(-W / 2 + .1, 0, 0, .2, d + 9, h); P.solid(W / 2 - .1, 0, 0, .2, d + 9, h); P.solid(0, y, 0, w, d, H + 1); b.box((W * .30, -d / 2 - 1.2, .03), (3.2, 5.2, .06), CONC)
     if L < 2: wt(b, (w * .3, y + d * .3, H + .3), .55)
@@ -433,14 +433,14 @@ def hangar(L):
     F = Fs[0]; P.sign(F, w * .5 - 5, H - .55, w * .5 + 5, H + .85, .12, 'hangar'); b.box((0, -d / 2 - .06, H + .15), (10.3, .08, 1.7), METAL) if L < 2 else None
     for s_ in (0, 1):                                                              # two sliding leaves at each side
         for k in range(2):
-            x0 = 1.25 + k * 2.05; x1 = x0 + 2.15; x0, x1 = (x0, x1) if s_ == 0 else (w - x1, w - x0); y = -.42 + .12 * k; F.box(x0, .04, x1, 6.2, y, y + .08, METAL if L else ZINC)
+            x0 = 1.25 + k * 2.05; x1 = x0 + 2.15; x0, x1 = (x0, x1) if s_ == 0 else (w - x1, w - x0); y = -.42 + .12 * k; F.box(x0, .04, x1, 6.2, y, y + .08, METAL if L else ZINC); b.add([F.p(x1, .04, y), F.p(x0, .04, y), F.p(x0, 6.2, y), F.p(x1, 6.2, y)], [(0, 1, 2, 3)], METAL if L else ZINC) # seen from inside too
             if L == 0: [F.box(x0 + (x1 - x0) * i / 5 - .02, .3, x0 + (x1 - x0) * i / 5 + .02, 6.0, y + .08, y + .11, METAL) for i in range(1, 5)]; F.box(x0 + .02, .04, x1 - .02, .3, y + .08, y + .12, YE)
     if L < 2: F.box(1.2, 6.2, w - 1.2, 6.36, -.5, .04, METAL)
     b.grid(np.array([[(x, -d / 2 - .4, z), (x, d / 2 + .4, z)] for x, z in arch]), ZINC); b.grid(np.array([[(x * .985, -d / 2 - .4, z - .10), (x * .985, d / 2 + .4, z - .10)] for x, z in arch]), Mat('cfd0ca', .8), flip=True); [b.grid(np.array([[(x, y, z), (x * .985, y, z - .10)] for x, z in arch]), METAL, flip=y < 0) for y in (-d / 2 - .4, d / 2 + .4)]
     for y, fl in ((-d / 2, 0), (d / 2, 1)): b.poly([(x * (w / 2) / (w / 2 + .3), y, max(H, z)) for x, z in arch], WALL, flip=not fl)
     b.poly([(x * .97, d / 2 - .14, max(H - .1, z - .1)) for x, z in arch], IN, flip=True); b.poly([(x * .97, -d / 2 + .5, max(H - .8, z - .1)) for x, z in arch], IN)
     if L == 0: [b.revolve([(0, .9), (.34, .8), (.42, .45), (.3, .4), (.3, 0)], ZINC, 16, 'z', (0, -d / 2 + d * (i + .5) / 5, H + R_ - .02)) for i in range(5)]
-    x0, x1, y0, y1 = -w / 2 + .32, w / 2 - .32, -d / 2 + .5, d / 2 - .32; b.add([(x0, y0 - .52, .02), (x1, y0 - .52, .02), (x1, y1, .02), (x0, y1, .02)], [(0, 1, 2, 3)], FL)
+    P.olho((0, 0, 1.7), (8., -7., 1.7), (-8., -7., 1.7), (0, 8., 1.7)); x0, x1, y0, y1 = -w / 2 + .32, w / 2 - .32, -d / 2 + .5, d / 2 - .32; b.add([(x0, y0 - .52, .02), (x1, y0 - .52, .02), (x1, y1, .02), (x0, y1, .02)], [(0, 1, 2, 3)], FL)
     IW = [Face(b, (x0, y1, 0), (1, 0, 0), x1 - x0), Face(b, (x0, y0, 0), (0, 1, 0), y1 - y0), Face(b, (x1, y1, 0), (0, -1, 0), y1 - y0)]
     for q in IW:                                                                   # inner lining with a light strip of windows
         for a, z0, c, z1, m in ((0, 1.3, q.L, H - 2.2, IN), (0, 0, q.L, 1.3, GR), (0, H - 1.0, q.L, H + .02, IN)): q.rect(a, z0, c, z1, m)
@@ -561,7 +561,7 @@ def igreja(L):
 def farol(L):
     """Lighthouse on the headland: red and white bands, gallery, lens."""
     P = Prefab(14, 14, 0, seed=2); b = P.b; n = 40 if L == 0 else 16 if L == 1 else 8; RD = Mat('b8322a', .55); r = lambda z: 3.3 - 1.25 * (z / 30) ** .8; z = 0; 
-    b.extrude([(math.cos(a) * 6.2, math.sin(a) * 6.2) for a in np.arange(n) * 2 * math.pi / n], -2.5, .5, STONE); b.revolve([(3.9, .5), (3.8, 1.4), (3.4, 1.6)], STONE, n, 'z')
+    [b.extrude([(math.cos(a) * q, math.sin(a) * q) for a in np.arange(n) * 2 * math.pi / n], -2.5, zz, STONE) for q, zz in ((6.6, .24), (6.2, .5))]; roda = np.arange(24) * math.pi / 12; [P.casco([(q * math.cos(a), q * math.sin(a), zz) for q, zz in pf for a in roda]) for pf in (((6.6, -2.5), (6.6, .24)), ((6.2, -2.5), (6.2, .5)), ((3.9, .4), (3.8, 1.4), (3.4, 1.6)), ((3.3, 1.2), (2.05, 31.2)), ((2.05, 31.2), (3.3, 32.), (3.3, 32.3)), ((1.55, 32.3), (1.55, 35.3), (1.85, 35.3), (.25, 37.3)))]; b.revolve([(3.9, .5), (3.8, 1.4), (3.4, 1.6)], STONE, n, 'z')
     for i in range(6): a, c = i * 5, (i + 1) * 5; zz = np.linspace(a, c, 3 if L < 2 else 2); b.revolve([(r(q), q + 1.2) for q in zz], WHITE if i % 2 else RD, n, 'z')
     b.revolve([(2.05, 31.2), (3.3, 32.0), (3.3, 32.3), (2.0, 32.3)], OFFW, n, 'z')
     if L < 2:
@@ -573,7 +573,7 @@ def farol(L):
         for i in range(5): z_ = 5.5 + i * 5.2; q = -math.pi / 2 + (i % 2) * .9 - .45; r_ = r(z_ - 1.2); G = Face(b, (math.cos(q) * (r_ - .10) - math.sin(q) * -.30, math.sin(q) * (r_ - .10) + math.cos(q) * -.30, z_), (-math.sin(q), math.cos(q), 0)); G.box(-.08, -.10, .68, 0, -.1, .22, STONE); G.box(-.08, .95, .68, 1.05, -.1, .22, STONE); G.box(-.08, 0, 0, .95, -.1, .19, STONE); G.box(.6, 0, .68, .95, -.1, .19, STONE); G.glass(0, 0, .6, .95, .11, GL, 'casa', 2, 0, 1)
     Fs = faces(b, 8, 6, 0, 8.2)
     for i, f in enumerate(Fs): ho = [(1.2, .9, 2.4, 2.1, 0), (f.L - 2.4, .9, f.L - 1.2, 2.1, 0)]; f.wall(0, -2, f.L, 3.0, ho, WALL, L, .14); [f.glaze(*h[:4], P.rg, L, .1, 2, 1, WHITE, .05) for h in ho]
-    hip_roof(b, 8, 6, 3.0, 1.6, TILE, 0, 8.2, .5, L); P.solid(0, 8.2, -2, 8, 6, 5.4); P.solid(0, 0, -2, 5.2, 5.2, 34); P.h = 37.5; return P
+    hip_roof(b, 8, 6, 3.0, 1.6, TILE, 0, 8.2, .5, L); P.solid(0, 8.2, -2, 8, 6, 5.4); P.h = 37.5; return P
 
 
 def delegacia(L):
@@ -583,7 +583,7 @@ def delegacia(L):
         for h in ho: F.glaze(*h[:4], rg, L, .18, 4, 1, ALU, .06, ty='saguao')
         F.box(0, 3.35, F.L, 3.75, 0, .10, BL); F.box(0, H - .5, F.L, H, 0, .10, BL)
         if i == 0: [F.glaze(a, .9, a + 3.4, 2.6, rg, 1, 0, 3, 1, ALU, ty='escritorio') for a in (1.4, 5.4, w - 8.8, w - 4.8)]
-    F = Fs[0]; F.box(w / 2 - 4, 3.35, w / 2 + 4, 3.85, 0, 3.0, BL); [b.box(F.p(x, 1.7, 2.7), (.35, .35, 3.4), OFFW) for x in (w / 2 - 3.6, w / 2 + 3.6)]; P.sign(F, w / 2 - 3.4, 3.90, w / 2 + 3.4, 4.86, 2.9, 'policia'); flat_roof(b, w, d, H, rg, L, 0, 1); b.box((6, 3, H + 7), (.18, .18, 9), METAL); P.solid(0, 1, 0, w, d, H + 1); P.light(F.p(w / 2, 3.2, 2), 'dfeaff', 10); P.h = H + 11; return P
+    F = Fs[0]; F.box(w / 2 - 4, 3.35, w / 2 + 4, 3.85, 0, 3.0, BL); [b.box(F.p(x, 1.7, 2.7), (.35, .35, 3.4), OFFW) for x in (w / 2 - 3.6, w / 2 + 3.6)]; [P.pilar(*F.p(x, 0, 2.7)[:2], 0, .35, .35, 3.4) for x in (w / 2 - 3.6, w / 2 + 3.6)]; P.pilar(*F.p(w / 2, 0, 1.5)[:2], 3.35, 8, 3, .5); P.sign(F, w / 2 - 3.4, 3.90, w / 2 + 3.4, 4.86, 2.9, 'policia'); flat_roof(b, w, d, H, rg, L, 0, 1); b.box((6, 3, H + 7), (.18, .18, 9), METAL); P.solid(0, 1, 0, w, d, H + 1); P.light(F.p(w / 2, 3.2, 2), 'dfeaff', 10); P.h = H + 11; return P
 
 
 def hospital(L):
@@ -591,7 +591,7 @@ def hospital(L):
     for i, F in enumerate(Fs):
         n = round(F.L / 3.6); H1, g1 = rows(F, .4, F.L - .4, n, 4.4, 4, 3.5, 2.5, 1.7, .95, rg, L, nx=2, fm=ALU, ty='escritorio', far=None); ho = [(F.L * .5 - 4, .05, F.L * .5 + 4, 3.4, 0)] if i == 0 else []; F.wall(0, 0, F.L, H, ho + H1, WHITE, L, .15); g1(); [F.glaze(*h[:4], rg, L, .12, 6, 1, ALU, .06, ty='saguao') for h in ho]
         [F.box(0, 4.3 + 3.5 * f, F.L, 4.5 + 3.5 * f, 0, .25, WALL) for f in range(5)] if L < 2 else None
-    F = Fs[0]; F.box(w / 2 - 6, 3.7, w / 2 + 6, 4.4, 0, 5, RD); [b.box(F.p(x, 1.85, 4.6), (.4, .4, 3.7), OFFW) for x in (w / 2 - 5.5, w / 2 + 5.5)]; q = F.p(w - 4, H - 3.2, .1); b.box(q, (3.0, .25, 1.0), RD); b.box(q, (1.0, .25, 3.0), RD); P.sign(F, w / 2 - 5, 3.78, w / 2 + 5, 4.34, 5.02, 'hospital')
+    F = Fs[0]; F.box(w / 2 - 6, 3.7, w / 2 + 6, 4.4, 0, 5, RD); [b.box(F.p(x, 1.85, 4.6), (.4, .4, 3.7), OFFW) for x in (w / 2 - 5.5, w / 2 + 5.5)]; [P.solid(s * 5.5, -12.6, 0, .4, .4, 3.7) for s in (-1, 1)]; P.solid(0, -10.5, 3.7, 12, 5, .7); q = F.p(w - 4, H - 3.2, .1); b.box(q, (3.0, .25, 1.0), RD); b.box(q, (1.0, .25, 3.0), RD); P.sign(F, w / 2 - 5, 3.78, w / 2 + 5, 4.34, 5.02, 'hospital')
     flat_roof(b, w, d, H, rg, L, 0, 2, 1.0, WHITE); c = (-10, 2, H + .5); b.revolve([(0, .6), (6, .6), (6, 0)], CONCD, 20, 'z', c); b.revolve([(5.2, .62), (5.5, .62)], WHITE, 20, 'z', c); [b.box((c[0] + x, c[1], c[2] + .62), s, WHITE) for x, s in ((-1.3, (.6, 4, .02)), (1.3, (.6, 4, .02)), (0, (2, .6, .02)))]; P.solid(0, 2, 0, w, d, H + 1); P.light(F.p(w / 2, 3.4, 3), 'ffffff', 12); P.h = H + 4; return P
 
 
@@ -643,7 +643,7 @@ def oficina(L):
         for y in (-3.6, .6): b.box((-4.6, y, T - .10), (1.5, .16, .06), Mat('f4f1e6', .4, 0, 'lamp')); b.box((-4.6, y, T - .05), (1.6, .24, .06), OFFW)
     for q in O: q.rect(0, 0, q.L, H, BRICK if q is O[1] else WALL)
     F.box(0, 4.2, w, 5.2, 0, .15, WALL2); P.sign(F, 1.2, 4.28, 11.8, 5.12, .17, 'oficina'); flat_roof(b, w, d, H, rg, L, 0, .5, .5); pipes(O[0], H, L, rg)
-    P.solid(3.25, .5, 0, 9.5, d, H); P.solid(-7.85, -1.2, 0, .3, 9.6, H); P.solid(-4.75, 5.3, 0, 6.5, 3.4, H); P.solid(-4.75, .5, T, 6.5, d, H - T); P.solid(-7.5, -5.85, 0, 1.0, .3, H); P.solid(-4.6, 3.2, 0, 4.6, .8, .95); P.light((-4.6, -1.8, 3.9), 'fff2d8', 9); P.light(F.p(3.6, 4, 1.5), 'fff2d8', 10); P.h = H + 2; return P
+    P.olho((-4.7, -3., 1.7), (-4.7, 1., 1.7), (-2.4, -1., 1.7)); P.solid(3.25, .5, 0, 9.5, d, H); P.solid(-7.85, -1.2, 0, .3, 9.6, H); P.solid(-4.75, 5.3, 0, 6.5, 3.4, H); P.solid(-4.75, .5, T, 6.5, d, H - T); P.solid(-7.5, -5.85, 0, 1.0, .3, H); P.solid(-4.6, 3.2, 0, 4.6, .8, .95); P.light((-4.6, -1.8, 3.9), 'fff2d8', 9); P.light(F.p(3.6, 4, 1.5), 'fff2d8', 10); P.h = H + 2; return P
 
 
 def palafita(L, seed=1):
@@ -707,6 +707,7 @@ def terminal(L):
         if i in (0, 2): F.glass(0, 0, F.L, H, 0, GLT, 'saguao', 16, 0, 0 if L < 2 else 1); [F.box(x, 0, x + .12, H, 0, .12, WHITE, ('top', 'bottom')) for x in np.arange(0, F.L, 2.75 if L < 2 else 11)]; F.box(0, 2.9, F.L, 3.0, 0, .10, WHITE) if L < 2 else None
         else: F.rect(0, 0, F.L, H + 1, WALL)
     n = 20 if L < 2 else 8; x = np.linspace(-24.5, 24.5, n + 1); z = H + .5 + 1.9 * np.sin((x + 24.5) / 49 * math.pi) ** 1 + .5 * np.sin((x + 24.5) / 49 * 2 * math.pi)
+    [P.solid(a, -7.6, 0, .34, .34, 6.) for a in (-18, -9, 0, 9, 18)]
     b.grid(np.array([[(a, -8.4, c), (a, 8.6, c - .7)] for a, c in zip(x, z)]), WHITE, flip=True); b.grid(np.array([[(a, -8.4, c - .4), (a, 8.6, c - 1.1)] for a, c in zip(x, z)]), WOODL); [b.grid(np.array([[(a, y, c - k), (a, y, c - k - .4)] for a, c in zip(x, z)]), WALL2, flip=y > 0) for y, k in ((-8.4, 0), (8.6, .7))]
     [b.tube([(a, -7.6, 0), (a, -7.6, H + .4 + 1.9 * math.sin((a + 24.5) / 49 * math.pi))], .16, WHITE, 8) for a in (-18, -9, 0, 9, 18)]; F = Face(b, (-22, -5.5, 0), (1, 0, 0)); b.box((0, -7.86, 5.55), (18.5, .12, 1.95), WALL2, .02); P.sign(F, 13, 4.70, 31, 6.40, 2.43, 'aero'); b.box((0, 1, H + .11), (w, d, .22), WALL2); [b.revolve([(0, 0), (.13, 0), (.13, .02), (.18, .02), (.18, .05), (0, .05)], LAMP, 14, 'z', (a, -7.0, float(np.interp(a, x, z)) - .52)) for a in np.arange(-20, 21, 4)] if L == 0 else None; P.solid(0, 1, 0, w, d, H + 1.5); P.light((0, -7, 5), 'fff2d8', 14); P.h = 8.5; return P
 
@@ -738,7 +739,7 @@ def guindaste(L):
 
 
 def silo(L):
-    P = Prefab(20, 10, 0); b = P.b; n = 20 if L == 0 else 10; [(b.revolve([(4.4, 0), (4.4, 17), (3.2, 18.6), (.6, 19.4), (0, 19.4)], OFFW, n, 'z', (x, 0, 0)), [b.revolve([(4.46, z), (4.46, z + .25)], METAL, n, 'z', (x, 0, 0)) for z in (4, 8, 12, 16)] if L < 2 else None, P.solid(x, 0, 0, 8, 8, 19)) for x in (-4.8, 4.8)]; b.box((0, 0, 20), (15, 1.6, 1.6), ZINC); b.box((0, 4.6, 10), (1.8, 1.8, 21), ZINC); P.h = 21; return P
+    P = Prefab(20, 10, 0); b = P.b; n = 20 if L == 0 else 10; [(b.revolve([(4.4, 0), (4.4, 17), (3.2, 18.6), (.6, 19.4), (0, 19.4)], OFFW, n, 'z', (x, 0, 0)), [b.revolve([(4.46, z), (4.46, z + .25)], METAL, n, 'z', (x, 0, 0)) for z in (4, 8, 12, 16)] if L < 2 else None, P.casco([(x + q * math.cos(a), q * math.sin(a), z) for q, z in ((4.46, 0), (4.46, 17), (3.2, 18.6), (.6, 19.4)) for a in np.arange(16) * math.pi / 8])) for x in (-4.8, 4.8)]; P.solid(0, 4.6, 0, 1.8, 1.8, 20.5); b.box((0, 0, 20), (15, 1.6, 1.6), ZINC); b.box((0, 4.6, 10), (1.8, 1.8, 21), ZINC); P.h = 21; return P
 
 
 def estacao(L):

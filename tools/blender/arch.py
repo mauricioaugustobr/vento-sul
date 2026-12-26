@@ -41,10 +41,10 @@ class Face:
     def glass(s, x0, z0, x1, z1, d=0., g=GL, ty='casa', nx=2, tr=0, fr=0, **k):
         if x1 - x0 > 1e-3 and z1 - z0 > 1e-3: s.rect(x0, z0, x1, z1, pane(s.p(x0, z0, d), s.u, x1 - x0, z1 - z0, g, ty, nx, tr, fr, **k), d)
 
-    def box(s, x0, z0, x1, z1, d0, d1, m, skip=(), taper=None):
-        """Box between offsets d0 < d1 from the wall. skip: any of back front left right top bottom."""
+    def box(s, x0, z0, x1, z1, d0, d1, m, skip=(), taper=None, costas=False):
+        """Box between offsets d0 < d1 from the wall. skip: any of back front left right top bottom. costas: it stands free and has a back as well."""
         t = taper or (0, 0); V = [s.p(x0, z0, d0), s.p(x1, z0, d0), s.p(x1, z1, d0), s.p(x0, z1, d0), s.p(x0 + t[0], z0 + t[1], d1), s.p(x1 - t[0], z0 + t[1], d1), s.p(x1 - t[0], z1 - t[1], d1), s.p(x0 + t[0], z1 - t[1], d1)]
-        F = dict(back=(3, 2, 1, 0), front=(4, 5, 6, 7), left=(0, 4, 7, 3), right=(5, 1, 2, 6), top=(7, 6, 2, 3), bottom=(0, 1, 5, 4)); sk = {'back', *skip}
+        F = dict(back=(3, 2, 1, 0), front=(4, 5, 6, 7), left=(0, 4, 7, 3), right=(5, 1, 2, 6), top=(7, 6, 2, 3), bottom=(0, 1, 5, 4)); sk = {*skip} if costas else {'back', *skip}
         s.b.add(V, [f for k, f in F.items() if k not in sk], m)
 
     def mould(s, x0, x1, z, prof, m, ends=True):
@@ -200,8 +200,11 @@ def stairs(b, p0, p1, w, m=CONC, n=None, solid=True):
 
 class Prefab:
     """A building in the making: builder plus gameplay metadata."""
-    def __init__(s, w, d, h, **k): s.b = Builder(); s.w, s.d, s.h = w, d, h; s.col = []; s.signs = []; s.lights = []; s.x = k; s.rg = R(k.get('seed', 1))
+    def __init__(s, w, d, h, **k): s.b = Builder(); s.w, s.d, s.h = w, d, h; s.col = []; s.hul = []; s.olhos = []; s.signs = []; s.lights = []; s.x = k; s.rg = R(k.get('seed', 1))
     def solid(s, x, y, z, sx, sy, sz, rz=0.): s.col.append([round(q, 3) for q in (x, z + sz / 2, -y, sx / 2, sz / 2, sy / 2, rz)])       # game axes centre + half extents + yaw
+    def casco(s, pts): s.hul.append([round(float(v), 3) for p in pts for v in _g(p)])       # solid with sloping or round sides: the convex body through these points
+    def pilar(s, x, y, z, sx, sy, sz): s.casco([(x + i * sx / 2, y + j * sy / 2, z + k * sz) for i in (-1, 1) for j in (-1, 1) for k in (0, 1)])       # a box that stays when the game gives a building one can enter its own boxes: posts of a canopy
+    def olho(s, *p): s.olhos += p       # places inside where somebody may stand: the walls round them have an inner side
     def sign(s, F, x0, z0, x1, z1, d=.03, kind='shop'): s.signs.append(dict(p=[round(float(q), 3) for q in _g(F.p((x0 + x1) / 2, (z0 + z1) / 2, d))], n=[round(float(q), 3) for q in _g(F.n)], w=round(x1 - x0, 3), h=round(z1 - z0, 3), k=kind))
     def light(s, p, c='ffe2b0', r=8.): s.lights.append([*[round(float(q), 3) for q in _g(p)], c, r])
 
@@ -217,7 +220,7 @@ def bake_prefab(REG, nm, L, rays=20):
     if L == 0: ROUND['tol'] = q.x.get('tol') or (.0011 if max(q.w, q.d, q.h) < 3.2 else .0024 if small or max(q.w, q.d) < 8 else .007); P = REG[nm](L); ROUND['tol'] = 0.
     else: P = q
     if P.b.F:
-        ob = P.b.to_obj(f'{nm}{L}', orient=True)
+        ob = P.b.to_obj(f'{nm}{L}', orient=True, olhos=P.olhos)
         if L == 0: soften(ob, **(dict(wmax=.014) if small else dict(ratio=.1, wmin=.004, wmax=.035, small=.35, most=220, keep=lambda lo, hi: lo[2] < 11 and hi[2] - lo[2] < 26)))
         b = bake(ob, angle=52, rays=rays if L < 2 else 10, dist=4.5 if big else .9 if small else 3.2, ground=0. if nm not in SUNK and not P.x.get('air') else None, fan=True)
     else: b = None
@@ -251,7 +254,7 @@ def run(REG):
             reset(); P, b = bake_prefab(REG, nm, L)
             if b is None: continue
             tr.append(b.tris)
-            ex = dict(w=round(P.w, 2), d=round(P.d, 2), h=round(P.h, 2), col=P.col, signs=P.signs, lights=P.lights, **{k: v for k, v in P.x.items() if k not in ('seed', 'air', 'tol')}) if L == 0 else None
+            ex = dict(w=round(P.w, 2), d=round(P.d, 2), h=round(P.h, 2), col=P.col, signs=P.signs, lights=P.lights, **(dict(hul=P.hul) if P.hul else {}), **{k: v for k, v in P.x.items() if k not in ('seed', 'air', 'tol')}) if L == 0 else None
             g.mesh(f'{nm}.{L}', b, extras=ex)
         print(nm, tr, '%.1fs' % (time.time() - t), flush=True)
     g.save(out); print('saved', out, os.path.getsize(out) // 1024, 'KB')

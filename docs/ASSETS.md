@@ -76,6 +76,16 @@ Os arquivos intermediários ficam em `assets-src`, que não vai para o repositó
 3. Acrescente o nome em `CARS` (`src/core/assets.ts`) e as medidas de direção em `SPEC` (`src/physics/specs.ts`).
 4. Para ele aparecer na rua, inclua-o em `src/actors/looks.ts`; para ser vendido, em `src/game/shops.ts`.
 
+### Um prédio novo
+
+Cada prédio é uma função que recebe o nível de detalhe `L` e devolve um `Prefab` (`tools/blender/arch.py`). Além do desenho, ela diz ao jogo três coisas:
+
+- **Onde se bate.** `P.solid(x, y, z, largura, fundo, altura)` é uma caixa. Para lados inclinados ou redondos (pirâmide, cúpula, farol), use `P.casco(pontos)`, o corpo convexo que passa pelos pontos: com caixas sobraria uma faixa em que a pessoa entra na parede.
+- **De onde se olha por dentro.** Se dá para entrar, diga onde alguém pode ficar com `P.olho((x, y, 1.7), …)`, pelo menos um ponto por cômodo. O exportador vira para esses pontos o lado certo de cada parede e cria o segundo lado das que também são vistas de fora. Sem isso, a parede some para quem está lá dentro.
+- **Onde ficam luzes e placas**, com `P.light` e `P.sign`.
+
+O teste `tests/interiores.test.ts` anda em volta e por dentro dos prédios da lista `LUGARES` e acusa quem entra numa casca ou vê uma parede por trás. Acrescente ali o seu.
+
 ### O carrinho da firma
 
 O nome do carro, o da companhia de luz e o lema ficam numa linha só, em `tools/blender/cars.py`:

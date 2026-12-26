@@ -70,8 +70,9 @@ def teatro_o(L):
         Q = Face(b, (x, yh0, z1), (0, 1, 0), L) if u > 0 else Face(b, (x, yh1, z1), (0, -1, 0), L); l = yh1 - yh0; ho = [(l * (i + .5) / 6 - 1.2, 0, l * (i + .5) / 6 + 1.2, 5.0, 1.2) for i in range(6)]; hu = [(l * (i + .5) / 6 - .95, h1 + 1, l * (i + .5) / 6 + .95, h1 + 4.7, .95) for i in range(6)]; Q.wall(0, 0, l, hh, ho + hu, ROSA, L, .3, zs=(h1,)); [Q.door(*q[:4], WOODD, L, .24, 3, q[4]) if i in (1, 4) else Q.glaze(*q[:4], rg, L, .22, 2, 4, BCO, .07, q[4], GL) for i, q in enumerate(ho)]; [Q.glaze(*q[:4], rg, L, .22, 2, 3, BCO, .07, q[4], GL, BCO) for q in hu]
         if L < 2: [Q.box(max(0, l * i / 6 - .4), 0, min(l, l * i / 6 + .4), hh - .4, 0, .26, BCO) for i in range(7)]; Q.mould(0, l, hh - .4, PROF, BCO); Q.mould(0, l, h1 - .3, [(0, 0), (.2, .05), (.28, .35), (.05, .4)], BCO); balaustra(Q, 0, l, hh + .4, .95, BCO, L)
         else: Q.box(0, hh - .3, l, hh + 1.2, -.2, .4, BCO)
-        P.solid(u * 16.7, (yh0 + yh1) / 2, z1, .6, l, hh)
-        e = Face(b, (15. if u > 0 else -17., yh0, z1), (1, 0, 0), L); e.rect(0, 0, 2, hh, ROSA); e.mould(0, 2, hh - .4, PROF, BCO) if L < 2 else None
+        if L < 2: I = Face(b, Q.p(l, 0, -.3), -Q.u, L); I.wall(0, 0, l, 12.42, [(l - c, z, l - a, t, r) for a, z, c, t, r in ho + hu], Mat('efe3cb', .8), L, .02); I.box(0, 0, l, .3, 0, .04, WOOD) if L else None; [I.door(l - c, z, l - a, t, WOODD, L, .04, 3, r) for i, (a, z, c, t, r) in enumerate(ho) if i in (1, 4)]
+        P.olho(*[(u * 15.2, y, z1 + 1.7) for y in (-11., -5., 1., 7., 11.5)], *[(u * x_, y, z1 + 1.7) for x_, y in ((2., -25.), (11., -21.), (2., -16.), (2., -8.), (7., -1.), (3., 6.), (6., 15.))]); P.solid(u * 16.7, (yh0 + yh1) / 2, z1, .6, l, hh)
+        e = Face(b, (15. if u > 0 else -17., yh0, z1), (1, 0, 0), L); e.rect(0, 0, 2, hh, ROSA); e.mould(0, 2, hh - .4, PROF, BCO) if L < 2 else None; Face(b, (17. if u > 0 else -16., yh1, z1), (-1, 0, 0), L).rect(0, 0, 1, hh + .4, ROSA)
     e = Face(b, (-17., yh0, z1), (1, 0, 0), L); e.rect(0, h2 - .6, 34., hh + .4, BCO, .01); e.box(0, hh, 34., hh + 1.35, -.24, .02, BCO, ()) if L < 2 else None # parapet towards the lower roof of the foyer
     b.add([(-16.8, yh0, z1 + hh + .4), (16.8, yh0, z1 + hh + .4), (16.8, yh1, z1 + hh + .4), (-16.8, yh1, z1 + hh + .4)], [(0, 1, 2, 3)], ROOF); P.solid(0, (yh0 + yh1) / 2, z1 + 13.2, 33, yh1 - yh0, 1.6)
     F2, R2, B2, L2 = faces(b, 32., yb1 - yh1, 0, (yh1 + yb1) / 2, z1)
@@ -194,7 +195,7 @@ def mercado_fe(L):
         F = Face(b, (X, -Y, .2), (0, 1, 0), L) if s > 0 else Face(b, (-X, Y, .2), (0, -1, 0), L)
         for i in range(9):
             y0, y1 = ys[i], ys[i + 1]; l = y1 - y0; a = (y0 + Y) if s > 0 else (Y - y1); vao = i in (2, 6)
-            if not vao: F.box(a + .15, 0, a + l - .15, 1.15, -.2, .1, TIJ, ()); F.box(a + .15, 1.15, a + l - .15, 1.3, -.26, .16, BCO, ()); P.solid(s * X, (y0 + y1) / 2, 0, .5, l - .3, 1.5)
+            if not vao: F.box(a + .15, 0, a + l - .15, 1.15, -.2, .1, TIJ, costas=True); F.box(a + .15, 1.15, a + l - .15, 1.3, -.26, .16, BCO, costas=True); P.solid(s * X, (y0 + y1) / 2, 0, .5, l - .3, 1.5)
             if L < 2:
                 q = [F.p(a + l / 2 + (l / 2 - .12) * math.cos(t), 3.4 + 1.3 * math.sin(t), 0) for t in np.linspace(0, math.pi, 11 if L == 0 else 6)]; b.tube(q, .07, FERR, 5 if L == 0 else 3, caps=False); [F.b.add([F.p(a + .2, z, .08), F.p(a + l - .2, z, .08), F.p(a + l - .2, z + .16, -.06), F.p(a + .2, z + .16, -.06)], [(0, 1, 2, 3), (3, 2, 1, 0)], FERR2) for z in ((4.75, 4.93) if L == 0 else (4.75,))]
                 if L == 0: [b.tube([F.p(a + l / 2 + e * (l / 2 - .12), 3.4 + 1.3 * math.sqrt(max(0, 1 - e * e)), 0), F.p(a + l / 2 + e * (l / 2 - .12), 4.72, 0)], .025, FERR, 4, caps=False) for e in (-.85, -.65, -.4, .4, .65, .85)]
@@ -226,6 +227,7 @@ def mercado_fe(L):
         for a, c in ((0, w / 2 - 3.2), (w / 2 + 3.2, w)): q = F.p((a + c) / 2, 0, -.2); P.solid(q[0], q[1], 0, c - a, .5, ha)
         q = F.p(w / 2, 0, -.2); P.solid(q[0], q[1], 5.0, w, .5, 3.5); P.solid(q[0], q[1], 8.2, 2 * N, .5, 3.5)
         if L < 2: [b.tube([F.p(w / 2 + s * 3.2, 0, .1), F.p(w / 2 + s * 3.2, 5.0, .1)], .14, FERR2, 6) for s in (-1, 1)]; b.tube([F.p(w / 2 + 6.4 * u, 9.0 + (zt - zc + .4) * (1 - abs(u)) - .15, .14) for u in np.linspace(-1, 1, 9)], .1, FERR2, 5); b.sphere(F.p(w / 2, zt + .5, .1), .25, OURO, 6, 8)
+    P.olho(*[(x, y, 1.9) for x in (-9., 0., 9.) for y in (-18., -6., 6., 18.)])
     for y in (-16, -5, 6, 17):
         P.light((0, y, 6.4), 'ffe9c0', 14)
         if L == 0: b.tube([(0, y, zc - .2), (0, y, 7.0)], .015, IRON, 3); b.revolve([(0, .34), (.12, .3), (.46, 0), (.42, 0), (0, .22)], FERR2, 12, 'z', (0, y, 6.7)); b.sphere((0, y, 6.74), .14, LAMP, 4, 6)
@@ -397,7 +399,7 @@ def maloca(L):
     for i in range(n):
         a0, a1 = TAU * i / n, TAU * (i + 1) / n; am = (a0 + a1) / 2
         if porta(am): continue
-        p, q = (rw * math.cos(a0), rw * math.sin(a0)), (rw * math.cos(a1), rw * math.sin(a1)); u = np.array(q) - p; l = np.linalg.norm(u); F = Face(b, (*p, 0), (*(u / l), 0), L); F.rect(0, 0, l, H, CR); I = Face(b, (*q, 0), (*(-u / l), 0), L); I.rect(0, 0, l, H, PALHA2, -.08) if L < 2 else None; P.solid((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0, l + .05, .3, H, math.atan2(u[1], u[0]))
+        p, q = (rw * math.cos(a0), rw * math.sin(a0)), (rw * math.cos(a1), rw * math.sin(a1)); u = np.array(q) - p; l = np.linalg.norm(u); F = Face(b, (*p, 0), (*(u / l), 0), L); F.rect(0, 0, l, H, CR); I = Face(b, (*q, 0), (*(-u / l), 0), L); I.rect(0, 0, l, H, PALHA2, .08) if L < 2 else None; P.solid((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0, l + .05, .3, H, math.atan2(u[1], u[0]))
         if L < 2:
             F.box(0, .18, l, .28, 0, .02, PT); F.box(0, 1.62, l, 1.72, 0, .02, PT); k = 2 if L == 0 else 1
             for j in range(k): x0, x1 = l * j / k, l * (j + 1) / k; xm = (x0 + x1) / 2; F.b.add([F.p(x0, .42, .02), F.p(xm, .92, .02), F.p(xm, 1.12, .02), F.p(x0, .62, .02)], [(0, 1, 2, 3), (3, 2, 1, 0)], VM); F.b.add([F.p(xm, .92, .02), F.p(x1, .42, .02), F.p(x1, .62, .02), F.p(xm, 1.12, .02)], [(0, 1, 2, 3), (3, 2, 1, 0)], VM); F.b.add([F.p(xm - .14, 1.32, .02), F.p(xm, 1.18, .02), F.p(xm + .14, 1.32, .02), F.p(xm, 1.46, .02)], [(0, 1, 2, 3), (3, 2, 1, 0)], PT)
@@ -414,7 +416,7 @@ def maloca(L):
         [b.tube([(.55 * math.cos(a), .55 * math.sin(a), .1), (-.15 * math.cos(a), -.15 * math.sin(a), .3)], .07, WOODD, 6) for a in (.3, 1.6, 2.8, 4.2, 5.3)]; b.sphere((0, 0, .2), (.3, .3, .1), Mat('ff7a2a', .5, 0, 'lamp'), 5, 8); Fe.pot(b, 0, 0, .34, .34, .4, PRETO, L); BAR = [Mat(c, .9) for c in ('b0683c', '8a4a2c', 'd9b07a')]
         for i, (x, y) in enumerate(((-7.6, 3.2), (-7.9, 2.3), (-7.2, 4.0), (7.4, 3.6), (7.8, 2.7))): k = (.32, .26, .38, .34, .28)[i]; b.revolve([(0, 0), (k * .6, 0), (k, k * .9), (k * .8, k * 1.6), (k * .45, k * 1.8), (k * .6, k * 2.1)], BAR[i % 3], 14 if L == 0 else 7, 'z', (x, y, .03)); b.revolve([(k * 1.004, k * .8), (k * 1.004, k * 1.0)], PT if i % 2 else VM, 14 if L == 0 else 7, 'z', (x, y, .03))
         for s in (-1, 1): b.tube([(s * 7.4, -4.6, .42), (s * 8.3, -1.0, .42)], .2, TORA, 8 if L == 0 else 5); P.solid(s * 7.85, -2.8, 0, .7, 3.8, .6)
-    P.light((0, 0, 1.6), 'ff9a4a', 12); P.light((0, -10.8, 2.4), 'ffc98a', 8); return P
+    P.olho((0, 2.5, 1.7), (6.5, 0, 1.7), (-6.5, 0, 1.7), (0, -6.5, 1.7), (0, 6.5, 1.7)); P.light((0, 0, 1.6), 'ff9a4a', 12); P.light((0, -10.8, 2.4), 'ffc98a', 8); return P
 
 
 def torre_m(L):

@@ -47,7 +47,7 @@ if (kinds.includes('b')) {
   const meta = json('src/world/prefabs.json'), src = join(from, 'b'), fresh = new Set();
   for (const f of readdirSync(src).filter((f) => f.endsWith('.glb'))) {
     const b = readFileSync(join(src, f)), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
-    for (const n of j.nodes) { const [name, L] = n.name.split('.'), m = j.meshes[n.mesh], t = j.accessors[m.primitives[0].indices].count / 3, e = n.extras ?? m.extras ?? {}; if (!fresh.has(name)) { fresh.add(name); meta[name] = { g: f.replace('.glb', ''), t: [] }; } const o = meta[name]; o.t[L] = t; for (const k of ['w', 'd', 'h', 'col', 'signs', 'lights', 'tl', 'wire', 'ramp']) if (e[k] !== undefined) o[k] = e[k]; }
+    for (const n of j.nodes) { const [name, L] = n.name.split('.'), m = j.meshes[n.mesh], t = j.accessors[m.primitives[0].indices].count / 3, e = n.extras ?? m.extras ?? {}; if (!fresh.has(name)) { fresh.add(name); meta[name] = { g: f.replace('.glb', ''), t: [] }; } const o = meta[name]; o.t[L] = t; for (const k of ['w', 'd', 'h', 'col', 'hul', 'signs', 'lights', 'tl', 'wire', 'ramp']) if (e[k] !== undefined) o[k] = e[k]; }
   }
   writeFileSync(join(root, 'src/world/prefabs.json'), JSON.stringify(meta));
   console.log('prefabs', Object.keys(meta).length, (statSync(join(root, 'src/world/prefabs.json')).size / 1024) | 0, 'KB');
