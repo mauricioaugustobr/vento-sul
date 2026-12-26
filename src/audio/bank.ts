@@ -60,6 +60,17 @@ export const SFX: Record<string, () => Buf[]> = {
 };
 
 // ---- footsteps by ground
+// The mixer falls back to these recipes if the movement pack cannot be decoded.
+SFX.bracada = () => times(5, () => {
+  const pull = mix(.83, [nz(.26, .055, 'bp', 2250, .65, 950, .006), 0, 1.1],
+    [nz(.69, .14, 'bp', 780, .65, 260, .075), .023, 1.5],
+    [nz(.62, .16, 'hp', 3200, .7, 1800, .03), .046, .32]);
+  for (let i = 0; i < 38; i++) {
+    const t = rr(.019, .53), f = rr(320, 1440);
+    put(pull, tone(.085, f, 1.35 * f, 38, rr(.006, .022), .002), t, .14 * (1 - t));
+  }
+  return fin(pull, .58, 0, .12);
+});
 const heel = (f: number, g: number): Buf => mix(0.16, [nz(0.09, 0.011, 'bp', f, 0.8, f * 0.6), 0, 1.1], [nz(0.09, 0.016, 'lp', 300), 0, 1.3], [nz(0.1, 0.022, 'bp', f * 1.9, 0.7, f * 1.3, 0.012), 0.024, g]);
 const grains = (t: number, n: number, f: number, dec: number): Buf => { const o = buf(t); for (let i = 0; i < n; i++) put(o, nz(0.03, dec * rr(0.5, 1.5), 'bp', f * rr(0.6, 1.6), 1.6), rnd() * t * 0.6, rr(0.2, 0.9)); return o; };
 const STEP: Record<string, () => Buf> = {

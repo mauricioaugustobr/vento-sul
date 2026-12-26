@@ -46,6 +46,9 @@ interface Pin { on: boolean; x: number; z: number; yaw: number; ox: number; oz: 
 const pin = (): Pin => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, y: 0, st: -1, X: 0, Z: 0, down: true, ball: false });
 
 export class Anim {
+  /** Front crawl alternates left (0) and right (1). Breaststroke pulls with both hands (-1). */
+  stroke: ((side: number, speed: number) => void) | null = null;
+  private together = false;
   piano: PianoPose | null = null;
   private pianist?: PianoHands;
   /** A local activity can replace the standing leg cycle (swimming, stationary bike). */
@@ -67,7 +70,9 @@ export class Anim {
   update(dt: number, vx: number, vz: number, yr: number) {
     const r = this.r, k = damp(14, dt); this.t += dt; if (this.body !== this.prevBody) { const quick = this.body === 'ar' || this.prevBody === 'ar'; if (!(this.inT < this.inD && this.inD > 0.6)) this.ease(quick ? 0.16 : 0.3); if (this.body === 'ar') { this.airT = 0; this.v0 = Math.max(0, this.vy); this.run = smooth(1.4, 3.2, Math.hypot(this.vx, this.vz)); } this.prevBody = this.body; for (const p of this.pins) { p.on = false; p.ox = p.oz = p.oy = 0; p.st = -1; } }
     const pz = this.vz; this.vx += (vx - this.vx) * k; this.vz += (vz - this.vz) * k; this.acc += (clamp((this.vz - pz) / Math.max(dt, 1e-3), -16, 16) - this.acc) * damp(9, dt); this.yr += (yr - this.yr) * damp(8, dt); this.cr += (this.crouch - this.cr) * damp(8, dt); if (this.cr < 0.004) this.cr = 0; this.aimW = approach(this.aimW, this.aiming ? 1 : 0, dt * 5.5); this.lw = approach(this.lw, this.loop ? 1 : 0, dt * 3); this.hw = approach(this.hw, this.hold ? 1 : 0, dt * 5); this.land = Math.max(0, this.land - dt * 2.6); this.lt += dt; this.recoil *= Math.exp(-dt * 14); this.guard = Math.max(0, this.guard - dt); this.gd = approach(this.gd, this.guard > 0 && !this.hold ? 1 : 0, dt * 4); if (this.loop !== this.wasLoop) { if (this.wasLoop) this.ease(0.45); this.wasLoop = this.loop; } this.last.set(r.q); for (let i = 0; i < 3; i++) this.lastH[i] = r.hip[i]; this.mid = true; r.clear(); this.legs = false;
-    switch (this.body) { case 'pe': this.stand(dt); break; case 'ar': this.air(dt); break; case 'nado': this.swimming(dt); break; case 'queda': this.freefall(); break; case 'paraquedas': this.canopy(); break; case 'asa': this.glider(); break; case 'escala': this.climbing(); break; case 'degrau': this.rungs(); break; case 'entra': this.getIn(); break; default: this.riding(); }
+    let entry: number | undefined;
+    if (this.body !== 'nado') this.together = false;
+    switch (this.body) { case 'pe': this.stand(dt); break; case 'ar': this.air(dt); break; case 'nado': entry = this.swimming(dt); break; case 'queda': this.freefall(); break; case 'paraquedas': this.canopy(); break; case 'asa': this.glider(); break; case 'escala': this.climbing(); break; case 'degrau': this.rungs(); break; case 'entra': this.getIn(); break; default: this.riding(); }
     if (this.act) { this.at += dt; if (this.at > (ACTS[this.act]?.d ?? 0.5)) this.act = ''; } if (this.hold === 'fuzil' && this.aimW > 0 && (this.body === 'pe' || this.body === 'ar')) { /* side-on behind the stock: the left shoulder comes forward, the eyes stay on the target */ const w = smooth(0, 1, this.aimW) * sat((this.apoio - 0.1) / 0.12); r.add(spine, 0, -0.2 * w, 0); r.add(chest, 0, -0.27 * w, 0); r.add(neck, 0, 0.22 * w, 0); r.add(head, 0, 0.25 * w, 0); } this.headLook(dt); this.face(dt); this.settle(dt);
     const seated = this.body === 'pe' && (this.piano ? this.piano.seat > 0 : this.loop === 'toca');
     if (seated) {
@@ -75,6 +80,7 @@ export class Anim {
       (this.pianist ??= new PianoHands()).pose(r, this.piano, this.t, dt);
     }
     r.fk(); this.solve(dt); this.flow(dt);
+    if (entry !== undefined && vx * vx + vz * vz > 0.36) this.stroke?.(entry, Math.hypot(vx, vz));
     if (seated) this.pianist!.reach(r, this.t);
     this.moved = null; this.mid = false;
   }
@@ -164,9 +170,21 @@ export class Anim {
   private glider() { const r = this.r, t = this.t, n = this.ride.turn, b = this.ride.lean, w = 0.02 * Math.sin(t * 1.7); r.hip[1] = 0; r.set(hips, 1.44 + w - b * 0.12, 0, n * -0.3); r.set(spine, -0.06); r.set(chest, -0.12); r.set(neck, -0.42); r.set(head, -0.5); for (let i = 0; i < 2; i++) { r.arm(i, 1.05 + b * 0.35, 0.34 + (i ? -n : n) * 0.2, 0); r.elbow(i, 0.75 - b * 0.45); r.grip(i, 1); const th = i ? thighR : thighL; r.set(th, 0.02 + w, 0, (i ? -1 : 1) * 0.03); r.set(th + 1, 0.05); r.set(th + 2, 0.8); } }
   private canopy() { const r = this.r, t = this.t, n = this.ride.turn, b = this.ride.lean, sw = Math.sin(t * 1.4) * 0.05; r.set(hips, -0.1 - b * 0.25 + sw, 0, n * 0.12); r.set(spine, 0.05); r.set(head, 0.1); for (let i = 0; i < 2; i++) { const pull = sat(b + (i ? -n : n) * 0.8); r.arm(i, 2.85 - pull * 0.9, 0.22 + pull * 0.15, 0); r.elbow(i, 0.25 + pull * 1.5); r.grip(i, 1); const th = i ? thighR : thighL; r.set(th, -0.35 - b * 0.4 + sw * (i ? 2 : -1), 0, (i ? -1 : 1) * 0.06); r.set(th + 1, 0.45 - b * 0.2); r.set(th + 2, 0.35); } }
   private swimming(dt: number) {
+    const previous = this.phase;
     const r = this.r, q = r.q, H = r.hip, s = Math.hypot(this.vx, this.vz), k = (this.sg += (sat((s - 0.5) / 0.7) - this.sg) * damp(3.5, dt)), f = smooth(1.5, 2.6, s), c = clip('crawl'), b = clip('peito'), kk = r.d.hipY / REF.hip; this.phase = fr(this.phase + dt * lerp(0.42, lerp(0.5, 0.42 + s * 0.09, f), k)); const p = this.phase; lay(b, p * b.n, 1, q, H); if (f > 0) lay(c, p * c.n, f * k, q, H); H[0] *= kk * k; H[2] *= kk * k; H[1] = lerp(-0.06 + 0.03 * Math.sin(p * TAU), H[1] * kk + 0.05, k); r.add(head, -0.35 * k, 0, 0); r.add(hips, -this.swim * 0.4 * k, 0, 0);
     // treading water: upright, the arms scull in front and the legs pedal
     if (k < 1) this.overlay(1 - k, ALLB, () => { const t = this.t; r.set(hips, 0.16, 0.05 * Math.sin(t * 1.3), 0); r.set(spine, 0.06); r.set(chest, 0.04, 0.06 * Math.sin(t * 1.3 + 1), 0); r.set(neck, -0.06); r.set(head, -0.1); for (let i = 0; i < 2; i++) { const a = t * 2.5 + i * 0.5, sd = i ? -1 : 1, g = t * 4.2 + i * Math.PI, th = i ? thighR : thighL; r.set(i ? clavR : clavL, 0); r.arm(i, 0.95 + 0.12 * Math.sin(a * 2), 0.62 + 0.36 * Math.cos(a), 0.25 * Math.sin(a)); r.elbow(i, 0.8 + 0.25 * Math.sin(a)); r.set(i ? handR : handL, 0, 0, sd * 0.2 * Math.sin(a)); r.set(th, -0.62 + 0.34 * Math.sin(g), 0, sd * 0.14); r.set(th + 1, 0.95 + 0.42 * Math.cos(g)); r.set(th + 2, 0.55); } }); for (let i = 0; i < 2; i++) r.grip(i, 0.08);
+    // In the recordings the fingers sweep down in front at 4% and 53% of crawl,
+    // or together at 67% of breaststroke. Use the phase actually sampled, including wrap.
+    if (k < 0.25 || s <= 0.6) { this.together = false; return; }
+    const advance = fr(p - previous), crawl = f * k > 0.55;
+    if (crawl && fr(p - 0.04) < advance) return 0;
+    // Commit to one pull at 53% so slowing down mid-stroke cannot sound it twice.
+    if (fr(p - 0.53) < advance) {
+      this.together = !crawl;
+      if (crawl) return 1;
+    }
+    if (this.together && fr(p - 0.67) < advance) { this.together = false; return -1; }
   }
 
   // ---- vehicles

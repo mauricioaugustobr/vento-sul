@@ -34,12 +34,12 @@ function streetImpulse(c: AudioContext, input: AudioBuffer[]): AudioBuffer {
 
 /** Exact length of the repeating part of each piece of the score, in seconds (written by tools/audio). */
 const LOOPS = LOOPS_ as unknown as Record<string, [number, number]>;
-const V = 343, OPEN = new Set(['ferrao', 'duna', 'espuma', 'arraia', 'traineira']), STEP: Record<string, string> = { asfalto: 'asfalto', calcada: 'calcada', pedra: 'concreto', grama: 'grama', areia: 'areia', terra: 'terra', madeira: 'madeira', metal: 'metal', agua: 'agua' };
+const V = 343, OPEN = new Set(['ferrao', 'duna', 'espuma', 'arraia', 'traineira']), STEP: Record<string, string> = { asfalto: 'asfalto', calcada: 'calcada', pedra: 'concreto', concreto: 'concreto', grama: 'grama', areia: 'areia', terra: 'terra', madeira: 'madeira', metal: 'metal', agua: 'agua' };
 /** Relative loudness of the short sounds. */
 const VOL: Record<string, number> = { pistola: 0.85, smg: 0.75, escopeta: 1, fuzil: 0.95, sinal: 0.7, explosao: 1.5, trovao: 2.6, batida: 0.7, batidao: 1.05, atropela: 0.8, corpo: 0.6, queda: 0.7, vento: 0.7, porta: 0.6, portafecha: 0.75, recarga: 0.6, ricochete: 0.7, carne: 0.8, mergulho: 0.9, abre: 0.9, pane: 1.1, vidro: 0.8, plastico: 0.6, metal: 0.65, trava: 0.6, degrau: 0.42, encosta: 0.8, escada: 0.55, campainha: 0.5, relincho: 0.95, bufa: 0.75, revolver: 1, longa: 1.25, recarga12: 0.65, tambor: 0.6, quica: 0.55, pino: 0.5, foguete: 1.05, lancador: 0.9, bombinha: 0.85, fumaca: 0.7, lamina: 0.8, panela: 1, chinelada: 1.05, pegachinelo: 0.6 };
 /** loops heard from inside something */ const DENTRO = new Set(['chuva_teto', 'ar', 'elev_motor', 'elev_musica', 'interno', 'escritorio']);
 const LOUD: Record<string, number> = { passa: 0.35, clica: 0.5, abre: 0.5, volta: 0.45, erro: 0.6, arma: 0.6, seco: 0.7, acerto: 0.5, abate: 0.65, foto: 0.7, caixa: 0.6, mensagem: 0.55, pipa: 0.7, contagem: 0.75, largada: 0.85, portao: 0.5, chegada: 0.8, missao: 0.85, passou: 0.95, ganhou: 0.9, falhou: 0.85, morte: 0.9, preso: 0.85, sirene: 0.6, livre: 0.65 };
-const FIRST = ['ui_clica', 'ui_passa', 'ui_abre', 'ui_volta', 'ui_missao', 'ui_mensagem', 'ui_erro', 'passo_calcada', 'passo_asfalto', 'passo_areia', 'passo_grama', 'passo_terra', 'passo_madeira', 'porta', 'portafecha', 'batida', 'batidao', 'soco', 'pancada', 'corpo', 'queda', 'vento', 'pistola', 'atropela', 'ui_sirene', 'ui_livre', 'ui_caixa', 'ui_arma', 'ui_acerto', 'ui_abate', 'ui_seco', 'recarga', 'lata', 'ricochete', 'carne', 'plastico', 'metal', 'madeira', 'vidro', 'mergulho', 'ui_portao', 'ui_contagem', 'ui_largada', 'ui_chegada', 'ui_foto', 'ui_pipa', 'ui_passou', 'ui_ganhou', 'ui_falhou', 'ui_morte', 'ui_preso', 'explosao', 'trovao', 'smg', 'fuzil', 'escopeta', 'taco', 'pneu', 'lataria', 'abre', 'sinal', 'passo_concreto', 'passo_metal', 'passo_agua', 'bola', 'spray', 'conserto', 'pane', 'faisca', 'trava', 'degrau', 'encosta', 'escada'];
+const FIRST = ['ui_clica', 'ui_passa', 'ui_abre', 'ui_volta', 'ui_missao', 'ui_mensagem', 'ui_erro', 'passo_calcada', 'passo_asfalto', 'passo_areia', 'passo_grama', 'passo_terra', 'passo_madeira', 'porta', 'portafecha', 'batida', 'batidao', 'soco', 'pancada', 'corpo', 'queda', 'vento', 'pistola', 'atropela', 'ui_sirene', 'ui_livre', 'ui_caixa', 'ui_arma', 'ui_acerto', 'ui_abate', 'ui_seco', 'recarga', 'lata', 'ricochete', 'carne', 'plastico', 'metal', 'madeira', 'vidro', 'mergulho', 'ui_portao', 'ui_contagem', 'ui_largada', 'ui_chegada', 'ui_foto', 'ui_pipa', 'ui_passou', 'ui_ganhou', 'ui_falhou', 'ui_morte', 'ui_preso', 'explosao', 'trovao', 'smg', 'fuzil', 'escopeta', 'taco', 'pneu', 'lataria', 'abre', 'sinal', 'passo_concreto', 'passo_metal', 'passo_agua', 'bracada', 'bola', 'spray', 'conserto', 'pane', 'faisca', 'trava', 'degrau', 'encosta', 'escada'];
 const AMB = ['mar', 'cidade', 'passaros', 'grilos', 'vento', 'ar', 'rolagem', 'derrapa', 'agua', 'cascalho', 'chuva', 'chuva_teto', 'sirene_a', 'sirene_b', 'buzina_a', 'buzina_b', 'buzina_c', 'buzina_n', 'buzina_u', 'cambio', 'rotor', 'turbina', 'jato', 'fogo', 'sapos', 'sirene_t'];
 
 /** Remembers the last value sent to a parameter, so that the audio thread only hears about real changes. */
@@ -87,7 +87,7 @@ export class Audio {
   g: Game; ctx: AudioContext | null = null; /** Last stage, after the limiter. */ out: AudioNode | null = null; world: GainNode | null = null; private master!: GainNode; private outside!: BiquadFilterNode; private wet!: GainNode; private uiBus!: GainNode; private vox!: GainNode; private mus!: GainNode; private duck!: GainNode; private rad!: GainNode; private kWorld!: Knob; private kOut!: Knob; private kWet!: Knob; private kDuck!: Knob; private kMus!: Knob;
   private bank = new Map<string, AudioBuffer[]>(); private wait = new Map<string, ((b: AudioBuffer[]) => void)[]>(); private jobs = new Map<number, string>(); private id = 0; private worker: Worker | null = null; private direct: ((j: Job) => { rate: number; out: Float32Array[] }) | null = null; private line: Job[] = []; private busy = false;
   private amb = new Map<string, Loop>(); private motors = new Map<Auto, Motor>(); private pickT = 0; private envT = 0; private live: { s: AudioBufferSourceNode; k: number; end: number }[] = []; ear = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 1, rz: 0, fx: 0, fz: 1 }; private q = { x: 0, y: 0, z: 0, d: 0, pan: 0, front: 0 };
-  /** how much the walls of a building keep out, 0..1 */ abafa = 0; private sea = { g: 0, pan: 0 }; private green = 0; private city = 0; private wild = 0; private canyon = 0; private talk = 0; private said: { s: AudioBufferSourceNode; g: GainNode } | null = null; private sayN = 0; private stroke = 0;
+  /** how much the walls of a building keep out, 0..1 */ abafa = 0; private sea = { g: 0, pan: 0 }; private green = 0; private city = 0; private wild = 0; private canyon = 0; private talk = 0; private said: { s: AudioBufferSourceNode; g: GainNode } | null = null; private sayN = 0;
   want: string | null = null; private auto: string | null = null; private playing: { n: string; para: (depois: number) => void; g: GainNode } | null = null; private tracks = new Map<string, AudioBuffer | 'load' | 'no'>(); private el: Fita | null = null; private elG: GainNode | null = null; station = -1; private song = 0; private radioCar: Auto | null = null; private radioT = 0;
 
   constructor(g: Game) {
@@ -133,7 +133,47 @@ export class Audio {
     const c = this.ctx!, t = c.currentTime + wait; this.live = this.live.filter((l) => l.end > c.currentTime); if (this.live.length >= 30) { let w = this.live[0]; for (const l of this.live) if (l.k < w.k) w = l; if (w.k > k) return; try { w.s.stop(); } catch { /* gone */ } this.live.splice(this.live.indexOf(w), 1); } const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = k; p.pan.value = pan; if (lp < 15000) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); f.connect(g); } else s.connect(g); g.connect(p); p.connect(bus); s.start(t); this.live.push({ s, k, end: t + b.duration / rate }); s.onended = () => p.disconnect();
   }
   ui(n: string) { const c = this.ctx; if (!c || c.state !== 'running') return; const L = this.get({ kind: 'sfx', name: 'ui_' + n }); if (L?.length) this.shoot(L[0], (LOUD[n] ?? 0.6) * 0.8, 0, 1, 17000, 0, this.uiBus); if ('passou ganhou falhou morte preso missao'.includes(n)) this.talk = Math.max(this.talk, 2.6); }
-  step(s: string, x: number, y: number, z: number, v: number) { const c = this.ctx; if (!c || c.state !== 'running') return; const q = this.where(x, y, z), k = (v * 0.62) / (1 + (q.d / 6) * (q.d / 6)); if (k < 0.006) return; const wet = this.g.env.wet > 0.6 && (s === 'asfalto' || s === 'calcada' || s === 'pedra'), L = this.get({ kind: 'sfx', name: 'passo_' + (STEP[s] ?? 'calcada') }); if (!L?.length) return; this.shoot(L[(Math.random() * L.length) | 0], k, q.pan, 0.9 + Math.random() * 0.2, 14000 / (1 + q.d / 20), 0, this.world!); if (wet) { const W = this.get({ kind: 'sfx', name: 'passo_agua' }); if (W?.length) this.shoot(W[(Math.random() * W.length) | 0], k * 0.4, q.pan, 1.2 + Math.random() * 0.3, 9000, 0, this.world!); } }
+  // Keep the last choice per actor. Passing pedestrians should never reset the
+  // player's sequence or turn two consecutive contacts into the same sample.
+  private lastContact = new WeakMap<Person, AudioBuffer>();
+  private take(name: string, actor?: Person) {
+    const list = this.get({ kind: 'sfx', name });
+    if (!list?.length) return;
+    let i = Math.floor(Math.random() * list.length);
+    if (actor) {
+      if (list.length > 1 && list[i] === this.lastContact.get(actor)) i = (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+      this.lastContact.set(actor, list[i]);
+    }
+    return list[i];
+  }
+  step(s: string, x: number, y: number, z: number, speed: number, actor?: Person) {
+    if (this.ctx?.state !== 'running' || this.g.paused) return;
+    const q = this.where(x, y, z), run = smooth(2, 6.7, speed);
+    const force = .06 + .35 * smooth(0, 1.75, speed) + .21 * run;
+    const level = actor ? force * (1 - .42 * actor.an.crouch) * (actor === this.g.player.me ? 1 : .52) : speed * .62;
+    const gain = level / (1 + (q.d / 6) ** 2);
+    if (gain < .006) return;
+    const ground = STEP[s] ?? 'calcada', sample = this.take('passo_' + ground, actor);
+    if (!sample) return;
+    const pitch = (actor?.id === 'nando' ? .94 : 1) + .08 * run + .065 * (Math.random() - .5);
+    this.shoot(sample, gain, q.pan, pitch, (11000 + run * 3400) / (1 + q.d / 20), 0, this.world!);
+    if (this.g.env.wet > .2 && (ground === 'asfalto' || ground === 'calcada' || ground === 'concreto')) {
+      const splash = this.take('passo_agua');
+      if (splash) this.shoot(splash, gain * .28 * smooth(.2, .95, this.g.env.wet), q.pan, 1.25 + .14 * Math.random(), 8300, .012, this.world!);
+    }
+  }
+  stroke(actor: Person, x: number, y: number, z: number, speed: number, depth: number) {
+    if (this.ctx?.state !== 'running' || this.g.paused) return;
+    const q = this.where(x, y, z), effort = smooth(.6, 3.9, speed), submerged = smooth(1.52, 1.95, depth);
+    const gain = (.22 + .19 * effort) * (actor === this.g.player.me ? 1 : .55) / (1 + (q.d / 8) ** 2);
+    const sample = this.take('bracada', actor);
+    if (!sample) return;
+    const pitch = .95 + .16 * effort + .08 * (Math.random() - .5) - .14 * submerged;
+    // The pull loses its surface spray as the swimmer dives, even if the
+    // listener's camera is still above the water.
+    const cutoff = 14300 * Math.pow(.055, submerged) / (1 + q.d / 25);
+    this.shoot(sample, gain * (1 - .19 * submerged), q.pan, pitch, cutoff, 0, this.world!);
+  }
   /** Short human sounds: pain, fright, a scream, a word in passing, an order. */
   voice(p: Person, kind: string) { const c = this.ctx; if (!c || c.state !== 'running') return; const h = p.headPos(), far = kind === 'grito' ? 110 : kind === 'ordem' ? 90 : 42, q = this.where(h.x, h.y, h.z), k = (kind === 'fala' ? 0.42 : 0.6) / (1 + (q.d / (far * 0.17)) * (q.d / (far * 0.17))); if (k < 0.01) return; const b = (p.n * 7) % 4, pitch = p === this.g.player.me ? 205 : p.female ? 182 + b * 17 : 104 + b * 12, req: Req = { kind: 'grito', name: kind, pitch, tract: p.female ? 1.15 : 0.96 + b * 0.03, k: ((p.n * 13 + ((Math.random() * 2) | 0) * 5) % 10) / 10 }, pan = q.pan; this.need(req, (L) => this.shoot(L[0], k, pan, 1, 12000 / (1 + q.d / 60), 0, this.vox)); }
 
@@ -263,7 +303,6 @@ export class Audio {
     this.a('mar').set(this.sea.g * hush, this.sea.pan, CIDADE.seca ? 1.7 : 1, 9000, 0.5); this.a('cidade').set(this.city * (0.17 + 0.17 * day) * hush, 0, 1, 2400, 0.6); this.a('passaros').set(this.green * day * calm * dawn * 0.19 * hush, 0.15, 1, 12000, 0.8); this.a('grilos').set(this.green * E.night * calm * 0.105 * hush, -0.15, 1, 12000, 0.8); this.a('sapos').set(this.wild * (0.25 + 0.75 * E.night) * (0.5 + 0.5 * E.wet) * 0.17 * hush, 0.3, 1, 5000, 0.8); this.a('vento').set((0.035 + 0.26 * sat((E.wind - 0.7) / 2) + 0.13 * sat((p.y - 60) / 200)) * hush, 0.1, 0.9 + 0.22 * sat((E.wind - 0.8) / 2), 5000, 0.5);
     const under = closed || (!!a && !OPEN.has(a.id) && a.dist < 14); this.a('chuva').set(rain * (closed ? 0.12 : 0.34) * Math.max(hush, 0.3 * I.dentro), 0, 1, closed || I.dentro > 0.5 ? 1800 : 13000, 0.4); this.a('chuva_teto').set(rain * (closed ? 0.36 : under ? 0.1 : 0) * hush, 0, 1, 6000, 0.3); this.a('sirene_t').set(g.siren * 0.24, Math.sin(g.time * 0.21) * 0.35, 1, 3400, 0.4);
     const mv = a ? Math.hypot(a.v.b.v.x, a.v.b.v.y, a.v.b.v.z) : P.walker.mode === 'ar' || P.walker.mode === 'paraquedas' ? Math.hypot(P.walker.v.x, P.walker.v.y, P.walker.v.z) : 0, rush = Math.pow(sat((mv - 9) / 62), 1.25); this.a('ar').set(rush * (closed ? 0.26 : a && !OPEN.has(a.id) ? 0.3 : 0.62), 0, 0.75 + 0.7 * sat(mv / 80), 900 + 8000 * sat(mv / 70), 0.12);
-    if (!a && P.walker.mode === 'agua') { const v = hypot(P.walker.v.x, P.walker.v.z); if (v > 0.6 && (this.stroke -= dt) < 0) { this.stroke = 0.95 - Math.min(0.35, v * 0.12); this.at('passo_agua', P.x, P.y + 1, P.z, 0.5, 0.7 + Math.random() * 0.15); } }
     // vehicles worth hearing
     if ((this.pickT -= dt) <= 0) { this.pickT = 0.22; const L: [number, Auto][] = []; for (const o of g.autos) { if (o.gone) continue; const mine = o === a, far = o.kind === 'heli' || o.kind === 'aviao' ? 900 : o.siren ? 420 : 95; if (o.dist > far) continue; const sp = o.v.speedAbs; if (!mine && !o.siren && !(o.horn > 0) && !o.v.engineOn && sp < 1.5) continue; if (!mine && o.role === 'parado' && !o.siren) continue; L.push([mine ? -1 : (o.dist / (o.siren ? 3 : o.horn > 0 ? 2 : o.kind === 'heli' || o.kind === 'aviao' ? 4 : 1)) * (o.role === 'transito' ? 1.2 : 1), o]); } L.sort((u, v) => u[0] - v[0]); const keep = new Set(L.slice(0, 7).map((q) => q[1])); for (const [k, m] of this.motors) if (!keep.has(k)) { if ((m.keep += 0.22) > 0.7 || k.gone) { m.drop(); this.motors.delete(k); } } else m.keep = 0; for (const k of keep) if (!this.motors.has(k)) this.motors.set(k, new Motor(this, k)); }
     for (const [k, m] of this.motors) m.tick(dt, k === a, closed);

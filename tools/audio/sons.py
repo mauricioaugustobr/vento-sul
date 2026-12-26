@@ -458,7 +458,15 @@ def pack():
         for name in D:
             d = os.path.join(CACHE, name); m = json.load(open(os.path.join(d, 'm.json'))); b = packs.setdefault(m['pack'], bytearray()); ix[name] = [m['pack'], [[len(b)] for _ in m['secs']], *([round(m['secs'][0], 6)] if kind == 'loop' else [])]
             for i in range(len(m['secs'])): q = open(os.path.join(d, f'{i}.mp3'), 'rb').read(); ix[name][1][i] = [len(b), len(q)]; b += q
-    os.makedirs(OUT, exist_ok=True); [os.remove(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith('.bin')]
+    # movimento.py cuts the recorded Foley separately, without the synthesis cache.
+    os.makedirs(OUT, exist_ok=True)
+    index = os.path.join(OUT, 'index.json')
+    if os.path.exists(index) and os.path.exists(os.path.join(OUT, 'movimento.bin')):
+        with open(index, encoding='utf8') as source:
+            ix.update({k: v for k, v in json.load(source).items() if v[0] == 'movimento'})
+    for f in os.listdir(OUT):
+        if f.endswith('.bin') and f != 'movimento.bin' and f[:-4] not in packs:
+            os.remove(os.path.join(OUT, f))
     for k, b in packs.items(): open(os.path.join(OUT, k + '.bin'), 'wb').write(b)
     json.dump(ix, open(os.path.join(OUT, 'index.json'), 'w'), separators=(',', ':')); print({k: f'{len(b) / 1e3:.0f} KB' for k, b in packs.items()})
 

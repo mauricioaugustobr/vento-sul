@@ -8,6 +8,7 @@ import { Auto, type Role } from '../actors/auto.ts';
 import { Peds } from '../actors/peds.ts';
 import { Rodas } from '../actors/roda.ts';
 import { Person } from '../actors/person.ts';
+import { B as Bone } from '../actors/rig.ts';
 import type { Par } from './par.ts';
 import { Player } from '../actors/player.ts';
 import type { Fighter } from '../actors/fighter.ts';
@@ -99,7 +100,30 @@ export class Game {
   roomRag(p: Person) { const l = this.people.filter((q) => q.rag && q !== this.player?.me && q !== p); if (l.length < 6) return; l.sort((a, b) => (b.dead ? 100 : 0) + b.dist * 0.5 + b.downT - ((a.dead ? 100 : 0) + a.dist * 0.5 + a.downT)); l[0].freeze(); }
 
   // ---- things that happen
-  step = (p: Person, _side: number, k: number) => { if (p.dist > 22 || !this.audio) return; const me = p === this.player.me, s = me ? this.player.walker.surf : p.p.y < 2.2 && !this.lay.blockAt(p.p.x, p.p.z) ? 'areia' : 'calcada'; this.audio.step(s, p.p.x, p.p.y, p.p.z, k * (me ? 0.5 : 0.3)); if (me && s === 'areia' && p.g.player.walker.speed > 5) this.fx.puff(p.p.x, p.p.y + 0.05, p.p.z, 1, 0.3, [0.85, 0.76, 0.6], 0.2, 0.4, 0.6, 0.4); };
+  step = (p: Person, side: number, speed: number) => {
+    if (p.dist > 22 || !this.audio || p.hidden || p.auto || p.boarding) return;
+    const me = p === this.player.me, w = this.player.walker, { x, y, z } = p.p;
+    if (me && w.mode !== 'chao' && w.mode !== 'escada') return;
+    const ground = me ? w.depth > .045 ? 'agua' : w.surf : y < 2.2 && !this.lay.blockAt(x, z) ? 'areia' : 'calcada';
+    this.soundAtLimb(p, side ? Bone.footR : Bone.footL, ground, speed, 0);
+    if (me && ground === 'areia' && w.speed > 5) this.fx.puff(x, y + 0.05, z, 1, 0.3, [0.85, 0.76, 0.6], 0.2, 0.4, 0.6, 0.4);
+  };
+  stroke = (p: Person, side: number, speed: number) => {
+    if (p.dist > 22 || !this.audio || p.hidden || p.auto || p.boarding) return;
+    const me = p === this.player.me, w = this.player.walker;
+    if (me && w.mode !== 'agua') return;
+    const depth = me ? w.depth : 1.42;
+    this.soundAtLimb(p, side < 0 ? null : side ? Bone.handR : Bone.handL, 'bracada', speed, depth);
+  };
+  /** Both callbacks run before the rig's world transform is updated. Project the
+   * current pose at this frame's position rather than the last frame's root. */
+  private soundAtLimb(p: Person, bone: number | null, surface: string, speed: number, depth: number) {
+    const P = p.an.r.P, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+    const dx = bone === null ? 0 : P[bone * 3], dz = bone === null ? .72 : P[bone * 3 + 2];
+    const x = p.p.x + c * dx + s * dz, z = p.p.z + c * dz - s * dx;
+    if (surface === 'bracada') this.audio!.stroke(p, x, p.p.y + Math.min(depth, 1.42), z, speed, depth);
+    else this.audio!.step(surface, x, p.p.y, z, speed, p);
+  }
   harmed(p: Person, d: number, by: Person | null, how: string) { this.peds?.hurt(p, by, how); this.police?.hurt(p, by, how); if (by === this.player.me && p !== by && how !== 'soco') this.crime(p.tag === 'policia' ? 'policial' : how === 'carro' ? 'atropelamento' : 'agressao', by, p.p.x, p.p.z); this.dir?.harmed(p, d, by); if (p !== this.player.me && how !== 'fogo') this.audio?.voice(p, 'dor'); }
   died(p: Person, by: Person | null, how: string) { this.peds?.died(p, by); if (by === this.player.me && p !== by) { this.player.stats.mortes++; this.crime(p.tag === 'policia' ? 'policial' : 'morte', by, p.p.x, p.p.z); } this.dir?.died(p, by, how); this.arsenal.cai(p); }
   /** Something loud: who hears it reacts. */
