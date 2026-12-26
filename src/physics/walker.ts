@@ -30,6 +30,12 @@ export class Walker implements Sim {
     return !this.P.w.intersectionWithShape({ x, y: y + MID, z }, { x: 0, y: 0, z: 0, w: 1 }, this.col.shape, undefined, A_PE, this.col);
   }
   private sync(hard = false) { this.tr.x = this.p.x; this.tr.y = this.p.y + MID; this.tr.z = this.p.z; if (hard) this.body.setTranslation(this.tr, true); else this.body.setNextKinematicTranslation(this.tr); }
+  /** Apply an on-foot contact without resetting a jump, swim or other input.
+   * Both interpolation endpoints and the Rapier capsule must stay outside. */
+  corrigirContato() {
+    this.p0.x = this.p.x; this.p0.z = this.p.z;
+    this.sync(true);
+  }
   enable(on: boolean) { this.enabled = on; this.body.setEnabled(on); if (on) this.sync(true); }
   get speed() { return Math.hypot(this.v.x, this.v.z); }
   press() { this.jumpBuf = 0.14; }

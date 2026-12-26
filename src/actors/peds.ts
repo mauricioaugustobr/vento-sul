@@ -6,6 +6,7 @@ import type { WalkEdge } from '../world/roads.ts';
 import { district } from '../world/map.ts';
 import type { Auto } from './auto.ts';
 import { ladoDe } from './embarque.ts';
+import { aPe } from './contato.ts';
 import { RUA, lineOf } from './falas.ts';
 import { Legs, between } from './legs.ts';
 import { outfit, someone, zoneOf } from './looks.ts';
@@ -83,7 +84,7 @@ export class Peds {
     const g = this.g, e = d.e; if (!e) { this.rejoin(d); return; } const P = e.p, t = P[d.seg], a = P[clamp(d.seg - d.dir, 0, P.length - 1)], dx = t[0] - a[0], dz = t[1] - a[1], l = Math.hypot(dx, dz) || 1, cross = e.cross >= 0, lat = cross ? d.lat * 0.6 : d.lat, x = t[0] + (dz / l) * lat * d.dir, z = t[1] - (dx / l) * lat * d.dir, ex = x - p.p.x, ez = z - p.p.z, far = Math.hypot(ex, ez);
     if (cross && d.st === 'espera') { if (this.safe(e, p)) { d.st = 'anda'; p.an.loop = ''; } else return; }
     if (far < 0.7 || (ex * dx + ez * dz) * 1 < 0 && far < 2.4) { const n = d.seg + d.dir; if (n >= 0 && n < P.length) d.seg = n; else this.next(d); return; }
-    let s = d.pace; if (cross) s = Math.max(s, 1.6); if (g.env.rain > 0.4) s = Math.max(s, 2.6); let vx = (ex / far) * s, vz = (ez / far) * s; if (p.dist < 40) for (const q of g.people) { if (q === p || q.auto || q.down) continue; const ox = q.p.x - p.p.x, oz = q.p.z - p.p.z, o = ox * ox + oz * oz; if (o > 2.6 || o < 1e-4) continue; const ahead = ox * vx + oz * vz; if (ahead < 0) continue; const side = ox * vz - oz * vx > 0 ? -1 : 1, k = (1 - o / 2.6) * 1.1; vx += (vz / s) * side * k; vz -= (vx / s) * side * k; } d.legs.go(vx, vz); void dt;
+    let s = d.pace; if (cross) s = Math.max(s, 1.6); if (g.env.rain > 0.4) s = Math.max(s, 2.6); let vx = (ex / far) * s, vz = (ez / far) * s; if (p.dist < 40) for (const q of g.people) { if (q === p || !aPe(q) || Math.abs(q.p.y - p.p.y) > 1.45) continue; const ox = q.p.x - p.p.x, oz = q.p.z - p.p.z, o = ox * ox + oz * oz; if (o > 2.6 || o < 1e-4) continue; const ahead = ox * vx + oz * vz; if (ahead < 0) continue; const side = ox * vz - oz * vx > 0 ? -1 : 1, k = (1 - o / 2.6) * 1.1; vx += (vz / s) * side * k; vz -= (vx / s) * side * k; } d.legs.go(vx, vz); void dt;
   }
   private next(d: Ped) {
     const g = this.g, n = g.net, e = d.e!, node = d.dir > 0 ? e.b : e.a, L = n.walkAdj[node]; let best = -1, bw = -1; for (const k of L) { const w = n.walks[k]; if (w === e && L.length > 1) continue; const s = g.rnd() * (w.cross >= 0 ? 0.62 : 1); if (s > bw) { bw = s; best = k; } } if (best < 0) { d.dir = -d.dir; d.seg = clamp(d.seg + d.dir, 0, e.p.length - 1); return; } const w = n.walks[best]; d.e = w; d.dir = w.a === node ? 1 : -1; d.seg = d.dir > 0 ? Math.min(1, w.p.length - 1) : Math.max(0, w.p.length - 2); if (w.cross >= 0 && !this.safe(w, d.p)) d.st = 'espera';

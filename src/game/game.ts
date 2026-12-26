@@ -6,6 +6,7 @@ import { GUNS, ORDER } from './weapons.ts';
 import { Combat } from '../actors/combat.ts';
 import { Auto, type Role } from '../actors/auto.ts';
 import { Peds } from '../actors/peds.ts';
+import { Contatos } from '../actors/contato.ts';
 import { Rodas } from '../actors/roda.ts';
 import { Person } from '../actors/person.ts';
 import { B as Bone } from '../actors/rig.ts';
@@ -157,6 +158,8 @@ export class Game {
   }
   foam(a: Auto, w: number) { const b = a.v.b, m = a.v.model; if (this.frame % 2 === 0) this.fx.wake(a.n, b.at(0, 0, -m.L * 0.48, A), m.W * (0.5 + w * 0.5), w, b.v); }
 
+  private contatos = new Contatos();
+
   // ---- contact between people and moving vehicles
   private bodies(dt: number) {
     const P = this.player; for (const p of this.people) {
@@ -177,9 +180,9 @@ export class Game {
 
   // ---- one frame
   update(real: number) {
-    const I = this.input, P = this.player, t0 = now(); I.poll(); this.frame++; if (this.paused) { this.cam.update(0); I.end(); return; } const dt = Math.min(real, 0.1) * this.speed; this.time += dt; this.fx.begin(); this.dir?.update(dt); for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); if (this.par) { if (I.hits('trocar')) this.par.swap(); else if (I.hits('chamar') && !this.dir?.run?.film) this.par.call(); this.par.tick(dt); } this.papo.update(dt); this.juvenal.update(dt); this.entregas.update(dt); this.apagao.update(dt); this.frota.update(dt); this.voos.update(dt); this.predios.update(dt); this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
+    const I = this.input, P = this.player, t0 = now(); I.poll(); this.frame++; if (this.paused) { this.cam.update(0); I.end(); return; } const dt = Math.min(real, 0.1) * this.speed; this.time += dt; this.contatos.inicio(this); this.fx.begin(); this.dir?.update(dt); for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); if (this.par) { if (I.hits('trocar')) this.par.swap(); else if (I.hits('chamar') && !this.dir?.run?.film) this.par.call(); this.par.tick(dt); } this.papo.update(dt); this.juvenal.update(dt); this.entregas.update(dt); this.apagao.update(dt); this.frota.update(dt); this.voos.update(dt); this.predios.update(dt); this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
     const W = this.env, a = this.phys; a.wet = W.wet; const gust = 0.75 + 0.35 * Math.sin(this.time * 0.7) + 0.2 * Math.sin(this.time * 1.9 + 1), ws = Math.max(0, W.wind - 0.5) * 3.4 * gust; a.wind.x = -0.86 * ws; a.wind.z = 0.5 * ws; const t1 = now(); a.step(dt, this.preset.hz > 60 ? 12 : 7); const t2 = now(); this.timing.phys += (t2 - t1 - this.timing.phys) * 0.05;
-    this.rodas.update(dt); this.bodies(dt); this.combat.tick(dt); this.arsenal.tick(dt); P.follow(dt); this.predios.leva(); for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.tick(dt, a.alpha); for (let i = this.people.length - 1; i >= 0; i--) this.people[i]?.tick(dt); this.escadas.draw(dt); this.props.sync(this.debris, a.alpha); this.jet(dt); this.voo.update(dt); this.empina.update(dt); this.voo.pele(); this.cam.update(dt); const e = this.eye; this.fx.cam.x = e.x; this.fx.cam.y = e.y; this.fx.cam.z = e.z;
+    this.rodas.update(dt); this.bodies(dt); this.combat.tick(dt); this.arsenal.tick(dt); this.contatos.resolver(this, dt); P.follow(dt); this.predios.leva(); for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.tick(dt, a.alpha); for (let i = this.people.length - 1; i >= 0; i--) this.people[i]?.tick(dt); this.escadas.draw(dt); this.props.sync(this.debris, a.alpha); this.jet(dt); this.voo.update(dt); this.empina.update(dt); this.voo.pele(); this.cam.update(dt); const e = this.eye; this.fx.cam.x = e.x; this.fx.cam.y = e.y; this.fx.cam.z = e.z;
     W.update(dt, this.time, this.rnd); for (let i = this.thunder.length - 1; i >= 0; i--) { const q = this.thunder[i]; if ((q.t -= dt) <= 0) { this.thunder.splice(i, 1); this.audio?.at('trovao', q.x, 60, q.z, 1, 0.8 + this.rnd() * 0.4, 1800); } } if (this.frame % 90 === 0) this.debris.tidy(e.x, e.z, 95); this.audio?.update(dt); this.hud?.update(dt); I.end(); this.timing.sim += (now() - t0 - this.timing.sim) * 0.05;
   }
   private beacon: Beacon | null = null;
