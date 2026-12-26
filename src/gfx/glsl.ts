@@ -307,12 +307,12 @@ vec3 room(vec2 q,float W,float Hp,float ty,float h,float pid,vec3 rd,float px,ou
 }
 /** Natural stone: bedding, cracks, stains, lichen on top and damp earth at the foot (h = height above the ground). */
 uniform vec3 uTom[13];
-/** The rock of the hills on a model, so that a cliff goes on where the ground ends; grass and moss lie on its ledges. The colour of the model tints it. */
+/** The rock of the hills on a model, so that a cliff goes on where the ground ends; grass and moss lie on its ledges. The colour of the model tints it. Metal = 1 stands for granite: a bald grey dome without layers, with the dark tracks that rain leaves on it. */
 void rocha(inout Surf s,vec3 P){
-    vec3 n=s.n, w=abs(n); bool cima=w.y>.72; vec2 q=cima?P.xz:w.x>w.z?P.zy:P.xy; vec3 T=cima?vec3(1.,0.,0.):w.x>w.z?vec3(0.,0.,1.):vec3(1.,0.,0.), B=cima?vec3(0.,0.,1.):vec3(0.,1.,0.);
+    float gn=s.m; vec3 n=s.n, w=abs(n); bool cima=w.y>.72; vec2 q=cima?P.xz:w.x>w.z?P.zy:P.xy; vec3 T=cima?vec3(1.,0.,0.):w.x>w.z?vec3(0.,0.,1.):vec3(1.,0.,0.), B=cima?vec3(0.,0.,1.):vec3(0.,1.,0.);
     vec3 rd=det(q*.16,4.), rf=det(q*.6+.4,4.), rl=det(q*.031,1.), rs=det(vec2(q.x*.21,q.y*.026),6.), mac=det(P.xz*.0085,1.), mid=det(P.xz*.045+.3,6.); float bd=.5+.5*sin(P.y*1.9+rl.b*9.+q.x*.05);
-    vec3 a=mix(vec3(.10,.082,.068),vec3(.36,.31,.26),clamp(mix(rl.b,rd.b,.6)*.62+rf.b*.38,0.,1.))*(.70+.34*mac.b+.34*rl.b)*(.84+.26*bd); a=mix(a,a*vec3(1.18,.96,.74),smoothstep(.5,.8,rs.b)*.7); a*=mix(1.,.62,smoothstep(.62,.82,rs.r)*.8);
-    vec3 tom=clamp(s.a*8.,.25,1.9); a*=tom; vec3 g=det(P.xz*.42,2.), relva=mix(uTom[0],uTom[1],g.b*.75+mac.b*.35); float sobe=smoothstep(.30,.75,n.y+(rd.b-.5)*.7), musgo=smoothstep(.52,.86,rl.b*.55+rs.b*.3+mid.b*.3)*uTom[12].x;
+    vec3 a=mix(mix(vec3(.10,.082,.068),vec3(.15,.138,.125),gn),mix(vec3(.36,.31,.26),vec3(.43,.40,.36),gn),clamp(mix(rl.b,rd.b,.6)*.62+rf.b*.38,0.,1.))*(.70+.34*mac.b+.34*rl.b)*mix(.84+.26*bd,.95,gn); a=mix(a,a*vec3(1.18,.96,.74),smoothstep(.5,.8,rs.b)*.7); a*=mix(1.,.62,smoothstep(.62,.82,rs.r)*.8); if(gn>.5&&!cima){ vec3 rv=det(vec2(q.x*.052,q.y*.0062)+.37,6.), rw=det(vec2(q.x*.17,q.y*.013)+.11,6.); a*=mix(1.12,.44,smoothstep(.42,.64,rv.r*.72+rw.b*.28)); a=mix(a,a*vec3(1.16,.98,.80),smoothstep(.55,.8,rw.g)*.6); }
+    vec3 tom=clamp(s.a*8.,.25,1.9); a*=tom; vec3 g=det(P.xz*.42,2.), relva=mix(uTom[0],uTom[1],g.b*.75+mac.b*.35); float sobe=smoothstep(.30,.75,n.y+(rd.b-.5)*.7)*(1.-.9*gn), musgo=smoothstep(.52,.86,rl.b*.55+rs.b*.3+mid.b*.3)*uTom[12].x*(1.-gn);
     a=mix(a,mix(vec3(.05,.07,.02),relva*.8,rd.b),musgo*.55); a=mix(a,relva*mix(.7,1.,rf.b),sobe*.92); s.a=a; s.n=bump(n,T,B,mix((rd+rf)*.5,g,sobe),mix(1.15,.6,sobe)); s.r=mix(.8,.93,sobe); s.m=0.; }
 void stone(inout Surf s,vec3 P,float h){
     vec3 T,B; vec4 q=cube(P,s.n,T,B); vec3 f=det(q.xy*.9,5.), c=det(q.xy*.31+.2,4.), m=det(q.xy*.11,1.), k=det(q.xy*.23+.6,6.); float up=s.n.y, bed=.5+.5*sin(P.y*5.5+m.b*7.+P.x*.4);

@@ -16,6 +16,8 @@ export interface Cidade {
   /** largest area that still counts as a block of houses */ quadraMax?: number; /** use of the block with this middle */ quadra?: (cx: number, cz: number) => import('./layout.ts').Zone; /** how a street looks: lanterns instead of lamps, wires on poles, its trees and how many */ rua?: (x: number, z: number) => { antiga: boolean; rede: boolean; arvores: string[]; quanto?: number };
   /** ground of the pavement and of the yard in a zone, by the names in T of ground.ts */ pisos?: Partial<Record<import('./layout.ts').Zone, [string, string]>>;
   /** height over the water up to which the bank of a lake or a river is bare earth (1.5) */ margem?: number;
+  /** how much sand and how much bare earth lies at a place, where a city knows better than the usual rule: the bed of a dry river */ chao?: (x: number, z: number, h: number) => [number, number] | null;
+  /** share of the blocks with a sports court in the yard (0.6) */ quadras?: number;
   /** what grows in the back yards */ quintal?: readonly (readonly [string, number])[];
   /** paints of the houses, by the names in PAL of layout.ts */ cores?: Record<string, number[]>;
   /** the country beyond the edge of the map, for places far from the sea: height at a point outside */ longe?: (x: number, z: number) => number;
