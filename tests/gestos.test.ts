@@ -12,6 +12,34 @@ let A: Assets; const def = (id: string) => new RigDef(id, A.people.get(id + '/bo
 beforeAll(async () => { A = await assets(); }, 150000);
 
 describe('gestos', () => {
+  for (const id of ['teo', 'nando']) it(id + ' mantém os olhos e a boca articulados nos três níveis de detalhe', () => {
+    const face = [B.lids, B.jaw, B.eyeL, B.eyeR, B.lipL, B.lipR, B.browL, B.browR];
+    for (const lod of [0, 1, 2]) {
+      const g = A.people.get(id + '/body.' + lod)!, weights = g.weights!, joints = g.joints!;
+      const active = new Set<number>();
+      let maxError = 0;
+      for (let i = 0; i < g.nv * 4; i += 4) {
+        let sum = 0;
+        for (let k = i; k < i + 4; k++) {
+          sum += weights[k];
+          if (weights[k] > 0) active.add(joints[k]);
+        }
+        maxError = Math.max(maxError, Math.abs(255 - sum));
+      }
+      expect(maxError).toBe(0);
+      expect(face.filter(b => !active.has(b))).toEqual([]);
+    }
+    const anim = new Anim(def(id));
+    Object.assign(anim, { talk: 1, blinkT: .42, glT: 9, mood: .7 });
+    let blink = 0, jaw = 0;
+    for (let i = 0; i < 90; i++) {
+      anim.update(dt, 0, 0, 0);
+      blink = Math.max(blink, Math.abs(anim.r.q[4 * B.lids]));
+      jaw = Math.max(jaw, Math.abs(anim.r.q[4 * B.jaw]));
+    }
+    expect(blink).toBeGreaterThan(.25);
+    expect(jaw).toBeGreaterThan(.075);
+  });
   it('as mãos nunca dão saltos, parado, conversando, com ou sem celular', () => {
     const L: [Loop, Hold, number][] = [['', '', 0], ['conversa', '', 2], ['ouve', '', 1], ['bracos', '', 1], ['', 'celular', 0], ['', 'ligar', 0], ['', '', 0], ['cintura', '', 0], ['conversa', '', 2], ['', 'sacola', 0], ['discute', '', 2], ['', '', 0]];
     for (const id of ['teo', 'nando', 'p_suit', 'p_dress']) { const n = new Anim(def(id)), P = n.r.P, last = new Float32Array(6); let top = 0, when = ''; for (let i = 0; i < 60 * 48; i++) { const [loop, hold, vez] = L[Math.floor(i / 240) % L.length]; n.loop = loop; n.hold = hold; n.vez = vez; n.update(dt, 0, 0, 0); for (let h = 0; h < 2; h++) { const o = (h ? B.handR : B.handL) * 3, v = Math.hypot(P[o] - last[h * 3], P[o + 1] - last[h * 3 + 1], P[o + 2] - last[h * 3 + 2]) / dt; if (i > 30 && v > top) { top = v; when = `${id} ${(i * dt).toFixed(1)} s, ${loop || 'livre'} ${hold}`; } for (let k = 0; k < 3; k++) last[h * 3 + k] = P[o + k]; } } expect(top, when).toBeLessThan(7); }

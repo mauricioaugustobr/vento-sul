@@ -103,7 +103,10 @@ vec3 shade(Surf s,vec3 P){
   vec3 V=normalize(uCam-P), N=s.n; float nv=clamp(dot(N,V),.02,1.); vec3 F0=mix(vec3(s.trans>.5?.028:.04),s.a,s.m), D=s.a*(1.-s.m), c=vec3(0.);
 #ifdef SKIN
   // Skin lets light bleed past the terminator, red furthest; hair is lit as a bundle of strands.
-  float sh=shadow(P,normalize(N+uSun*.5*s.trans))*(1.-.15*ins), a=max(s.r*s.r,.012), rl=dot(N,uSun), nl=max(rl,0.); vec3 wr=clamp((rl+vec3(.15,.085,.055)*s.trans)/(1.+vec3(.15,.085,.055)*s.trans),0.,1.); c+=uSunC*sh*D*max(wr*mix(vec3(1.),wr,.35*s.trans)-nl,vec3(-.2*nl));
+  float sh=shadow(P,normalize(N+uSun*.5*s.trans))*(1.-.15*ins), a=max(s.r*s.r,.012), rl=dot(N,uSun), nl=max(rl,0.);
+  // Keep contact shadow around the lids and nostrils even on low settings.
+  sh*=mix(1.,.47+.41*smoothstep(.04,.89,s.ao),s.trans);
+  vec3 wr=clamp((rl+vec3(.23,.125,.08)*s.trans)/(1.+vec3(.23,.125,.08)*s.trans),0.,1.); c+=uSunC*sh*D*max(wr*mix(vec3(1.),wr,.35*s.trans)-nl,vec3(-.2*nl));
 #else
   float sh=shadow(P,N)*(1.-.15*ins), a=max(s.r*s.r,.012), nl=max(dot(N,uSun),0.);
 #endif
@@ -113,7 +116,7 @@ vec3 shade(Surf s,vec3 P){
 #endif
 #ifdef SKIN
   if(gS>0.){ // two highlights along the hair: a clear one towards the tips, a coloured one towards the roots
-    vec3 H=normalize(uSun+V), t1=normalize(gT+N*(.05+gS*.07-.035)), t2=normalize(gT-N*(.11-gS*.05)); float a1=dot(t1,H), a2=dot(t2,H), e=smoothstep(-.25,.35,dot(N,uSun))*sh, k1=pow(max(1.-a1*a1,0.),70.), k2=pow(max(1.-a2*a2,0.),14.); c+=uSunC*e*(vec3(.030)*k1+D*k2*.85); float tl=dot(gT,uSun); c+=uSunC*sh*D*.30*max(sqrt(max(1.-tl*tl,0.))-nl,0.)*smoothstep(-.5,.4,dot(N,uSun)); }
+    vec3 H=normalize(uSun+V), t1=normalize(gT+N*(.05+gS*.07-.035)), t2=normalize(gT-N*(.11-gS*.05)); float a1=dot(t1,H), a2=dot(t2,H), e=smoothstep(-.25,.35,dot(N,uSun))*sh, k1=pow(max(1.-a1*a1,0.),70.), k2=pow(max(1.-a2*a2,0.),14.); c+=uSunC*e*(vec3(.012)*k1*(.4+gS*.6)+D*k2*.64); float tl=dot(gT,uSun); c+=uSunC*sh*D*.30*max(sqrt(max(1.-tl*tl,0.))-nl,0.)*smoothstep(-.5,.4,dot(N,uSun)); }
 #endif
   float u=N.y*.5+.5; vec3 am=mix(mix(uAmbB,uAmbS,smoothstep(0.,.55,u)),uAmbT,smoothstep(.45,1.,u)); float ao=s.ao; am=mix(am,uInA*(.70+.42*u),ins);
 #ifdef SKIN
@@ -130,11 +133,20 @@ vec3 shade(Surf s,vec3 P){
 #endif
   float so=clamp(pow(max(nv+ao,0.),exp2(-16.*s.r-1.))-1.+ao,0.,1.);
 #ifdef SKIN
-  if(s.m>.15&&s.m<.25) so*=.42; // strands shade each other from what they mirror
+  if(s.m>.15&&s.m<.25) so*=.25; // strands shade each other from what they mirror
 #endif
   #ifdef SKIN
   if(s.cc>0.){ // wet eye: lids and brow keep most of the sky out, one soft window of light stays
-    vec3 up=normalize(vec3(0.,1.,0.)-V*V.y), rt=cross(V,up); float w=dot(N,normalize(V+up*.62+rt*.34)); c+=(uAmbT*1.2+uSunC*sh*.18)*smoothstep(.9915,.9955,w); c+=envCol(R,.10)*(.010+.4*pow(max(1.-nv,0.),5.))*so*mix(.5,.15,smoothstep(-.1,.5,R.y)); s.cc=0.; }
+    vec3 up=vec3(0.,1.,0.)-V*V.y;
+    up/=max(length(up),.0001);
+    vec3 rt=cross(V,up);
+    // Corneal reflection of a broad light source, with a small bright core.
+    float w=dot(N,normalize(V+up*.08+rt*.165));
+    vec3 windowLight=mix(uAmbT,uInA,ins)+uSunC*sh*.08;
+    c+=windowLight*(.13*smoothstep(.975,.998,w)+1.6*smoothstep(.996,.9998,w));
+    c+=envCol(R,.10)*(.015+.4*pow(max(1.-nv,0.),5.))*so*mix(.5,.15,smoothstep(-.1,.5,R.y));
+    s.cc=0.;
+  }
   if(s.trans>.5) c+=D*am*ao*pow(max(1.-nv,0.),3.)*.45; // down on the cheeks
 #endif
   c+=mix(envCol(R,s.r),uInA*.8,ins*smoothstep(.30,.75,s.r))*(F0*eb.x+eb.y)*so; if(s.cc>0.) c+=envCol(R,.02)*min(s.cc*(.04+.96*pow(max(1.-nv,0.),5.)),1.)*so;
@@ -378,9 +390,75 @@ void main(){
 #endif
 #ifdef SKIN
   float al=1.; vec4 tc=texture(uTA,vec3(vU,vL)), tn=texture(uTB,vec3(vU,vL)); vec2 nt=tn.rg*2.-1.; s.ao*=tn.b; bool hair=vK>10.5&&vK<11.5, eye=vK>15.5&&vK<16.5;
-  if(vK<10.5){ s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); s.trans=1.-tn.a*.8; s.r=mix(s.r,1.,tn.a); float w=smoothstep(3.6,.9,dist)*(1.-tn.a); if(w>0.){ vec4 d=texture(uDet,vec3(vU*46.,16.)); float bl=texture(uDet,vec3(vU*9.,16.)).a-.5; nt+=(d.rg*2.-1.)*.55*w; s.r=clamp(s.r+(.62-d.b)*.34*w,.2,1.); s.a*=(1.+(d.b-.62)*.22*w)*(1.+bl*w*vec3(.12,-.16,-.18)); } }
-  else if(hair||vK>30.5){ al=tc.a; bool curl=hair&&vB.y>.004; if(curl) al-=vB.y; float w=max(fwidth(al)*1.3,tn.a>.5?.9:curl?.12:.34); al=clamp((al-(tn.a>.5?.5:.40))/w+.5+(h21(gl_FragCoord.xy)-.5)*.22,0.,1.); if(al<.1) discard; bool st=hair&&tn.a>.1&&tn.a<.4; s.a=(st?vec3(tc.r):tc.rgb)*(hair?2.*vC1:vec3(1.)); if(st){ vec2 q=normalize(tc.gb*2.-1.+1e-4); float an=.5*atan(q.y,q.x); vec2 d=vec2(cos(an),sin(an)); vec3 p1=dFdx(vP), p2=dFdy(vP); vec2 u1=dFdx(vU), u2=dFdy(vU); vec3 W=(p1*u2.y-p2*u1.y)*d.x+(p2*u1.x-p1*u2.x)*d.y; float wl=length(W); if(wl>1e-12){ W/=wl; W=W-N*dot(W,N); gT=W/max(length(W),1e-3); gS=clamp(tc.r*1.1,.02,1.); } } if(hair){ s.r=min(vB.x+.1,.9); s.m=.2; if(vB.x>.75){ s.m=0.; s.ao*=.5; s.a*=1.5; } } }
-  else if(eye){ s.a=tc.rgb*mix(vec3(1.),2.*vC1,tc.a); s.cc=1.; nt=vec2(0.); float ly=ln.y; s.a*=mix(vec3(.30,.24,.22),vec3(1.),smoothstep(.52,.10,ly))*mix(vec3(.62,.50,.47),vec3(1.),smoothstep(-.60,-.22,ly))*mix(vec3(.80,.62,.58),vec3(1.),max(tc.a,smoothstep(.92,.55,abs(ln.x)))); if(tc.a<.5) s.a*=vec3(.90,.86,.84); s.ao*=.85; }
+  if(vK<10.5){
+    float beard=tn.a*(1.+.18*(1.-tn.a));
+    s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,beard),tc.a);
+    s.trans=1.-beard*.8;
+    s.r=mix(s.r,1.,beard);
+    float w=1.-smoothstep(.9,3.6,dist);
+    if(w>0.){
+      vec4 pores=texture(uDet,vec3(vU*25.,16.));
+      float blush=texture(uDet,vec3(vU*9.,16.)).a-.5;
+      float skin=w*(1.-beard);
+      nt+=(pores.rg*2.-1.)*.38*skin;
+      s.r=clamp(s.r+(.62-pores.b)*.23*skin,.32,1.);
+      s.a*=(1.+(pores.b-.62)*.19*skin)*(1.+blush*skin*vec3(.055,-.065,-.06));
+    }
+  }
+  else if(hair||vK>30.5){
+    al=tc.a;
+    bool curl=hair&&vB.y>.004;
+    if(curl) al-=vB.y;
+    float w=max(fwidth(al)*1.3,tn.a>.5?.9:curl?.12:.34);
+    al=clamp((al-(tn.a>.5?.5:.40))/w+.5+(h21(gl_FragCoord.xy)-.5)*.22,0.,1.);
+    if(al<.1) discard;
+    bool st=hair&&tn.a>.1&&tn.a<.4;
+    s.a=(st?vec3(tc.r):tc.rgb)*(hair?2.*vC1:vec3(1.));
+    if(st){
+      vec2 q=normalize(tc.gb*2.-1.+1e-4);
+      float an=.5*atan(q.y,q.x);
+      vec2 d=vec2(cos(an),sin(an));
+      vec3 p1=dFdx(vP), p2=dFdy(vP);
+      vec2 u1=dFdx(vU), u2=dFdy(vU);
+      vec3 W=(p1*u2.y-p2*u1.y)*d.x+(p2*u1.x-p1*u2.x)*d.y;
+      float wl=length(W);
+      if(wl>1e-12){
+        W/=wl; W=W-N*dot(W,N);
+        gT=W/max(length(W),1e-3); gS=clamp(tc.r*1.1,.02,1.);
+      }
+    }
+    if(hair){
+      s.r=min(vB.x+.20,.9); s.m=.2; s.a*=1.13;
+      // Close-up fibres follow the crown in the unposed mesh, so they don't
+      // drift when the head turns. Fade before the strands become subpixel.
+      if(st&&dist<3.&&vB.x<.6){
+        vec3 q=vLp-vec3(0.,1.664,.056);
+        float angle=atan(q.x,max(q.y,-.012)+.027);
+        float flow=angle+.055*sin(5.*angle+17.*q.z)+.055*sin(1.7*angle-31.*q.z);
+        float fade=(1.-smoothstep(.9,3.,dist))*(1.-smoothstep(.012,.037,fwidth(flow)));
+        float fibre=sin(193.*flow+2.*sin(31.*flow))+sin(347.*flow+sin(angle*63.));
+        float lock=sin(flow*69.+.75*sin(flow*13.));
+        float pattern=fade*(.11*fibre+.15*lock);
+        s.a*=1.+pattern;
+        s.r=clamp(s.r-.22*pattern,.42,.82);
+        gS=clamp(gS+pattern,.02,1.);
+      }
+      if(vB.x>.75){ s.m=0.; s.ao*=.5; s.a*=1.5; }
+    }
+  }
+  else if(eye){
+    s.a=tc.rgb*mix(vec3(1.),2.*vC1,tc.a);
+    s.cc=1.; nt=vec2(0.);
+    // Soft occlusion from upper lid and corners. A small sky reflection stays
+    // visible on the cornea when the stronger, view-dependent one is occluded.
+    s.a*=mix(vec3(1.),vec3(.30,.24,.22),smoothstep(.10,.52,ln.y));
+    s.a*=mix(vec3(.62,.50,.47),vec3(1.),smoothstep(-.60,-.22,ln.y));
+    s.a*=mix(vec3(.80,.62,.58),vec3(1.),max(tc.a,1.-smoothstep(.55,.92,abs(ln.x))));
+    s.a*=mix(vec3(.90,.86,.84),vec3(1.26,1.2,1.13),tc.a);
+    s.ao=mix(.38,1.,s.ao)*.93;
+    float reflection=1.-smoothstep(.025,.095,length(ln.xy-vec2(-.155,.015)));
+    s.e=mix(uAmbS,uInA,inside(vP))*.95*reflection*smoothstep(.35,.82,dot(N,V));
+  }
   else { if(vK>17.5&&vK<18.5&&vC2.x>1.5){ s.a=dicoCloth(floor(vC.b*3.984+.5)); } else if(vK>17.5&&vK<18.5){ float p=floor(vC.b*3.984+.5); vec2 q=vec2((mod(p,2.)+clamp(vC.r,.002,.998))*.5,(p<1.5?clamp(vC.g,.002,.998)*608.:608.+clamp(vC.g,.004,.996)*240.)/848.); vec3 k=texture(uTC,vec3(q,max(vC2.x,0.))).rgb; s.a=tc.rgb*2.*(vC2.x<-.5?vC1:toLin(k)); } else s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); vec4 q=cube(vLp,ln,T,B); float w=smoothstep(7.,1.5,dist)*step(s.m,.5)*step(.45,s.r); vec3 d=det(q.xy*21.,15.); s.a*=1.+.26*(d.b-.5)*w; nt+=(d.rg*2.-1.)*.16*w; }
   if(vK<17.5||vK>18.5) s.a*=max(vC.rgb,0.); if(!eye) s.n=nmap(N,vP,vU,nt*(1.05-.25*length(nt)));
 #else
