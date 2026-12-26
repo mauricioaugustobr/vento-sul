@@ -24,7 +24,7 @@ export class Walker implements Sim {
   constructor(P: Phys, x: number, y: number, z: number, sea: SeaLike | null = null) {
     this.P = P; this.sea = sea; this.body = P.w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + MID, z)); this.col = P.w.createCollider(RAPIER.ColliderDesc.capsule(HALF, R).setCollisionGroups(mask(LAYER.body, LAYER.prop)).setFriction(0), this.body); const k = (this.kcc = P.w.createCharacterController(0.02)); k.setUp({ x: 0, y: 1, z: 0 }); k.setMaxSlopeClimbAngle(0.92); k.setMinSlopeSlideAngle(0.86); k.disableAutostep(); k.disableSnapToGround(); k.setApplyImpulsesToDynamicBodies(false); k.setCharacterMass(80); this.place(x, y, z); P.sims.add(this);
   }
-  place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); Object.assign(this.p0, this.p); Object.assign(this.v, { x: 0, y: 0, z: 0 }); this.yaw = yaw; this.mode = 'chao'; this.stair = null; this.groundCar = null; this.chute = this.asas = 0; this.planar = this.firme = false; this.velame = VELAMES.quadrado; this.airT = 0; this.sync(true); }
+  place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); Object.assign(this.p0, this.p); Object.assign(this.v, { x: 0, y: 0, z: 0 }); this.yaw = yaw; this.mode = 'chao'; this.stair = null; this.groundCar = null; this.chute = this.asas = 0; this.planar = this.firme = false; this.velame = VELAMES.quadrado; this.airT = this.coyote = this.jumpBuf = 0; this.jump = false; this.sync(true); }
   /** Test the whole walking capsule before handing control back, including the vehicle itself. */
   fits(x: number, y: number, z: number) {
     return !this.P.w.intersectionWithShape({ x, y: y + MID, z }, { x: 0, y: 0, z: 0, w: 1 }, this.col.shape, undefined, A_PE, this.col);
@@ -58,8 +58,13 @@ export class Walker implements Sim {
     if (this.mode === 'escalando') { const c = this.climb; c.t += h; const k = sat(c.t / c.dur), a = smooth(0, 0.68, k), b = smooth(0.45, 1, k); p.x = lerp(c.x0, c.x1, b); p.z = lerp(c.z0, c.z1, b); p.y = c.over > Math.max(c.y0, c.y1) ? (k < 0.58 ? lerp(c.y0, c.over, smooth(0, 0.58, k)) : lerp(c.over, c.y1, smooth(0.62, 1, k))) : lerp(c.y0, c.y1, a); v.x = v.y = v.z = 0; if (k >= 1) { this.mode = 'chao'; this.airT = 0; } this.sync(); return; }
     if (this.mode === 'escada') { this.rungs(h); return; }
     if (this.depth > 1.3 && this.mode !== 'agua') { this.onSplash?.(-v.y); this.mode = 'agua'; this.chute = 0; v.y *= 0.35; } if (this.mode === 'agua') { this.swim(h); return; }
-    if (this.mode === 'ar' && this.jumpBuf > 0 && this.hasChute && this.airT > 0.25 && v.y < 1 && p.y - P.floor(p.x, p.z, p.y + 0.5) > 8) { this.jumpBuf = 0; this.mode = 'paraquedas'; this.chute = 0; }
-    const high = this.mode === 'queda' || this.mode === 'paraquedas'; if (this.mode === 'ar' && v.y < -13 && p.y - P.floor(p.x, p.z, p.y + 0.5) > 14) this.mode = 'queda'; if (high) { this.fly(h); return; }
+    // A second press just after stepping off a roof must not expire while
+    // waiting for free fall. Clearance protects normal jumps and low dives.
+    if (this.mode === 'ar') {
+      const deploy = this.jumpBuf > 0 && this.hasChute;
+      if ((deploy || v.y < -13) && this.clearance() > (deploy ? 8 : 14)) this.mode = 'queda';
+    }
+    if (this.mode === 'queda' || this.mode === 'paraquedas') { this.fly(h); return; }
 
     const ground = this.mode === 'chao', W = this.wish, car = this.groundCar, gx = car && ground ? car.b.v.x : 0, gz = car && ground ? car.b.v.z : 0, acc = ground ? 26 : 5; let ax = W.x + gx - v.x, az = W.z + gz - v.z; const L = Math.hypot(ax, az), st = acc * h * (Math.hypot(W.x, W.z) < 0.1 ? 1.2 : 1); if (L > st) { ax *= st / L; az *= st / L; } v.x += ax; v.z += az; if (this.depth > 0.5) { const q = Math.pow(0.12, h * sat(this.depth - 0.3)); v.x *= q; v.z *= q; }
     const want = this.face ?? (Math.hypot(W.x, W.z) > 0.2 ? Math.atan2(W.x, W.z) : this.yaw), dy = wrapPi(want - this.yaw), rate = (this.face !== null ? 14 : lerp(11, 6.5, sat(this.speed / 7))) * h; this.yaw = wrapPi(this.yaw + clamp(dy * damp(16, h) * 1.4, -rate, rate));
@@ -87,8 +92,23 @@ export class Walker implements Sim {
     const { v, p, wish: W } = this, k = damp(2.6, h); v.x += (W.x * 0.55 - v.x) * k; v.z += (W.z * 0.55 - v.z) * k; const top = this.water - 1.42, want = this.dive ? -1.7 * this.dive : clamp((top - p.y) * 3.2, -2, 2.2); v.y += (want - v.y) * damp(4, h); if (Math.hypot(W.x, W.z) > 0.2) { const dy = wrapPi(Math.atan2(W.x, W.z) - this.yaw); this.yaw = wrapPi(this.yaw + dy * damp(5, h)); }
     if (this.jumpBuf > 0 && p.y > top - 0.35 && this.ledge()) { this.jumpBuf = 0; return; } const g = this.slide(h, v.x, v.y, v.z); if (this.water < -50 || (this.depth < 1.12 && g)) { this.mode = 'chao'; v.y = 0; }
   }
+  private clearance() {
+    const { x, y, z } = this.p;
+    const water = this.sea?.isWater(x, z) ? this.sea.height(x, z) : -Infinity;
+    return y - Math.max(this.water, water, this.P.floor(x, z, y + 0.5));
+  }
   private fly(h: number) {
-    const { v, p } = this, open = this.mode === 'paraquedas'; if (this.jumpBuf > 0) { this.jumpBuf = 0; if (!open && this.hasChute) { this.mode = 'paraquedas'; this.chute = 0; } else if (open && !this.firme && p.y - this.P.floor(p.x, p.z, p.y) > 6) { this.mode = 'queda'; } }
+    const { v, p } = this;
+    if (this.jumpBuf > 0) {
+      this.jumpBuf = 0;
+      if (this.mode === 'queda' && this.hasChute) {
+        this.mode = 'paraquedas'; this.chute = 0;
+      } else if (this.mode === 'paraquedas' && !this.firme && this.chute >= 1 && this.clearance() > 6) {
+        // Preserve an intentional cutaway, but ignore double taps during inflation.
+        this.mode = 'queda'; this.chute = 0;
+      }
+    }
+    const open = this.mode === 'paraquedas';
     const A = this.velame, up = this.subida ? this.subida(p.x, p.y, p.z) : 0; this.asas = approach(this.asas, !open && this.planar ? 1 : 0, h * 2.2); this.bank = approach(this.bank, this.steer, h * 2.5); this.yaw = wrapPi(this.yaw + this.bank * h * (open ? A.vira : lerp(1.6, 0.95, this.asas))); const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw); let sp: number, vy: number, k: number; if (open) { this.chute = Math.min(1, this.chute + h * 0.9); const fl = this.brake, d = A === VELAMES.asa ? this.dive : 0; sp = lerp(A.v0, A.v1, fl) + d * 11; vy = lerp(-A.s0, -A.s1, fl) - Math.abs(this.bank) * A.s0 * 0.5 - d * d * 5.5 + up * A.sobe; k = this.chute * A.k; } else { const e = this.asas; sp = lerp(14 * sat(0.35 + this.dive * 0.9), 41 + this.dive * 16 - this.brake * 17, e); vy = lerp(-52 - this.dive * 12 + this.brake * 9, -13.5 - this.dive * 17 + this.brake * 5, e); k = lerp(0.32, 0.55, e); } const W = this.P.wind, wk = open && A === VELAMES.asa ? 0.16 : 0.5; v.x += (fx * sp + W.x * wk - v.x) * damp(k * 1.1, h); v.z += (fz * sp + W.z * wk - v.z) * damp(k * 1.1, h); v.y += (vy - v.y) * damp(open ? k : lerp(0.2, 0.75, this.asas), h);
     const was = v.y; if (this.slide(h, v.x, v.y, v.z)) { this.mode = 'chao'; this.chute = 0; this.asas = 0; this.airT = 0; v.y = 0; this.onLand?.(open ? Math.max(0, -was - 3) : -was); }
   }

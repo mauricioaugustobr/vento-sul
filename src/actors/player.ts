@@ -22,6 +22,9 @@ export class Player {
   g: Game; me: Person; walker: Walker; auto: Auto | null = null; enter: Entering | null = null; aiming = false; mouseFly = false; scopeFov = 44; gun: Gun = 'punho'; guns = new Map<Gun, Own>(); /** the weapon before this one, and the last one used of each kind */ antes: Gun = 'punho'; private ult: Partial<Record<Classe, Gun>> = {}; /** vests owned and what each still takes; the one being worn */ coletes: Partial<Record<Colete, number>> = {}; colete: Colete | '' = ''; /** weapon tried on in a shop */ vitrine: Gun | null = null; /** things in the bag */ coisas: Partial<Record<Coisa, number>> = {}; luz = false; /** seconds of endless breath */ pique = 0; money = 0; chute = false; stamina = 1; private cool = 0; /** seconds the mouse still points the plane */ private aponta = 0; /** seconds the bike has been waiting for its passenger */ private garupa = 0; private combo = 0; private comboT = 0; private reloadT = 0; private hold = 0; private regen = 0; private air = 0; breath = 1; hitT = 0; hitKill = false; hitHead = false; hurtT = 0; hurtDir = 0; control = true; /** the script holds the character still */ locked = false; near: { a: Auto; seat: number } | null = null; private stick = 0; private aimT: Person | null = null; lastAuto: Auto | null = null; stats = { km: 0, mortes: 0, prisoes: 0, ar: 0, saltos: 0, juvenal: 0, pacotes: 0 }; private bang = 0; crouched = false; private runOn = false; filming = false; /** walks by itself to a point (cutscenes) */ script: { x: number; z: number; speed: number } | null = null; /** seconds left with the hands full */ busy = 0; /** pose of the arms that something else asks for */ grab: '' | 'escada' | 'trilhos' = ''; /** carries the ladder */ load = false; /** the mouse wheel is being used for something else, seconds */ wheel = 0; private fl = 0; private fr = 0;
   constructor(g: Game, id: string, x: number, y: number, z: number, yaw: number, outfit: Outfit) {
     this.g = g; this.me = new Person(g, id, x, y, z, yaw, outfit); this.me.tag = 'jogador'; g.people.push(this.me); g.crowd.hero = this.me.slot; this.guns.set('punho', { mag: 0, ammo: 0 }); this.walker = new Walker(g.phys, x, y, z, g.sea); this.walker.yaw = yaw; const w = this.walker;
+    // A basic reserve is always available in flight. The saved chute flag
+    // still describes the personal equipment in the backpack.
+    w.hasChute = true;
     w.onLand = (v) => { this.me.an.impact(v); g.audio?.at('queda', w.p.x, w.p.y, w.p.z, sat(v / 14) * 0.8); if (v > 12.5) { this.me.hurt((v - 11) * 7.5, null, 'queda'); if (!this.me.dead && v > 14) this.tumble(w.v.x, 0, w.v.z, 3); g.cam.shake(0.6); } if (this.air > 0.35 && v > 6) g.input.rumble(0.4, 0.2, 90); }; w.onSplash = (v) => { g.fx.splash(w.p.x, w.water, w.p.z, 1.5 + v * 0.25); g.audio?.at('mergulho', w.p.x, w.p.y, w.p.z, sat(0.3 + v / 14)); if (v > 24) this.me.hurt((v - 22) * 4, null, 'queda'); };
     this.me.onHurt = (d, by) => { this.hurtT = 1; this.regen = 6; if (by) this.hurtDir = Math.atan2(by.p.x - this.me.p.x, by.p.z - this.me.p.z); g.cam.shake(Math.min(0.6, d * 0.02)); g.input.rumble(0.7, 0.5, 120); };
   }
@@ -194,12 +197,12 @@ export class Player {
     if (!quiet) g.audio?.at('portafecha', x, y, z, 0.6);
     g.exited?.(a);
     if (fast) { this.tumble(v.x * 0.9, 1.2, v.z * 0.9, 4); m.hurt(clamp((sp - 8) * 1.6, 2, 45), null, 'queda'); }
-    if (high > 14) { this.stats.saltos++; w.mode = 'queda'; if (this.chute) w.hasChute = true; }
+    if (high > 14) { this.stats.saltos++; w.mode = 'queda'; }
   }
 
   // ---- per frame, before physics
   think(dt: number) {
-    const g = this.g, I = g.input, m = this.me, w = this.walker, free = this.control && !this.locked && !g.cam.shot && !g.cam.free; this.cool -= dt; this.hitT -= dt; this.hurtT = Math.max(0, this.hurtT - dt * 1.4); this.comboT -= dt; if (this.comboT < 0) this.combo = 0; this.health(dt); w.hasChute = this.chute; const mv = free ? I.move() : { x: 0, y: 0 }; this.stick = Math.hypot(mv.x, mv.y); this.findAuto();
+    const g = this.g, I = g.input, m = this.me, w = this.walker, free = this.control && !this.locked && !g.cam.shot && !g.cam.free; this.cool -= dt; this.hitT -= dt; this.hurtT = Math.max(0, this.hurtT - dt * 1.4); this.comboT -= dt; if (this.comboT < 0) this.combo = 0; this.health(dt); const mv = free ? I.move() : { x: 0, y: 0 }; this.stick = Math.hypot(mv.x, mv.y); this.findAuto();
     // A fall or an external seat change can detach the person before Player is notified.
     if (!this.auto && m.auto && !this.enter && !m.down) {
       this.auto = m.auto; w.enable(false); this.near = null;
@@ -208,13 +211,28 @@ export class Player {
     if (m.down) { this.stopBoarding(); this.fallen(dt); return; }
     if (this.attachedDoor && this.attachedDoor !== this.enter) { this.letGo(); return; }
     if (this.enter) { this.entering(dt, free && I.hits('veiculo')); return; }
-    if (m.riseT > 0) { w.wish.x = w.wish.z = 0; this.aiming = m.an.aiming = false; m.an.hold = ''; m.item = ''; if (m.riseT < 0.55 && this.stick > 0.5) { m.riseT = 0; m.an.act = ''; m.an.ease(0.3); } else return; } if (this.auto) { this.drive(dt, free); return; } this.busy -= dt; if (!free || this.busy > 0) { w.wish.x = w.wish.z = 0; if (this.busy <= 0) w.face = null; w.steer = w.brake = 0; this.aiming = false; m.an.aiming = false; this.crouched = false; const q = this.script; if (q) { const dx = q.x - w.p.x, dz = q.z - w.p.z, d = Math.hypot(dx, dz), v = Math.min(q.speed, d * 2.4 + 0.3); if (d < 0.3) this.script = null; else { w.wish.x = (dx / d) * v; w.wish.z = (dz / d) * v; } } if (this.busy > 0 || g.cam.shot) { m.an.hold = this.grab; m.item = ''; } else this.arms(); return; }
+    if (m.riseT > 0) { w.wish.x = w.wish.z = 0; this.aiming = m.an.aiming = false; m.an.hold = ''; m.item = ''; if (m.riseT < 0.55 && this.stick > 0.5) { m.riseT = 0; m.an.act = ''; m.an.ease(0.3); } else return; }
+    if (this.auto) {
+      this.drive(dt, free);
+      // Both keys may arrive in the same frame at a low frame rate.
+      if (free && !this.auto && w.mode === 'queda' && I.hits('pular')) w.press();
+      return;
+    }
+    this.busy -= dt;
+    // The jumping school may still be fading in after the player has leapt.
+    if (free && this.busy > 0 && w.mode === 'queda' && I.hits('pular')) w.press();
+    if (!free || this.busy > 0) { w.wish.x = w.wish.z = 0; if (this.busy <= 0) w.face = null; w.steer = w.brake = 0; this.aiming = false; m.an.aiming = false; this.crouched = false; const q = this.script; if (q) { const dx = q.x - w.p.x, dz = q.z - w.p.z, d = Math.hypot(dx, dz), v = Math.min(q.speed, d * 2.4 + 0.3); if (d < 0.3) this.script = null; else { w.wish.x = (dx / d) * v; w.wish.z = (dz / d) * v; } } if (this.busy > 0 || g.cam.shot) { m.an.hold = this.grab; m.item = ''; } else this.arms(); return; }
     if (I.hits('veiculo') && this.near && !g.empina.on) { if (this.load) g.escadas.hands(this.near.a); this.board(this.near.a); return; } if (g.empina.on) { /* flying a kite: the feet stay, the hands work */ w.wish.x = w.wish.z = 0; w.steer = w.brake = 0; w.dive = 0; w.face = g.empina.rumo; this.aiming = false; this.crouched = false; m.an.aiming = false; m.an.crouch = 0; m.an.hold = 'pipa'; m.item = 'carretilha'; this.stamina = approach(this.stamina, 1, dt * 0.16); this.zoomKeys(); return; } const cy = g.cam.yaw, fx = Math.sin(cy), fz = Math.cos(cy), mode = w.mode, foot = mode === 'chao' || mode === 'ar'; this.wheel -= dt;
     if (mode === 'escada' && w.stair) { w.wish.x = w.wish.z = 0; w.stair.rise = clamp(mv.y, -1, 1); w.stair.fast = I.held('correr'); if (I.hits('pular')) w.press(); this.aiming = false; this.crouched = false; m.an.aiming = false; m.an.crouch = 0; m.an.hold = ''; m.item = ''; this.zoomKeys(); return; }
     // walking is the rule; only the run key makes anybody run, and it never switches itself on and off
     if (g.set.toggleRun || I.device === 'gamepad' || I.device === 'toque') { if (I.hits('correr')) this.runOn = !this.runOn; if (this.stick < 0.1) this.runOn = false; } else this.runOn = I.held('correr'); const run = this.runOn && this.stick > 0.3 && !this.crouched; if (this.pique > 0) { this.pique -= dt; this.stamina = 1; } else this.stamina = approach(this.stamina, run && foot && !this.load ? 0 : 1, dt * (run && foot ? 0.042 : 0.16)); if (I.hits('abaixar') && foot) this.crouched = !this.crouched; if (!foot || this.load) this.crouched = false; m.an.crouch = this.crouched ? 1 : 0;
     if (g.set.toggleAim) { if (I.hits('mirar')) this.aiming = !this.aiming; } else this.aiming = I.held('mirar'); if (!foot || this.load || this.gun === 'punho' || (corpo(this.gun) && this.gun !== 'chinelo')) this.aiming = false; const G = GUNS[this.gun]; const s = this.aiming ? (this.crouched ? 1.3 : 2.1) : this.crouched ? 1.5 : run ? (this.load ? RUN.jog * 0.82 : lerp(RUN.cansa, RUN.sprint, smooth(0, 0.3, this.stamina)) * (this.colete && m.armor > 0 ? 1 - COLETES[this.colete].peso : 1)) : mode === 'agua' ? RUN.jog : this.load ? RUN.walk * 0.92 : RUN.walk; const k = this.stick > 0.05 ? s * (run ? 1 : sat(this.stick * 1.2)) : 0, l = this.stick || 1, ux = (fx * mv.y - fz * mv.x) / l, uz = (fz * mv.y + fx * mv.x) / l; w.wish.x = ux * k; w.wish.z = uz * k;
-    if (I.hits('pular')) { if (this.crouched) this.crouched = false; else if (!this.load) w.press(); } w.dive = mode === 'agua' ? (I.held('abaixar') ? 1 : 0) : mode === 'queda' || mode === 'paraquedas' ? sat(mv.y) : 0; w.steer = -mv.x; w.brake = sat(-mv.y); const shooting = this.arms(); w.face = this.aiming || shooting ? cy : null; if (this.load) m.an.aiming = false; else if (mode !== 'queda' && mode !== 'paraquedas') this.weapons(dt, G); m.an.asas = w.asas; this.zoomKeys();
+    if (I.hits('pular')) {
+      if (mode === 'queda' || mode === 'paraquedas') w.press();
+      else if (this.crouched) this.crouched = false;
+      else if (!this.load) w.press();
+    }
+    w.dive = mode === 'agua' ? (I.held('abaixar') ? 1 : 0) : mode === 'queda' || mode === 'paraquedas' ? sat(mv.y) : 0; w.steer = -mv.x; w.brake = sat(-mv.y); const shooting = this.arms(); w.face = this.aiming || shooting ? cy : null; if (this.load) m.an.aiming = false; else if (mode !== 'queda' && mode !== 'paraquedas') this.weapons(dt, G); m.an.asas = w.asas; this.zoomKeys();
     if (this.stick > 0.2) g.debris.kick(w.p.x, w.p.y, w.p.z, w.v.x, w.v.z);
   }
   private zoomKeys() { const g = this.g; if (!g.input.hits('camera')) return; const V = VISTAS[(VISTAS.findIndex((v) => v.id === g.set.camera) + 1) % VISTAS.length]; g.set.camera = V.id; saveSettings(g.set); g.cam.glide(0.35); g.hud?.toast(['Câmera', 'Camera', 'Cámara'], V.name, 'camera'); }

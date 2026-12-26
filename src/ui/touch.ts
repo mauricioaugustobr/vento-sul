@@ -43,7 +43,7 @@ export class Touch {
         if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
       }
     }
-    if (k === 'queda') { vis('pular', w === 'queda' ? P.chute : false); vis('mirar', w === 'queda'); vis('correr', w === 'queda' && g.voo.temAsas); } if (car) { vis('mirar', side); vis('atacar', side && this.aim); } if (k === 'carro' && a) vis('freio', true);
+    if (k === 'queda') { vis('pular', w === 'queda' && P.walker.hasChute); vis('mirar', w === 'queda'); vis('correr', w === 'queda' && g.voo.temAsas); } if (car) { vis('mirar', side); vis('atacar', side && this.aim); } if (k === 'carro' && a) vis('freio', true);
     I.touch.mx = car ? clamp(this.x * 1.15, -1, 1) : this.x; I.touch.my = car ? this.gas - this.rev : this.y; if (!P.control) { I.touch.mx = I.touch.my = 0; }
   }
 }
