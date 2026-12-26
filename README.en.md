@@ -75,6 +75,12 @@ On a phone the buttons appear on screen and follow what you are doing. To change
 - Each apartment has its own garage with two to four marked spaces. Stop at the green icon, press `E` and choose a space. Your vehicle stays there even after you reload the game. Changing the plates of a stolen vehicle costs money. Check the address and space under **Garage → Vehicles**. To leave, get in with `F` or choose **Take out** at that garage.
 - Find **Marina Docks** on the map or take a taxi there. Three marked piers have two trawlers, two speedboats and two jet skis. Walk up to a boat and press `F` to board it. Stop alongside the pier and press `F` again to step ashore.
 
+### Calling Dico for a ride
+
+On foot near a street, outside missions and police chases, press `T` and open **Taxi**. Pick a destination and confirm the fare with **Request taxi**. Look for Dico do Catete’s yellow cab on the map. In São Telmo the list includes the North Docks and any properties you have bought.
+
+Walk up to the stopped taxi and press `E` to get in. You can cancel in the app for free until then. Téo and Nando can ride together. Enjoy the ride or press `E` to skip ahead. To get out early, press `F` and wait for the driver to stop. The fare is charged once, when you board.
+
 ### Piano and karaoke on board
 
 As Téo or Nando, head to **North Docks** (Cais do Norte) in São Telmo. At the gangway of the *Rainha do Atlântico*, press `E` on the keyboard, `X` on the gamepad or tap **Go aboard**. Both activities are on deck 1, **Tide Square** (Praça das Marés). Use the same control near the piano or the microphone.

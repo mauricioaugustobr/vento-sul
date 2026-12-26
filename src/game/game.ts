@@ -114,11 +114,22 @@ export class Game {
   /** Somebody comes off a motorbike or a bicycle. */
   toss(a: Auto) {
     const q = a.driver, b = a.v.b, me = this.player.me; if (!q || q === me) return; const by = this.blame.get(a) ?? null, v = { x: b.v.x, z: b.v.z }; a.empty(q); if (a.brain) { this.traffic?.J.free(a.n); a.brain = null; } if (a.role === 'transito') { a.role = 'parado'; this.traffic?.loose.add(a); } const y = this.phys.floor(b.p.x, b.p.z, b.p.y + 1.4); q.place(b.p.x, y + 0.35, b.p.z, b.yaw()); q.fall(v.x * 0.85, 2, v.z * 0.85, 2.2, 0.85); if (a.dist < 60) this.audio?.voice(q, 'susto');
-    if (q.tag === 'civil') { this.peds?.add(q); if (by === me && (this.player.auto?.v.speedAbs ?? 0) > 6) this.crime('atropelamento', me, q.p.x, q.p.z); }
+    if (q.tag === 'civil') { this.peds?.add(q); if (by === me && this.player.auto?.driver === me && this.player.auto.v.speedAbs > 6) this.crime('atropelamento', me, q.p.x, q.p.z); }
   }
   crashed(a: Auto, c: Crash) {
     const p = c.p, me = a === this.player?.auto, o = c.other instanceof Vehicle ? this.autoOf(c.other) : null; if (a.dist < 160) { if (this.time - a.bangT > 0.14 || c.dv > a.bang * 1.4) { a.bangT = this.time; a.bang = c.dv; this.audio?.at(c.dv > 4 ? 'batidao' : 'batida', p.x, p.y, p.z, sat(0.18 + c.dv / 9), 0.9 + this.rnd() * 0.2, 160); } if (c.dv > 0.9) this.fx.sparks(p.x, p.y, p.z, Math.min(26, 4 + c.dv * 3), 3 + c.dv * 0.6, -c.dir.x, 0.4, -c.dir.z); if (c.dv > 4.5) this.fx.puff(p.x, p.y, p.z, 5, 0.8, [0.6, 0.58, 0.55], 0.35, 0.8, 1, 1.5); }
-    if (c.dv > 9 && a.ladder) this.escadas.fling(a, -c.dir.x * c.dv * 0.25, 2.2, -c.dir.z * c.dv * 0.25); if (me) { this.cam.shake(Math.min(1.1, c.dv * 0.1)); this.input.rumble(c.dv / 8, c.dv / 10, 90 + c.dv * 14); if (c.dv > 9.5) this.player.me.hurt((c.dv - 9) * 3.2, null, 'carro'); if (o) this.blame.set(o, this.player.me); } if (o && o === this.player?.auto && !me) { /* on foot there is no car of the player: a stranger's crash into a wall is nobody's fault */ this.blame.set(a, this.player.me); if (c.dv > 1.6) { this.traffic?.bumped(a, c.dv); if (a.kit === 'patrol') this.crime('batida', this.player.me); } } if (me && o && c.dv > 1.4) { this.traffic?.bumped(o, c.dv); if (o.kit === 'patrol') this.crime('batida', this.player.me); } this.dir?.crashed(a, o, c.dv);
+    if (c.dv > 9 && a.ladder) this.escadas.fling(a, -c.dir.x * c.dv * 0.25, 2.2, -c.dir.z * c.dv * 0.25);
+    // Passengers feel the impact, but only the driver can provoke a confrontation.
+    const hit = me ? o : o && o === this.player?.auto ? a : null, by = this.player?.auto?.driver;
+    if (me) { this.cam.shake(Math.min(1.1, c.dv * 0.1)); this.input.rumble(c.dv / 8, c.dv / 10, 90 + c.dv * 14); if (c.dv > 9.5) this.player.me.hurt((c.dv - 9) * 3.2, null, 'carro'); }
+    if (hit && by) {
+      this.blame.set(hit, by);
+      if (by === this.player.me && c.dv > (me ? 1.4 : 1.6)) {
+        this.traffic?.bumped(hit, c.dv);
+        if (hit.kit === 'patrol') this.crime('batida', by);
+      }
+    }
+    this.dir?.crashed(a, o, c.dv);
   }
   foam(a: Auto, w: number) { const b = a.v.b, m = a.v.model; if (this.frame % 2 === 0) this.fx.wake(a.n, b.at(0, 0, -m.L * 0.48, A), m.W * (0.5 + w * 0.5), w, b.v); }
 
@@ -137,7 +148,7 @@ export class Game {
   }
   private runOver(p: Person, a: Auto, rel: number, nx: number, nz: number) {
     const me = p === this.player.me, by = a.driver ?? null, b = a.v.b, dmg = 0.42 * Math.pow(rel, 1.9) * (a.kind === 'moto' ? 0.7 : 1) * (me && this.set.level === 'historia' ? 0.5 : 1), h = Math.min(m0(a), 1), up = 1.2 + rel * (0.16 + 0.12 * (1 - h)); this.audio?.at('atropela', p.p.x, p.p.y + 0.8, p.p.z, sat(0.3 + rel / 14)); if (me) this.player.tumble(0, 0, 0, 3); else p.fall(0, 0, 0, 3, 1); const R = p.rag; if (R) { const k = 0.78; R.kick(b.v.x * k + nx * rel * 0.25, up, b.v.z * k + nz * rel * 0.25, 2.5); R.push(7, b.v.x * 3, 0, b.v.z * 3); R.push(9, b.v.x * 3, 0, b.v.z * 3); }
-    b.b.applyImpulse({ x: -nx * rel * 45, y: 0, z: -nz * rel * 45 }, true); if (rel > 8) { a.v.dent({ x: p.p.x - nx * 0.3, y: p.p.y + 0.8, z: p.p.z - nz * 0.3 }, 0.05); a.v.damage(rel * 1.2); } p.hurt(dmg, by, 'carro', nx, nz); if (a === this.player.auto) { this.cam.shake(0.25); this.input.rumble(0.5, 0.3, 90); if (p.tag === 'policia') this.crime('policial', this.player.me); }
+    b.b.applyImpulse({ x: -nx * rel * 45, y: 0, z: -nz * rel * 45 }, true); if (rel > 8) { a.v.dent({ x: p.p.x - nx * 0.3, y: p.p.y + 0.8, z: p.p.z - nz * 0.3 }, 0.05); a.v.damage(rel * 1.2); } p.hurt(dmg, by, 'carro', nx, nz); if (a === this.player.auto) { this.cam.shake(0.25); this.input.rumble(0.5, 0.3, 90); if (p.tag === 'policia') this.crime('policial', by); }
   }
 
   // ---- one frame

@@ -98,6 +98,12 @@ python tools/people/build.py
 node tools/people/lod.mjs
 ```
 
+### Figurino do Dico do Catete
+
+Execute `node tools/people/dico.mjs` para montar `public/assets/p/dico.glb` a partir de `p_florida.glb` e `p_office.glb`. A malha conserva a cabeça, os braços, o relógio e os óculos do primeiro modelo. A camisa fica por dentro da calça do segundo, que mantém o cinto, os sapatos e as articulações das pernas. O gerador cria três níveis de detalhe. O Vite prepara a cópia leve do celular.
+
+O figurino fixo **Baile do Catete** combina uma camisa de losangos vinho com calça canela de risca de giz. Os dois tecidos usam a terceira camada de textura, desenhada em [panos-dico.ts](../src/gfx/panos-dico.ts). Em `dev/people.html`, use o personagem `dico` para conferir o conjunto.
+
 ## Sons e música
 
 - Efeitos novos são calculados em Python, com `tools/audio/sons.py` (a oficina de física do som está em `som.py`), e vão para `public/sons`. O que ainda não tem gravação é calculado pelo próprio jogo, em `src/audio`.

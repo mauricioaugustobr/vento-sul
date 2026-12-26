@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="nome">
+  <title id="nome">Dico do Catete</title>
+  <defs>
+    <path id="arco" d="M0 0h38v53h-5V28a14 14 0 0 0-28 0v25H0z"/>
+    <g id="losango">
+      <path fill="#321c38" d="M0-30 23 0 0 30-23 0Z"/>
+      <path fill="#ed5250" d="M0-26 20 0 0 26-20 0Z"/>
+      <path fill="#802241" d="M0-21 16 0 0 21-16 0Z"/>
+      <path fill="#ffe1ae" d="M0-17 13 0 0 17-13 0Z"/>
+      <path fill="#321c38" d="M0-13 10 0 0 13-10 0Z"/>
+      <path fill="#ffc32b" d="M0-8 6 0 0 8-6 0Z"/>
+    </g>
+    <path id="faixa" fill="none" stroke-width="5" d="M-10 28 18 0 46 28 74 0 102 28 130 0 158 28 186 0 214 28 242 0 270 28"/>
+    <g id="baile" stroke-linejoin="miter">
+      <use xlink:href="#faixa" stroke="#321c38" y="-19"/>
+      <use xlink:href="#faixa" stroke="#ed5250" y="-8"/>
+      <use xlink:href="#faixa" stroke="#321c38" y="-1"/>
+      <use xlink:href="#faixa" stroke="#ffe1ae" y="5"/>
+      <use xlink:href="#faixa" stroke="#321c38" y="11"/>
+      <use xlink:href="#faixa" stroke="#ed5250" y="18"/>
+      <use xlink:href="#faixa" stroke="#321c38" y="30"/>
+    </g>
+    <path id="camisa" d="M-6 262c6-42 20-58 48-68l38-14 15-12h64l18 11 38 14c28 10 43 32 48 69Z"/>
+    <clipPath id="tecido"><use xlink:href="#camisa"/></clipPath>
+    <g id="orelha">
+      <path fill="#bd6943" stroke="#301d27" stroke-width="4" d="M66 109c-6-15-22-14-23-1-1 10 7 31 18 32 8 1 10-8 10-12"/>
+      <path fill="#863c32" d="M50 110q3-9 11 2c3 4 4 12 1 15-6 3-9-5-4-8 0-6-3-9-8-9"/>
+      <path fill="#f6b071" d="M47 108q3-12 13-3c-9-3-10 1-13 6z"/>
+    </g>
+    <g id="olho">
+      <path fill="#91462f" d="M79 106q13-25 33-10 7 6 6 14-19-10-39-4"/>
+      <path fill="#ffefd9" d="M80 107c7-15 30-16 36 1-13 0-23 6-36-1"/>
+      <ellipse cx="100" cy="104" rx="8.5" ry="9" fill="#2b1b22"/>
+      <path fill="#945436" d="M94 107q7 4 12-1-3 10-12 1"/>
+      <circle cx="98" cy="101" r="2.5" fill="#fffbe7"/>
+      <path fill="#d98451" d="M78 112q17-7 38-3-24 14-38 3"/>
+      <path fill="#341d21" d="M79 107c4-15 30-22 38 1-10-14-24-11-34-1l-7-1z"/>
+      <path fill="none" stroke="#934633" stroke-width="2" stroke-linecap="round" d="M88 115q10 4 19-1m-27-4-6 2"/>
+    </g>
+    <linearGradient id="lente" x2="0" y2="1">
+      <stop stop-color="#175462"/>
+      <stop offset="1" stop-color="#1d1e31"/>
+    </linearGradient>
+  </defs>
+
+  <path fill="#ffca32" d="M0 0h256v256H0z"/>
+  <circle cx="128" cy="104" r="99" fill="#ffda55"/>
+  <g transform="translate(-5 111) skewY(-5)" fill="#fff1a1">
+    <path d="M0-8h270v5H0z"/>
+    <g id="arcos">
+      <use xlink:href="#arco"/>
+      <use xlink:href="#arco" x="38"/>
+      <use xlink:href="#arco" x="76"/>
+      <use xlink:href="#arco" x="114"/>
+      <use xlink:href="#arco" x="152"/>
+      <use xlink:href="#arco" x="190"/>
+      <use xlink:href="#arco" x="228"/>
+    </g>
+    <use xlink:href="#arcos" y="53"/>
+  </g>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <use xlink:href="#camisa" fill="#872143" stroke="#231e2b" stroke-width="5"/>
+    <g clip-path="url(#tecido)">
+      <use xlink:href="#baile" y="164"/>
+      <use xlink:href="#baile" y="224"/>
+      <use xlink:href="#baile" y="284"/>
+      <use xlink:href="#losango" transform="translate(18 224) rotate(71)"/>
+      <use xlink:href="#losango" x="74" y="224"/>
+      <use xlink:href="#losango" x="130" y="224"/>
+      <use xlink:href="#losango" x="186" y="224"/>
+      <use xlink:href="#losango" transform="translate(242 224) rotate(-71)"/>
+      <path fill="#31132e" opacity=".43" d="m0 253 58-42-14 51H0zm79-70 68 28 42-23 32 41-35-9-40 45H98l-27-42-20 6zm148 40 32 21v19h-27z"/>
+    </g>
+    <path d="M95 146h64l10 40-38 62-48-62Z" fill="#b96642" stroke="#30202a" stroke-width="4"/>
+    <path d="M95 161h63l6 24c-11 19-37 32-54 29l-21-29z" fill="#823a32"/>
+    <path d="M87 182q15 32 44 40 26-11 37-39" fill="none" stroke="#743a24" stroke-width="7"/>
+    <path d="M87 181q15 32 44 40 26-11 37-39" fill="none" stroke="#ffcc59" stroke-width="4"/>
+    <circle cx="131" cy="227" r="7" fill="#f7ab32" stroke="#743b2d" stroke-width="2"/>
+    <path fill="#fff3ad" d="m131 220 1.8 5 4.2 1-4.2 1.5L131 233l-1.5-5.5-4.5-1.5 4.5-1Z"/>
+    <g fill="#70233f" stroke="#301828" stroke-width="3.5">
+      <path d="M90 164q-15 8-36 53l32-8 44 44q-12-28-22-40-17-22-18-49Z"/>
+      <path d="M164 164q22 12 37 52l-29-8-42 45c8-26 37-59 34-89Z"/>
+    </g>
+    <path fill="#a44056" d="M89 171q-18 19-30 42l8-3 14-22 4 12 7-2zm77 2 9 11 18 27-7-3-14-19-11 16z"/>
+
+    <g transform="rotate(-4 128 119)">
+      <use xlink:href="#orelha"/>
+      <use xlink:href="#orelha" transform="translate(256) scale(-1 1)"/>
+      <path fill="#b96242" stroke="#2c1c25" stroke-width="5" d="M59 93c-4-47 27-64 70-64 47 0 70 20 68 64l-5 42q-2 25-26 45c-14 11-23 14-38 14s-26-4-38-14c-15-12-24-26-26-43z"/>
+      <path fill="#d88550" d="M70 88q2-42 49-42c25 0 50 13 55 39l7 39q6 27-14 40c-5 3-6 13-22 17-35 9-67-17-71-43z"/>
+      <path fill="#eea15e" d="M75 85q22-40 68-25c10 3 17 10 22 20-12-9-27-7-30 1q-10 13-21 3-18-17-39 1M72 121q7-10 21-2l9 4q-19 10-30-2"/>
+      <path fill="#983f33" d="M190 92q-3 23-2 34c-2 21-11 29-18 31-3 9-15 23-34 28-22 6-40-10-51-19q20 26 44 26c23 0 42-16 54-36q7-12 7-26z"/>
+      <path fill="#d76e47" d="M151 117q23-9 32 4-7 17-32 7m-79 2q16 8 34-4l7 8-27 8z"/>
+      <path fill="#261c27" stroke="#251c28" stroke-width="4" d="M58 104c-7-8-7-18-5-22q-6-10 0-17c-4-6 2-16 9-17-3-9 7-18 14-17q4-11 15-10c4-7 11-8 18-6 5-6 16-7 22-3q11-7 20 2c9-4 17 2 19 7 9-2 15 5 16 12q14 1 14 15 9 3 6 16 7 11-1 21 1 11-8 20l-7 6-6-27q-8-7-8-18-11 0-15-10-9 4-17-2-9 7-19 3-8 6-18 1-8 7-18 4-3 8-12 8 1 10-7 15l-3 25Z"/>
+      <path fill="#58414a" d="M59 62q-2-9 8-10 0-14 12-15 4-13 15-10 2-10 16-6 10-10 25-3-12 0-15 8-13-2-17 4-12-1-14 9c-13-1-14 10-14 10q-9 1-9 9zm101-31q15-7 21 8 13-1 15 15-10-9-17-6-5-10-19-17"/>
+      <path fill="#44303e" d="M106 57q8-11 20-4-8-2-10 4-7 5-10 0m21-1q2-9 13-8 6 1 7 7-9-7-15 1zM57 71q1-10 12-9-6 2-6 7zM145 17q10-4 17 6-10-5-18 1-5 2-11-1z"/>
+      <path fill="#827578" d="M58 75q1-6 7-8 2 9 11 4-1 9-7 13l-3 24q-7-4-10-17l6 3-6-10 7 2zm138-10 6 15-6 12 4-1-10 17-4-23-6-10 6 1-3-8 8 3Z"/>
+      <path fill="#dfcdb2" d="m58 79 6 4-2-9 7 6-4 19zm134-5 4-2-1 10 5-5-7 19-5-16 6 6Z"/>
+      <path fill="#241a22" d="M77 95c5-10 16-16 31-13 6 1 9 6 4 9-12-4-23-3-35 4m64-4c-4-5 4-9 12-9 13 0 21 4 26 12-14-5-24-6-38-3"/>
+      <path d="M111 69q16-5 33 1m-24 6q8-2 15 0" fill="none" stroke="#b05e39" stroke-width="1.8"/>
+      <use xlink:href="#olho"/>
+      <use xlink:href="#olho" transform="translate(256) scale(-1 1)"/>
+      <path fill="#b75c37" d="M124 95c1 11-6 19-11 25-7 11 9 17 17 16 12-1 20-7 12-14-6-5-9-17-10-25z"/>
+      <path fill="#ed9b56" d="M125 105q-1 9-8 16-2 6 5 6l11-3-4-19Z"/>
+      <path fill="#632d29" d="M114 123c-2 5 1 9 8 7 5 3 8 3 12 0 11 2 10-6 9-7 8 6 1 12-6 11-7 5-13 3-18 0q-14-2-5-11"/>
+      <path fill="#713028" d="M94 147c12 1 22 4 34 4s24-5 35-6q-15 26-34 26-21-1-35-24"/>
+      <path fill="#441b29" d="M96 146q31 6 66-2c-6 10-13 22-33 22-16 0-24-7-33-20"/>
+      <path fill="#ee8067" d="M116 163q15-10 26 0-15 7-26 0"/>
+      <path fill="#fff7de" d="M98 147q30 6 62-2l-10 10q-20 7-42 1z"/>
+      <path fill="#241922" d="M128 137c-10-5-18-1-24 2-6 3-10 4-17 4 8 8 28 3 41-1 11 3 30 6 41-1-9 0-12-1-17-3-8-4-15-6-24-1"/>
+      <path d="M97 132q-8 2-9 9m72-10q9 1 11 8m-54 36q10 4 21 0" fill="none" stroke="#984532" stroke-width="2.6"/>
+      <path fill="#f4ae68" d="M114 171q13 4 28-1c-6 6-19 7-28 1"/>
+      <path stroke="#813834" stroke-opacity=".65" stroke-width="1.4" d="m87 156 1 3m4 1 1 2m3 4 1 1m-6-13 1 2m9 13 2 2m5 3 1 1m42-3-1 2m6-5 2-2m4-4 1-2m5-2 1-2m-4-1 1-2m5-3 1-2"/>
+      <g transform="rotate(8 127 40)" stroke="#211b26" stroke-width="4">
+        <path d="m59 59 15-24m48 4q7-5 14 0m48-5 14 18" fill="none"/>
+        <g id="vidro">
+          <path d="M72 36q15-13 47-4c10 6-5 22-16 24-15 4-30-6-31-20Z" fill="url(#lente)"/>
+          <path d="M75 36q20-11 44-2" stroke="#daa353" stroke-width="2.5" fill="none"/>
+          <path fill="#88cbc4" stroke="none" d="m81 38 10-3-7 12q-3-2-3-9m16-3h4l-9 16-3-1z"/>
+        </g>
+        <use xlink:href="#vidro" transform="translate(256) scale(-1 1)"/>
+      </g>
+    </g>
+  </g>
+  <path fill="#fff7c9" d="M213 48q2 16 14 17-12 2-14 17-2-15-14-17 12-1 14-17M41 65q1 8 8 10-7 1-8 10-2-9-9-10 7-2 9-10"/>
+</svg>

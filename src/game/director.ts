@@ -20,20 +20,22 @@ import { SIDES, Pipas } from './activities.ts';
 import type { Game } from './game.ts';
 import { places, type Place } from './shops.ts';
 import { Sabores } from './sabores.ts';
+import { DICO, Taxi } from './taxi.ts';
 import { Par, other, type Hero } from './par.ts';
 
 const FEE = 0.08;
 export class Director {
+  readonly taxi: Taxi;
   g: Game; run: Run | null = null; save: Save = fresh(); places: Place[] = []; pipas: Pipas; sabores: Sabores; /** place or offer the player could use right now */ near: { name: Txt; use: () => void } | null = null; private t = 0; private deadT = 0; private left: { p?: Person; a?: Auto; t: number }[] = []; private savedT = 0; private prompting = false; ending: 'falhou' | null = null; free = true; /** where the free roam continues after a replay */ private back: { x: number; y: number; z: number; yaw: number; time: number } | null = null; quiet = false; onPass: ((d: Def) => void) | null = null; way: { x: number; z: number } | null = null;
-  constructor(g: Game) { this.g = g; this.places = places(g, this); g.entered = (a) => this.retira(a); this.pipas = new Pipas(g, this); this.sabores = new Sabores(g, this); if (g.police) g.police.onBusted = () => this.arrested(); }
+  constructor(g: Game) { this.g = g; this.taxi = new Taxi(g); this.places = places(g, this); g.entered = (a) => this.retira(a); this.pipas = new Pipas(g, this); this.sabores = new Sabores(g, this); if (g.police) g.police.onBusted = () => this.arrested(); }
 
   /** Forgets the running session before another saved game is loaded. */
-  reset() { this.g.escadas.clear(); this.mine = null; for (const a of this.owned.values()) if (!a.gone) this.g.scrap(a); this.owned.clear(); this.g.garage.clear(); this.way = null; this.near = null; this.back = null; this.ending = null; this.deadT = 0; }
+  reset() { this.taxi.reset(); this.g.escadas.clear(); this.mine = null; for (const a of this.owned.values()) if (!a.gone) this.g.scrap(a); this.owned.clear(); this.g.garage.clear(); this.way = null; this.near = null; this.back = null; this.ending = null; this.deadT = 0; }
 
   // ---- save game
   /** Applies a stored game to the freshly built city. */
   load(s: Save) {
-    const g = this.g, P = g.player; if (this.owned.size) this.reset(); this.save = s; s.imoveis ??= {}; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); const aqui = !s.chega && s.cidade === CIDADE.id; if (aqui) P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); if (!aqui) desembarca.saida(g, s);
+    const g = this.g, P = g.player; if (this.owned.size || this.taxi.atual) this.reset(); this.save = s; s.imoveis ??= {}; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); const aqui = !s.chega && s.cidade === CIDADE.id; if (aqui) P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); if (!aqui) desembarca.saida(g, s);
     this.reporGaragens();
   }
   /** Dresses one of the couple in what the saved game says. Whoever is being played also shows the vest, or the one being tried on. */
@@ -71,17 +73,17 @@ export class Director {
 
   // ---- everyday
   update(dt: number) {
-    const g = this.g, P = g.player; this.t += dt; this.save.played += dt; this.tidy(dt); this.pipas.update(dt); this.sabores.update(dt); if (P.me.dead && !this.ending) { this.deadT += dt; if (this.deadT === dt) { g.audio?.ui('morte'); } g.speed = 0.45; if (this.deadT > 1.5) { g.speed = 1; this.deadT = 0; if (this.run) this.lose(this.run.failed ?? this.g.player.me.id === 'nando' ? ['Nando foi parar no hospital.', 'Nando ended up in hospital.', 'Nando acabó en el hospital.'] : ['Téo foi parar no hospital.', 'Téo ended up in hospital.', 'Téo acabó en el hospital.']); else this.hospital(); } return; }
+    const g = this.g, P = g.player; this.t += dt; this.save.played += dt; this.tidy(dt); this.taxi.update(dt); this.pipas.update(dt); this.sabores.update(dt); if (P.me.dead && !this.ending) { this.deadT += dt; if (this.deadT === dt) { g.audio?.ui('morte'); } g.speed = 0.45; if (this.deadT > 1.5) { g.speed = 1; this.deadT = 0; if (this.run) this.lose(this.run.failed ?? this.g.player.me.id === 'nando' ? ['Nando foi parar no hospital.', 'Nando ended up in hospital.', 'Nando acabó en el hospital.'] : ['Téo foi parar no hospital.', 'Téo ended up in hospital.', 'Téo acabó en el hospital.']); else this.hospital(); } return; }
     if (this.ending) return; const r = this.run; if (r) { r.tick(dt); if (r.failed) this.lose(r.failed); else if (r.passed) this.finish(); else if (!r.film) this.ladder(); return; } if (this.quiet) return; this.roam(); if ((this.savedT += dt) > 45 && !g.police?.level && !P.me.down) { this.savedT = 0; this.store(); }
   }
   private lose(why: Txt) { const g = this.g, r = this.run!; if (this.ending) return; this.ending = 'falhou'; r.failed = why; g.player.control = false; g.hud?.cinema(false); g.hud?.line(null); g.hud?.prompt(null); g.audio?.ui('falhou'); g.hud?.fail({ title: tr(r.def.title), why: tr(why), retry: () => this.retry(), quit: () => this.quit(), skip: r.stageFails >= 2 && !r.def.side ? () => this.skipStage() : null }); }
   /** What can be used within reach while roaming free. */
   private roam() {
-    const g = this.g, P = g.player, p = P.pos, me = P.me; let best: { name: Txt; use: () => void } | null = null, bd = 1e9; if (!me.down && !g.cam.free && !g.trem?.vou && !(g.police && g.police.level > 0 && P.auto)) {
+    const g = this.g, P = g.player, p = P.pos, me = P.me; let best: { name: Txt; use: () => void } | null = this.taxi.oferta, bd = 1e9; if (!best && !this.taxi.embarcado && !me.down && !g.cam.free && !g.trem?.vou && !(g.police && g.police.level > 0 && P.auto)) {
       const sp = P.auto ? P.auto.v.speedAbs : 0; if (!g.police?.level && sp < 3) for (const d of [...this.offers, ...(this.casa ? SIDES : []).filter((q) => q.need.every((n) => this.save.done.includes(n)))]) { const s = this.spotOf(d), l = Math.hypot(s.x - p.x, s.z - p.z); if (l < (P.auto ? 5.5 : 2.8) && l < bd && Math.abs(s.y - p.y) < 4) { bd = l; best = { name: d.side ? d.title : fmt(['Missão: {t}', 'Mission: {t}', 'Misión: {t}'], { t: d.title }), use: () => this.start(d) }; } }
       for (const q of this.places) { if (P.auto ? !q.car || sp > 2.5 : q.car === true) continue; const l = Math.hypot(q.x - p.x, q.z - p.z); if (l < q.r && l < bd && Math.abs(q.y - p.y) < 3.5 && (!q.when || q.when())) { bd = l; best = { name: typeof q.verb === 'function' ? q.verb() : q.verb, use: q.use }; } }
     }
-    this.near = best; if (best) { g.hud?.prompt(best.name); this.prompting = true; if (g.input.hits('interagir') && P.control && !P.locked && !g.cam.free) { g.hud?.prompt(null); best.use(); } } else if (this.prompting) { this.prompting = false; g.hud?.prompt(null); } if (!best) this.ladder();
+    this.near = best; if (best) { g.hud?.prompt(best.name); this.prompting = true; if (g.input.hits('interagir') && P.control && !P.locked && !g.cam.free) { g.hud?.prompt(null); best.use(); } } else if (this.prompting) { this.prompting = false; g.hud?.prompt(null); } if (!best && !this.taxi.embarcado) this.ladder();
   }
   /** what the interface shows on behalf of the ladder */ private mine: object | null = null;
   /** The ladder is used wherever nothing else claims the key: also in the middle of a mission. */
@@ -91,7 +93,7 @@ export class Director {
   }
   /** Everything that deserves a symbol on the map or in the world. */
   marks(): { x: number; y: number; z: number; kind: MarkKind; far: boolean; r: number; beam: boolean; name: Txt | null; m: Mark | null }[] {
-    const o: ReturnType<Director['marks']> = [], r = this.run; if (r) { for (const m of r.marks) { const p = m.at(); o.push({ x: p.x, y: p.y, z: p.z, kind: m.kind, far: true, r: m.r, beam: m.beam, name: null, m }); } return o; } if (this.quiet) return o; for (const q of this.g.empina.marks()) o.push({ ...q, kind: 'pipa', far: true, r: 1.6, beam: false, m: null }); if (!this.g.police?.level) for (const d of this.offers) { const s = this.spotOf(d); o.push({ ...s, kind: 'missao', far: true, r: 1.6, beam: true, name: d.title, m: null }); } for (const d of this.casa ? SIDES : []) { if (!d.need.every((n) => this.save.done.includes(n))) continue; const s = this.spotOf(d); o.push({ ...s, kind: d.id.startsWith('entrega') ? 'entrega' : 'corrida', far: false, r: 1.4, beam: true, name: d.title, m: null }); } return o;
+    const o: ReturnType<Director['marks']> = [], r = this.run; if (r) { for (const m of r.marks) { const p = m.at(); o.push({ x: p.x, y: p.y, z: p.z, kind: m.kind, far: true, r: m.r, beam: m.beam, name: null, m }); } return o; } if (this.quiet) return o; const alvo = this.taxi.alvo; if (alvo) o.push({ x: alvo.x, y: alvo.y, z: alvo.z, kind: this.taxi.embarcado ? 'lugar' : 'carro', far: true, r: 1.5, beam: !this.taxi.embarcado, name: this.taxi.embarcado ? this.taxi.atual!.destino.nome : [DICO, DICO, DICO], m: null }); for (const q of this.g.empina.marks()) o.push({ ...q, kind: 'pipa', far: true, r: 1.6, beam: false, m: null }); if (!this.g.police?.level) for (const d of this.offers) { const s = this.spotOf(d); o.push({ ...s, kind: 'missao', far: true, r: 1.6, beam: true, name: d.title, m: null }); } for (const d of this.casa ? SIDES : []) { if (!d.need.every((n) => this.save.done.includes(n))) continue; const s = this.spotOf(d); o.push({ ...s, kind: d.id.startsWith('entrega') ? 'entrega' : 'corrida', far: false, r: 1.4, beam: true, name: d.title, m: null }); } return o;
   }
   private tidy(dt: number) { const g = this.g; for (let i = this.left.length - 1; i >= 0; i--) { const l = this.left[i]; l.t -= dt; const q = l.p ? l.p.p : l.a!.v.b.p, gone = l.p ? l.p.gone : l.a!.gone; if (gone || (l.a && (l.a === g.player.auto || g.garage.has(l.a)))) { this.left.splice(i, 1); continue; } const d = Math.hypot(q.x - g.player.x, q.z - g.player.z); if (l.t < 0 && (d > 90 || (d > 25 && !g.onScreen(q.x, q.y + 1, q.z, 2)))) { this.left.splice(i, 1); if (l.p) g.dismiss(l.p); else g.scrap(l.a); } } }
 

@@ -4,6 +4,7 @@ import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace,
 import MOLDE_ from './molde.json' with { type: 'json' };
 import { U } from './materials.ts';
 import { LOCAIS, malha, type Local } from './estampas.ts';
+import { folhaDico } from './panos-dico.ts';
 
 type Cor = string;
 /** What the cloth looks like. Widths in millimetres. */
@@ -176,10 +177,21 @@ export function vitrine(q: Camisa, px = 176, verso = false): HTMLCanvasElement {
   const g = c.createLinearGradient(-214, 0, 214, 0); g.addColorStop(0, 'rgba(0,0,0,.30)'); g.addColorStop(0.16, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.07)'); g.addColorStop(0.84, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.30)'); c.fillStyle = g; c.fillRect(-214, 0, 428, 740); c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 5; c.beginPath(); c.moveTo(-214, 270); c.quadraticCurveTo(-190, 170, -200, 88); c.moveTo(214, 270); c.quadraticCurveTo(190, 170, 200, 88); c.stroke(); c.restore(); return v;
 }
 
-// ---------------------------------------------------------------- on the characters: one layer of an array texture for each of the two
-let tex: DataArrayTexture | null = null, tela: C2 | null = null; const LARG = 2, ja: string[] = [];
+// Layers 0 and 1 belong to Téo and Nando. Layer 2 holds Dico's shirt and trousers.
+let tex: DataArrayTexture | null = null, tela: C2 | null = null; const LARG = 3, ja: string[] = [];
 /** Paints a shirt on a layer. Without a screen (tests) nothing happens. */
 export function pinta(camada: number, id: string) {
-  const q = camisa(id) ?? LOCAIS.find((l) => l.id === id); if (!q || typeof document === 'undefined' || ja[camada] === id) return; const { w, h } = FOLHA; if (!tex) { tex = new DataArrayTexture(new Uint8Array(w * h * 4 * LARG), w, h, LARG); tex.format = RGBAFormat; tex.type = UnsignedByteType; tex.colorSpace = NoColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8; U.uTC.value = tex; const v = document.createElement('canvas'); v.width = w; v.height = h; tela = v.getContext('2d', { willReadFrequently: true })!; }
-  const faz = () => { if (ja[camada] !== id) return; folha(tela!, q); (tex!.image.data as Uint8Array).set(tela!.getImageData(0, 0, w, h).data, camada * w * h * 4); tex!.needsUpdate = true; }; ja[camada] = id; faz(); void document.fonts?.load('desenha' in q ? '40px Anton' : "700 40px 'Barlow Condensed'").then(faz);
+  if (typeof document === 'undefined' || ja[camada] === id) return;
+  const q = camisa(id) ?? LOCAIS.find((l) => l.id === id);
+  if (!q && !(camada === 2 && id === 'dico')) return;
+  const { w, h } = FOLHA;
+  if (!tex) { tex = new DataArrayTexture(new Uint8Array(w * h * 4 * LARG), w, h, LARG); tex.format = RGBAFormat; tex.type = UnsignedByteType; tex.colorSpace = NoColorSpace; tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8; U.uTC.value = tex; const v = document.createElement('canvas'); v.width = w; v.height = h; tela = v.getContext('2d', { willReadFrequently: true })!; }
+  const faz = () => {
+    if (ja[camada] !== id) return;
+    if (q) folha(tela!, q); else { folhaDico(tela!); malha(tela!); }
+    (tex!.image.data as Uint8Array).set(tela!.getImageData(0, 0, w, h).data, camada * w * h * 4);
+    tex!.needsUpdate = true;
+  };
+  ja[camada] = id; faz();
+  if (q) void document.fonts?.load('desenha' in q ? '40px Anton' : "700 40px 'Barlow Condensed'").then(faz);
 }

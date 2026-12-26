@@ -107,6 +107,12 @@ No celular os botões aparecem na tela e mudam conforme a situação. Você pode
 - Cada apartamento inclui de duas a quatro vagas próprias, sinalizadas no pátio. Pare no ícone verde, pressione `E` e escolha uma vaga. O veículo permanece ali, inclusive depois de recarregar a partida. A troca de placas de veículos roubados tem custo. Em **Garagem → Veículos**, confira o endereço e a vaga. Para sair, entre no veículo com `F` ou selecione **Retirar** na própria garagem.
 - Marque o **Cais da Marina** no mapa ou vá de táxi. Os três píeres sinalizados têm duas traineiras, duas lanchas e dois jet skis. Aproxime-se de uma embarcação e pressione `F` para entrar. Para voltar a pé, pare ao lado do píer e pressione `F` novamente.
 
+### Chamar o Dico pelo celular
+
+A pé, perto de uma rua e fora de missão ou perseguição, abra o celular com `T` e escolha **Táxi**. Selecione o destino e confirme o preço em **Pedir táxi**. O carro amarelo do Dico do Catete aparece no mapa. Em São Telmo, a lista inclui o Cais do Norte e os imóveis que você comprou.
+
+Quando o carro parar, aproxime-se e use `E` para embarcar. Até esse momento, você pode cancelar pelo app sem pagar. Téo e Nando podem viajar juntos. Acompanhe o percurso ou pressione `E` para pular até o destino. Para descer antes, use `F` e espere o motorista frear. A tarifa é cobrada uma única vez, no embarque.
+
 ### Piano e karaokê a bordo
 
 Com Téo ou Nando, vá ao **Cais do Norte**, em São Telmo. Na rampa do *Rainha do Atlântico*, pressione `E` no teclado, `X` no controle ou toque em **Subir a bordo**. As duas atividades ficam no convés 1, a **Praça das Marés**. Use o mesmo comando perto do piano ou do microfone.
