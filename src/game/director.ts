@@ -59,6 +59,8 @@ export class Director {
   private aberto(m: Def) { const d = this.save.done; return !d.includes(m.id) && m.need.every((n) => d.includes(n)); }
   /** Chapters that can be played in this city, and those that wait in another one. */
   get offers(): Def[] { return MISSIONS.filter((m) => (m.cidade ?? 'saotelmo') === CIDADE.id && this.aberto(m)); }
+  /** The chapter that comes next: in this city, with the metres to it, or in another one. */
+  get proximo(): { d: Def; metros: number | null } | null { if (this.run || this.quiet) return null; const a = this.offers[0], l = this.longe[0]; if (a) { const s = this.spotOf(a), P = this.g.player; return { d: a, metros: Math.hypot(s.x - P.x, s.z - P.z) }; } return l ? { d: l, metros: null } : null; }
   get longe(): Def[] { return MISSIONS.filter((m) => (m.cidade ?? 'saotelmo') !== CIDADE.id && this.aberto(m)); }
   spotOf(d: Def): { x: number; y: number; z: number } { const g = this.g; if (typeof d.at === 'string') { const s = g.lay.spots[d.at]; return { x: s.x, y: s.y, z: s.z }; } return { x: d.at[0], y: g.lay.ground(d.at[0], d.at[1]), z: d.at[1] }; }
   start(d: Def, replay = false, stage = 0) {

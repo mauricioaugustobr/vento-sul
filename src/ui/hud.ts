@@ -78,9 +78,9 @@ export class Hud {
   private proxT = 0;
   /** Between two chapters: which one comes next, and where. */
   private proximo() {
-    const g = this.g, D = g.dir, e = this.e.prox; if (this.T < this.proxT) return; this.proxT = this.T + 0.5; const aqui = D && !D.run && !D.quiet && g.set.hints ? D.offers[0] : undefined, d = aqui ?? (D && !D.run && !D.quiet && g.set.hints ? D.longe[0] : undefined); show(e, !!d && !this.objText); if (!d || !D) return;
-    const s = D.spotOf(d), l = Math.hypot(s.x - g.player.x, s.z - g.player.z), k = d.id + '|' + lang() + '|' + (aqui ? Math.round(l / 10) : ''); if (e.dataset.k === k) return; e.dataset.k = k;
-    e.replaceChildren(h('b', '', tr(T('Capítulo {n}', 'Chapter {n}', 'Capítulo {n}'), { n: d.n }) + ': ' + tr(d.title)), h('span', '', aqui ? tr(T('Siga a bandeira laranja no mapa', 'Follow the orange flag on the map', 'Sigue la bandera naranja en el mapa')) + ' · ' + (l < 1000 ? Math.round(l / 10) * 10 + ' m' : (l / 1000).toFixed(1) + ' km') : tr(T('Em {c}. Vá pela estrada, pela rodoviária ou pelo aeroporto.', 'In {c}. Go by road, from the bus station or from the airport.', 'En {c}. Ve por carretera, desde la terminal o desde el aeropuerto.'), { c: destino(d.cidade ?? 'saotelmo').nome })));
+    const g = this.g, e = this.e.prox; if (this.T < this.proxT) return; this.proxT = this.T + 0.5; const q = g.set.hints ? g.dir?.proximo ?? null : null; show(e, !!q && !this.objText); if (!q) return;
+    const { d, metros: l } = q, k = d.id + '|' + lang() + '|' + (l === null ? '' : Math.round(l / 10)); if (e.dataset.k === k) return; e.dataset.k = k;
+    e.replaceChildren(h('b', '', tr(T('Capítulo {n}', 'Chapter {n}', 'Capítulo {n}'), { n: d.n }) + ': ' + tr(d.title)), h('span', '', l !== null ? tr(T('Siga a bandeira laranja no mapa', 'Follow the orange flag on the map', 'Sigue la bandera naranja en el mapa')) + ' · ' + (l < 1000 ? Math.round(l / 10) * 10 + ' m' : (l / 1000).toFixed(1) + ' km') : tr(T('Em {c}. Vá pela estrada, pela rodoviária ou pelo aeroporto.', 'In {c}. Go by road, from the bus station or from the airport.', 'En {c}. Ve por carretera, desde la terminal o desde el aeropuerto.'), { c: destino(d.cidade ?? 'saotelmo').nome })));
   }
   hint(t: Txt | string, secs = 7) { if (!this.g.set.hints) return; this.hintS = t; this.hintT = secs; this.e.hint.replaceChildren(rich(this.g.input, t)); show(this.e.hint, true); }
   /** What the key for using things would do now; `alt` is a second choice, on the reload key. The last word of a frame counts. */

@@ -19,7 +19,7 @@ Téo volta para o enterro com Nando, que um dia dirigiu para essa gente. Cada p�
 | 5 | **Santa Ladeira**: O Nome Embaixo da Tinta. Mestre Didi, o forte e o navio sem bandeira | Terça, no píer três | Maré de Contrabando |
 | 6 | **Barra do Boto**: Onde o Boto Não Vai. Comandante Raimunda, a torre da mata e uma briga no palco do teatro | O receptor que acha o transmissor | Asa Quebrada |
 | 7 | **Nova Neblina**: O Andar que Não Existe. Otto, arquiteto, o teleférico e a serra na neblina | A planta da torre | Arquivo Morto |
-| 8 | em construção: Juá do Sertão | | Carga Pesada |
+| 8 | **Juá do Sertão**: O Sertão Chama o Mar. Mestra Socorro, a poeta que falava com navios, a barragem e o rádio no alto da colina | A válvula do farol, e quem tem coragem de dizer bom dia | Carga Pesada |
 | 9 | em construção: Porto Tuiuiú | | Olho da Tempestade |
 | 10 | em construção: Ponta dos Ventos | | Vento Sul |
 

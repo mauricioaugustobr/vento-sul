@@ -13,6 +13,7 @@ import type { Flow, Line, Mark, Run } from '../run.ts';
 /** The friends of the captain: who lends the body, and what they wear (skin, hair, top, trousers, shoes). */
 export const AMIGOS: Record<string, { id: string; outfit?: Outfit }> = {
   tiao: { id: 'p_old', outfit: { 10: 0xa06c48, 11: 0xd2cfc9, 12: 0x6b7a4a, 13: 0x4a4238, 14: 0x2a1d16 } }, lourdes: { id: 'p_lady', outfit: { 10: 0xd6a581, 11: 0x8f8b86, 12: 0x3c5a8c, 13: 0x2d3340, 14: 0x1d1917 } }, tati: { id: 'p_crop', outfit: { 10: 0x744a31, 11: 0x14100e, 12: 0xe8297b, 13: 0x2a2a2d, 14: 0xf0eee9 } },
+  socorro: { id: 'p_dress', outfit: { 10: 0x9a6442, 11: 0x4a4440, 12: 0xd9532c, 13: 0xd9532c, 14: 0x6b4a2e } },
   didi: { id: 'p_florida', outfit: { 10: 0x4a2e1f, 11: 0xe6e3dc, 12: 0xf4f1ea, 13: 0xe9e2cf, 14: 0x6b4a2e } }, raimunda: { id: 'p_blouse', outfit: { 10: 0x8a5a3b, 11: 0x9b958d, 12: 0x3f5a4a, 13: 0x2d3340, 14: 0x3a2c22 } }, otto: { id: 'p_office', outfit: { 10: 0xe9c6a8, 11: 0xb9b6b0, 12: 0xcfdde8, 13: 0x33363c, 14: 0x1d1917 } },
 };
 export interface Lugar { x: number; y: number; z: number; r: number; /** what the first shot shows behind the two who talk */ fundo?: P2 }
