@@ -137,8 +137,8 @@ export class Taxi {
 
   parar() {
     const c = this.atual;
-    if (!c || !this.embarcado || c.fase === 'chegando') return;
-    c.piloto.set('parar'); c.fase = 'parando';
+    if (!c || !this.embarcado || c.fase === 'chegando' || c.fase === 'parando') return;
+    c.piloto.set('parar'); c.fase = 'parando'; c.tempo = 0;
   }
 
   pular() {
@@ -199,7 +199,14 @@ export class Taxi {
       c.parado = v.speedAbs < .6 ? c.parado + dt : 0;
       if (d.arrived || c.parado > 22 || c.tempo > 180) this.pular();
     } else if (c.fase === 'parando') {
-      if (v.speedAbs < .8) this.liberar();
+      if (v.speedAbs < .8) { this.liberar(); return; }
+      if (c.tempo >= 5) {
+        // Numa ladeira ou sob empurrões, pare o táxi aqui antes de soltar os passageiros.
+        v.b.b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        v.b.b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        v.b.read();
+        this.liberar();
+      }
     } else if (c.fase === 'chegando' && c.tempo > .4) {
       const { ponto: s, distancia, nome, preco } = c.destino;
       p.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.6) + .03, s.z, s.r);

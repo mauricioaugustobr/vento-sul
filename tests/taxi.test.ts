@@ -183,6 +183,26 @@ describe('táxi chamado pelo celular em São Telmo', () => {
     expect(g.player.money).toBe(SALDO - destino.preco);
   });
 
+  it('desembarca o casal no local se a frenagem falhar, mesmo repetindo F', () => {
+    const { carro, motorista } = viajar();
+    tecla('veiculo');
+    expect(carro.v.speedAbs).toBeGreaterThan(.8);
+    // Avança só o relógio da corrida, mantendo a velocidade do carro até a parada de emergência.
+    for (let i = 0; i < 180 && d.taxi.atual; i++) {
+      if (i % 30 === 0) d.taxi.parar();
+      d.taxi.update(1 / 30);
+    }
+    expect(d.taxi.atual).toBeNull();
+    expect(carro.v.speedAbs).toBe(0);
+    expect(carro.driver).toBe(motorista);
+    expect(carro.role).toBe('transito');
+    expect(g.player.auto).toBeNull();
+    expect(g.player.walker.enabled).toBe(true);
+    expect(g.par!.p.auto).toBeNull();
+    expect(Math.hypot(g.player.x - carro.v.b.p.x, g.player.z - carro.v.b.p.z)).toBeLessThan(5);
+    expect(g.player.money).toBe(SALDO - destino.preco);
+  });
+
   it('interrompe a corrida se o motorista desaparecer, sem levar o casal ao destino', () => {
     const { carro, motorista } = viajar();
     g.dismiss(motorista);

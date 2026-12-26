@@ -10,12 +10,12 @@ import { Bike } from '../physics/bike.ts';
 import { LAYER, mask, type Vec } from '../physics/world.ts';
 import { VELAMES, RUN, Walker } from '../physics/walker.ts';
 import type { Auto } from './auto.ts';
-import { Boarding, ladoDe, pierAt, room, standAt, wayIn } from './embarque.ts';
+import { Boarding, exitAt, ladoDe, pierAt, room, standAt, wayIn } from './embarque.ts';
 import { Person } from './person.ts';
 import type { Outfit } from '../gfx/crowd.ts';
 
 /** stage 0: on the way to the door, 1: getting in, 2: getting out; end: the end of the car one walks around; quick: no movement for this seat */
-type Entering = { a: Auto; seat: number; t: number; stage: 0 | 1 | 2; end: number; quick: boolean };
+type Entering = { a: Auto; seat: number; t: number; stage: 0 | 1 | 2; end: number; quick: boolean; reversing?: boolean; pausedDriver?: { person: Person; brain: Auto['brain'] } };
 const t: Vec = { x: 0, y: 0, z: 0 }, aim: Vec = { x: 0, y: 0, z: 0 };
 export interface Carga { guns: [Gun, Own][]; gun: Gun; coletes: Partial<Record<Colete, number>>; colete: Colete | ''; coisas: Partial<Record<Coisa, number>> }
 export class Player {
@@ -53,8 +53,8 @@ export class Player {
   guarda(c: Coisa, n = 1) { if (c === 'paraquedas') { this.chute = true; return; } this.coisas[c] = Math.min(COISAS[c].max, (this.coisas[c] ?? 0) + n); }
   hitmark(dead: boolean, head: boolean) { this.hitT = 0.22; this.hitKill = dead; this.hitHead = head; this.g.audio?.ui(dead ? 'abate' : 'acerto'); }
   /** Moves the player anywhere, on foot. */
-  warp(x: number, y: number, z: number, yaw = this.me.yaw) { if (this.auto) this.leave(true); if (this.me.boarding) { this.me.boarding = null; this.me.an.into = null; } if (this.me.rag || this.me.frozen) { this.me.rag?.remove(); this.me.rag = null; this.me.frozen = false; } this.enter = null; this.walker.enable(true); this.walker.place(x, y, z, yaw); this.me.place(x, y, z, yaw); this.me.an.body = 'pe'; this.g.cam.snap(yaw); }
-  tumble(vx: number, vy: number, vz: number, spin = 2) { if (this.me.rag) return; if (this.auto) this.leave(true); this.enter = null; this.walker.enable(false); this.me.fall(vx, vy, vz, spin, 1); this.aiming = false; }
+  warp(x: number, y: number, z: number, yaw = this.me.yaw) { if (this.auto) this.leave(true); this.stopBoarding(); if (this.me.rag || this.me.frozen) { this.me.rag?.remove(); this.me.rag = null; this.me.frozen = false; } this.walker.enable(true); this.walker.place(x, y, z, yaw); this.me.place(x, y, z, yaw); this.me.an.body = 'pe'; this.g.cam.snap(yaw); }
+  tumble(vx: number, vy: number, vz: number, spin = 2) { if (this.me.rag) return; if (this.auto) this.leave(true); this.stopBoarding(); this.walker.enable(false); this.me.fall(vx, vy, vz, spin, 1); this.aiming = false; }
   revive(x: number, y: number, z: number, yaw: number) { const m = this.me; m.rag?.remove(); m.rag = null; m.frozen = false; m.dead = false; m.hp = m.max; if (this.colete) this.coletes[this.colete] = 0; m.armor = 0; m.riseT = 0; m.an.act = ''; m.an.loop = ''; this.breath = 1; this.warp(x, y, z, yaw); }
 
   /** Goes on as somebody else, wherever that person is. */
@@ -67,27 +67,95 @@ export class Player {
     this.near = null; const w = this.walker; if (this.auto || this.enter || this.me.down || w.mode === 'queda' || w.mode === 'paraquedas' || w.mode === 'escada') return; let best = 2.6; for (const a of this.g.autos) { if (a.gone || a.v.dead || a.dist > 14 + a.v.model.L || a.locked || Math.abs(a.v.b.p.y - w.p.y) > 3.2) continue; if (a.v.b.u.y < 0.35 && a.kind === 'carro') continue; const n = a.kind === 'moto' ? 1 : Math.min(2, a.seats.length); for (let i = 0; i < n; i++) { a.door(i, t); const d = Math.hypot(t.x - w.p.x, t.z - w.p.z) - (a.kind === 'barco' || a.kind === 'aviao' || a.kind === 'heli' ? 1.6 : 0.2) - (w.groundCar === a.v ? 3 : 0); if (d < best) { best = d; this.near = { a, seat: 0 }; } } }
   }
   /** Starts getting into a vehicle: first to the door, around the car if need be. */
-  board(a: Auto, seat = 0) { if (this.enter || this.auto) return; if (a.kind === 'moto') this.lado(a); this.enter = { a, seat, t: 0, stage: 0, end: 0, quick: !wayIn(a, seat) || room(a, seat) < 0.5 }; this.aiming = false; }
+  board(a: Auto, seat = 0) { if (this.enter || this.auto || this.me.down || a.gone || a.v.dead || !a.seats[seat]) return; if (a.kind === 'moto') this.lado(a); this.enter = { a, seat, t: 0, stage: 0, end: 0, quick: !wayIn(a, seat) || room(a, seat) < 0.5 }; this.aiming = false; }
   /** Which side of a motorbike to get on from: where one stands, unless something is in the way there. */
   private lado(a: Auto) { const b = a.v.b, k = a.v as Bike; if (k.fallen || b.u.y < 0.8) k.raise(); ladoDe(a, this.walker.p); }
-  private entering(dt: number) {
-    const e = this.enter!, w = this.walker, a = e.a, m = this.me, b = a.v.b; e.t += dt; if (e.stage === 2) { this.climbingOut(dt); return; } if (a.gone || a.v.dead || m.down) { if (m.boarding) this.letGo(); this.enter = null; w.face = null; return; } if (this.stick > 0.4 && e.stage === 0 && e.t > 0.25) { this.enter = null; w.face = null; return; }
+  /** The seat, animation and walking controller have separate lifetimes. Release
+   * the door before a mission, fall or warp takes ownership of the character. */
+  private stopBoarding() {
+    const e = this.enter, m = this.me, w = this.walker;
+    if (!e) return;
+    this.enter = null;
+    w.face = null; w.wish.x = w.wish.z = 0;
+    m.boarding = null; m.an.into = null;
+    if (e.quick && m.an.act === 'porta') m.an.act = '';
+    if (!e.stage || e.quick) return;
+    if (!e.a.gone) {
+      if (e.stage === 1 || e.reversing) e.a.v.ctl.hand = false;
+      if (e.pausedDriver && e.a.driver === e.pausedDriver.person && !e.a.brain) e.a.brain = e.pausedDriver.brain;
+      e.a.setHero(false);
+    }
+    if (e.stage === 2 && !e.reversing) this.g.exited?.(e.a);
+  }
+  private entering(dt: number, pressed: boolean) {
+    const e = this.enter!, w = this.walker, a = e.a, m = this.me, b = a.v.b, B = m.boarding;
+    e.t += dt;
+    if (!e.stage || e.quick) {
+      if (a.gone || a.v.dead || pressed || (!e.stage && this.stick > 0.4 && e.t > 0.25)) {
+        this.stopBoarding(); return;
+      }
+    } else {
+      // The seat may have been released before the clip was interrupted.
+      if (!B || B.a !== a || B.seat !== e.seat || B.out !== (e.stage === 2) ||
+          a.gone || a.v.dead || B.stalled) {
+        this.letGo(); return;
+      }
+      if (pressed && e.stage === 1) {
+        B.reverse(); e.stage = 2; e.reversing = true; e.t = 0;
+      } else if (pressed) B.rate = Math.max(B.rate, 2);
+      if (e.stage === 2) {
+        B.tick(dt);
+        if (B.done || (B.clear && ((!e.reversing && pressed) || this.stick > 0.3))) this.letGo(B.end());
+        return;
+      }
+      const c = a.v.ctl;
+      c.gas = c.rev = c.steer = 0; c.hand = true;
+      B.tick(dt);
+      if (B.done || (B.left < 0.42 && this.g.input.axes().y > 0.5)) {
+        B.end(); c.hand = false; this.enter = null; this.sitIn(a, e.seat, true);
+      }
+      return;
+    }
     if (e.stage === 0) {
       // in the frame of the car: straight to the door, or round the nearer end when standing on the other side
       const hw = Math.min(a.v.model.W, 2.6) / 2 + 0.5, hl = a.v.model.L / 2 + 0.5, dx = w.p.x - b.p.x, dz = w.p.z - b.p.z, lx = dx * b.l.x + dz * b.l.z, lz = dx * b.f.x + dz * b.f.z, st = e.quick ? null : standAt(a, e.seat); let sx: number, sz: number; if (st) { sx = st.x; sz = st.z; } else { const pier = w.mode === 'chao' && pierAt(a, e.seat); if (pier) Object.assign(t, pier); else a.door(e.seat, t); const qx = t.x - b.p.x, qz = t.z - b.p.z; sx = qx * b.l.x + qz * b.l.z; sz = qx * b.f.x + qz * b.f.z; if (Math.abs(lx + sx) < Math.abs(lx - sx) && a.kind !== 'barco') sx = -sx; }
       let gx = sx, gz = sz; const sd = Math.sign(sx) || 1; if (st && a.kind === 'carro' && lx * sd < hw * 0.55) { if (!e.end) e.end = hl - lz + hl - sz < hl + lz + hl + sz ? 1 : -1; if (lz * e.end < hl - 0.15) { gx = (lx < 0 ? -1 : 1) * Math.max(hw, Math.abs(lx) * 0.6); gz = e.end * hl; } else { gx = sd * hw; gz = e.end * hl; } } else if (st && Math.abs(lz) > hl && lx * sd < hw * (a.kind === 'moto' ? 0.4 : 1)) { gx = sd * hw; gz = Math.sign(lz) * hl; }
       const ex = gx - lx, ez = gz - lz, d = Math.hypot(ex, ez), last = gx === sx && gz === sz, D = Math.hypot(sx - lx, sz - lz), ux = (ex * b.l.x + ez * b.f.x) / (d || 1), uz = (ex * b.l.z + ez * b.f.z) / (d || 1); if (st && last && d < 1.1) w.face = b.yaw() + st.yaw; else w.face = null;
-      if (e.quick ? D < 0.5 || e.t > 1.5 || Math.hypot(dx, dz) < 0.9 : (last && d < (a.kind === 'moto' ? 0.3 : 0.16)) || (e.t > (a.kind === 'moto' ? 1.4 : 4.5) && D < 1.4)) { e.stage = 1; e.t = 0; w.wish.x = w.wish.z = 0; w.face = null; if (e.quick) { m.an.play('porta'); this.g.audio?.at('porta', w.p.x, w.p.y, w.p.z, 0.6); const q = a.who[e.seat]; if (q) this.g.eject(a, e.seat, m); } else { a.brain = null; w.enable(false); a.setHero(true); new Boarding(m, a, e.seat, false, 1.06); } } else if (e.t > 6) { this.enter = null; w.face = null; } else { const s = last ? Math.min(4.3, 0.55 + d * 3.1) : 4.3; w.wish.x = ux * s + b.v.x; w.wish.z = uz * s + b.v.z; } return;
+      if (e.quick ? D < 0.5 || e.t > 1.5 || Math.hypot(dx, dz) < 0.9 : (last && d < (a.kind === 'moto' ? 0.3 : 0.16)) || (e.t > (a.kind === 'moto' ? 1.4 : 4.5) && D < 1.4)) {
+        e.stage = 1; e.t = 0; w.wish.x = w.wish.z = 0; w.face = null;
+        if (e.quick) {
+          m.an.play('porta'); this.g.audio?.at('porta', w.p.x, w.p.y, w.p.z, 0.6);
+        } else {
+          if (a.driver && a.brain) e.pausedDriver = { person: a.driver, brain: a.brain };
+          a.brain = null; w.enable(false); a.setHero(true);
+          new Boarding(m, a, e.seat, false, 1.06);
+        }
+      } else if (e.t > 6) this.stopBoarding();
+      else {
+        const s = last ? Math.min(4.3, 0.55 + d * 3.1) : 4.3;
+        w.wish.x = ux * s + b.v.x; w.wish.z = uz * s + b.v.z;
+      }
+      return;
     }
-    if (e.quick) { w.wish.x = b.v.x; w.wish.z = b.v.z; w.face = Math.atan2(b.p.x - w.p.x, b.p.z - w.p.z); if (e.t > (a.kind === 'moto' ? 0.16 : 0.32)) { this.enter = null; w.face = null; this.sitIn(a, e.seat); } return; }
-    const B = m.boarding; if (!B) { this.enter = null; if (!m.down) { w.enable(true); w.place(m.p.x, m.p.y + 0.05, m.p.z, m.yaw); } return; } const c = a.v.ctl; c.gas = c.rev = c.steer = 0; c.hand = true; B.tick(dt); if (B.done || (B.left < 0.42 && this.g.input.axes().y > 0.5)) { B.end(); c.hand = false; this.enter = null; this.sitIn(a, e.seat, true); }
+    if (e.quick) {
+      w.wish.x = b.v.x; w.wish.z = b.v.z; w.face = Math.atan2(b.p.x - w.p.x, b.p.z - w.p.z);
+      if (e.t > (a.kind === 'moto' ? 0.16 : 0.32)) {
+        if (a.who[e.seat]) this.g.eject(a, e.seat, m);
+        this.enter = null; w.face = null; this.sitIn(a, e.seat);
+      }
+    }
   }
-  /** Out of the car, step by step; whoever is in a hurry may leave the door to itself. */
-  private climbingOut(dt: number) { const m = this.me, B = m.boarding, a = this.enter!.a; if (!B || m.down || a.gone) { if (B) this.letGo(); this.enter = null; return; } B.tick(dt); if (B.done || (B.clear && this.stick > 0.3)) { this.letGo(); this.enter = null; a.setHero(false); this.g.exited?.(a); } }
-  /** Stands on the own feet again where the body is now. */
-  private letGo() { const m = this.me, w = this.walker, e = m.boarding!.end(), h = e.yaw / 2; m.an.r.rebase(e.x, e.y + 0.02, e.z, [0, Math.sin(h), 0, Math.cos(h)]); w.enable(true); w.place(e.x, e.y + 0.02, e.z, e.yaw); m.place(e.x, e.y + 0.02, e.z, e.yaw); m.an.body = 'pe'; m.an.ease(0.3); }
+  /** Restore movement in one step, even when the animation no longer exists. */
+  private letGo(pose?: Vec & { yaw: number }) {
+    const { a, seat } = this.enter!, m = this.me, w = this.walker;
+    const { x, y, z } = exitAt(a, seat, pose), yaw = pose?.yaw ?? a.v.b.yaw(), h = yaw / 2;
+    this.stopBoarding();
+    m.an.r.rebase(x, y + 0.02, z, [0, Math.sin(h), 0, Math.cos(h)]);
+    w.enable(true); w.place(x, y + 0.02, z, yaw); m.place(x, y + 0.02, z, yaw);
+    m.an.body = 'pe'; m.an.ease(0.3);
+  }
   sitIn(a: Auto, seat = 0, gentle = false) {
-    const m = this.me, g = this.g; if (this.auto) this.leave(true); if (m.rag) { m.rag.remove(); m.rag = null; } if (a.kind === 'moto' && ((a.v as Bike).fallen || a.v.b.u.y < 0.6)) (a.v as Bike).raise(); this.walker.enable(false); m.an.loop = ''; m.an.crouch = 0; this.crouched = false; m.an.aiming = false; m.an.ease(gentle ? 0.25 : a.kind === 'carro' ? 0.08 : 0.42); /* nobody stands up through the roof */ a.board(m, seat); this.auto = a; this.lastAuto = a; a.setHero(true); if (a.role === 'parado' || a.role === 'transito') { a.stolen = !g.owned(a) && !(a.kind === 'barco' && a.tag === 'patio'); a.role = 'jogador'; } a.brain = null; a.keep = true; if ('fine' in a.v) (a.v as { fine: boolean }).fine = true; a.v.assist = this.assist(a); if (a.kind === 'moto') (a.v as Bike).onThrow = (dv) => { if (this.auto === a) { const v = a.v.b.v, u = a.v.b.f; this.tumble(v.x + u.x * 1.5, v.y + 2.4, v.z + u.z * 1.5, 5); if (dv > 9) m.hurt((dv - 8) * 3, null, 'queda'); } }; if (!gentle) g.audio?.at('portafecha', a.v.b.p.x, a.v.b.p.y, a.v.b.p.z, 0.7); g.entered?.(a); if (a.kind === 'aviao') { g.cam.pitch = 0.02; g.cam.yaw = a.v.b.yaw(); } if (seat === 0 && (a.kind === 'aviao' || a.kind === 'heli')) this.dicaVoo(a.kind);
+    const m = this.me, g = this.g; this.stopBoarding(); if (this.auto) this.leave(true); if (m.rag) { m.rag.remove(); m.rag = null; } if (a.kind === 'moto' && ((a.v as Bike).fallen || a.v.b.u.y < 0.6)) (a.v as Bike).raise(); this.walker.enable(false); m.an.loop = ''; m.an.crouch = 0; this.crouched = false; m.an.aiming = false; m.an.ease(gentle ? 0.25 : a.kind === 'carro' ? 0.08 : 0.42); /* nobody stands up through the roof */ a.board(m, seat); this.auto = a; this.lastAuto = a; a.setHero(true); if (a.role === 'parado' || a.role === 'transito') { a.stolen = !g.owned(a) && !(a.kind === 'barco' && a.tag === 'patio'); a.role = 'jogador'; } a.brain = null; a.keep = true; if ('fine' in a.v) (a.v as { fine: boolean }).fine = true; a.v.assist = this.assist(a); if (a.kind === 'moto') (a.v as Bike).onThrow = (dv) => { if (this.auto === a) { const v = a.v.b.v, u = a.v.b.f; this.tumble(v.x + u.x * 1.5, v.y + 2.4, v.z + u.z * 1.5, 5); if (dv > 9) m.hurt((dv - 8) * 3, null, 'queda'); } }; if (!gentle) g.audio?.at('portafecha', a.v.b.p.x, a.v.b.p.y, a.v.b.p.z, 0.7); g.entered?.(a); if (a.kind === 'aviao') { g.cam.pitch = 0.02; g.cam.yaw = a.v.b.yaw(); } if (seat === 0 && (a.kind === 'aviao' || a.kind === 'heli')) this.dicaVoo(a.kind);
   }
   private dicas = { aviao: 0, heli: 0 };
   /** How to fly, told the first times one takes the stick. */
@@ -98,15 +166,36 @@ export class Player {
   }
   assist(a: Auto) { const s = this.g.set; return a.kind === 'aviao' || a.kind === 'heli' ? (s.flightAssist ? 1 : 0) : s.driveAssist; }
   leave(quiet = false) {
-    const a = this.auto, m = this.me, g = this.g; if (!a) return; if (!quiet && wayIn(a, m.seat) && a.v.speedAbs < 2.4 && a.v.b.u.y > 0.8 && !a.v.dead && !m.down && room(a, m.seat) > 0.55 && !g.sea.isWater(a.v.b.p.x, a.v.b.p.z)) { const s = m.seat; a.empty(m); this.auto = null; if ('fine' in a.v) (a.v as { fine: boolean }).fine = false; if (a.kind === 'moto') (a.v as Bike).onThrow = null; a.v.engineOn = false; a.v.ctl.hand = true; this.mouseFly = false; g.input.flying = false; new Boarding(m, a, s, true, 1.32); this.enter = { a, seat: s, t: 0, stage: 2, end: 0, quick: false }; return; } const v = a.v.b.v, sp = a.v.speedAbs, b = a.v.b, pier = pierAt(a, m.seat), high = pier ? 0 : b.p.y - g.phys.floor(b.p.x, b.p.z, b.p.y + 0.5); const side = Math.sign(a.seats[m.seat].p[0]) || 1; let ok = false; const hw = Math.min(a.v.model.W, 2.6) / 2 + 0.45, y0 = b.p.y + 1.0;
-    if (pier) { Object.assign(t, pier); ok = true; } else for (const s of [side, -side]) { b.at(s * hw, 0.6, a.seats[m.seat].p[2], t); const dx = t.x - b.p.x, dz = t.z - b.p.z, l = Math.hypot(dx, dz), h = g.phys.ray(b.p.x, y0, b.p.z, dx / l, 0, dz / l, l + 0.3, mask(0xffff, LAYER.world | LAYER.car), b.b); if (!h) { ok = true; break; } } if (!ok) b.at(0, a.v.model.H + 0.1, 0, t); const fast = !quiet && (a.kind === 'carro' || a.kind === 'moto') && sp > 7, wet = g.sea.isWater(t.x, t.z), fl = g.phys.floor(t.x, t.z, t.y + 0.9), y = pier ? pier.y : high > 3 || wet ? Math.max(t.y, fl) : Math.max(fl, t.y - 1.2); const yaw = b.yaw();
-    a.empty(m); this.auto = null; a.setHero(false); if ('fine' in a.v && a.kind !== 'aviao') (a.v as { fine: boolean }).fine = false; if (a.kind === 'moto') (a.v as Bike).onThrow = null; if (sp < 3 && high < 2) a.v.engineOn = false; this.mouseFly = false; g.input.flying = false; this.walker.enable(true); this.walker.place(t.x, y + 0.02, t.z, yaw); m.place(t.x, y + 0.02, t.z, yaw); this.walker.v.x = pier ? 0 : v.x; this.walker.v.y = high > 2 ? v.y : 0; this.walker.v.z = pier ? 0 : v.z; if (high > 2) this.walker.mode = 'ar'; m.an.ease(0.35); if (!quiet) g.audio?.at('portafecha', t.x, t.y, t.z, 0.6); g.exited?.(a); if (fast) { this.tumble(v.x * 0.9, 1.2, v.z * 0.9, 4); m.hurt(clamp((sp - 8) * 1.6, 2, 45), null, 'queda'); } if (high > 14) { this.stats.saltos++; this.walker.mode = 'queda'; if (this.chute) this.walker.hasChute = true; }
+    const a = this.auto, m = this.me, g = this.g; if (!a) return; if (!quiet && !a.gone && wayIn(a, m.seat) && a.v.speedAbs < 2.4 && a.v.b.u.y > 0.8 && !a.v.dead && !m.down && room(a, m.seat) > 0.55 && !g.sea.isWater(a.v.b.p.x, a.v.b.p.z)) { const s = m.seat; a.empty(m); this.auto = null; if ('fine' in a.v) (a.v as { fine: boolean }).fine = false; if (a.kind === 'moto') (a.v as Bike).onThrow = null; a.v.engineOn = false; a.v.ctl.hand = true; this.mouseFly = false; g.input.flying = false; new Boarding(m, a, s, true, 1.32); this.enter = { a, seat: s, t: 0, stage: 2, end: 0, quick: false }; return; }
+    const v = a.v.b.v, sp = a.v.speedAbs, yaw = a.v.b.yaw();
+    const fast = !quiet && (a.kind === 'carro' || a.kind === 'moto') && sp > 7;
+    const { x, y, z, high, dock } = exitAt(a, m.seat);
+    a.empty(m); this.auto = null;
+    if (!a.gone) a.setHero(false);
+    if ('fine' in a.v && a.kind !== 'aviao') (a.v as { fine: boolean }).fine = false;
+    if (a.kind === 'moto') (a.v as Bike).onThrow = null;
+    if (sp < 3 && high < 2) a.v.engineOn = false;
+    this.mouseFly = false; g.input.flying = false;
+    if (m.down) { this.walker.enable(false); g.exited?.(a); return; }
+    const w = this.walker;
+    w.enable(true); w.place(x, y + 0.02, z, yaw); m.place(x, y + 0.02, z, yaw);
+    w.v.x = dock ? 0 : v.x; w.v.y = high > 2 ? v.y : 0; w.v.z = dock ? 0 : v.z;
+    if (high > 2) w.mode = 'ar';
+    m.an.ease(0.35);
+    if (!quiet) g.audio?.at('portafecha', x, y, z, 0.6);
+    g.exited?.(a);
+    if (fast) { this.tumble(v.x * 0.9, 1.2, v.z * 0.9, 4); m.hurt(clamp((sp - 8) * 1.6, 2, 45), null, 'queda'); }
+    if (high > 14) { this.stats.saltos++; w.mode = 'queda'; if (this.chute) w.hasChute = true; }
   }
 
   // ---- per frame, before physics
   think(dt: number) {
     const g = this.g, I = g.input, m = this.me, w = this.walker, free = this.control && !this.locked && !g.cam.shot && !g.cam.free; this.cool -= dt; this.hitT -= dt; this.hurtT = Math.max(0, this.hurtT - dt * 1.4); this.comboT -= dt; if (this.comboT < 0) this.combo = 0; this.health(dt); w.hasChute = this.chute; const mv = free ? I.move() : { x: 0, y: 0 }; this.stick = Math.hypot(mv.x, mv.y); this.findAuto();
-    if (m.down) { this.fallen(dt); return; } if (m.riseT > 0) { w.wish.x = w.wish.z = 0; this.aiming = m.an.aiming = false; m.an.hold = ''; m.item = ''; if (m.riseT < 0.55 && this.stick > 0.5) { m.riseT = 0; m.an.act = ''; m.an.ease(0.3); } else return; } if (this.enter) { this.entering(dt); return; } if (this.auto) { this.drive(dt, free); return; } this.busy -= dt; if (!free || this.busy > 0) { w.wish.x = w.wish.z = 0; if (this.busy <= 0) w.face = null; w.steer = w.brake = 0; this.aiming = false; m.an.aiming = false; this.crouched = false; const q = this.script; if (q) { const dx = q.x - w.p.x, dz = q.z - w.p.z, d = Math.hypot(dx, dz), v = Math.min(q.speed, d * 2.4 + 0.3); if (d < 0.3) this.script = null; else { w.wish.x = (dx / d) * v; w.wish.z = (dz / d) * v; } } if (this.busy > 0 || g.cam.shot) { m.an.hold = this.grab; m.item = ''; } else this.arms(); return; }
+    // A fall or an external seat change can detach the person before Player is notified.
+    if (this.auto && (this.auto.gone || m.auto !== this.auto || this.auto.who[m.seat] !== m)) this.leave(true);
+    if (m.down) { this.stopBoarding(); this.fallen(dt); return; }
+    if (this.enter) { this.entering(dt, free && I.hits('veiculo')); return; }
+    if (m.riseT > 0) { w.wish.x = w.wish.z = 0; this.aiming = m.an.aiming = false; m.an.hold = ''; m.item = ''; if (m.riseT < 0.55 && this.stick > 0.5) { m.riseT = 0; m.an.act = ''; m.an.ease(0.3); } else return; } if (this.auto) { this.drive(dt, free); return; } this.busy -= dt; if (!free || this.busy > 0) { w.wish.x = w.wish.z = 0; if (this.busy <= 0) w.face = null; w.steer = w.brake = 0; this.aiming = false; m.an.aiming = false; this.crouched = false; const q = this.script; if (q) { const dx = q.x - w.p.x, dz = q.z - w.p.z, d = Math.hypot(dx, dz), v = Math.min(q.speed, d * 2.4 + 0.3); if (d < 0.3) this.script = null; else { w.wish.x = (dx / d) * v; w.wish.z = (dz / d) * v; } } if (this.busy > 0 || g.cam.shot) { m.an.hold = this.grab; m.item = ''; } else this.arms(); return; }
     if (I.hits('veiculo') && this.near && !g.empina.on) { if (this.load) g.escadas.hands(this.near.a); this.board(this.near.a); return; } if (g.empina.on) { /* flying a kite: the feet stay, the hands work */ w.wish.x = w.wish.z = 0; w.steer = w.brake = 0; w.dive = 0; w.face = g.empina.rumo; this.aiming = false; this.crouched = false; m.an.aiming = false; m.an.crouch = 0; m.an.hold = 'pipa'; m.item = 'carretilha'; this.stamina = approach(this.stamina, 1, dt * 0.16); this.zoomKeys(); return; } const cy = g.cam.yaw, fx = Math.sin(cy), fz = Math.cos(cy), mode = w.mode, foot = mode === 'chao' || mode === 'ar'; this.wheel -= dt;
     if (mode === 'escada' && w.stair) { w.wish.x = w.wish.z = 0; w.stair.rise = clamp(mv.y, -1, 1); w.stair.fast = I.held('correr'); if (I.hits('pular')) w.press(); this.aiming = false; this.crouched = false; m.an.aiming = false; m.an.crouch = 0; m.an.hold = ''; m.item = ''; this.zoomKeys(); return; }
     // walking is the rule; only the run key makes anybody run, and it never switches itself on and off

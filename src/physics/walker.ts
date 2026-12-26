@@ -24,7 +24,11 @@ export class Walker implements Sim {
   constructor(P: Phys, x: number, y: number, z: number, sea: SeaLike | null = null) {
     this.P = P; this.sea = sea; this.body = P.w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + MID, z)); this.col = P.w.createCollider(RAPIER.ColliderDesc.capsule(HALF, R).setCollisionGroups(mask(LAYER.body, LAYER.prop)).setFriction(0), this.body); const k = (this.kcc = P.w.createCharacterController(0.02)); k.setUp({ x: 0, y: 1, z: 0 }); k.setMaxSlopeClimbAngle(0.92); k.setMinSlopeSlideAngle(0.86); k.disableAutostep(); k.disableSnapToGround(); k.setApplyImpulsesToDynamicBodies(false); k.setCharacterMass(80); this.place(x, y, z); P.sims.add(this);
   }
-  place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); Object.assign(this.p0, this.p); Object.assign(this.v, { x: 0, y: 0, z: 0 }); this.yaw = yaw; this.mode = 'chao'; this.stair = null; this.chute = this.asas = 0; this.planar = this.firme = false; this.velame = VELAMES.quadrado; this.airT = 0; this.sync(true); }
+  place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); Object.assign(this.p0, this.p); Object.assign(this.v, { x: 0, y: 0, z: 0 }); this.yaw = yaw; this.mode = 'chao'; this.stair = null; this.groundCar = null; this.chute = this.asas = 0; this.planar = this.firme = false; this.velame = VELAMES.quadrado; this.airT = 0; this.sync(true); }
+  /** Test the whole walking capsule before handing control back, including the vehicle itself. */
+  fits(x: number, y: number, z: number) {
+    return !this.P.w.intersectionWithShape({ x, y: y + MID, z }, { x: 0, y: 0, z: 0, w: 1 }, this.col.shape, undefined, A_PE, this.col);
+  }
   private sync(hard = false) { this.tr.x = this.p.x; this.tr.y = this.p.y + MID; this.tr.z = this.p.z; if (hard) this.body.setTranslation(this.tr, true); else this.body.setNextKinematicTranslation(this.tr); }
   enable(on: boolean) { this.enabled = on; this.body.setEnabled(on); if (on) this.sync(true); }
   get speed() { return Math.hypot(this.v.x, this.v.z); }

@@ -1,7 +1,7 @@
 // The other half of the couple: walks along, gets into the car, shoots back, catches up after a flight and trades places with the player at any time.
 import type { Txt } from '../core/i18n.ts';
 import type { Auto } from '../actors/auto.ts';
-import { Boarding, pierAt, room, standAt, wayIn } from '../actors/embarque.ts';
+import { Boarding, exitAt, pierAt, room, standAt, wayIn } from '../actors/embarque.ts';
 import { Fighter, Squad } from '../actors/fighter.ts';
 import { between } from '../actors/legs.ts';
 import type { Person } from '../actors/person.ts';
@@ -52,8 +52,20 @@ export class Par {
   }
   private sit(a: Auto, s: number) { const p = this.p; if (this.away) { this.away = false; p.show(true); } a.board(p, s); p.an.ease(a.kind === 'carro' ? 0 : 0.3); p.watch(null); this.t = 0; this.outT = 0; }
   private climb(dt: number) {
-    const B = this.B!, p = this.p, a = B.a; if (p.down || a.gone || p.boarding !== B) { this.B = null; if (!p.down) { p.boarding = null; p.an.into = null; p.an.body = 'pe'; } return; } B.tick(dt); if (!B.done && !(B.clear && between(p.p, this.g.player.pos) > 5)) return; this.B = null;
-    if (!B.out) { B.end(); a.board(p, B.seat); p.an.ease(0.25); return; } const e = B.end(), h = e.yaw / 2; p.an.r.rebase(e.x, e.y + 0.02, e.z, [0, Math.sin(h), 0, Math.cos(h)]); p.place(e.x, e.y + 0.02, e.z, e.yaw); p.an.body = 'pe'; p.an.ease(0.3);
+    const B = this.B!, p = this.p, a = B.a, P = this.g.player;
+    if (p.down || p.auto || a.gone || a.v.dead || p.boarding !== B || B.stalled) {
+      this.B = null; p.boarding = null; p.an.into = null;
+      if (!p.down && !p.auto) this.spill(a, B.seat);
+      return;
+    }
+    if (!B.out && P.auto !== a && !(P.enter?.a === a && P.enter.stage < 2)) B.reverse();
+    B.tick(dt);
+    if (!B.done && !(B.clear && between(p.p, P.pos) > 5)) return;
+    this.B = null;
+    if (!B.out && !a.who[B.seat]) { B.end(); a.board(p, B.seat); p.an.ease(0.25); return; }
+    const pose = B.end(), e = exitAt(a, B.seat, B.out ? pose : undefined), h = pose.yaw / 2;
+    p.an.r.rebase(e.x, e.y + 0.02, e.z, [0, Math.sin(h), 0, Math.cos(h)]);
+    p.place(e.x, e.y + 0.02, e.z, pose.yaw); p.an.body = 'pe'; p.an.ease(0.3);
   }
   private getOut(dt: number) {
     const g = this.g, p = this.p, a = p.auto!, s = p.seat, b = a.v.b; this.outT += dt; if (a.gone || a.v.dead) { this.spill(a); return; } if ((a.kind === 'aviao' || a.kind === 'heli') && b.p.y - g.phys.floor(b.p.x, b.p.z, b.p.y) > 6) { if (g.player.walker.mode !== 'chao' && this.outT > 0.35 && g.voo.juntos(60)) return; if (this.outT > 1.2) this.hide(); return; }
@@ -62,7 +74,12 @@ export class Par {
   /** Lets go of the person, who is somebody else's business from now on. */
   drop() { const g = this.g, i = g.fighters.indexOf(this.f); if (i >= 0) g.fighters.splice(i, 1); }
   /** Out at once, beside the door. */
-  private spill(a: Auto) { const g = this.g, p = this.p, pier = pierAt(a, Math.max(0, p.seat)); if (pier) Object.assign(T, pier); else if (!a.gone) a.door(Math.max(0, p.seat), T); else Object.assign(T, p.p); a.empty(p); if (g.sea.isWater(T.x, T.z) && a.kind !== 'barco') { this.hide(); return; } p.place(T.x, (pier?.y ?? g.phys.floor(T.x, T.z, T.y + 1.6)) + 0.02, T.z, p.yaw); p.an.body = 'pe'; p.an.ease(0.3); }
+  private spill(a: Auto, seat = this.p.seat) {
+    const p = this.p, e = exitAt(a, seat);
+    a.empty(p);
+    if (this.g.sea.isWater(e.x, e.z) && a.kind !== 'barco') { this.hide(); return; }
+    p.place(e.x, e.y + 0.02, e.z, p.yaw); p.an.body = 'pe'; p.an.ease(0.3);
+  }
   /** Somebody from the story needs this seat: take another one, or meet again later. */
   yield(a: Auto, seat: number) { const p = this.p; if (a.who[seat] !== p) return; a.empty(p); for (let i = 1; i < a.seats.length; i++) if (i !== seat && !a.who[i]) { a.board(p, i); p.an.ease(0.2); return; } this.hide(); }
   /** Gives up whatever they were doing with a door. */
@@ -81,7 +98,7 @@ export class Par {
   join() { const g = this.g, P = g.player, y0 = P.me.yaw; for (const [s, b] of [[1.15, -0.25], [-1.15, -0.25], [0.9, -1.1], [-0.9, -1.1], [0, -1.4], [1.8, 0.4], [-1.8, 0.4]]) { const x = P.x + Math.cos(y0) * s + Math.sin(y0) * b, z = P.z - Math.sin(y0) * s + Math.cos(y0) * b, y = g.phys.floor(x, z, P.y + 1.2), l = Math.hypot(s, b); if (Math.abs(y - P.y) > 0.45 || g.sea.isWater(x, z) || g.phys.ray(P.x, P.y + 0.9, P.z, (x - P.x) / l, 0, (z - P.z) / l, l + 0.25)) continue; this.beside(x, y, z, y0); return; } this.beside(P.x, P.y, P.z, y0); }
 
   /** May they trade places right now? */
-  get ready(): boolean { const g = this.g, P = g.player, p = this.p; return !g.dir?.run?.film && !g.dir?.ending && P.control && !P.locked && !P.me.dead && !P.me.down && !p.down && !P.enter && !this.B && !this.away && !g.cam.free && !P.load && (P.auto ? this.aboard : P.walker.mode === 'chao' || P.walker.mode === 'agua'); }
+  get ready(): boolean { const g = this.g, P = g.player, p = this.p; return !g.dir?.run?.film && !g.dir?.ending && P.control && !P.locked && !P.me.dead && !P.me.down && !p.down && !P.enter && !this.B && !this.away && !g.cam.free && !P.load && (P.auto ? this.aboard : !p.auto && (P.walker.mode === 'chao' || P.walker.mode === 'agua')); }
   /** The player goes on as the other one. */
   swap(): boolean {
     if (!this.ready) return false; const g = this.g, P = g.player, a = P.me, b = this.p, car = P.auto; g.cam.glide(car ? 0.35 : 0.85); if (car) { const s = a.seat, q = b.seat; car.empty(a); car.empty(b); car.board(b, s); car.board(a, q); } P.adopt(b); this.stay = false; this.take(a); if (car) a.an.ease(0.2); g.hud?.hero(b.id as Hero); g.audio?.ui('troca'); if (!car) g.cam.snapYaw(b.yaw); return true;

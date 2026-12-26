@@ -29,7 +29,60 @@ export function room(a: Auto, seat: number, lado = a.kind === 'moto' ? (seat ? -
 /** Which side of a motorbike or bicycle to get on from: where one stands, unless something is in the way there. */
 export function ladoDe(a: Auto, p: Vec) { if (a.kind !== 'moto') return; const b = a.v.b, s = (p.x - b.p.x) * b.l.x + (p.z - b.p.z) * b.l.z >= 0 ? 1 : -1; a.lado = room(a, 0, s) > 0.5 || room(a, 0, -s) <= 0.5 ? s : -s; }
 
+/** The door can be clear at waist height and still put the head in a wall.
+ * Try the actual last pose, both sides and the ends before resorting to the roof. */
+export function exitAt(a: Auto, seat: number, pose?: Vec) {
+  const { b, model } = a.v, { phys, sea, player } = a.g, p = b.p, pier = pierAt(a, seat);
+  const fits = (q: Vec) => player.walker.fits(q.x, q.y + 0.02, q.z);
+  if (pier && fits(pier)) return { ...pier, high: 0, dock: true };
+  const high = p.y - phys.floor(p.x, p.z, p.y + 0.5);
+  if (pose && Math.abs(pose.y - p.y) < 1.2 && fits(pose)) return { ...pose, high, dock: false };
+
+  const [sx, , sz] = a.seats[seat].p, side = a.kind === 'moto' ? (seat ? -a.lado : a.lado) : Math.sign(sx) || 1;
+  const w = model.W / 2 + 0.48, l = model.L / 2 + 0.5, yaw = b.yaw(), c = Math.cos(yaw), s = Math.sin(yaw);
+  // Measure from the upright footprint, even when the vehicle has rolled over.
+  const tryPoint = (across: number, along: number, clearPath = true) => {
+    const dx = across * c + along * s, dz = along * c - across * s, d = Math.hypot(dx, dz);
+    if (clearPath && phys.ray(p.x, p.y + 1, p.z, dx / d, 0, dz / d, d, SOLID, a.gone ? undefined : b.b)) return null;
+    const x = p.x + dx, z = p.z + dz, floor = phys.floor(x, z, p.y + 1);
+    const y = Math.max(floor, p.y + (high > 3 || sea.isWater(x, z) ? 0.6 : -0.6));
+    const q = { x, y, z, high, dock: false };
+    return fits(q) ? q : null;
+  };
+  // At altitude clear the wings on the way down. On the ground try the cabin first.
+  const cabin = Math.min(w, 1.78);
+  for (const offset of (high <= 3 && w > cabin ? [cabin, w] : [w])) {
+    const q = tryPoint(side * offset, sz) ?? tryPoint(-side * offset, sz);
+    if (q) return q;
+  }
+  for (const end of [-1, 1]) {
+    const edge = Math.min(0.65, model.W / 2);
+    for (const across of [0, edge, -edge, w, -w]) {
+      const q = tryPoint(across * side, end * l);
+      if (q) return q;
+    }
+    for (const across of [side * w, -side * w]) {
+      const q = tryPoint(across, end * l * 0.65);
+      if (q) return q;
+    }
+  }
+  const roof = { x: p.x, y: p.y + model.H + 0.1, z: p.z, high, dock: false };
+  if (fits(roof) && !phys.ray(p.x, p.y + 1, p.z, 0, 1, 0, model.H, SOLID, a.gone ? undefined : b.b)) return roof;
+  // Boxed in under a ceiling: prefer the closest free space around the wreck
+  // over placing the capsule inside solid geometry.
+  for (let gap = 0.4; gap <= 3; gap += 0.5) {
+    for (const sign of [side, -side]) {
+      const q = tryPoint(sign * (w + gap), sz, false) ?? tryPoint(0, sign * (l + gap), false);
+      if (q) return q;
+    }
+  }
+  return roof;
+}
+
 export class Boarding {
+  private elapsed = 0;
+  /** Even the longest full door clip only takes 2.08 s for either hero. */
+  get stalled() { return this.elapsed > 3 || !Number.isFinite(this.into.t); }
   p: Person; a: Auto; seat: number; out: boolean; into: Into; rate: number; done = false; private side: number; private jacked = false;
   constructor(p: Person, a: Auto, seat: number, out: boolean, rate = 1) {
     this.p = p; this.a = a; this.seat = seat; this.out = out; this.rate = rate; const kind = wayIn(a, seat)!, S = a.seats[seat].p, st = standAt(a, seat), D = a.v.model.door ?? null; this.side = S[0] < 0 && kind !== 'moto' ? 1 : 0; a.sync(1); a.at(st.x, 0, st.z, t); const f = a.g.phys.floor(t.x, t.z, t.y + 1.1), gy = clamp(f - t.y, -0.5, 0.45), max = kind === 'porta' ? Math.min(1.16, Math.asin(clamp((room(a, seat) + 0.1) / (D!.length + 0.1), 0.45, 1))) : 0;
@@ -37,11 +90,14 @@ export class Boarding {
     // the pose goes on from where the body is, seen from the seat
     const r = p.an.r; a.seatRoot(seat, r); const x = r.root.x, y = r.root.y, z = r.root.z, q = [r.rq[0], r.rq[1], r.rq[2], r.rq[3]]; r.setRoot(p.p.x, p.p.y, p.p.z, p.yaw); if (!out) r.rebase(x, y, z, q); p.boarding = this; p.v.x = p.v.y = p.v.z = 0; p.an.body = 'entra'; p.an.into = this.into; p.an.loop = ''; p.an.crouch = 0; p.an.act = ''; p.an.hold = ''; p.item = ''; p.an.ease(out ? 0.3 : 0.26);
   }
+  /** Back out from the current pose without ever taking the seat. */
+  reverse() { this.out = true; this.rate = 1.65; this.elapsed = 0; }
   /** Seconds left. */
   get left() { return (this.out ? this.into.t : BOARD[this.into.kind] - this.into.t) / this.rate; }
   /** Standing free of the car already? Then the rest may be skipped. */
   get clear() { return this.out && this.into.t < (this.into.kind === 'porta' ? 0.98 : 0.3); }
   tick(dt: number) {
+    this.elapsed += dt;
     const I = this.into, a = this.a, T = BOARD[I.kind], g = a.g, b = I.open; I.t = clamp(I.t + (this.out ? -dt : dt) * this.rate, 0, T); if (I.kind === 'porta') { I.open = doorAt(I.t, I.max); a.doors[this.side] = I.open; a.held[this.side] = 0.12; if (b < 0.02 && I.open >= 0.02) g.audio?.at('porta', this.p.p.x, this.p.p.y + 1, this.p.p.z, 0.6); }
     if (!this.out && !this.jacked && I.t > (I.kind === 'porta' ? 0.62 : 0.05)) { this.jacked = true; const q = a.who[this.seat]; if (q && q !== this.p) g.eject(a, this.seat, this.p); } if (this.out ? I.t <= 0 : I.t >= T) this.done = true;
   }
