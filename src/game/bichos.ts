@@ -28,6 +28,16 @@ export class Bichos {
       else this.voos.push({ b, h: [], a: g.rnd() * 6.283, w: g.rnd() < 0.5 ? 1 : -1, alt: AVES[b.tipo].alt * (0.85 + g.rnd() * 0.4), fase: Array.from({ length: b.n }, () => g.rnd() * 6.283), x: b.x, y: 0, z: b.z, yaw: 0, roll: 0 });
     }
   }
+  /** Dromedaries on their round: one behind the other, up and down the sand, nodding. */
+  private filas: { L: NonNullable<typeof CIDADE.caravanas>[number]; c: number[]; s: number; h: number[]; f: number }[] | null = null;
+  private caravana(dt: number) {
+    const g = this.g, e = g.cam.pos; this.filas ??= CIDADE.caravanas!.map((L) => { const c = [0]; for (let i = 0; i + 1 < L.p.length; i++) c.push(c[i] + hypot(L.p[i + 1][0] - L.p[i][0], L.p[i + 1][1] - L.p[i][1])); return { L, c, s: g.rnd() * c[c.length - 1], h: [], f: 0 }; });
+    for (const q of this.filas) {
+      const { L, c } = q, T = c[c.length - 1], em = (s: number): [number, number] => { s = ((s % T) + T) % T; let i = 0; while (i < L.p.length - 2 && c[i + 1] < s) i++; const t = (s - c[i]) / (c[i + 1] - c[i] || 1); return [L.p[i][0] + (L.p[i + 1][0] - L.p[i][0]) * t, L.p[i + 1][1] * t + L.p[i][1] * (1 - t)]; }, [x0, z0] = em(q.s); if (hypot(x0 - e.x, z0 - e.z) > 420) { for (const h of q.h) g.props.free(h); q.h = []; continue; }
+      if (!q.h.length) q.h = Array.from({ length: L.n }, (_, i) => g.props.alloc(L.quem[i % L.quem.length], 0xffffff, 0xffffff, 420)); const P = g.player, para = !P.auto && Array.from({ length: L.n }, (_, i) => em(q.s - i * L.passo)).some(([x, z]) => hypot(x - P.x, z - P.z) < 1.9); if (!para) { q.s += L.v * dt; q.f += dt * 3.3; }
+      q.h.forEach((h, i) => { if (h < 0) return; const s = q.s - i * L.passo, [x, z] = em(s), [ax, az] = em(s + 0.9), [bx, bz] = em(s - 0.9), y = g.lay.ground(x, z), sobe = Math.atan2(g.lay.ground(ax, az) - g.lay.ground(bx, bz), hypot(ax - bx, az - bz) || 1), f = q.f + i * 1.7; M.compose(P0.set(x, y + 0.03 * Math.abs(Math.sin(f)), z), Q.setFromEuler(E.set(-sobe + 0.022 * Math.sin(f * 2), Math.atan2(ax - bx, az - bz) + 0.02 * Math.sin(f), 0.035 * Math.sin(f), 'YXZ')), S.set(1, 1, 1)); g.props.put(h, M); });
+    }
+  }
   /** Fish of a clear spring: shoals of six that go round and dart aside when somebody swims into them. */
   peixes: { b: Bando; h: number; a: number; w: number; r: number; y: number; f: number; s: number; dx: number; dz: number; n: string }[] = [];
   private cardume(dt: number) {
@@ -88,7 +98,7 @@ export class Bichos {
     const g = this.g, P = g.player, a = CIDADE.pesca!.r, bom = g.time - this.sinal < 3.2; this.jogou = g.time; P.me.yaw = a; P.walker.yaw = a; P.me.an.act = P.me.an.act || 'lanca'; this.lanca(P.x, P.y + 1.35, P.z, a);
     g.combat.after(1.5, () => { const n = bom ? 6 + ((g.rnd() * 15) | 0) : g.rnd() < 0.22 ? 1 : 0; if (n) { P.money += n * 6; g.audio?.ui('ganhou'); g.hud?.toast(bom ? ['O boto deu o sinal!', 'The dolphin gave the sign!', '¡El delfín dio la señal!'] : ['Só uma, perdida', 'Just one, lost', 'Solo una, perdida'], fmt(['{n} tainhas na rede · {v}', '{n} mullets in the net · {v}', '{n} lisas en la red · {v}'], { n: String(n), v: money(n * 6) }), 'lugar'); } else g.hud?.toast(['Rede vazia', 'Empty net', 'Red vacía'], ['Espere o boto saltar e jogue logo em seguida.', 'Wait for the dolphin to leap, then cast right away.', 'Espera a que el delfín salte y lanza enseguida.'], 'lugar'); });
   }
-  update(dt: number) { this.nada(dt); if (CIDADE.pesca) this.fila(); if (this.redes.length) this.lancadas(dt); if (CIDADE.nevoa) this.neblina(dt); if (CIDADE.quatis) this.quatis(dt); if (CIDADE.mangas) this.mangas(dt, CIDADE.mangas); for (const q of this.voos) this.voa(q, dt); if (this.peixes.length) this.cardume(dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
+  update(dt: number) { this.nada(dt); if (CIDADE.pesca) this.fila(); if (this.redes.length) this.lancadas(dt); if (CIDADE.nevoa) this.neblina(dt); if (CIDADE.quatis) this.quatis(dt); if (CIDADE.mangas) this.mangas(dt, CIDADE.mangas); for (const q of this.voos) this.voa(q, dt); if (this.peixes.length) this.cardume(dt); if (CIDADE.caravanas) this.caravana(dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
   /** Under the skirt somebody runs, stops, bows and spins with the drums. */
   private danca(dt: number) {
     const g = this.g, c = g.cam.pos, t = g.time; for (const q of this.bois) {
