@@ -1,0 +1,85 @@
+{
+ "modelo": "openbmb/VoxCPM2",
+ "vozes": {
+  "tiao": {
+   "voz": "Homem brasileiro de 72 anos, sineiro do interior de Minas Gerais, voz grave, calma e simpática, sotaque mineiro, gravação limpa de estúdio, sem ruído",
+   "frase": "Uai, menina, entra! Teu pai pousava ali embaixo, no campo de futebol. Subia a ladeira inteira só pra me ver tocar o sino.",
+   "ref": "ref/tiao.mp3"
+  },
+  "lourdes": {
+   "voz": "Mulher brasileira de 58 anos, funcionária pública de Brasília, voz seca, clara e irônica, fala pausada, gravação limpa de estúdio, sem ruído",
+   "frase": "Bom dia. Senha preferencial é ali, reclamação é acolá. E se for sobre o comandante Amaral, minha filha, fecha essa porta.",
+   "ref": "ref/lourdes.mp3"
+  },
+  "tati": {
+   "voz": "Mulher brasileira jovem de 26 anos, entregadora de moto em São Paulo, voz animada, rápida e esperta, sotaque paulistano, gravação limpa de estúdio, sem ruído",
+   "frase": "Mano, sobe logo na garupa que o trânsito aqui não espera ninguém! Eu conheço cada buraco desse viaduto pelo nome.",
+   "ref": "ref/tati.mp3"
+  },
+  "didi": {
+   "voz": "Homem negro baiano de 64 anos, mestre de saveiro, voz grave, quente e tranquila, sotaque da Bahia, gravação limpa de estúdio, sem ruído",
+   "frase": "Ô, minha filha, se avexe não. O mar tem hora pra tudo. Teu pai sabia disso, e sentava bem aí onde você está sentada.",
+   "ref": "ref/didi.mp3"
+  },
+  "raimunda": {
+   "voz": "Mulher brasileira de 60 anos, piloto de hidroavião na Amazônia, voz firme, madura e calorosa, sotaque do Norte, gravação limpa de estúdio, sem ruído",
+   "frase": "Aqui a estrada é o rio, mana. Eu ensinei teu pai a pousar na água, e ele me ensinou a não ter medo de temporal.",
+   "ref": "ref/raimunda.mp3"
+  },
+  "otto": {
+   "voz": "Homem brasileiro de 61 anos, arquiteto da serra gaúcha, voz culta, baixa e melancólica, sotaque gaúcho, gravação limpa de estúdio, sem ruído",
+   "frase": "Bah, eu desenhei aquela torre, sim. Cada janela, cada corredor. E há dois anos que não durmo direito por causa dela.",
+   "ref": "ref/otto.mp3"
+  },
+  "socorro": {
+   "voz": "Mulher cearense de 55 anos, cordelista e radialista do sertão, voz expressiva, musical e forte, sotaque do Ceará, gravação limpa de estúdio, sem ruído",
+   "frase": "Oxente, minha gente, chegue mais perto! Que a história que eu vou contar não tá em livro nenhum, só na boca do povo.",
+   "ref": "ref/socorro.mp3"
+  },
+  "chico": {
+   "voz": "Homem brasileiro de 48 anos, barqueiro do Pantanal, voz arrastada, calma e bem-humorada, sotaque de Mato Grosso do Sul, gravação limpa de estúdio, sem ruído",
+   "frase": "Calma, companheira. Jacaré aqui a gente cumprimenta e segue. Quem tem pressa no Pantanal acaba atolado até a cintura.",
+   "ref": "ref/chico.mp3"
+  },
+  "mundica": {
+   "voz": "Senhora maranhense de 70 anos, rendeira, voz doce, alegre e um pouco trêmula, sotaque do Maranhão, gravação limpa de estúdio, sem ruído",
+   "frase": "Ô, minha fia, tu tem os olhos dele, visse? Senta aqui na sombra, toma um refresco, que eu guardei uma coisa pra ti.",
+   "ref": "ref/mundica.mp3"
+  },
+  "capanga": {
+   "voz": "Homem brasileiro de 38 anos, segurança particular, voz grossa, autoritária e ameaçadora, gravação limpa de estúdio, sem ruído",
+   "frase": "Ei, vocês dois, parados aí! Essa área é da Maré Nova. Entrega o caderno e ninguém precisa se machucar hoje.",
+   "ref": "ref/capanga.mp3"
+  },
+  "motorista": {
+   "voz": "Homem brasileiro de 35 anos, motorista de furgão, voz comum, nervosa, gravação limpa de estúdio, sem ruído",
+   "frase": "Eu só dirijo, doutor. Me deram a chave e o endereço, e falaram pra não fazer pergunta. Então eu não fiz.",
+   "ref": "ref/motorista.mp3"
+  }
+ },
+ "tom": {
+  "Tem alguém com uma câmera ali! Pega!": "gritando, em alerta",
+  "Quem é que sobe aqui com um tempo desses? Fogo!": "gritando, agressivo",
+  "Vocês acharam? Então desçam logo. Estão subindo mais dois jipes pela estrada!": "preocupado, com urgência",
+  "Ô do sino! Que papel é esse aí?": "gritando de longe, ameaçador",
+  "Pra mina não tem estrada, uai. Só trilho. Desce pra estação, que o trem não espera!": "animado, com pressa",
+  "Minha filha, apagaram a luz do navio e acenderam a das lanchas. Desce!": "falando alto, com urgência",
+  "Joga onda neles! Barco leve não gosta de onda atravessada!": "gritando, animado",
+  "Voltaram! Navio que se esconde não faz barulho na frente de farol.": "aliviado, rindo",
+  "Aquele ali! Pega a minha moto! Eu vou na cola dando o caminho pelo telefone!": "gritando, com muita pressa",
+  "Ele vai pegar o viaduto! No fim tem uma saída só, é ali que ele trava!": "gritando, com muita pressa",
+  "Buraco na direita! Fecha ele pela esquerda, vai, vai!": "gritando, com muita pressa",
+  "Leva! Leva tudo! Eu só ganho pra dirigir, ninguém me falou de moto voando!": "assustado, falando rápido",
+  "A sirene da barragem tocou no meio do dia. O povo largou a casa, com medo da água fria.": "recitando versos em público, com ritmo e humor",
+  "Só que o açude, coitado, quase nem água trazia!": "recitando versos em público, com ritmo e humor",
+  "Fecharam o açude, dona! Volta daí!": "gritando, ameaçador",
+  "Minha gente, volte atrás, que a barragem não caiu! Quem caiu foi na conversa da firma que mais mentiu!": "recitando alto, com ritmo e emoção",
+  "Quem ia assinar, não assine! Quem vendeu, já se iludiu!": "recitando alto, com ritmo e emoção",
+  "Rádio Maresia, Rádio Maresia! Aqui é o sertão chamando o mar!": "chamando alto pelo rádio, animada",
+  "Cheguei! Qual é o endereço do bolo?": "animada, ofegante, rindo",
+  "A pista agora é da firma! Voltem pro trem!": "gritando de longe, ameaçador",
+  "O sertão mandou recado, escrito em letra bonita: amor, quando é de verdade, até na areia acredita.": "recitando verso, com emoção e ritmo",
+  "Dessa vez o sino toca porque eu mandei.": "feliz, orgulhoso",
+  "E a comitiva está pousando. Trouxemos cobertor, vacina e a professora.": "firme, no rádio"
+ }
+}
