@@ -88,7 +88,7 @@ export class Run {
   car(key: string, id: string, x: number, z: number, yaw: number, o: { y?: number; c1?: number; c2?: number; kit?: string; box?: boolean; role?: Role; must?: Txt | false } = {}): Auto {
     const old = this.cars.get(key), g = this.g; if (old && !old.gone && !old.v.dead) { if (o.must !== false) this.keepAlive(old, o.must); this.seco(old); return old; } g.traffic?.clear(x, z, 9); g.frota.clear(x, z, 16); const M = ['arraia', 'espuma', 'traineira'].includes(id), y = o.y ?? (M ? 0.2 : g.phys.floor(x, z, g.lay.ground(x, z) + 2.5) + 0.15), a = g.auto(id, x, y, z, yaw, { c1: o.c1, c2: o.c2, kit: o.kit, box: o.box, role: o.role ?? 'missao', tag: 'missao' }); a.keep = true; this.cars.set(key, a); if (o.must !== false) this.keepAlive(a, o.must); this.seco(a); return a;
   }
-  private keepAlive(a: Auto, why?: Txt) { this.guards.push({ f: () => a.v.dead || a.gone, why: why ?? ['O veículo foi destruído.', 'The vehicle was destroyed.', 'El vehículo quedó destruido.'], stage: this.stage }); }
+  private keepAlive(a: Auto, why?: Txt) { this.guards.push({ f: () => a.v.dead || a.gone || a.v.flood > 0.55 /* drowned */, why: why ?? ['O veículo foi destruído.', 'The vehicle was destroyed.', 'El vehículo quedó destruido.'], stage: this.stage }); }
   /** An aircraft that lies in the sea with the player in it will not fly again: back to the last checkpoint. */
   private seco(a: Auto) { if ('flaps' in a.v || 'rotor' in a.v) this.never(() => this.g.player.auto === a && a.v.flood > 0.25, NA_AGUA); }
   /** Puts a character into a vehicle at once. */
