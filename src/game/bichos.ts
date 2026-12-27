@@ -1,7 +1,10 @@
 // Animals of the place that move by themselves: pink dolphins that leap where somebody can see them, birds on their way over the marsh, caimans that drift with only their eyes above the water.
 import { Matrix4, Quaternion, Vector3, Euler } from 'three';
+import { fmt, money, type Txt } from '../core/i18n.ts';
 import { hypot, wrapPi } from '../core/math.ts';
 import { CIDADE } from '../world/map.ts';
+import { someone, outfit } from '../actors/looks.ts';
+import type { Person } from '../actors/person.ts';
 import type { Game } from './game.ts';
 
 /** A group of animals: what, where, how far they roam, how many. */
@@ -48,7 +51,33 @@ export class Bichos {
       const s = g.time * 11 + q.t; M.compose(P0.set(q.x, q.y + (anda ? Math.abs(Math.sin(s)) * 0.03 : 0), q.z), Q.setFromEuler(E.set(anda ? 0.05 * Math.sin(s) : 0, q.r + (anda ? 0.09 * Math.sin(s * 0.5) : 0), 0, 'YXZ')), S.set(1, 1, 1)); if (q.h >= 0) g.props.put(q.h, M);
     }
   }
-  update(dt: number) { this.nada(dt); if (CIDADE.nevoa) this.neblina(dt); if (CIDADE.quatis) this.quatis(dt); if (CIDADE.mangas) this.mangas(dt, CIDADE.mangas); for (const q of this.voos) this.voa(q, dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
+  // ---- fishing with dolphins
+  private redes: { h: number; x: number; y: number; z: number; a: number; t: number }[] = []; /** when a dolphin last gave the sign */ private sinal = -1e9; private jogou = -1e9;
+  /** A dolphin leaps in front of the line: that is the sign, and the nets nearest to it open in the air. */
+  private avisa(x: number, z: number) { const g = this.g, L = CIDADE.pesca!, S = g.lay.spots.pesca; if (hypot(S.x - x, S.z - z) > 48) return; this.sinal = g.time; if (hypot(g.cam.pos.x - x, g.cam.pos.z - z) > 220) return; for (const q of this.peixeiros) if (!q.gone && !q.down && hypot(q.p.x - x, q.p.z - z) < 32 && g.rnd() < 0.8) g.combat.after(0.3 + g.rnd() * 1.1, () => { if (q.gone || q.down) return; q.an.act = q.an.act || 'lanca'; g.combat.after(0.32, () => this.lanca(q.p.x, q.p.y + 1.4, q.p.z, L.r + (g.rnd() - 0.5) * 0.5)); }); }
+  /** The line in the water: one place in the middle stays free for the player. */
+  private peixeiros: Person[] = [];
+  private fila() {
+    const g = this.g, L = CIDADE.pesca!, S = g.lay.spots.pesca, d = hypot(g.player.x - S.x, g.player.z - S.z); if (d > 200) { for (const q of this.peixeiros) g.dismiss(q); this.peixeiros.length = 0; return; }
+    if (!this.peixeiros.length && d < 170 && g.crowd.left > 14 && !g.dir?.run?.film) L.p.forEach(([x, z], i) => { if (i === L.p.length >> 1) return; const id = someone('praia', g.rnd), p = g.person(id, x, g.ter.y(x, z) + 0.02, z, L.r + (g.rnd() - 0.5) * 0.4, outfit(id, g.rnd), 'peixeiro'); p.an.loop = g.pick(['cintura', 'bracos', 'cintura', 'ouve'] as const); p.andar = p.p.y; this.peixeiros.push(p); }); this.peixeiros = this.peixeiros.filter((q) => !q.gone);
+  }
+  private lanca(x: number, y: number, z: number, a: number) { const g = this.g; this.redes.push({ h: g.props.alloc('tarr_b', 0xffffff, 0xffffff, 260), x, y, z, a, t: 0 }); g.audio?.at('arremesso', x, y, z, 0.4, 0.75, 60); }
+  private lancadas(dt: number) {
+    const g = this.g; this.redes = this.redes.filter((q) => {
+      const t0 = q.t; q.t += dt; const k = Math.min(1, q.t / 0.95), d = 0.6 + 6 * k, x = q.x + Math.sin(q.a) * d, z = q.z + Math.cos(q.a) * d, mar = g.sea.height(x, z), s = 0.16 + 0.84 * Math.min(1, k * 1.5) ** 0.7, y = k < 1 ? q.y + (mar + 0.05 - q.y) * k * k + Math.sin(k * 3.14) * 0.75 : mar + 0.02 - (q.t - 0.95) * 0.32;
+      if (t0 < 0.95 && q.t >= 0.95) { for (let i = 0; i < 9; i++) { const e = (i / 9) * 6.283; g.fx.splash(x + Math.cos(e) * 2.4, mar + 0.04, z + Math.sin(e) * 2.4, 0.6); } g.audio?.at('mergulho', x, mar, z, 0.35, 1.7, 60); } if (q.t > 4) { g.props.free(q.h); return false; }
+      if (q.h >= 0) { M.compose(P0.set(x, y, z), Q.setFromEuler(E.set((1 - k) * 0.5, q.a + q.t * (k < 1 ? 3.2 : 0.1), 0, 'YXZ')), S.set(s, k < 1 ? s : 0.55, s)); g.props.put(q.h, M); } return true;
+    });
+  }
+  offer(): { name: Txt; use: () => void; alt: null } | null {
+    const g = this.g, P = g.player, S = CIDADE.pesca && g.lay.spots.pesca; if (!S || g.time - this.jogou < 2.6 || hypot(P.x - S.x, P.z - S.z) > 5 || P.auto || P.me.down || !P.control || P.locked || g.dir?.run || g.police?.level) return null;
+    return { name: ['Jogar a tarrafa', 'Cast the net', 'Lanzar la red'], use: () => this.joga(), alt: null };
+  }
+  private joga() {
+    const g = this.g, P = g.player, a = CIDADE.pesca!.r, bom = g.time - this.sinal < 3.2; this.jogou = g.time; P.me.yaw = a; P.walker.yaw = a; P.me.an.act = P.me.an.act || 'lanca'; this.lanca(P.x, P.y + 1.35, P.z, a);
+    g.combat.after(1.5, () => { const n = bom ? 6 + ((g.rnd() * 15) | 0) : g.rnd() < 0.22 ? 1 : 0; if (n) { P.money += n * 6; g.audio?.ui('ganhou'); g.hud?.toast(bom ? ['O boto deu o sinal!', 'The dolphin gave the sign!', '¡El delfín dio la señal!'] : ['Só uma, perdida', 'Just one, lost', 'Solo una, perdida'], fmt(['{n} tainhas na rede · {v}', '{n} mullets in the net · {v}', '{n} lisas en la red · {v}'], { n: String(n), v: money(n * 6) }), 'lugar'); } else g.hud?.toast(['Rede vazia', 'Empty net', 'Red vacía'], ['Espere o boto saltar e jogue logo em seguida.', 'Wait for the dolphin to leap, then cast right away.', 'Espera a que el delfín salte y lanza enseguida.'], 'lugar'); });
+  }
+  update(dt: number) { this.nada(dt); if (CIDADE.pesca) this.fila(); if (this.redes.length) this.lancadas(dt); if (CIDADE.nevoa) this.neblina(dt); if (CIDADE.quatis) this.quatis(dt); if (CIDADE.mangas) this.mangas(dt, CIDADE.mangas); for (const q of this.voos) this.voa(q, dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
   /** Under the skirt somebody runs, stops, bows and spins with the drums. */
   private danca(dt: number) {
     const g = this.g, c = g.cam.pos, t = g.time; for (const q of this.bois) {
@@ -71,14 +100,14 @@ export class Bichos {
   }
   private nada(dt: number) {
     const g = this.g, c = g.cam.pos; for (const q of this.botos) {
-      const longe = hypot(q.b.x - c.x, q.b.z - c.z) > q.b.r + VE; if (longe) { if (q.h >= 0) { g.props.free(q.h); q.h = -1; } continue; } const jac = q.b.tipo === 'jacare'; if (q.h < 0) q.h = g.props.alloc(jac ? 'jacare' : 'boto_v', 0xffffff, 0xffffff, VE);
+      const longe = hypot(q.b.x - c.x, q.b.z - c.z) > q.b.r + VE; if (longe) { if (q.h >= 0) { g.props.free(q.h); q.h = -1; } continue; } const jac = q.b.tipo === 'jacare'; if (q.h < 0) q.h = g.props.alloc(jac ? 'jacare' : q.b.quem?.[0] ?? 'boto_v', 0xffffff, 0xffffff, VE);
       if (jac) { // it steers for deeper water long before the bank and stops now and then to think
         q.fase += dt * 0.4; const v = q.v * Math.max(0, Math.sin(q.fase * 0.5) + 0.35), dx = q.b.x - q.x, dz = q.b.z - q.z, fx = q.x + Math.sin(q.yaw) * 5, fz = q.z + Math.cos(q.yaw) * 5; let quer = Math.sin(q.fase * 0.9) * 0.25; if (g.ter.shore(fx, fz) > -3.5 || hypot(dx, dz) > q.b.r) quer = Math.max(-0.7, Math.min(0.7, wrapPi(Math.atan2(dx, dz) - q.yaw) * 1.4)); q.yaw = wrapPi(q.yaw + quer * dt); q.x += Math.sin(q.yaw) * v * dt; q.z += Math.cos(q.yaw) * v * dt; if (q.h >= 0) { M.compose(P.set(q.x, g.sea.height(q.x, q.z) - 0.165 * q.s, q.z), Q.setFromEuler(E.set(0.015, q.yaw + Math.sin(q.fase * 3) * 0.05 * (v > 0.1 ? 1 : 0), 0, 'YXZ')), S.set(q.s, q.s, q.s)); g.props.put(q.h, M); } continue;
       }
       // round and round within the group's water, a little closer together, never on to the bank
       const dx = q.b.x - q.x, dz = q.b.z - q.z, d = hypot(dx, dz); q.fase += dt * (0.5 + q.v * 0.2); let quer = Math.sin(q.fase * 0.7) * 0.5; if (d > q.b.r * 0.8) quer += wrapPi(Math.atan2(dx, dz) - q.yaw) * 0.9; if (!g.sea.isWater(q.x + Math.sin(q.yaw) * 9, q.z + Math.cos(q.yaw) * 9)) quer = 1.6; const J = q.salto, v = J ? 5.4 : q.v; if (!J) q.yaw = wrapPi(q.yaw + Math.max(-1.2, Math.min(1.2, quer)) * dt); q.x += Math.sin(q.yaw) * v * dt; q.z += Math.cos(q.yaw) * v * dt; const mar = g.sea.height(q.x, q.z);
-      let y: number, pitch: number, roll = 0; if (J) { J.t += dt; const k = J.t / J.d; y = mar - 0.75 + (J.h + 0.75) * 4 * k * (1 - k); pitch = Math.atan2((J.h + 0.75) * 4 * (1 - 2 * k), J.d * 5.4) * 1.05; roll = Math.sin(k * 3.14) * 0.35 * (q.s > 1 ? 1 : -1); if (k >= 1) { q.salto = null; q.t = 5 + g.rnd() * 14; } }
-      else { /* between leaps it comes up to breathe: a back, a breath, gone */ const u = Math.sin(q.fase * 1.35); y = mar - 0.62 + Math.max(0, u) * 0.52; pitch = Math.cos(q.fase * 1.35) * 0.16; if ((q.t -= dt) < 0) q.salto = { t: 0, d: 1.25 + q.s * 0.35, h: 0.9 + g.rnd() * 1.1 }; }
+      let y: number, pitch: number, roll = 0; if (J) { J.t += dt; const k = J.t / J.d; y = mar - 0.75 + (J.h + 0.75) * 4 * k * (1 - k); pitch = Math.atan2((J.h + 0.75) * 4 * (1 - 2 * k), J.d * 5.4) * 1.05; roll = Math.sin(k * 3.14) * 0.35 * (q.s > 1 ? 1 : -1); if (k >= 1) { q.salto = null; q.t = (CIDADE.pesca && q.b.quem ? 14 : 5) + g.rnd() * 14; } }
+      else { /* between leaps it comes up to breathe: a back, a breath, gone */ const u = Math.sin(q.fase * 1.35); y = mar - 0.62 + Math.max(0, u) * 0.52; pitch = Math.cos(q.fase * 1.35) * 0.16; if ((q.t -= dt) < 0) { q.salto = { t: 0, d: 1.25 + q.s * 0.35, h: 0.9 + g.rnd() * 1.1 }; if (CIDADE.pesca && q.b.quem) this.avisa(q.x, q.z); } }
       const fora = y > mar + 0.15; if (fora !== q.fora) { q.fora = fora; if (J && hypot(q.x - c.x, q.z - c.z) < 160) { g.fx.splash(q.x, mar + 0.05, q.z, fora ? 1.5 : 2.6, Math.sin(q.yaw) * 1.5, Math.cos(q.yaw) * 1.5); g.audio?.at('mergulho', q.x, mar, q.z, fora ? 0.25 : 0.5, 1.15, 70); } }
       if (q.h >= 0) { if (y < mar - 0.55) g.props.hide(q.h); else { M.compose(P.set(q.x, y, q.z), Q.setFromEuler(E.set(-pitch, q.yaw, roll, 'YXZ')), S.set(q.s, q.s, q.s)); g.props.put(q.h, M); } }
     }

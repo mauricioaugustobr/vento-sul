@@ -3,7 +3,7 @@ import { clamp, clipAxis, hypot, inPoly, lerp, polyArea, type V2 } from '../core
 import { PITCH, type Block, type Inst, type Layout, type Zone } from './layout.ts';
 import { LARGURA_VAGA } from './imoveis.ts';
 import { CIDADE } from './map.ts';
-import type { Edge, RoadNet } from './roads.ts';
+import { PENSIL, type Edge, type RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 
 export const KERB = 0.15;
@@ -241,6 +241,7 @@ export class Ground {
       }
       if (e.ponte === 'saltos') { this.saltos(e, st); for (const c of st) this.cable(c, 0.07); continue; }
       if (e.ponte === 'xis') { this.xis(e, st); for (const c of st) this.cable(c, 0.09, 0xffc21a); continue; }
+      if (e.ponte === 'pensil') { this.pensil(e, st); for (const c of st) this.cable(c, 0.06, 0xc3c9cb); continue; }
       if (e.ponte === 'losango') { this.losango(e, st); for (const c of st) this.cable(c, 0.1, 0xf6f4ee); continue; }
       const py = [0.32, 0.68]; for (const f of py) { const s = f * e.len, p = this.net.at(h, s, 0), d = this.net.dir(h, s), yaw = Math.atan2(d[0], d[1]), top = p[2] + 44, bed = -14; for (const k of [-1, 1]) { const q = this.net.at(h, s, k * (W + 1.6)); this.box(q[0], (top + bed) / 2, q[1], 1.05, (top - bed) / 2, 1.7, yaw, T.concrete, { tint: 0xf4f1ea }); } this.box(p[0], p[2] - 3.4, p[1], W + 2.4, 1.1, 1.6, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], top - 4, p[1], W + 0.6, 1.2, 1.1, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], p[2] + 22, p[1], W + 0.6, 0.8, 0.9, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], -1.5, p[1], W + 6, 2.6, 5, yaw, T.concrete, {});
         for (let i = 1; i <= 9; i++) for (const g of [-1, 1]) for (const k of [-1, 1]) { const s2 = clamp(s + g * i * (e.len * 0.0195 + 1.4), 3, e.len - 3), a = this.net.at(h, s, k * (W + 1.6)), b = this.net.at(h, s2, k * (W + 0.2)); st.push([a[0], top - 3 - i * 1.5 + 1, a[1], b[0], b[2] + 0.9, b[1]]); } }
@@ -271,6 +272,25 @@ export class Ground {
     for (const [y, a, w, t] of [[H - 16.5, 7, 1.75, 0xf6f4ee], [H - 5, 5.2, 1.35, 0xf6f4ee], [H + 2.4, 2.6, 0.3, 0xc8322b]]) this.box(c[0], y, c[1], w, a, w, yaw, T.concrete, { tint: t, solid: false }); void C; this.box(c[0], -1.4, c[1], 7.5, 3.4, 9, yaw, T.concrete, {}); this.box(c[0], y0 - 3.2, c[1], W + 6, 1, 1.8, yaw, T.concrete, { tint: 0xf6f4ee, solid: false });
     const n = 15; for (let i = 1; i <= n; i++) for (const g of [-1, 1]) for (const k of [-1, 1]) { const y = H - 21 + 19 * (i / n), z = this.net.at(h, clamp(s + g * (10 + (i * (e.len / 2 - 18)) / n), 3, e.len - 3), k * (W + 0.2)), p = P(k * 0.9, y); st.push([p[0], p[1], p[2], z[0], z[2] + 0.9, z[1]]); }
     for (const f of [0.05, 0.16, 0.27, 0.73, 0.84, 0.95]) { const p = this.net.at(h, f * e.len, 0), v = this.net.dir(h, f * e.len), g = Math.min(this.ter.y(p[0], p[1]), 0) - 1, y1 = p[2] - 2.1; if (y1 - g > 2) this.box(p[0], (y1 + g) / 2, p[1], 3.4, (y1 - g) / 2, 1, Math.atan2(v[0], v[1]), T.concrete, {}); } this.lay.spots.ponte = (() => { const p = this.net.at(h, e.len * 0.4, 3); return { x: p[0], y: p[2], z: p[1], r: 0 }; })();
+  }
+  /** The old suspension bridge: two towers of riveted lattice on piers of stone, chains of iron bars from shore to shore, a truss that keeps the deck stiff and tall trestles on both sides. */
+  private pensil(e: RoadNet['edges'][0], st: number[][]) {
+    const h = e.id * 2, W = e.hw + 0.9, L = e.len, A = 0xb4bbbe, P = (s: number, o: number, dy: number): number[] => { const q = this.net.at(h, s, o); return [q[0], this.net.at(h, s, 0)[2] + dy, q[1]]; }, yaw = (s: number) => { const d = this.net.dir(h, s); return Math.atan2(d[0], d[1]); }, mix = (a: number[], b: number[], t: number) => [0, 1, 2].map((i) => lerp(a[i], b[i], t));
+    // the stiffening truss, half above and half below the deck
+    const n = Math.round((L - 6) / 6.4), S = (i: number) => 3 + ((L - 6) * i) / n; for (const k of [-1, 1]) for (let i = 0; i < n; i++) { this.viga(P(S(i), k * W, 1.35), P(S(i + 1), k * W, 1.35), 0.15, A); this.viga(P(S(i), k * W, -3.3), P(S(i + 1), k * W, -3.3), 0.18, A); this.viga(P(S(i), k * W, i % 2 ? 1.35 : -3.3), P(S(i + 1), k * W, i % 2 ? -3.3 : 1.35), 0.1, A); this.viga(P(S(i), k * W, -3.3), P(S(i), k * W, 1.35), 0.07, A); }
+    for (let i = 0; i <= n; i += 2) this.viga(P(S(i), -W, -3.2), P(S(i), W, -3.2), 0.16, A);
+    // the chains and what hangs from them
+    const m = 64; for (const k of [-1, 1]) for (let i = 0; i < m; i++) { const a = 4 + ((L - 8) * i) / m, b = 4 + ((L - 8) * (i + 1)) / m, p = P(a, k * (W + 0.35), PENSIL.corrente(a / L)), q = P(b, k * (W + 0.35), PENSIL.corrente(b / L)); this.viga(p, q, 0.27, A); if (i && PENSIL.corrente(a / L) > 4.2 && Math.abs(Math.min(a / L, 1 - a / L) - PENSIL.torre) > 0.012) st.push([...p, ...P(a, k * W, 1.3)]); }
+    for (const f of [PENSIL.torre, 1 - PENSIL.torre]) { // the towers
+      const s = f * L, d = this.net.at(h, s, 0), top = PENSIL.H + 0.6, pe = 3.4 - d[2], Q = (k: number, g: number, t: number) => { const y = lerp(pe, top, t), w = 1.15 * (0.35 + 1.1 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.7))); return P(s + g * w, k * (W + 0.75 + 0.9 * (1 - t)), y); }; this.box(d[0], 0.2, d[1], W + 4.2, 3.4, 3.6, yaw(s), T.sett, { tint: 0xcfc6b4 });
+      for (const k of [-1, 1]) { for (const g of [-1, 1]) for (let i = 0; i < 9; i++) { this.viga(Q(k, g, i / 9), Q(k, g, (i + 1) / 9), 0.34, A); if (g > 0) { this.viga(Q(k, i % 2 ? 1 : -1, i / 9), Q(k, i % 2 ? -1 : 1, (i + 1) / 9), 0.12, A); this.viga(Q(k, -1, (i + 1) / 9), Q(k, 1, (i + 1) / 9), 0.12, A); } } const q = this.net.at(h, s, k * (W + 1.1)); this.boxes.push([q[0], d[2] + 3, q[1], 0.6, 6, 1.5, yaw(s)]); this.box(P(s, k * (W + 0.75), top)[0], d[2] + top + 0.5, P(s, k * (W + 0.75), top)[2], 0.9, 0.6, 1.5, yaw(s), T.concrete, { tint: A, solid: false }); }
+      const X = [0.06, 0.24, 0.62, 0.8, 0.98]; for (let i = 0; i < X.length; i++) { this.viga(Q(-1, 0, X[i]), Q(1, 0, X[i]), 0.3, A); if (i < X.length - 1 && i !== 1) for (const k of [-1, 1]) this.viga(Q(k, 0, X[i]), Q(-k, 0, X[i + 1]), 0.18, A); }
+    }
+    for (const f of [0.035, 0.09, 0.145, 0.2, 0.8, 0.855, 0.91, 0.965]) { // trestles
+      const s = f * L, c = this.net.at(h, s, 0), g = Math.max(this.ter.y(c[0], c[1]), -6) - 0.6, alto = c[2] - 3.4 - g; if (alto < 1.5) continue; const Q = (k: number, q: number, t: number) => { const p = P(s + q * (1.2 + 1.4 * (1 - t)), k * (W - 0.4 + 1.6 * (1 - t)), 0); p[1] = g + alto * t; return p; }, z = Math.max(1, Math.round(alto / 7)); this.box(c[0], Math.max(g, 0) - 0.2, c[1], W + 2.4, 1.5, 3.6, yaw(s), T.sett, { tint: 0xcfc6b4 });
+      for (const k of [-1, 1]) for (const q of [-1, 1]) this.viga(Q(k, q, 0), Q(k, q, 1), 0.3, A); for (let i = 0; i < z; i++) { const a = i / z, b = (i + 1) / z; for (const q of [-1, 1]) { this.viga(Q(-1, q, a), Q(1, q, b), 0.12, A); this.viga(Q(1, q, a), Q(-1, q, b), 0.12, A); this.viga(Q(-1, q, b), Q(1, q, b), 0.14, A); } for (const k of [-1, 1]) { this.viga(Q(k, -1, a), Q(k, 1, b), 0.12, A); this.viga(Q(k, -1, b), Q(k, 1, b), 0.14, A); } } void mix;
+    }
+    this.lay.spots.ponte = (() => { const p = this.net.at(h, L * 0.5, e.hw - 1.4); return { x: p[0], y: p[2], z: p[1], r: 0 }; })();
   }
   /** The underside and the edges of a thin deck, for whoever looks up from the water. */
   private forro(e: Edge, W: number, dy: number, t: number, tint: number) {

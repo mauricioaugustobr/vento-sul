@@ -15,6 +15,7 @@ const LUGARES: Record<string, string[]> = {
   arrecifes: ['casa_c'],
   nazarem: ['mercado_vp', 'teatro_nz', 'forte_nz', 'doca_nz', 'basil_nz'],
   fozdopinhao: ['tubo_c', 'estufa_c', 'opera_c'],
+  blumenopolis: ['pavil_c'],
 };
 const OLHAR = Array.from({ length: 27 }, (_, r) => { if (r === 26) return [0.01, 1, 0.01]; const e = -0.15 + (r % 5) * 0.27, a = r * 2.399; return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]; });
 
