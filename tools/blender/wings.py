@@ -57,8 +57,8 @@ def andorinha(lod=0):
     def mf(y, a):
         s = a if a <= 270 and a >= 90 else (180 - a) % 360                               # same on both sides: 180 = middle of the flank, 270 = belly
         if y < -2.56: return PAINT2
-        return PAINT2 if s > 205 else PAINT if s > 196 else ORANGE if s > 178 else PAINT
-    fus(c.B, st, PAINT, n(80, 40, 20), matfn=mf, dens=n(.055, .16, .45)); kit.solid_pos(c.B); c.skin(); zw = g + .93; tipm = ORANGE
+        return PAINT2 if s > 205 else PAINT if s > 196 else PAINT2 if s > 178 else PAINT
+    fus(c.B, st, PAINT, n(80, 40, 20), matfn=mf, dens=n(.055, .16, .45)); kit.solid_pos(c.B); c.skin(); zw = g + .93; tipm = PAINT2
     # wing with flap and aileron nodes
     k = n(18, 9, 6); T, C = .13, .03
     for sd, nm in ((1, 'L'), (-1, 'R')):
@@ -82,9 +82,9 @@ def andorinha(lod=0):
     # nose gear
     oleo(D, (0, -2.0, g - .46), (0, -2.05, .56), .046, n(14, 8, 5), lod); [D.tube([(sd * .015, -2.05, .575), (sd * .115, -2.05, .555), (sd * .125, -2.05, .40), (sd * .118, -2.05, .245)], .019, SPAR, n(10, 6, 4)) for sd in (1, -1)]; D.tube([(-.13, -2.05, .26), (.13, -2.05, .26)], .016, INOX, n(8, 5, 4)); lod < 2 and guard(D, -2.05, .26, .295, 25, 155, .085, PAINT, n(16, 8), 4, .02, .008, .1)
     # tail
-    zt = g + .22; kh = n(14, 8, 5); su = n(3, 2, 1); H = lambda sd: [(0, 3.92, zt, .98, -1), (.85 * sd, 4.05, zt, .84, -1), (1.60 * sd, 4.24, zt, .62, -1), (1.76 * sd, 4.33, zt, .48, -1), (1.82 * sd, 4.43, zt, .30, -1)]; [wing(D, H(sd), PAINT, 0, .56, .09, 0, kh, sub=su) for sd in (1, -1)]; q = Builder(); [wing(q, [(.03 * sd, *H(sd)[0][1:])] + H(sd)[1:], ORANGE, .572, 1, .09, 0, n(9, 6, 4), sub=su) for sd in (1, -1)]; c.parts['elev'] = (q, np.array([0, 3.92 + .58 * .98, zt]), np.array([1., 0, 0]))
-    V = [(g + .20, 3.30, 0, 1.52, 0), (g + .55, 3.72, 0, 1.16, 0), (g + 1.25, 4.18, 0, .80, 0), (g + 1.48, 4.36, 0, .62, 0), (g + 1.60, 4.52, 0, .42, 0)]; wing(D, V, PAINT, 0, .60, .09, 0, kh, vert=True, sub=su, matfn=lambda i: ORANGE if i >= 2 else PAINT); D.merge((lambda b_: (wing(b_, [(g + .30, 2.55, 0, 1.1, 0), (g + .56, 3.05, 0, .82, 0), (g + .72, 3.62, 0, .40, 0)], PAINT, 0, 1, .045, 0, n(10, 6, 4), vert=True, sub=su), b_)[1])(Builder()))
-    q = Builder(); org = np.array([0, 3.30 + .61 * 1.52, g + .35]); wing(q, [(g + .12, 3.25, 0, 1.55, 0)] + V[1:], PAINT, .612, 1, .09, 0, n(9, 6, 4), vert=True, sub=su, matfn=lambda i: ORANGE if i >= 2 else PAINT); ax = np.array([0, (V[3][1] + .61 * V[3][3]) - org[1], V[3][0] - org[2]]); c.parts['rudder'] = (q, org, ax / np.linalg.norm(ax))
+    zt = g + .22; kh = n(14, 8, 5); su = n(3, 2, 1); H = lambda sd: [(0, 3.92, zt, .98, -1), (.85 * sd, 4.05, zt, .84, -1), (1.60 * sd, 4.24, zt, .62, -1), (1.76 * sd, 4.33, zt, .48, -1), (1.82 * sd, 4.43, zt, .30, -1)]; [wing(D, H(sd), PAINT, 0, .56, .09, 0, kh, sub=su) for sd in (1, -1)]; q = Builder(); [wing(q, [(.03 * sd, *H(sd)[0][1:])] + H(sd)[1:], PAINT2, .572, 1, .09, 0, n(9, 6, 4), sub=su) for sd in (1, -1)]; c.parts['elev'] = (q, np.array([0, 3.92 + .58 * .98, zt]), np.array([1., 0, 0]))
+    V = [(g + .20, 3.30, 0, 1.52, 0), (g + .55, 3.72, 0, 1.16, 0), (g + 1.25, 4.18, 0, .80, 0), (g + 1.48, 4.36, 0, .62, 0), (g + 1.60, 4.52, 0, .42, 0)]; wing(D, V, PAINT, 0, .60, .09, 0, kh, vert=True, sub=su, matfn=lambda i: PAINT2 if i >= 2 else PAINT); D.merge((lambda b_: (wing(b_, [(g + .30, 2.55, 0, 1.1, 0), (g + .56, 3.05, 0, .82, 0), (g + .72, 3.62, 0, .40, 0)], PAINT, 0, 1, .045, 0, n(10, 6, 4), vert=True, sub=su), b_)[1])(Builder()))
+    q = Builder(); org = np.array([0, 3.30 + .61 * 1.52, g + .35]); wing(q, [(g + .12, 3.25, 0, 1.55, 0)] + V[1:], PAINT, .612, 1, .09, 0, n(9, 6, 4), vert=True, sub=su, matfn=lambda i: PAINT2 if i >= 2 else PAINT); ax = np.array([0, (V[3][1] + .61 * V[3][3]) - org[1], V[3][0] - org[2]]); c.parts['rudder'] = (q, org, ax / np.linalg.norm(ax))
     D.sphere((0, 4.72, g + 1.62), (.018, .05, .02), STROBE, n(7, 5, 3), n(10, 6, 4)); f0 and [text(D, 'ASA', .16, INK, facing((sd * .046, 4.42, g + .98), (sd, 0, 0)), 'righteous-latin-400', 2) for sd in (1, -1) if 0]
     # propeller
     q = Builder(); q.revolve([(0, -.345), (.045, -.335), (.095, -.285), (.140, -.19), (.170, -.08), (.183, .0), (.183, .035), (0, .035)], CHROME, n(36, 16, 8), 'y')

@@ -1,20 +1,43 @@
-// Animals of the place that move by themselves: for now the pink dolphins, which swim in small groups and leap now and then where somebody can see them.
+// Animals of the place that move by themselves: pink dolphins that leap where somebody can see them, birds on their way over the marsh, caimans that drift with only their eyes above the water.
 import { Matrix4, Quaternion, Vector3, Euler } from 'three';
 import { hypot, wrapPi } from '../core/math.ts';
 import { CIDADE } from '../world/map.ts';
 import type { Game } from './game.ts';
 
 /** A group of animals: what, where, how far they roam, how many. */
-export interface Bando { tipo: 'boto'; x: number; z: number; r: number; n: number }
+export interface Bando { tipo: 'boto' | 'garca' | 'tuiuiu' | 'arara' | 'jacare'; x: number; z: number; r: number; n: number }
 interface Boto { b: Bando; h: number; x: number; z: number; yaw: number; v: number; s: number; /** seconds until the next leap; below zero: how long it has been in the air */ t: number; salto: { t: number; d: number; h: number } | null; fase: number; /** for the splashes */ fora: boolean }
-const M = new Matrix4(), P = new Vector3(), Q = new Quaternion(), E = new Euler(), S = new Vector3(), VE = 520;
+/** A flock: its leader follows a wide loop of its own, the others keep their place behind it. */
+interface Voo { b: Bando; h: number[][]; a: number; w: number; alt: number; fase: number[]; x: number; y: number; z: number; yaw: number; roll: number }
+/** Body, wing span, metres per second, beats per second, share of the time it glides, colours of the wings, height it likes. */
+const AVES = { garca: { n: 'garca_v', s: 0.95, asa: 0.78, v: 9, bate: 2.3, plana: 0.12, c1: 0xf6f5ef, c2: 0xeeece4, alt: 15, vao: 2.3 }, tuiuiu: { n: 'tuiuiu_v', s: 1.15, asa: 1.32, v: 8, bate: 1.4, plana: 0.62, c1: 0xf2f0e9, c2: 0xefece4, alt: 34, vao: 6.5 }, arara: { n: 'arara_v', s: 0.72, asa: 0.6, v: 11, bate: 3.4, plana: 0.05, c1: 0x2347b8, c2: 0x16307f, alt: 11, vao: 1.5 } } as const;
+const M = new Matrix4(), A = new Matrix4(), B = new Matrix4(), P = new Vector3(), Q = new Quaternion(), E = new Euler(), S = new Vector3(), VE = 520, VA = 420;
 
 export class Bichos {
-  g: Game; botos: Boto[] = [];
-  constructor(g: Game) { this.g = g; for (const b of CIDADE.bichos ?? []) for (let i = 0; i < b.n; i++) { const a = g.rnd() * 6.283, d = Math.sqrt(g.rnd()) * b.r; this.botos.push({ b, h: -1, x: b.x + Math.cos(a) * d, z: b.z + Math.sin(a) * d, yaw: g.rnd() * 6.283, v: 1.6 + g.rnd(), s: 0.85 + g.rnd() * 0.3, t: 2 + g.rnd() * 9, salto: null, fase: g.rnd() * 6, fora: false }); } }
-  update(dt: number) {
+  g: Game; botos: Boto[] = []; voos: Voo[] = [];
+  constructor(g: Game) {
+    this.g = g; for (const b of CIDADE.bichos ?? []) {
+      if (b.tipo === 'boto' || b.tipo === 'jacare') for (let i = 0; i < b.n; i++) { let x = b.x, z = b.z; for (let q = 0; q < 30; q++) { const a = g.rnd() * 6.283, d = Math.sqrt(g.rnd()) * b.r; x = b.x + Math.cos(a) * d; z = b.z + Math.sin(a) * d; if (b.tipo === 'boto' || g.ter.shore(x, z) < -5) break; } this.botos.push({ b, h: -1, x, z, yaw: g.rnd() * 6.283, v: b.tipo === 'boto' ? 1.6 + g.rnd() : 0.35 + g.rnd() * 0.4, s: 0.85 + g.rnd() * 0.3, t: 2 + g.rnd() * 9, salto: null, fase: g.rnd() * 6, fora: false }); }
+      else this.voos.push({ b, h: [], a: g.rnd() * 6.283, w: g.rnd() < 0.5 ? 1 : -1, alt: AVES[b.tipo].alt * (0.85 + g.rnd() * 0.4), fase: Array.from({ length: b.n }, () => g.rnd() * 6.283), x: b.x, y: 0, z: b.z, yaw: 0, roll: 0 });
+    }
+  }
+  update(dt: number) { this.nada(dt); for (const q of this.voos) this.voa(q, dt); }
+  private voa(q: Voo, dt: number) {
+    const g = this.g, c = g.cam.pos, d = AVES[q.b.tipo as keyof typeof AVES], on = hypot(q.b.x - c.x, q.b.z - c.z) < q.b.r + VA && g.env.night < 0.75; if (!on) { if (q.h.length) { for (const l of q.h) for (const i of l) g.props.free(i); q.h = []; } return; }
+    if (!q.h.length) q.h = q.fase.map(() => [g.props.alloc(d.n, 0xffffff, 0xffffff, VA), g.props.alloc('asa_e', d.c1, d.c2, VA), g.props.alloc('asa_d', d.c1, d.c2, VA)]);
+    // the loop is not a circle: it swells and shrinks, and so do the turns
+    const pos = (a: number): [number, number] => { const r = q.b.r * (0.62 + 0.3 * Math.sin(a * 2 + q.fase[0]) + 0.08 * Math.sin(a * 5)); return [q.b.x + Math.cos(a) * r, q.b.z + Math.sin(a) * r]; }; const [x0, z0] = pos(q.a), e = 0.02 * q.w, [x1, z1] = pos(q.a + e); q.a += ((d.v * dt) / (hypot(x1 - x0, z1 - z0) || 1)) * e; const yaw = Math.atan2(x1 - x0, z1 - z0), dy = wrapPi(yaw - q.yaw); q.roll += (Math.max(-0.7, Math.min(0.7, (-dy / Math.max(dt, 0.004)) * 0.9)) - q.roll) * Math.min(1, dt * 1.4); q.yaw = yaw; q.x = x0; q.z = z0; const chao = Math.max(0, g.ter.y(x0, z0)), alvo = chao + q.alt + 3 * Math.sin(q.a * 3); q.y = q.y ? q.y + (alvo - q.y) * Math.min(1, dt * 0.6) : alvo;
+    const cy = Math.cos(q.yaw), sy = Math.sin(q.yaw); q.fase.forEach((f, i) => {
+      q.fase[i] = f + dt * d.bate * 6.283 * (0.94 + 0.06 * Math.sin(i * 3)); const k = Math.ceil(i / 2), l = i % 2 ? 1 : -1, ox = l * k * d.vao * (1 + 0.12 * Math.sin(f * 0.11 + i)), oz = -k * d.vao * 0.95 + 0.4 * Math.sin(f * 0.07 + i * 2), oy = 0.35 * Math.sin(f * 0.09 + i), plana = 0.5 + 0.5 * Math.sin(f * 0.045 + i * 1.7) < d.plana, bat = plana ? 0.1 + 0.03 * Math.sin(f * 0.3) : 0.12 + 0.62 * Math.sin(f), px = q.x + ox * cy + oz * sy, pz = q.z - ox * sy + oz * cy, py = q.y + oy - (plana ? 0 : Math.cos(f) * 0.05), H = q.h[i];
+      M.compose(P.set(px, py, pz), Q.setFromEuler(E.set(0, q.yaw, q.roll, 'YXZ')), S.set(d.s, d.s, d.s)); if (H[0] >= 0) g.props.put(H[0], M); for (const w of [1, -1]) { const j = w > 0 ? 1 : 2; if (H[j] < 0) continue; const z = d.asa / d.s; A.compose(P.set(w * 0.055, 0.035, 0.05), Q.setFromEuler(E.set(plana ? 0.03 : -0.12 * Math.cos(f), 0, w * bat, 'YXZ')), S.set(z, z, z)); g.props.put(H[j], B.multiplyMatrices(M, A)); }
+    });
+  }
+  private nada(dt: number) {
     const g = this.g, c = g.cam.pos; for (const q of this.botos) {
-      const longe = hypot(q.b.x - c.x, q.b.z - c.z) > q.b.r + VE; if (longe) { if (q.h >= 0) { g.props.free(q.h); q.h = -1; } continue; } if (q.h < 0) q.h = g.props.alloc('boto_v', 0xffffff, 0xffffff, VE);
+      const longe = hypot(q.b.x - c.x, q.b.z - c.z) > q.b.r + VE; if (longe) { if (q.h >= 0) { g.props.free(q.h); q.h = -1; } continue; } const jac = q.b.tipo === 'jacare'; if (q.h < 0) q.h = g.props.alloc(jac ? 'jacare' : 'boto_v', 0xffffff, 0xffffff, VE);
+      if (jac) { // it steers for deeper water long before the bank and stops now and then to think
+        q.fase += dt * 0.4; const v = q.v * Math.max(0, Math.sin(q.fase * 0.5) + 0.35), dx = q.b.x - q.x, dz = q.b.z - q.z, fx = q.x + Math.sin(q.yaw) * 5, fz = q.z + Math.cos(q.yaw) * 5; let quer = Math.sin(q.fase * 0.9) * 0.25; if (g.ter.shore(fx, fz) > -3.5 || hypot(dx, dz) > q.b.r) quer = Math.max(-0.7, Math.min(0.7, wrapPi(Math.atan2(dx, dz) - q.yaw) * 1.4)); q.yaw = wrapPi(q.yaw + quer * dt); q.x += Math.sin(q.yaw) * v * dt; q.z += Math.cos(q.yaw) * v * dt; if (q.h >= 0) { M.compose(P.set(q.x, g.sea.height(q.x, q.z) - 0.165 * q.s, q.z), Q.setFromEuler(E.set(0.015, q.yaw + Math.sin(q.fase * 3) * 0.05 * (v > 0.1 ? 1 : 0), 0, 'YXZ')), S.set(q.s, q.s, q.s)); g.props.put(q.h, M); } continue;
+      }
       // round and round within the group's water, a little closer together, never on to the bank
       const dx = q.b.x - q.x, dz = q.b.z - q.z, d = hypot(dx, dz); q.fase += dt * (0.5 + q.v * 0.2); let quer = Math.sin(q.fase * 0.7) * 0.5; if (d > q.b.r * 0.8) quer += wrapPi(Math.atan2(dx, dz) - q.yaw) * 0.9; if (!g.sea.isWater(q.x + Math.sin(q.yaw) * 9, q.z + Math.cos(q.yaw) * 9)) quer = 1.6; const J = q.salto, v = J ? 5.4 : q.v; if (!J) q.yaw = wrapPi(q.yaw + Math.max(-1.2, Math.min(1.2, quer)) * dt); q.x += Math.sin(q.yaw) * v * dt; q.z += Math.cos(q.yaw) * v * dt; const mar = g.sea.height(q.x, q.z);
       let y: number, pitch: number, roll = 0; if (J) { J.t += dt; const k = J.t / J.d; y = mar - 0.75 + (J.h + 0.75) * 4 * k * (1 - k); pitch = Math.atan2((J.h + 0.75) * 4 * (1 - 2 * k), J.d * 5.4) * 1.05; roll = Math.sin(k * 3.14) * 0.35 * (q.s > 1 ? 1 : -1); if (k >= 1) { q.salto = null; q.t = 5 + g.rnd() * 14; } }

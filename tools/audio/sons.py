@@ -221,6 +221,20 @@ def gole():
     return o
 
 
+# ------------------------------------------------------------------ the logbook
+@one('caderno', 72)
+def papel():
+    """A page of a notebook: the fingers drag it, the sheet bends and crackles, and it lands on the others."""
+    o = []
+    for v in range(3):
+        T = rr(.62, .78); x = np.zeros(sec(T + .25)); u = tt(T) / T; a = np.interp(u, [0, .12, .45, .62, .8, 1], [.05, .5, .8, 1, .35, 0]) * (1 + .5 * drift(T, 26, -1, 1))
+        put(x, (.55 * bp(white(T), 3600, .6) + .35 * hp(white(T), 6200) + .25 * bp(white(T), 1300, .8)) * a, 0, .35)
+        for i in range(90): put(x, env(bp(white(.012), rr(1800, 6800), rr(1.2, 3)), .0001, rr(.0006, .0026)), T * rr(.04, .82), 1.2 * rr(.1, 1) ** 2.4)   # the fibres give one by one
+        k = tt(.16); put(x, lp(white(.16), 520) * np.exp(-k / .03) * np.minimum(1, k / .004), T * .80, 1.1); put(x, bp(white(.07), 2600, 1) * np.exp(-tt(.07) / .012), T * .81, .5)
+        o.append(fin(wet(x, room(.22, .008, 8000), .08), .5, 0, .15, 140))
+    return o
+
+
 # ------------------------------------------------------------------ the audience
 @one('plateia', 72)
 def aplauso():

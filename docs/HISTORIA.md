@@ -20,7 +20,7 @@ Téo volta para o enterro com Nando, que um dia dirigiu para essa gente. Cada p�
 | 6 | **Barra do Boto**: Onde o Boto Não Vai. Comandante Raimunda, a torre da mata e uma briga no palco do teatro | O receptor que acha o transmissor | Asa Quebrada |
 | 7 | **Nova Neblina**: O Andar que Não Existe. Otto, arquiteto, o teleférico e a serra na neblina | A planta da torre | Arquivo Morto |
 | 8 | **Juá do Sertão**: O Sertão Chama o Mar. Mestra Socorro, a poeta que falava com navios, a barragem e o rádio no alto da colina | A válvula do farol, e quem tem coragem de dizer bom dia | Carga Pesada |
-| 9 | em construção: Porto Tuiuiú | | Olho da Tempestade |
+| 9 | **Porto Tuiuiú**: A Comitiva do Ar. Chico Pantaneiro, o trem na ponte de ferro, a pista tomada e um voo em formação sobre a planície | A ordem de um aviso de verdade, e nove aviões na escuta | Olho da Tempestade |
 | 10 | em construção: Ponta dos Ventos | | Vento Sul |
 
 As missões estão em `src/story`: `ato1.ts` a `ato3.ts` em São Telmo, `viagens/` nas outras cidades. A ordem fica em `missions.ts`.
