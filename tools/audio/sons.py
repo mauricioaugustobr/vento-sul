@@ -68,6 +68,32 @@ def corrente():
     return even(h * 1.3 + tyre * 1.1 + r * .10, .5)
 
 
+@one('rua')
+def bipe():
+    """The scanner of a till: one short, dry beep."""
+    n = sec(.16); t = np.arange(n) / SR; return [fin(np.tanh(1.6 * np.sin(2 * np.pi * f * t)) * np.interp(t, [0, .004, .085, .10, .16], [0, 1, 1, 0, 0]), .5, 0, 0, 24) for f in (1975., 1990.)]
+
+
+@one('rua')
+def dingdong():
+    """Ding, dong: the loudspeakers of a shop before somebody speaks."""
+    x = np.zeros(sec(1.9))
+    for f, a in ((784., 0.), (622.3, .46)):
+        d = tt(1.3); put(x, sum(g * np.sin(2 * np.pi * f * k * d) * np.exp(-d * q) for k, g, q in ((1, 1., 3.4), (2, .28, 5.), (3.01, .12, 8.))) * np.minimum(1, d / .004), a, .5)
+    return [fin(wet(bp(x, 900, .35), room(1.1, .02, 2600), .3)[:sec(2.2)], .7, 0, 0, 24)]
+
+
+@one('rua')
+def carrinho():
+    """A shopping trolley: wires that rattle, small wheels, one of them squeaks."""
+    o = []
+    for v in range(3):
+        T = 1.0; n = sec(T); t = np.arange(n) / SR; x = bp(white(T), 1900, .8) * (.35 + .65 * np.abs(np.sin(2 * np.pi * rr(8, 11) * t))) * .35 + lp(bp(white(T), 260, .7), 700) * .5
+        for i in range(int(rr(16, 24))): k = int(rr(0, .92) * n); c = plate(.09, rr(1700, 4200), 5, .012, .8); m = min(len(c), n - k); x[k:k + m] += c[:m] * rr(.12, .5)
+        x += np.sin(2 * np.pi * (rr(2100, 2500) + 160 * np.sin(2 * np.pi * 2.6 * t)) * t) * np.maximum(0, np.sin(2 * np.pi * 1.7 * t + v)) ** 6 * .10; o.append(fin(x * np.interp(t, [0, .03, T - .2, T], [0, 1, .8, 0]), .7, 0, 0, 24))
+    return o
+
+
 @one('tempo')
 def raio():
     """Lightning that falls close by: a short tearing hiss, a whip crack made of many snaps, then a boom that breaks up and rolls away."""

@@ -317,4 +317,6 @@ def lapa(L, k): return azul(L, 30 + k, (9.4, 12.4, 10.4, 8.2)[k], 12.5, (2, 3, 2
 
 
 REG = dict(arcos_b=arcos_b, bonde_a=lambda L: bonde(L, 1), bonde_b=lambda L: bonde(L, 0), sambo_a=sambo_a, apot_a=apot_a, alego_a=lambda L: carro(L, 0), alego_b=lambda L: carro(L, 1), alego_c=lambda L: carro(L, 2), museu_d=museu_d, conf_c=conf_c, estad_m=estad_m, monum_a=monum_a, mirante_a=mirante_a, est_b=est_b, gond_g=gond_g, torre_g=torre_g, escad_a=escad_a, pedal_c=pedal_c, placa_g=placa_d, lapa_a=lambda L: lapa(L, 0), lapa_b=lambda L: lapa(L, 1), lapa_c=lambda L: lapa(L, 2), lapa_d=lambda L: lapa(L, 3))
+import mercado
+REG.update(mercado.REG)
 if __name__ == '__main__': arch.run(REG)

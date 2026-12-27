@@ -11,7 +11,7 @@ const LUGARES: Record<string, string[]> = {
   saogaroa: ['aud_f', 'gotica_s', 'onda_s', 'mercado_m', 'museu_v'], santaladeira: ['farol_b', 'forte_r', 'mercado_b', 'igr_o', 'hot_c'], barradoboto: ['maloca', 'mercado_fe', 'teatro_o', 'tor_d', 'tor_e'], novaneblina: ['cat_p', 'cantina', 'telef_e', 'enx_a', 'cine_p'], juadosertao: ['milagres', 'matriz_j', 'palhoca', 'galp_j'],
   portotuiuiu: ['casa_pan', 'sede_f', 'pousada_p', 'galpao_c', 'matriz_t', 'barco_h'],
   pontadosventos: ['casa_f', 'mercado_t', 'rest_l', 'clube_r', 'ruina_a', 'fonte_r'],
-  guanabela: ['conf_c', 'museu_d', 'estad_m', 'sambo_a', 'est_b'],
+  guanabela: ['conf_c', 'museu_d', 'estad_m', 'sambo_a', 'est_b', 'merc_gb'],
   arrecifes: ['casa_c'],
   nazarem: ['mercado_vp', 'teatro_nz', 'forte_nz', 'doca_nz', 'basil_nz'],
   fozdopinhao: ['tubo_c', 'estufa_c', 'opera_c'],

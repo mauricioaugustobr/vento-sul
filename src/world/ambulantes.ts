@@ -68,7 +68,7 @@ function parede(L: Layout, x: number, y: number, z: number, dx: number, dz: numb
 }
 /** The fridge leans against the wall beside the door, never in front of it. */
 function geladeiras(L: Layout) {
-  const S = L.spots, K = ['zefa', ...(CIDADE.mesas ?? []).map((m) => m.em), 'posto0', 'posto1', 'posto2', 'posto3'];
+  const S = L.spots, K = ['zefa', ...(CIDADE.mesas ?? []).map((m) => m.em).filter((k) => !k.startsWith('merc_')), 'posto0', 'posto1', 'posto2', 'posto3'];
   for (const k of K) {
     const p = S[k]; if (!p) continue; const lado = [1, -1].map((m) => ({ m, h: parede(L, p.x, p.y + 0.9, p.z, -sin(p.r) * m, -cos(p.r) * m, 7) })).filter((q) => q.h).sort((a, b) => a.h!.t - b.h!.t)[0]; if (!lado) continue; const f = [sin(p.r) * lado.m, cos(p.r) * lado.m], i0 = lado.h!.i;
     for (const u of [1.75, -1.75, 2.4, -2.4, 3.1, -3.1, 3.9, -3.9]) {

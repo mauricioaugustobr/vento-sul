@@ -1,0 +1,311 @@
+"""Supermercados Guanabelo, the great cheap supermarket of the north side of Guanabela, open to visitors: a blue front with letters one can read from the avenue, seven tills with their belts, five rows of shelves full of goods,
+fruit on sloping stands, a butcher, a baker, cold cases, piles of the offers of the day and yellow posters painted by hand; its car park, the tall sign by the street and the trolleys people fight for on the birthday of the house."""
+from comum import *
+import arch, feira as Fe
+from arch import Face
+from bebida import letras, plano, FONTES
+import bpy
+from props import mv
+
+TAU = 2 * math.pi; AZG = Mat('083d81', .38); AZG2 = Mat('1c5cb0', .42); AMG = Mat('ffe100', .42); AMG2 = Mat('f5b700', .42); VMG = Mat('d8071f', .40); BRG = Mat('f4f3ee', .6); BRG2 = Mat('e2e3df', .75); CIN = Mat('b4b8bb', .5); CIN2 = Mat('7d8286', .6); INOX = Mat('c8ccd0', .28, .85); PRT = Mat('1d1f22', .5); ASF = Mat('4a4d50', .95); TINTA_ = Mat('efeee8', .8); LUZ = Mat('fff8e6', .3, 0, 'lamp'); LAM = Mat('ffe200', .42, 0, 'sign'); LAM2 = Mat('f5b700', .42, 0, 'sign'); LVM = Mat('dc0a22', .40, 0, 'sign'); LBR = Mat('fbfaf5', .42, 0, 'sign'); GEL = Mat('d6e8ee', .12); MAD_ = Mat('a8743e', .7); PALETE = Mat('b98d56', .85)
+W, D, H, Z0, HI = 52., 33., 9.4, .16, 5.3; ENT, SAI = (4., 10.), (38., 44.)
+
+
+def _texto(txt, fonte, res=2, off=0.):
+    """Letters one unit high, centred, drawn fatter by `off` all round when asked: the white edge behind the red ones."""
+    V, T = letras(txt, fonte, res)
+    if not off: return V, T
+    k = (txt, fonte, res, off)
+    if k in _G: return _G[k]
+    def mede(o_):
+        c = bpy.data.curves.new('t', 'FONT'); c.body = txt; c.font = bpy.data.fonts.load(os.path.join(FONTES, fonte + '.ttf'), check_existing=True); c.resolution_u = res; c.fill_mode = 'FRONT'; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.offset = o_; o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update(); e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh(); m.calc_loop_triangles(); r = np.array([v.co[:2] for v in m.vertices]), [tuple(q.vertices) for q in m.loop_triangles]; e.to_mesh_clear(); bpy.data.objects.remove(o); return r
+    A, _ = mede(0.); lo, hi = A.min(0), A.max(0); h = hi[1] - lo[1]; V, T = mede(off * h); V = (V - (lo + hi) / 2) / h; T = [q if (V[q[1]] - V[q[0]])[0] * (V[q[2]] - V[q[0]])[1] - (V[q[1]] - V[q[0]])[1] * (V[q[2]] - V[q[0]])[0] > 0 else (q[0], q[2], q[1]) for q in T]; _G[k] = (V, T); return _G[k]
+_G = {}
+
+
+def relevo(b, txt, fonte, F, x, z, alt, m, lado, d0, d1, larg=None, res=2, off=0., rot=0., leque=0., cai=0.):
+    """Letters cut from a thick plate. rot: degrees; leque: taller to the left, lower to the right, as if one stood by the first letter; cai: slant."""
+    B_, _ = letras(txt, fonte, res); V, T = _texto(txt, fonte, res, off); w = B_[:, 0].max() - B_[:, 0].min(); k = alt if larg is None else min(alt, larg / w); n = len(V); a = math.radians(rot); U = V.copy(); U[:, 1] *= 1 + leque * (.5 - (V[:, 0] - B_[:, 0].min()) / w) * 2; U[:, 0] += cai * U[:, 1]; U = np.c_[U[:, 0] * math.cos(a) - U[:, 1] * math.sin(a), U[:, 0] * math.sin(a) + U[:, 1] * math.cos(a)] * k
+    q = lambda d: [F.p(x + p[0], z + p[1], d) for p in U]; b.add(q(d1), T, m)
+    if d1 - d0 > .004: E = {(t[i], t[(i + 1) % 3]) for t in T for i in range(3)}; b.add(q(d0) + q(d1), [(i, j, n + j, n + i) for i, j in E if (j, i) not in E], lado)
+    return w * k
+
+
+def marca(b, F, x, z, w, d, L, alto=True, luz=True):
+    """The sign of the house in the colours of the real one: a yellow triangle standing on its tip, the name across it in thick red letters with black sides and a white edge, `supermercados` in black, and the promise by hand in white.
+    (x, z) is the lower left corner of a frame w wide; the triangle is .52 w high. alto: a plate that stands off the wall and has a back."""
+    R = [(.0, .52), (1., .355), (.635, .0)]; c = np.mean(R, 0); n = (4, 2, 1)[L]
+    def tri(k, r): # corners a little rounded
+        P_ = [c + (np.array(p) - c) * k for p in R]; o = []
+        for i in range(3):
+            p, a, e = P_[i], P_[i - 1], P_[(i + 1) % 3]; u, v = (a - p) / np.linalg.norm(a - p), (e - p) / np.linalg.norm(e - p); o += [p + (u * (1 - t) ** 2 + v * t ** 2) * r for t in np.linspace(0, 1, n + 1)]
+        return [(x + w * p[0], z + w * p[1]) for p in o[::-1]]
+    f = lambda A, e, m: b.poly([F.p(u, v, e) for u, v in A], m); Y1, Y2, V_, B_ = (LAM, LAM2, LVM, LBR) if luz else (AMG, AMG2, VMG, BRG); e = (.34, .14, .06)[L] if alto else .0; A = tri(1.075, .03)
+    f(A, d + e, B_); f(tri(1., .02), d + e + .012, Y2); f(tri(.90, .015), d + e + .024, Y1)
+    if alto: m = len(A); b.add([F.p(u, v, d) for u, v in A] + [F.p(u, v, d + e) for u, v in A], [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)] + [tuple(range(m))[::-1]], CIN)
+    r = 2 if L == 0 and alto else 1 if L < 2 else 0; g = e + .024; h = .150 * w; p = dict(leque=.13, cai=.06); X, Z = x + .505 * w, z + .225 * w; L < 2 and relevo(b, 'GUANABELO', 'archivo', F, X, Z, h, B_, BRG, d + g, d + g + (.05 if alto and L == 0 else .003), None, min(r, 1), .075, **p); s = (.055, .012)[not alto]; relevo(b, 'GUANABELO', 'archivo', F, X, Z, h, V_, PRT, d + g + s, d + g + s + (.30 * h if alto and L < 2 else .003), None, r, 0., **p)
+    if L < 2: relevo(b, 'SUPERMERCADOS', 'archivo', F, x + .585 * w, z + .392 * w, .050 * w, PRT, PRT, d + g, d + g + (.03 if alto and L == 0 else .003), None, 1 if L == 0 else 0, 0., -8., .06, .10)
+    if L == 0: q = dict(rot=7.); alto and relevo(b, 'tudo por vocês!', 'pacifico', F, x + .60 * w, z - .012 * w, .088 * w, PRT, PRT, d + g, d + g + .003, None, 1, .085, **q); relevo(b, 'tudo por vocês!', 'pacifico', F, x + .60 * w, z - .012 * w, .088 * w, B_ if alto else PRT, BRG, d + g, d + g + (.03 if alto else .003), None, 1, 0., **q)
+
+
+# ------------------------------------------------------------------ goods
+_c = lambda s: [Mat(c, .5) for c in s.split()]
+TIPOS = { # shape, width, height, colours of the pack, colours of the label
+    'lata': ('cil', .10, .125, _c('c8322a d9a02a 2f7a3f c9ccd0 b5381f'), _c('f6efdc ffd21a f4f3ee dd2a1f')), 'pote': ('cil', .115, .17, _c('8a3a1c d8b06a 5a2a16 e8dcc0 c23a2a'), _c('ffd21a f4f3ee 1c5cb0')),
+    'caixa': ('box', .20, .28, _c('1c5cb0 dd2a1f f07a1c 2f8f4a ffd21a 7a3fa0'), _c('ffffff ffd21a f6efdc dd2a1f')), 'caixinha': ('box', .15, .11, _c('e8408a 2f7fd0 ffd21a dd2a1f 1f9a5a'), _c('ffffff f6efdc')), 'pacote': ('box', .18, .21, _c('dd2a1f ffd21a 6a2f1a f07a1c 2347b8 e8408a'), _c('ffffff ffe9a0 5a2a16')),
+    'saco': ('saco', .21, .27, _c('f2efe6 e9dfc4 5a2a1c 3a1f18 f4f3ee'), _c('dd2a1f 1c5cb0 ffd21a 2f8f4a')), 'sacao': ('saco', .35, .36, _c('f4f3ee f2efe6 e6ecf2 f6f0d8'), _c('dd2a1f 1c5cb0 2f8f4a f07a1c')), 'garrafa': ('gar', .092, .29, _c('2a1712 1f7a3a e0621c b8281f 3f9ad0 e9b52a'), _c('dd2a1f ffffff ffd21a')),
+    'limpa': ('gar', .10, .27, _c('2f9a5a 2f7fd0 e86aa8 ffd21a 8a5ac0 f4f3ee'), _c('ffffff ffd21a 1c5cb0')), 'garrafao': ('gar', .135, .35, _c('2a1712 1f7a3a e0621c f2c23a 3f9ad0'), _c('dd2a1f ffffff ffd21a')), 'oleo': ('gar', .088, .28, _c('e9b52a f0c040'), _c('dd2a1f 1c5cb0 2f8f4a')), 'fardo': ('box', .41, .30, _c('dd2a1f 1c5cb0 ffd21a 2f8f4a'), _c('ffffff ffd21a')),
+    'rolo': ('box', .30, .33, _c('f6f6f4 eef2f6'), _c('2f7fd0 e8408a 2f9a5a')), 'leite': ('box', .088, .23, _c('f6f6f4 2f7fd0 f4f3ee'), _c('1c5cb0 dd2a1f 2f9a5a'))}
+TEMA = dict(mercearia=('lata', 'pote', 'oleo', 'saco', 'sacao'), massas=('caixinha', 'pacote', 'pacote', 'caixa', 'saco'), limpeza=('limpa', 'limpa', 'caixa', 'garrafao', 'rolo'), bebidas=('garrafa', 'garrafa', 'lata', 'garrafao', 'fardo'), higiene=('caixinha', 'limpa', 'caixinha', 'rolo', 'rolo'), cafe=('pote', 'pacote', 'saco', 'leite', 'sacao'))
+
+
+def unidade(V, F, M, forma, o, u, n, w, h, c, r, topo=True, ponta=(True, True)):
+    """One pack: o = middle of its foot on the front line, u = along the shelf, n = towards the customer. Only what one can see is built."""
+    k = len(V); up = np.array((0, 0, 1.)); q = lambda a, z, d: V.append(o + u * a + up * z + n * d)
+    def f(m, *i): F.append(tuple(k + j for j in i)); M.append(m)
+    if forma == 'box':
+        for a, z, d in ((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h, 0), (-w / 2, h, 0), (-w / 2, h, -.26), (w / 2, h, -.26), (-w / 2, 0, -.26), (w / 2, 0, -.26)): q(a, z, d)
+        f(c, 0, 1, 2, 3); topo and f(c, 3, 2, 5, 4); ponta[0] and f(c, 6, 0, 3, 4); ponta[1] and f(c, 1, 7, 5, 2); [q(a, z, .003) for a, z in ((-w * .36, h * .26), (w * .36, h * .26), (w * .36, h * .74), (-w * .36, h * .74))]; f(r, 8, 9, 10, 11)
+    elif forma == 'saco':
+        for a, z, d in ((-w * .47, 0, -.02), (w * .47, 0, -.02), (w * .5, h * .42, .015), (-w * .5, h * .42, .015), (-w * .44, h * .90, -.05), (w * .44, h * .90, -.05), (-w * .47, h, -.09), (w * .47, h, -.09), (-w * .5, h * .42, -.24), (w * .5, h * .42, -.24)): q(a, z, d)
+        f(c, 0, 1, 2, 3); f(c, 3, 2, 5, 4); f(c, 4, 5, 7, 6); ponta[0] and (f(c, 8, 0, 3), f(c, 8, 3, 4, 6)); ponta[1] and (f(c, 1, 9, 2), f(c, 2, 9, 7, 5)); [q(a, z, d) for a, z, d in ((-w * .34, h * .20, .004), (w * .34, h * .20, .004), (w * .36, h * .42, .019), (-w * .36, h * .42, .019), (-w * .33, h * .70, -.015), (w * .33, h * .70, -.015))]; f(r, 10, 11, 12, 13); f(r, 13, 12, 15, 14)
+    else:
+        A = [math.pi * (.5 - e) for e in (-.46, 0, .46)]; pr = [(0, .5, c), (h * .22, .5, r), (h * .74, .5, c), (h, .5, c)] if forma == 'cil' else [(0, .5, c), (h * .20, .5, r), (h * .52, .5, c), (h * .80, .20, r), (h, .20, r)]
+        for z, e, _ in pr: [q(w * e * math.cos(a), z, w * e * math.sin(a) - w / 2) for a in A]
+        for i in range(len(pr) - 1): [f(pr[i][2], 3 * i + j, 3 * i + j + 1, 3 * i + j + 4, 3 * i + j + 3) for j in range(2)]
+        e = 3 * (len(pr) - 1); topo and f(CIN if forma == 'cil' else r, e, e + 1, e + 2)
+
+
+def fileira(b, rg, o, u, n, comp, tipo, cheio=.97, z=0., topo=True):
+    """A shelf's worth of one kind of goods: runs of the same brand, a gap here and there where somebody was quicker."""
+    forma, w, h, C, R_ = TIPOS[tipo]; V, F, M = [], [], []; o, u, n = (np.asarray(q, float) for q in (o, u, n)); s = w * .6; passo = w * (1.26 if forma in ('gar', 'cil') else 1.08)
+    while s < comp - w * .5:
+        c, r, k = C[int(rg.integers(len(C)))], R_[int(rg.integers(len(R_)))], int(rg.integers(4, 9))
+        T = rg.random(k) < cheio
+        for q in range(k):
+            if s > comp - w * .5: break
+            if T[q]: unidade(V, F, M, forma, o + u * s + np.array((0, 0, z)) - n * float(rg.uniform(.0, .02)), u, n, w, h * float(rg.uniform(.985, 1.)), c, r, topo, (q == 0 or not T[q - 1], q == k - 1 or not T[q + 1]))
+            s += passo
+        s += .03
+    b.add(V, F, M)
+
+
+def gondola(b, P, rg, x, y0, y1, z, t0, t1):
+    """Double shelf unit along the hall; t0 faces -x, t1 faces +x."""
+    l = y1 - y0; yc = (y0 + y1) / 2; b.box((x, yc, z + .07), (1.0, l, .14), PRT); b.box((x, yc, z + 1.06), (.05, l, 1.9), BRG2); b.box((x, yc, z + 2.04), (.12, l, .07), AZG); ZS = (.14, .56, .97, 1.35, 1.70)
+    for s, t in ((-1, t0), (1, t1)):
+        n = np.array((s, 0, 0.)); u = np.array((0, s, 0.)); o = np.array((x + s * .46, y0 if s > 0 else y1, z))
+        for k, zz in enumerate(ZS):
+            p = .46 if k == 0 else .43; k and b.box((x + s * (.025 + p / 2), yc, z + zz - .015), (p, l, .03), BRG2, skip=()); G = Face(b, (x + s * (.028 + p), y0 if s > 0 else y1, z), (0, s, 0), 0); G.rect(0, zz - .045, l, zz + .012, AMG if k % 2 else BRG, .004); [G.rect(q, zz - .040, q + .085, zz + .007, BRG if k % 2 else VMG, .007) for q in np.arange(.35, l - .2, .82)]
+            fileira(b, rg, o - n * (.0 if k == 0 else .025), u, n, l, TEMA[t][4 - k], .96, zz, zz < 1.3)
+        for y in np.linspace(y0, y1, 6): b.box((x + s * .035, y, z + 1.04), (.05, .05, 1.96), CIN2)
+    P.solid(x, yc, 0, 1.02, l, 2.2)
+
+
+def pilha(b, rg, x, y, z, tipo, nx, ny, nz, rz=0.):
+    """A block of cases on a pallet, seen from all sides."""
+    forma, w, h, C, R_ = TIPOS[tipo]; w, h = max(w, .28), max(h, .24); d = .30; c, r = C[int(rg.integers(len(C)))], R_[int(rg.integers(len(R_)))]; e = Builder(); e.box((0, 0, .07), (nx * w + .1, ny * d + .1, .14), PALETE)
+    for k in range(nz):
+        a, q = (nx, ny) if k < nz - 1 else (max(1, nx - 1), ny)
+        for i in range(a):
+            for j in range(q):
+                if k < nz - 1 and 0 < i < a - 1 and 0 < j < q - 1: continue
+                X, Y = (i - (a - 1) / 2) * w, (j - (q - 1) / 2) * d; e.box((X, Y, .14 + h * (k + .5)), (w * .985, d * .985, h * .985), c, 0 if forma == 'box' else .035, 1, skip=() if forma != 'box' else ('bottom',)); [e.add([(X - w * .32, Y + s * (d * .4925 + .002), .14 + h * (k + .24)), (X + w * .32, Y + s * (d * .4925 + .002), .14 + h * (k + .24)), (X + w * .32, Y + s * (d * .4925 + .002), .14 + h * (k + .76)), (X - w * .32, Y + s * (d * .4925 + .002), .14 + h * (k + .76))], [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)], r) for s in (-1, 1) if j == (0 if s < 0 else q - 1)]
+    b.merge(e, mv(x, y, z, rz)); return nx * w + .1, ny * d + .1
+
+
+# ------------------------------------------------------------------ the trolley
+def carrinho(b, x, y, z, a, L, cheio=0, dentro=False):
+    """A wire trolley; it is pushed towards -y and its handle is one metre high."""
+    e = Builder(); fio = INOX; T = [(-.17, -.50, .56), (.17, -.50, .56), (.25, .36, .50), (-.25, .36, .50)]; S = [(-.22, -.56, .92), (.22, -.56, .92), (.29, .40, 1.0), (-.29, .40, 1.0)]; L4 = lambda A, B, t: tuple(np.array(A) * (1 - t) + np.array(B) * t); m = (3, 3, 3)[L]
+    if L == 0:
+        for A, r in ((S, .009), (T, .007), ([L4(p, q, .5) for p, q in zip(T, S)], .004), *(() if dentro else (([L4(p, q, .25) for p, q in zip(T, S)], .004), ([L4(p, q, .75) for p, q in zip(T, S)], .004)))): [e.tube([A[i], A[(i + 1) % 4]], r, fio, m, caps=False) for i in range(4)]
+        for i, n in ((1, 3), (3, 3)) if dentro else ((0, 6), (1, 10), (2, 7), (3, 10)): [e.tube([L4(T[i], T[(i + 1) % 4], t), L4(S[i], S[(i + 1) % 4], t)], .0035, fio, 3, caps=False) for t in np.linspace(0, 1, n + 1)[:-1]]
+        dentro or [e.tube([L4(T[0], T[3], t), L4(T[1], T[2], t)], .0035, fio, 3, caps=False) for t in np.linspace(.08, .95, 9)]
+    else: e.add(T + S, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (3, 2, 1, 0)] + [(4, 5, 1, 0), (5, 6, 2, 1), (6, 7, 3, 2), (7, 4, 0, 3)], Mat('aab0b5', .4, .6))
+    e.tube([(-.30, .40, .99), (-.30, .52, 1.02), (.30, .52, 1.02), (.30, .40, .99)], .015, AZG if L else VMG, 6 if L == 0 else 3); [e.tube([(s * .25, .36, .50), (s * .27, .40, .30), (s * .27, .36, .13), (s * .17, -.42, .13), (s * .17, -.50, .56)], .012, fio, 5 if L == 0 else 3) for s in (-1, 1)]; L == 0 and e.box((0, -.585, .74), (.30, .008, .15), AMG, 0)
+    for sx, sy in ((-.27, .36), (.27, .36), (-.17, -.42), (.17, -.42)): e.revolve([(0, -.014), (.055, -.014), (.062, 0), (.055, .014), (0, .014)] if L == 0 and not dentro else [(0, -.014), (.06, -.014), (.06, .014), (0, .014)], PRT, 5 if L or dentro else 10, 'x', (sx, sy, .062))
+    if cheio:
+        G = [('b', -.10, -.30, .20, .24, .26, '1c5cb0'), ('b', .11, -.34, .17, .20, .32, 'dd2a1f'), ('b', -.09, -.02, .22, .26, .20, 'f4f3ee'), ('b', .12, -.06, .18, .26, .34, 'ffd21a'), ('b', -.10, .22, .24, .20, .30, 'f07a1c'), ('b', .13, .22, .20, .20, .22, '2f8f4a')]; [e.box((u, v, .55 + h / 2), (w, d, h), Mat(c, .5), .02 if L == 0 else 0, 1) for _, u, v, w, d, h, c in G]
+        if L == 0: e.sphere((-.08, -.04, .86), (.13, .17, .12), Mat('2c6b2f', .4), 8, 10); e.tube([(.06, .30, .70), (.16, .26, 1.18)], [.032, .026], Mat('d79a4a', .8), 7); [e.sphere((.10 + .05 * math.cos(i * 1.3), -.30 + .05 * math.sin(i * 1.3), .92), .035, Mat('e8871e', .5), 5, 6) for i in range(5)]
+    b.merge(e, mv(x, y, z, math.degrees(a))) if (x, y, z, a) != (0, 0, 0, 0) else b.merge(e)
+
+
+def carr_gb(L): P = Prefab(.62, 1.12, 1.06, seed=1); carrinho(P.b, 0, 0, 0, 0, L); P.solid(0, 0, 0, .56, 1.0, 1.0); return P
+def carr_gc(L): P = Prefab(.62, 1.12, 1.24, seed=1); carrinho(P.b, 0, 0, 0, 0, L, 1); P.solid(0, 0, 0, .56, 1.0, 1.0); return P
+
+
+# ------------------------------------------------------------------ the hall
+FRUTA = [('laranja', 'ee8a1e', .052), ('tomate', 'd9301f', .046), ('maçã', 'b8232a', .046), ('limão', '6fa52c', .036), ('batata', 'c9a468', .048), ('cebola', 'c98a4a', .044), ('manga', 'e0a02c', .058), ('mamão', 'e8a23a', .078), ('beterraba', '6a1f3a', .044), ('pimentão', '2f8f3a', .050), ('coco', '5f8f3a', .085), ('maracujá', 'e8c23a', .046)]
+
+
+def gomo(b, c, r, m, a=0.):
+    """The upper half of a fruit or a roll; the rest lies hidden in the heap."""
+    A = [TAU * i / 7 + a for i in range(7)]; V = [(c[0] + r[0] * k * math.cos(q), c[1] + r[1] * k * math.sin(q), c[2] + r[2] * h) for k, h in ((1., -.15), (.76, .62)) for q in A] + [(c[0], c[1], c[2] + r[2])]; b.add(V, [(i, (i + 1) % 7, 7 + (i + 1) % 7, 7 + i) for i in range(7)] + [(7 + i, 7 + (i + 1) % 7, 14) for i in range(7)], m)
+
+
+def tabuleiro(b, rg, x, y, z, s, l, itens):
+    """Sloping stand of fruit facing s along x: a green front, a tray for every kind, heaps."""
+    u = l / len(itens); b.box((x, y, z + .36), (1.10, l, .72), Mat('2f7a45', .6)); b.add([(x + s * .60, y - l / 2, z + .70), (x + s * .60, y + l / 2, z + .70), (x - s * .56, y + l / 2, z + 1.12), (x - s * .56, y - l / 2, z + 1.12)], [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], MAD_); [b.add([(x + s * .60, y + e * l / 2, z), (x + s * .60, y + e * l / 2, z + .70), (x - s * .56, y + e * l / 2, z + 1.12), (x - s * .56, y + e * l / 2, z)], [(0, 1, 2, 3) if e * s < 0 else (3, 2, 1, 0)], Mat('2f7a45', .6)) for e in (-1, 1)]; b.box((x + s * .605, y, z + .72), (.03, l, .12), MAD_); b.box((x - s * .56, y, z + .56), (.02, l, 1.12), Mat('2f7a45', .6))
+    for i in range(len(itens) + 1): v = y - l / 2 + u * i; b.add([(x + s * .60, v, z + .70), (x + s * .60, v, z + .80), (x - s * .56, v, z + 1.22), (x - s * .56, v, z + 1.12)], [(0, 1, 2, 3), (3, 2, 1, 0)], MAD_)
+    for i, k in enumerate(itens):
+        nome, c, r = FRUTA[k]; r *= 1.22; v0 = y - l / 2 + u * i; nv, nw = max(2, int((u - .04) / (2 * r * 1.15))), max(3, int(1.10 / (2 * r * 1.17)))
+        for a in range(nw):
+            for q in range(nv): t = (a + .5) / nw; gomo(b, (x + s * (.58 - 1.10 * t), v0 + .02 + (u - .04) * (q + .5) / nv + float(rg.uniform(-.006, .006)), z + .74 + .42 * t + r * .8 + .05 * math.sin(math.pi * t) * math.sin(math.pi * (q + .5) / nv)), (r, r * (1.25 if nome in ('mamão', 'manga', 'batata') else 1), r * .96), Fe.vary(rg, c, .10), a * 1.3 + q)
+
+
+def cachos(b, x, y, z, n):
+    for i in range(n): v = y + (i - (n - 1) / 2) * .30; b.tube([(x, v, z + .22), (x, v, z)], .006, PRT, 3); [b.tube([(x, v, z - .05 * t), (x + .12 * math.cos(a), v + .12 * math.sin(a), z - .11 - .05 * t), (x + .09 * math.cos(a), v + .09 * math.sin(a), z - .27 - .05 * t)], [.016, .024, .010], Mat('ecc52e', .5), 4, caps=False) for t in range(3) for a in np.arange(7) * .9 + t * .4]
+
+
+def caixa_reg(b, P, x, z, k):
+    """A till: belt, scale with its glass, screen on a pole, bagging end, a lamp with the number above. The clerk stands on the +x side."""
+    y0, y1 = -10.3, -6.6; b.box((x, (y0 + y1) / 2, z + .43), (.82, y1 - y0, .86), AZG, .03, 1); b.box((x, (y0 + y1) / 2, z + .14), (.84, y1 - y0 + .02, .10), PRT); b.box((x, (y0 + y1) / 2, z + .70), (.835, y1 - y0 + .01, .07), AMG); b.box((x, (y0 + y1) / 2, z + .88), (.86, y1 - y0 + .04, .05), INOX, .015, 1); b.box((x - .06, -7.55, z + .912), (.56, 1.8, .02), PRT); b.box((x - .06, -8.72, z + .915), (.44, .34, .02), Mat('10181c', .08)); b.box((x - .06, -9.6, z + .912), (.62, 1.1, .02), CIN)
+    b.tube([(x + .30, -8.95, z + .9), (x + .30, -8.95, z + 1.32)], .022, PRT, 6); b.box((x + .26, -8.95, z + 1.46), (.05, .36, .28), PRT, .01, 1, rot=None); b.add([(x + .288, -9.11, z + 1.34), (x + .288, -8.79, z + 1.34), (x + .288, -8.79, z + 1.57), (x + .288, -9.11, z + 1.57)], [(0, 1, 2, 3)], Mat('8fd0ff', .2, 0, 'lamp')); b.box((x + .10, -8.36, z + 1.0), (.10, .17, .05), PRT, .01, 1); b.box((x + .30, -8.4, z + .98), (.34, .40, .13), CIN2, .02, 1)
+    b.tube([(x - .32, -9.0, z + .9), (x - .32, -9.0, z + 2.55)], .02, INOX, 6); b.box((x - .32, -9.0, z + 2.72), (.42, .16, .42), VMG, .03, 1); G = Face(b, (x - .53, -9.085, z + 2.5), (1, 0, 0), 0); plano(b, str(k + 1), 'archivo', G, .21, .22, .28, LUZ, .006); G = Face(b, (x - .11, -8.915, z + 2.5), (-1, 0, 0), 0); plano(b, str(k + 1), 'archivo', G, .21, .22, .28, LUZ, .006)
+    b.box((x - .52, -6.9, z + .55), (.18, .5, 1.1), CIN2); [b.box((x - .52, -6.9 + .16 * i, z + .3 + .22 * j), (.20, .13, .17), Mat(('dd2a1f', 'ffd21a', '2f8f4a', 'e8408a', '6a2f1a')[(i + j * 2) % 5], .5)) for i in (-1, 0, 1) for j in range(4)]; b.box((x + .72, -8.7, z + .02), (.62, 1.3, .04), PRT); P.solid(x, (y0 + y1) / 2, 0, .86, y1 - y0, 1.02); P.solid(x - .52, -6.9, 0, .2, .5, 1.1)
+
+
+def acougue(b, P, rg, x0, x1, y, z):
+    """The butcher: a cold case with a slanting glass, trays of meat, ribs on hooks, white tiles behind."""
+    l = x1 - x0; xc = (x0 + x1) / 2; b.box((xc, y, z + .42), (l, 1.0, .84), INOX, .02, 1); b.box((xc, y - .505, z + .30), (l, .02, .34), VMG); b.box((xc, y + .30, z + 1.30), (l, .42, .05), INOX); [b.box((x, y - .10, z + 1.06), (.03, .80, .5), INOX) for x in np.linspace(x0 + .02, x1 - .02, 6)]; b.add([(x0, y - .5, z + .84), (x1, y - .5, z + .84), (x1, y - .5, z + .86), (x0, y - .5, z + .86)], [(0, 1, 2, 3)], CIN2); n = int(l / .62)
+    for i in range(n):
+        x = x0 + l * (i + .5) / n; b.box((x, y - .12, z + .87), (.54, .68, .04), BRG, .0); k = i % 6
+        for j in range(4):
+            v = y - .36 + .17 * j; c = ('a8232a', 'c43a3a', 'b52f33', 'e0a090', '8f1d24', 'd98a80')[k]
+            if k == 5: b.tube([(x - .22, v, z + .92), (x + .22, v, z + .92)], .035, Mat('b5523a', .4), 6)
+            else: b.box((x, v, z + .915 + .012 * (j % 2)), (.46, .13, .06), Mat(c, .35), .025, 1); k != 3 and b.box((x, v + .055, z + .92 + .012 * (j % 2)), (.44, .03, .055), Mat('f0dccb', .5))
+    yb = D / 2 - .48; b.box((xc, yb + .04, z + 1.4), (l, .06, 2.8), Mat('eef1f0', .15)); b.tube([(x0 + .4, yb - .35, z + 2.35), (x1 - .4, yb - .35, z + 2.35)], .025, INOX, 6)
+    for i in range(int(l / 1.02)): # ribs, hams and strings of sausage on hooks
+        x = x0 + .8 + 1.02 * i; v = yb - .35; b.tube([(x, v, z + 2.35), (x, v, z + 2.2)], .008, INOX, 4); g = i % 3
+        if g == 0:
+            b.box((x, v, z + 1.72), (.40, .09, .92), Mat('a82a2c', .4), .04, 2); b.box((x + .17, v - .03, z + 1.72), (.08, .10, .90), Mat('f0dccb', .5), .03, 1); [b.tube([(x - .19, v - .045, z + 1.36 + .115 * j), (x - .04, v - .062, z + 1.32 + .115 * j), (x + .15, v - .050, z + 1.35 + .115 * j)], .017, Mat('f3e4d2', .5), 5) for j in range(7)]
+        elif g == 1: b.revolve([(0, -.02), (.10, .0), (.17, .14), (.185, .30), (.15, .50), (.08, .68), (.05, .80), (.045, .88), (0, .89)], Mat('c9735a', .45), 12, 'z', (x, v, z + 1.32)); b.revolve([(.190, .22), (.192, .30), (.158, .50), (.088, .68)], Mat('f0d9c2', .5), 6, 'z', (x, v - .004, z + 1.32))
+        else: [b.tube([(x + .07 * e, v, z + 2.2 - .17 * j), (x + .07 * e + .03, v, z + 2.12 - .17 * j), (x + .07 * e, v, z + 2.05 - .17 * j)], [.014, .034, .014], Mat('b0432c', .4), 6) for e in (-1, 0, 1) for j in range(5)]
+    P.solid(xc, y, 0, l, 1.05, 1.4)
+
+
+def padaria(b, P, rg, x0, x1, y, z):
+    """The baker: baskets of rolls, loaves on racks, the glowing door of the oven."""
+    l = x1 - x0; xc = (x0 + x1) / 2; b.box((xc, y, z + .45), (l, .9, .9), MAD_, .02, 1); b.box((xc, y - .46, z + .45), (l - .2, .02, .6), Mat('f6ead0', .7)); b.box((xc, y, z + .92), (l + .06, 1.0, .05), Mat('eadfc6', .3), .015, 1); n = int(l / .95)
+    for i in range(n):
+        x = x0 + l * (i + .5) / n; b.box((x, y, z + 1.0), (.78, .74, .12), Mat('b98a4e', .85), .02, 1); [gomo(b, (x - .28 + .14 * p + .02 * (q % 2), y - .27 + .135 * q, z + 1.08 + .03 * ((p + q) % 2)), (.075, .055, .045), Fe.vary(rg, ('d99a45', 'c9803a', 'e0b060')[i % 3], .1)) for p in range(5) for q in range(5)]
+    yb = D / 2 - .7; b.box((xc - l * .25, yb, z + 1.05), (l * .42, .7, 2.1), INOX, .03, 1); [b.box((xc - l * .25, yb - .36, z + .55 + .62 * j), (l * .34, .03, .46), Mat('ff9a3a', .3, 0, 'lamp')) for j in range(3)]; b.box((xc + l * .26, yb + .1, z + 1.05), (l * .42, .5, .04), MAD_)
+    for j in range(4): b.box((xc + l * .26, yb + .1, z + .5 + .5 * j), (l * .42, .5, .04), MAD_); [gomo(b, (xc + l * .07 + .30 * i, yb - .02, z + .55 + .5 * j), (.12, .20, .11), Fe.vary(rg, 'c98440', .12)) for i in range(int(l * .40 / .30))]
+    P.solid(xc, y, 0, l, 1.0, 1.1); P.solid(xc, yb, 0, l, .8, 2.2)
+
+
+def geladeiras(b, P, rg, x, y0, y1, z):
+    """Cold cases along the wall behind the tills: lit shelves behind framed doors."""
+    l = y1 - y0; yc = (y0 + y1) / 2; b.box((x + .36, yc, z + 1.15), (.10, l, 2.3), GEL); b.box((x, yc, z + .12), (.82, l, .24), PRT); b.box((x, yc, z + 2.42), (.86, l, .34), AZG, .02, 1); G = Face(b, (x - .43, y1, z), (0, -1, 0), 0); n = int(l / 1.05); [G.box(i * l / n - .03, .24, i * l / n + .03, 2.26, 0, .05, INOX) for i in range(n + 1)]; G.box(0, 2.2, l, 2.27, 0, .05, INOX); b.box((x + .06, yc, z + 2.22), (.12, l - .1, .04), LUZ); [G.box((i + .86) * l / n, .9, (i + .89) * l / n, 1.6, .05, .10, PRT) for i in range(n)]
+    for k, t in enumerate(('garrafao', 'garrafa', 'leite', 'lata', 'garrafa')): zz = .26 + .40 * k; b.box((x + .05, yc, z + zz - .012), (.62, l - .06, .024), BRG); fileira(b, rg, (x - .24, y1 - .05, z), (0, -1, 0), (-1, 0, 0), l - .1, t, .95, zz)
+    P.solid(x, yc, 0, .9, l, 2.6)
+
+
+def congelados(b, P, x, y, z, l):
+    b.box((x, y, z + .42), (1.7, l, .84), BRG, .05, 2); b.box((x, y, z + .30), (1.72, l + .02, .16), AZG); b.box((x, y, z + .845), (1.5, l - .2, .02), GEL); C = [Mat(c, .4) for c in ('2f7fd0', 'f4f3ee', 'dd2a1f', 'ffd21a', '2f8f4a', '8fc0e8')]; m = int((l - .3) / .30)
+    [b.box((x - .55 + .275 * i, y - l / 2 + .28 + .30 * j, z + .86 + .012 * ((i * 3 + j) % 4)), (.24, .26, .05), C[(i * 2 + j) % 6], .0) for i in range(5) for j in range(m)]; [b.box((x + e * .43, y, z + 1.03), (.80, l - .1, .012), Mat('b9d4dc', .04, .2), 0, 1, None, (1, 1), ('bottom',)) for e in ()]; [b.tube([(x + e * .82, y - l / 2 + .05, z + .92), (x + e * .82, y + l / 2 - .05, z + .92)], .03, INOX, 6) for e in (-1, 0, 1)]; [b.tube([(x - .82, y + e * (l / 2 - .06), z + .92), (x + .82, y + e * (l / 2 - .06), z + .92)], .03, INOX, 6) for e in (-1, 1)]; P.solid(x, y, 0, 1.75, l, 1.0)
+
+
+def pendura(b, P, x, y, z0, w, h, kind, zt, sx=1.):
+    """A board hung from the ceiling, printed on both sides."""
+    [b.tube([(x + e * w * .38, y, z0 + h), (x + e * w * .38, y, zt)], .006, PRT, 3) for e in (-1, 1)]; b.box((x, y, z0 + h / 2), (w, .03, h), BRG); P.sign(Face(b, (x - w / 2, y - .015, 0), (1, 0, 0), 0), 0, z0, w, z0 + h, .006, kind); P.sign(Face(b, (x + w / 2, y + .015, 0), (-1, 0, 0), 0), 0, z0, w, z0 + h, .006, kind)
+
+
+def merc_gb(L):
+    """The store."""
+    P = Prefab(W + .8, D + 9.2, 12.6, seed=7); b, rg = P.b, P.rg; Fs = arch.faces(b, W, D); F = Fs[0]; z = Z0; b.box((0, 0, z / 2 - .3), (W + .5, D + .5, z + .52), CIN2); J = [(11.7 + 5.0 * i, .55, 16.3 + 5.0 * i, 3.45) for i in range(5)]; ho = [(ENT[0], .02, ENT[1], 3.3), *J, (SAI[0], .02, SAI[1], 3.3)]
+    F.wall(0, 0, W, H - .5, ho, BRG, L, .3); [F.glaze(*h, rg, L, .2, 3, 1, AZG, .07, ty='loja') for h in J]; [F.rect(h[0], .02, h[2], h[3], DARK, .012) for h in (ho[0], ho[-1]) if L]
+    # the blue front with the great sign standing out over its edge
+    F.box(0, 5.15, W, H, 0, .42, AZG, costas=True); F.box(0, 4.90, W, 5.15, 0, .46, AMG); F.box(0, 4.68, W, 4.90, 0, .44, VMG); F.box(-.02, H, W + .02, H + .12, -.1, .48, AMG); marca(b, F, 18.2, 6.05, 14.6, .42, L)
+    if L < 2:
+        for x0, x1 in ((1.2, 14.4), (36.6, 50.8)): relevo(b, 'hortifrúti · açougue · padaria' if x0 < 9 else 'aberto das 7 às 22', 'archivo', F, (x0 + x1) / 2, 6.55, .60, BRG, BRG, .42, .423, x1 - x0, 1 - L)
+        [b.box((-7.4 + 3.4 * k, -D / 2 + .9, H + .9), (.09, .09, 1.8), CIN2) for k in range(4)]; [b.tube([(-7.4 + 3.4 * k, -D / 2 + .9, H + 1.6), (-7.4 + 3.4 * k, -D / 2 + 2.6, H - .4)], .04, CIN2, 4) for k in range(4)]
+    [Q.rect(0, 0, D, H - .5, BRG) for Q in (Fs[1], Fs[3])]; Fs[2].rect(0, 0, W, H - .5, BRG2)
+    for Q in (Fs[1], Fs[3]): Q.rect(0, 0, D, 1.1, VMG, .01); Q.box(0, H - 1.7, D, H, 0, .10, AZG, costas=True); Q.box(0, H - 1.95, D, H - 1.7, 0, .12, AMG); L < 2 and marca(b, Q, 9.2, 1.9, 13.6, .012, L, False, False)
+    for x0 in (8., 15.): Fs[2].box(x0, 0, x0 + 3.6, 3.9, 0, .06, CIN, costas=False); L == 0 and [Fs[2].box(x0 + .1, .25 * k + .02, x0 + 3.5, .25 * k + .2, .06, .085, CIN2) for k in range(15)]
+    arch.flat_roof(b, W - .1, D - .1, H - 1.35, rg, L, par=.85, clutter=0)
+    if L < 2: # machines on the roof, two tanks
+        for i in range(6): x, y = -19 + 7.6 * i, 7.5 - (i % 2) * 5; b.box((x, y, H - .45), (3.0, 2.0, 1.7), CIN, .05 if L == 0 else 0, 1); L == 0 and [b.revolve([(0, .02), (.62, .02), (.70, .12), (.70, .0)], PRT, 14, 'z', (x + e * .74, y, H + .40)) for e in (-1, 1)]
+        for x in (-22., -18.6): b.revolve([(1.4, 0), (1.45, 1.8), (.5, 2.3), (0, 2.35)], AZG2, (18, 10, 8)[L], 'z', (x, 12.4, H - 1.35))
+    # the canopy with the banner of the birthday
+    y0 = -D / 2 - 4.3; b.box((-1.5, -D / 2 - 2.0, 4.22), (43, 4.6, .34), BRG); C = Face(b, (-23, y0, 0), (1, 0, 0), L); C.box(0, 3.84, 43, 4.86, 0, .06, AMG, costas=True); C.box(0, 3.74, 43, 3.86, 0, .08, VMG); L < 2 and relevo(b, 'ANIVERSÁRIO GUANABELO', 'archivo', C, 13.2, 4.36, .66, VMG, PRT, .06, .11 if L == 0 else .063, 21, 1 - L); L == 0 and plano(b, '2 mil ofertas, só até acabar o estoque!', 'pacifico', C, 33.6, 4.34, .66, PRT, .066, 16.5, 1)
+    for x in np.linspace(-21.5, 18.5, 6): b.tube([(x, y0 + .5, 0), (x, y0 + .5, 4.1)], .14, VMG, (14, 7, 4)[L]); b.box((x, y0 + .5, .16), (.5, .5, .32), AMG, .04 if L == 0 else 0, 1); P.solid(x, y0 + .5, 0, .45, .45, 4)
+    if L == 0: [b.box((x, -D / 2 - 2.2, 4.03), (2.6, .22, .05), LUZ) for x in np.linspace(-19.5, 16.5, 7)]
+    # posters on the glass and beside it
+    for i, q in enumerate((0, 3, 2, 7, 1)): a = J[i][0]; P.sign(F, a + .35, .95, a + 2.0, 3.15, .04, f'oferta{q}'); P.sign(F, a + 2.6, .95, a + 4.25, 3.15, .04, f'oferta{(6, 9, 5, 4, 11)[i]}')
+    P.sign(F, 45.2, 1.1, 46.95, 3.43, .02, 'oferta2'); P.sign(F, 47.5, 1.1, 49.25, 3.43, .02, 'oferta3'); P.sign(F, ENT[0] + .6, 3.42, ENT[1] - .6, 3.78, .05, 'setor11'); P.sign(F, SAI[0] + .6, 3.42, SAI[1] - .6, 3.78, .05, 'setor12')
+    for a, c in (ENT, SAI): # glass doors that stay open while the shop is
+        if L == 0: [F.box(x0, .16, x1, 3.2, -.22, -.16, Mat('bcd6df', .06, .1), costas=True) for x0, x1 in ((a + .02, a + 1.0), (c - 1.0, c - .02))]; [F.box(x, .16, x + .06, 3.3, -.24, -.14, AZG, costas=True) for x in (a, a + .97, c - 1.03, c - .06)]; F.box(a, 3.2, c, 3.3, -.24, -.10, AZG, costas=True)
+    if L == 0:
+        w, d = W - .7, D - .7; nx, ny = 40, 25; T1, T2, T3 = Mat('e6e4dd', .22), Mat('dad8d0', .24), Mat('1c5cb0', .3)
+        for i in range(nx):
+            for j in range(ny): x0, x1, ya, yb = -w / 2 + w * i / nx, -w / 2 + w * (i + 1) / nx, -d / 2 + d * j / ny, -d / 2 + d * (j + 1) / ny; b.add([(x0, ya, z), (x1, ya, z), (x1, yb, z), (x0, yb, z)], [(0, 1, 2, 3)], T3 if j == 4 and i > 11 else (T1, T2)[(i + j) % 2])
+        I = [Face(b, (w / 2, -d / 2, z), (-1, 0, 0), 0), Face(b, (w / 2, d / 2, z), (0, -1, 0), 0), Face(b, (-w / 2, d / 2, z), (1, 0, 0), 0), Face(b, (-w / 2, -d / 2, z), (0, 1, 0), 0)]; k = W / 2 - .35; dentro = lambda a, c: (W - .35 - c, 0, W - .35 - a, 3.3 - z, 0); hs = [dentro(*SAI), dentro(*ENT)]; I[0].wall(0, 0, w, HI, hs, BRG, 0, .02)
+        [I[0].rect(W - .35 - h[2], .5, W - .35 - h[0], 3.2, Mat('d3e6f2', .12, 0, 'lamp') if False else Mat('cfe2ee', .12), .006) for h in J]; [I[0].box(W - .35 - h[2] - .06 + q * (h[2] - h[0]) / 3, .5, W - .35 - h[2] + .06 + q * (h[2] - h[0]) / 3, 3.2, 0, .05, AZG) for h in J for q in range(4)]
+        for q in (1, 2, 3): I[q].rect(0, 0, I[q].o[0] * 0 + (d if q % 2 else w), HI, BRG); I[q].box(0, 3.55, d if q % 2 else w, 3.90, 0, .03, AMG); I[q].box(0, 3.45, d if q % 2 else w, 3.55, 0, .035, VMG)
+        b.add([(-w / 2, -d / 2, z + HI), (w / 2, -d / 2, z + HI), (w / 2, d / 2, z + HI), (-w / 2, d / 2, z + HI)], [(3, 2, 1, 0)], Mat('fbfcfc', .8)); zt = z + HI
+        for x in np.arange(-w / 2 + 3.2, w / 2, 5.2): b.box((x, 0, zt - .16), (.16, d, .24), CIN); [b.tube([(x, y, zt - .28), (x, y + .9, zt - .62), (x, y + 1.8, zt - .28)], .02, CIN, 4, caps=False) for y in np.arange(-d / 2, d / 2 - 1.5, 1.8)]; b.tube([(x, -d / 2, zt - .62), (x, d / 2, zt - .62)], .03, CIN, 5, caps=False)
+        for x in (-19.5, -11.4, -6.6, -1.8, 3.0, 7.8, 12.6, 18.6): [b.box((x, y, zt - .72), (.24, 2.5, .08), LUZ) for y in np.arange(-13.2, 14, 4.4)]
+        for x in (-11.6, 14.4):
+            for y in (-4.6, 9.8): b.box((x, y, z + HI / 2), (.5, .5, HI), BRG); b.box((x, y, z + .6), (.54, .54, 1.2), VMG); b.box((x, y, z + 1.24), (.55, .55, .08), AMG); P.solid(x, y, 0, .55, .55, HI)
+        [caixa_reg(b, P, -8.6 + 3.3 * i, z, i) for i in range(7)]
+        G = [(-9.0, 'massas', 'mercearia'), (-4.2, 'mercearia', 'cafe'), (.6, 'cafe', 'limpeza'), (5.4, 'limpeza', 'higiene'), (10.2, 'higiene', 'bebidas')]; [gondola(b, P, rg, x, -2.6, 8.4, z, p, q) for x, p, q in G]
+        for i, (x, _, _) in enumerate(G): t = ('sacao', 'fardo', 'oleo', 'rolo', 'fardo')[i]; w_, d_ = pilha(b, rg, x, -3.55, z, t, 4, 3, 5); P.solid(x, -3.55, 0, w_, d_, 1.5); P.sign(Face(b, (x - .55, -4.10, 0), (1, 0, 0), 0), 0, 1.75, 1.1, 3.2, .02, f'oferta{(0, 3, 4, 9, 5)[i]}'); b.box((x, -4.08, 1.65), (.04, .03, 3.1), CIN2); w_, d_ = pilha(b, rg, x, 9.35, z, ('saco', 'pacote', 'caixa', 'garrafa', 'lata')[i], 4, 3, 4); P.solid(x, 9.35, 0, w_, d_, 1.4)
+        for i, (x, q) in enumerate(((-6.6, 1), (-1.8, 7), (3.0, 11), (7.8, 4))): pendura(b, P, x, 2.6, 3.05, 1.05, 1.4, f'oferta{q}', zt); pendura(b, P, x, -1.6, 3.5, 2.6, .5, f'setor{(3, 6, 5, 7)[i]}', zt)
+        # fruit and greens to the left of the hall
+        [tabuleiro(b, rg, -22.6, y, z, 1, 3.6, it) for y, it in ((-1.6, (0, 1, 2)), (2.6, (7, 6, 3)), (6.8, (4, 5, 8)))]; [tabuleiro(b, rg, x, y, z, s, 3.6, it) for x, y, s, it in ((-18.4, .4, -1, (11, 9, 0)), (-17.2, .4, 1, (1, 6, 5)), (-18.4, 5.6, -1, (3, 2, 4)), (-17.2, 5.6, 1, (10, 7, 9)))]; cachos(b, -17.8, .4, z + 2.2, 9); b.tube([(-17.8, -1.2, z + 2.44), (-17.8, 2.0, z + 2.44)], .02, MAD_, 6); [b.tube([(-17.8, y, z + 1.1), (-17.8, y, z + 2.44)], .03, MAD_, 6) for y in (-1.2, 2.0)]
+        [P.solid(-22.6, y, 0, 1.2, 3.6, 1.3) for y in (-1.6, 2.6, 6.8)]; [P.solid(-17.8, y, 0, 2.4, 3.6, 1.4) for y in (.4, 5.6)]; b.box((-14.0, 3.0, z + .5), (1.5, 1.5, 1.0), PALETE); [gomo(b, (-14.4 + .4 * i, 2.6 + .4 * j, z + 1.06 + .24 * k), (.21, .18, .20), Fe.vary(rg, '2c6b2f', .15)) for i in range(3) for j in range(3) for k in range(2 if i == 1 else 1)]; P.solid(-14, 3, 0, 1.5, 1.5, 1.3); pendura(b, P, -20.4, .6, 3.4, 3.0, .55, 'setor0', zt); pendura(b, P, -20.4, 4.4, 2.75, 1.05, 1.4, 'oferta8', zt); pendura(b, P, -15.4, 2.6, 2.75, 1.05, 1.4, 'oferta13', zt)
+        acougue(b, P, rg, -12.4, 1.0, 12.6, z); padaria(b, P, rg, 3.6, 13.0, 12.7, z); geladeiras(b, P, rg, w / 2 - .5, -4.0, 13.6, z); congelados(b, P, 19.4, 1.2, z, 6.4); congelados(b, P, 19.4, 9.4, z, 5.4); P.sign(I[2], w / 2 - 12.0, 4.05, w / 2 - 12.0 + 12, 4.75, .04, 'setor1'); P.sign(I[2], w / 2 + 4.4, 4.05, w / 2 + 12.4, 4.75, .04, 'setor2'); P.sign(I[1], 6, 4.05, 18, 4.75, .04, 'setor8'); pendura(b, P, -5.7, 11.2, 2.75, 1.05, 1.4, 'oferta2', zt); pendura(b, P, 8.4, 11.2, 2.75, 1.05, 1.4, 'oferta12', zt); pendura(b, P, 1.3, -11.4, 3.7, 4.6, .6, 'setor9', zt); pendura(b, P, 19.4, -2.8, 2.9, 1.05, 1.4, 'oferta10', zt)
+        # by the entrance: the mountain of the offer of the day, the stand of the man with the microphone, trolleys
+        for k in range(5):
+            m = 5 - k; [b.box((-19.0 + (i - (m - 1) / 2) * .43, -8.2 + (j - (m - 1) / 2) * .30, z + .15 + .30 * k), (.42, .29, .295), (VMG, AZG2)[(i + j + k) % 2], 0, skip=('bottom',)) for i in range(m) for j in range(m) if k > 0 or i in (0, m - 1) or j in (0, m - 1) or True]
+        P.solid(-19, -8.2, 0, 2.2, 1.6, 1.5); pendura(b, P, -19.0, -8.2, 2.7, 1.3, 1.73, 'oferta3', zt); b.box((-13.6, -12.4, z + .15), (2.4, 2.0, .3), AZG, .03, 1); b.box((-13.6, -12.4, z + .305), (2.42, 2.02, .03), AMG); P.solid(-13.6, -12.4, 0, 2.4, 2.0, z + .32); [b.box((-13.6 + e * 1.0, -13.0, z + .85), (.42, .36, 1.05), PRT, .03, 1) for e in (-1, 1)]; [b.revolve([(0, .02), (.10, .0), (.14, .035), (.15, .0)], CIN2, 12, 'y', (-13.6 + e * 1.0, -12.81, z + h)) for e in (-1, 1) for h in (.62, 1.08)]; P.sign(I[0], w / 2 + 11.8, 3.6 - z, w / 2 + 15.4, 4.2 - z, .04, 'setor14')
+        for i in range(9): carrinho(b, -24.6, -13.6 + .26 * i, z, math.pi, 0, 0, i > 0)
+        for i in range(6): carrinho(b, -23.7, -13.6 + .26 * i, z, math.pi, 0, 0, i > 0)
+        P.solid(-24.15, -12.4, 0, 1.6, 3.4, 1.0); b.box((21.5, -13.6, z + .55), (4.2, .8, 1.1), AZG, .03, 1); b.box((21.5, -13.6, z + 1.12), (4.3, .95, .05), BRG, .015, 1); P.solid(21.5, -13.6, 0, 4.3, 1.0, 1.2); b.box((21.5, -13.15, z + .7), (4.0, .02, .3), AMG)
+    e = .4; P.solid(-W / 2 + e / 2, 0, 0, e, D, H); P.solid(W / 2 - e / 2, 0, 0, e, D, H); P.solid(0, D / 2 - e / 2, 0, W, e, H); [P.solid((a + c) / 2 - W / 2, -D / 2 + e / 2, 0, c - a, e, H) for a, c in ((0, ENT[0]), (ENT[1], SAI[0]), (SAI[1], W))]; [P.solid((a + c) / 2 - W / 2, -D / 2 + e / 2, 3.3, c - a, e, H - 3.3) for a, c in (ENT, SAI)]; P.solid(0, 0, z + HI, W, D, H - 1.35 - z - HI); P.solid(-1.5, -D / 2 - 2.0, 4.05, 43, 4.6, .5)
+    P.olho((-19, -11, 2), (0, -5, 2), (-13, 3, 2), (15, 5, 2), (0, 10.8, 2)); P.x['entra'] = 1; [P.light((x, y, 4.4), 'fff4dc', 13) for x, y in ((-19, -9), (-6, -9), (8, -9), (-19, 4), (-6.6, 4), (3, 4), (15.5, 4), (0, 12))]; [P.light((x, -D / 2 - 2.4, 3.8), 'fff0d0', 10) for x in (-19, -1, 15)]; return P
+
+
+# ------------------------------------------------------------------ the car park and the tall sign
+VAO = 2.55
+def vagas():
+    """Bays of the car park: (x, y, which way the bonnet points: 1 = to the shop)."""
+    A = [(-44.6 + VAO * i, -11.6, -1) for i in range(36) if not (3 <= i <= 5 or 30 <= i <= 32)]; B = [(-42.0 + VAO * i, y, s) for y, s in ((2.3, -1), (7.5, 1)) for i in range(34) if not 15 <= i <= 17]; return A + B
+
+
+def patio_gb(L):
+    """Ninety metres of asphalt with painted bays, a shelter for the trolleys, islands with yellow kerbs and tall lamps."""
+    P = Prefab(94., 33., 9., seed=9); b = P.b; b.box((0, 0, -.12), (94, 33, .30), ASF); q = lambda x0, y0, x1, y1, m, z=.034: b.add([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], [(0, 1, 2, 3)], m); V = vagas()
+    for x in (-34.4, 34.4): b.box((x, -19.45, -.11), (8.4, 5.9, .29), ASF); b.add([(x - 4.2, -22.4, .035), (x + 4.2, -22.4, .035), (x + 4.2, -23.5, -.13), (x - 4.2, -23.5, -.13)], [(3, 2, 1, 0)], ASF)
+    if L < 2:
+        for x, y, s in V: [q(x + e * VAO / 2 - .05, y - 2.5, x + e * VAO / 2 + .05, y + 2.5, TINTA_) for e in (-1, 1)]
+        for y in (4.85, 4.95): q(-43.3, y - .05, -5.1, y + .05, TINTA_); q(2.6, y - .05, 43.4, y + .05, TINTA_)
+        for x, s in ((-34.4, 1), (34.4, -1)): # arrows and the word everybody ignores
+            q(x - .10, -11.6, x + .10, -8.6, TINTA_); b.add([(x - .42, -8.6 if s > 0 else -11.6, .034), (x + .42, -8.6 if s > 0 else -11.6, .034), (x, (-7.4 if s > 0 else -12.8), .034)], [(0, 1, 2) if s > 0 else (0, 2, 1)], TINTA_)
+        for y, s in ((-5.6, 1), (12.4, -1)): [(q(x - 1.6, y - .08, x + 1.0, y + .08, TINTA_), b.add([(x + s * 1.0, y - .38, .034), (x + s * 2.0, y, .034), (x + s * 1.0, y + .38, .034)], [(0, 1, 2) if s > 0 else (0, 2, 1)], TINTA_)) for x in (-22, 0, 22)]
+        G = Face(b, (0, 0, 0), (1, 0, 0), 0)
+        for x, t in ((34.4, 'PARE'),): V_, T_ = letras(t, 'archivo', 1); b.add([(x - p[0] * 1.0, -14.6 - p[1] * 1.6, .035) for p in V_], T_, TINTA_)
+        [q(-23.5 + .9 * i, 11.0, -23.5 + .9 * i + .5, 16.4, TINTA_) for i in range(9)]; [q(10.5 + .9 * i, 11.0, 10.5 + .9 * i + .5, 16.4, TINTA_) for i in range(9)]
+        for i in (0, 1, 20, 21): x, y, _ = [v for v in V if v[2] == 1][i]; q(x - 1.15, y - 2.4, x + 1.15, y + 2.4, AZG2, .032); n = 14; b.poly([(x - .05 + .42 * math.cos(TAU * k / n), y - .35 + .42 * math.sin(TAU * k / n), .036) for k in range(n)], TINTA_); b.poly([(x - .05 + .28 * math.cos(TAU * k / n), y - .35 + .28 * math.sin(TAU * k / n), .038) for k in range(n)], AZG2); q(x - .12, y - .3, x + .02, y + .75, TINTA_, .04); q(x - .12, y - .32, x + .42, y - .18, TINTA_, .04); b.poly([(x - .05 + .14 * math.cos(TAU * k / 8), y + 1.0 + .14 * math.sin(TAU * k / 8), .036) for k in range(8)], TINTA_)
+    for x, w in ((-45.9, 1.6), (45.9, 1.6)): # islands
+        b.box((x, 4.9, .10), (w, 10.6, .26), AMG if L else CIN, .04 if L == 0 else 0, 1); L == 0 and b.box((x, 4.9, .235), (w - .3, 10.3, .03), Mat('5f7f3a', .95)); L == 0 and [b.box((x + e * w / 2, 4.9 - 4.8 + 1.2 * i, .12), (.10, .6, .25), AMG) for e in (-1, 1) for i in range(9)]
+    for x0, x1 in ((-46.4, -38.3), (-30.7, 30.7), (38.3, 46.4)): b.box(((x0 + x1) / 2, -15.6, .12), (x1 - x0, 1.5, .28), CIN, .04 if L == 0 else 0, 1); b.box(((x0 + x1) / 2, -15.6, .265), (x1 - x0 - .3, 1.2, .03), Mat('5f7f3a', .95)); P.solid((x0 + x1) / 2, -15.6, 0, x1 - x0, 1.5, .26)
+    # the shelter of the trolleys in the middle of the bays
+    x0 = -1.25; [b.tube([(x0 + e * 3.4, y, 0), (x0 + e * 3.4, y, 2.3)], .05, AZG, 6 if L == 0 else 4) for e in (-1, 1) for y in (.2, 4.9, 9.6)]; K = [(x0 + 3.7 * math.cos(a), 2.3 + .8 * math.sin(a)) for a in np.linspace(math.pi, 0, (13, 7, 4)[L])]; R_ = np.array([[(x, y, zz) for y in (-.1, 9.9)] for x, zz in K]); b.grid(R_, Mat('3f86d8', .2), flip=False); b.grid(R_ - (0, 0, .03), Mat('3f86d8', .2), flip=True); [P.solid(x0 + e * 3.4, y, 0, .14, .14, 2.3) for e in (-1, 1) for y in (.2, 4.9, 9.6)]; G = Face(b, (x0 - 3.4, -.12, 0), (1, 0, 0), 0); G.box(.4, 2.35, 6.4, 2.95, 0, .05, AMG, costas=True); plano(b, 'DEVOLVA O CARRINHO AQUI', 'archivo', G, 3.4, 2.65, .36, AZG, .056, 5.6, 1) if L < 2 else None
+    if L < 2: [carrinho(b, x0 + dx, 1.2 + .26 * i, .03, 0, L, 0, i < n - 1) for dx, n in ((-1.9, 12), (-.6, 9), (.9, 13)) for i in range(n)]; [P.solid(x0 + dx, 1.2 + .13 * n, 0, .6, .26 * n + .9, 1.) for dx, n in ((-1.9, 12), (-.6, 9), (.9, 13))]
+    for x, y in ((-24, 4.9), (24, 4.9), (-45.9, 4.9), (45.9, 4.9)): b.tube([(x, y, 0), (x, y, 8.6)], [.11, .07], CIN2, 8 if L == 0 else 4); b.box((x, y, .3), (.5, .5, .6), AMG, .03 if L == 0 else 0, 1); [(b.tube([(x, y, 8.4), (x, y + e * 1.5, 8.7)], .04, CIN2, 5 if L == 0 else 3), b.box((x, y + e * 1.7, 8.7), (.32, .8, .10), CIN2), b.box((x, y + e * 1.7, 8.64), (.26, .7, .03), LUZ)) for e in (-1, 1)]; P.solid(x, y, 0, .5, .5, 8.6); P.light((x, y, 7.6), 'fff0d0', 16)
+    return P
+
+
+def totem_gb(L):
+    """The tall sign by the avenue."""
+    P = Prefab(4.8, 1.0, 12.4, seed=3); b = P.b; [b.box((s * 1.3, 0, 4.5), (.34, .34, 9.0), AZG) for s in (-1, 1)]; b.box((0, 0, .25), (3.8, 1.3, .5), BRG2, .05 if L == 0 else 0, 1); b.box((0, 0, 10.3), (4.7, .62, 4.0), AZG, .12 if L == 0 else 0, 2); b.box((0, 0, 7.75), (4.2, .5, .9), AMG, .05 if L == 0 else 0, 1); b.box((0, 0, 8.22), (4.3, .54, .10), VMG)
+    for G in (Face(b, (-2.35, -.31, 0), (1, 0, 0), 0), Face(b, (2.35, .31, 0), (-1, 0, 0), 0)): marca(b, G, .22, 8.98, 4.2, .004, L, False); L < 2 and plano(b, 'ABERTO', 'archivo', G, 2.35, 7.75, .52, VMG, -.045, 3.4, 1 - L)
+    for G in (Face(b, (-1.13, -.10, 0), (1, 0, 0), 0), Face(b, (1.13, .10, 0), (-1, 0, 0), 0)): b.box((0, 0, 4.9), (2.26, .2, 3.1), BRG); P.sign(G, .06, 3.48, 2.20, 6.32, .02, 'oferta2')
+    P.solid(0, 0, 0, 3.8, 1.3, .5); [P.solid(s * 1.3, 0, 0, .4, .4, 9) for s in (-1, 1)]; P.solid(0, 0, 3.3, 2.4, .3, 3.4); P.solid(0, 0, 7.2, 4.7, .7, 5.2); P.light((0, -1.6, 10), 'dfeaff', 12); return P
+
+
+REG = dict(merc_gb=merc_gb, patio_gb=patio_gb, totem_gb=totem_gb, carr_gb=carr_gb, carr_gc=carr_gc)
+if __name__ == '__main__': arch.run(REG)

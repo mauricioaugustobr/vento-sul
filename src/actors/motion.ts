@@ -7,7 +7,7 @@ import type { Boca } from './fonemas.ts';
 import type { Teto } from '../physics/specs.ts';
 import { B, NB, Rig, qAxis, qEuler, qMul, qRot, type Arr, type RigDef } from './rig.ts';
 
-export type Hold = '' | 'pistola' | 'fuzil' | 'taco' | 'sinal' | 'celular' | 'ligar' | 'filmar' | 'sacola' | 'caixa' | 'lanterna' | 'escada' | 'trilhos' | 'joga' | 'pipa' | 'copo' | 'sombrinha';
+export type Hold = '' | 'pistola' | 'fuzil' | 'taco' | 'sinal' | 'celular' | 'ligar' | 'filmar' | 'sacola' | 'caixa' | 'lanterna' | 'escada' | 'trilhos' | 'joga' | 'pipa' | 'copo' | 'sombrinha' | 'carrinho';
 export type Loop = '' | 'conversa' | 'explica' | 'discute' | 'ouve' | 'bracos' | 'cintura' | 'maos' | 'medo' | 'danca' | 'lambada' | 'salsa' | 'twist' | 'macarena' | 'sentado' | 'chao' | 'deitado' | 'encostado' | 'fuma' | 'acena' | 'trabalha' | 'aperta' | 'pinta' | 'varre' | 'chora' | 'ri' | 'pesca' | 'amarrado' | 'guarda' | 'toca';
 export type Act = '' | 'soco1' | 'soco2' | 'soco3' | 'chute' | 'taco' | 'atira' | 'recarrega' | 'lanca' | 'pega' | 'entrega' | 'dano' | 'aponta' | 'festeja' | 'conserta' | 'empurra' | 'sim' | 'nao' | 'porta' | 'come' | 'bebe' | 'bola' | 'pouso' | 'rola' | 'levanta_f' | 'levanta_c' | 'golpe' | 'chinelada';
 /** Single actions. d: seconds in the game; c: recording, a..b: the part of it that is played; all: the whole body even while walking; up: only from the waist up; free: the feet are not pinned. */
@@ -382,6 +382,7 @@ export class Anim {
     else if (h === 'ligar') this.fone(k);
     else if (h === 'filmar') { this.reach(1, cx - 0.045, cy + 0.06, cz + 0.4, k, -0.8, -1, 0, 0.1, 1, 0.06, -1, 0.1, 0); this.reach(0, cx + 0.06, cy - 0.07, cz + 0.36, k, 0.8, -1, 0, -0.35, 0.9, 0.12, 0.93, 0.35, 0); r.grip(1, 0.5); r.grip(0, 0.45); r.tail(handR + 1, 3); r.tail(handL + 1, 3); }
     else if (h === 'caixa') { this.reach(1, cx - 0.2, cy - 0.34, cz + 0.32, k, -0.8, -0.6, -0.5, 0.3, 0.1, 0.9, 0, 1, 0); this.reach(0, cx + 0.2, cy - 0.34, cz + 0.32, k, 0.8, -0.6, -0.5, -0.3, 0.1, 0.9, 0, 1, 0); }
+    else if (h === 'carrinho') { /* both hands on the bar of a trolley */ for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; this.reach(i, s * 0.21, 1.035, 0.47, k, s * 0.8, -1, -0.25, 0, -0.28, 1, -s, 0.12, 0); r.grip(i, 0.72); r.tail((i ? handR : handL) + 1, 3); } }
     else if (h === 'lanterna') this.reach(1, cx - 0.14 + A[0] * 0.3, cy - 0.12, cz + A[2] * 0.34, k, -0.7, -1, -0.3, A[0], A[1], A[2], 0, 1, 0);
     else if (h === 'taco') { r.grip(1, 1); r.tail(handR + 1, 3); }
     else if (h === 'joga') { if (a > 0) { const [x, y, z] = at(-0.2, -0.3, 0.17 + sw); this.reach(1, x, y, z, a * k, -lx * 0.9 - A[0] * 0.3, -0.5, -lz * 0.9 - A[2] * 0.3, -A[0] * 0.55, 0.85, -A[2] * 0.55, lx, 0.1, lz); const [u, v, q] = at(0.45, 0.1, 0.02 + sw); this.reach(0, u, v, q, a * k, lx * 0.6, -1, lz * 0.6, A[0], A[1] + 0.12, A[2], 0, 1, 0); r.tail(handL + 1, 3); } r.grip(1, 0.78, 0.6); r.tail(handR + 1, 3); }

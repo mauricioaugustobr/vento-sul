@@ -55,6 +55,26 @@
    "voz": "Homem brasileiro de 35 anos, motorista de furgão, voz comum, nervosa, gravação limpa de estúdio, sem ruído",
    "frase": "Eu só dirijo, doutor. Me deram a chave e o endereço, e falaram pra não fazer pergunta. Então eu não fiz.",
    "ref": "ref/motorista.mp3"
+  },
+  "locutor": {
+   "voz": "Homem brasileiro de 45 anos, locutor de supermercado popular do subúrbio do Rio de Janeiro, voz forte, rouca e muito empolgada, fala rápida, sotaque carioca, gravação limpa de estúdio, sem ruído",
+   "frase": "Alô, freguesia! Chega mais, que hoje o preço tá lá embaixo e a alegria tá lá em cima! Pode entrar, a casa é de vocês!",
+   "ref": "ref/locutor.mp3"
+  },
+  "caixa": {
+   "voz": "Mulher brasileira de 30 anos, operadora de caixa de supermercado no Rio de Janeiro, voz cansada mas simpática, sotaque carioca, gravação limpa de estúdio, sem ruído",
+   "frase": "Bom dia, amor. Passa a compra devagar que essa esteira é mais velha do que eu. Achou tudo o que queria?",
+   "ref": "ref/caixa.mp3"
+  },
+  "vendedor": {
+   "voz": "Homem brasileiro de 35 anos, vendedor ambulante de praia, voz alta, alegre e rouca, gravação limpa de estúdio, sem ruído",
+   "frase": "Olha a bebida gelada passando! Tá trincando, freguês, tá no fundo do isopor desde cedo!",
+   "ref": "ref/vendedor.mp3"
+  },
+  "vendedora": {
+   "voz": "Mulher brasileira de 40 anos, dona de quiosque na praia, voz forte, alegre e calorosa, gravação limpa de estúdio, sem ruído",
+   "frase": "Chega aqui, meu bem, senta na sombra! Tem bebida geladinha e a cadeira é por conta da casa.",
+   "ref": "ref/vendedora.mp3"
   }
  },
  "tom": {

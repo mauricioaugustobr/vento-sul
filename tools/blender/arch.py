@@ -224,6 +224,7 @@ def bake_prefab(REG, nm, L, rays=20):
         if L == 0: soften(ob, **(dict(wmax=.014) if small else dict(ratio=.1, wmin=.004, wmax=.035, small=.35, most=220, keep=lambda lo, hi: lo[2] < 11 and hi[2] - lo[2] < 26)))
         b = bake(ob, angle=52, rays=rays if L < 2 else 10, dist=4.5 if big else .9 if small else 3.2, ground=0. if nm not in SUNK and not P.x.get('air') else None, fan=True)
     else: b = None
+    if b is not None: b.col[np.round(b.pbr[:, 2] * 255) == KIND['sign'], 3] = 1. # thin plates one on top of the other would shade each other's corners
     c = getattr(P, 'cards', None)
     if c is not None and len(c.pos): b = c if b is None else joinb([b, c])
     return P, b
