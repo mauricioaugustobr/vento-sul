@@ -358,6 +358,17 @@ bool hole(vec3 p){ for(int i=0;i<2;i++){ if(uHoQ[i].x<=0.) continue; vec3 q=p-uH
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y); }
 float seam(vec2 f,vec2 w,float j){ vec2 d=.5-abs(f-.5), k=smoothstep(vec2(j)-w,vec2(j)+w,d); return min(k.x,k.y); }
 /** Floors, walls and ceilings of rooms; the pattern number is in vB.w. */
+/** Glazed tiles of the old ports: four of them make a star, a flower, a lattice or a diamond point (number in vB.w). c1 is the pigment on milk white, ochre comes with it; from afar the pattern turns into its mean colour. */
+float az(float d,float w){ return clamp(.5-d/w,0.,1.); }
+void azulejo(inout Surf s,vec3 ln,float dist){
+  const float L=.32; vec3 T,B; vec2 p=cube(vLp,ln,T,B).xy, uv=p/L, fw=max(fwidth(uv),vec2(1e-5)); float w=max(fw.x,fw.y), k=floor(vB.w*255.+.5), perto=smoothstep(.55,.16,w); vec2 f=fract(uv)-.5, a=abs(f), m=floor(uv*2.), e=.5-abs(fract(uv*2.)-.5); float r=length(f), c=length(a-.5), pg, oc=0., md, h=h21(m+k*7.+vS*31.), bx=0., by=0.;
+  if(k<.5){ float q=min(max(a.x,a.y)-.205,(a.x+a.y)*.7071-.205); pg=max(max(az(abs(q)-.030,w),az(r-.060,w)),max(az(abs(c-.20)-.024,w),az(c-.090,w))); pg=max(pg,az(min(a.x,a.y)-.012,w)*step(.27,r)*step(r,.40)); oc=az(abs(r-.118)-.020,w); md=.36; }
+  else if(k<1.5){ float u=(a.x+a.y)*.7071, v=(a.x-a.y)*.7071; pg=az((length(vec2((u-.20)/.150,v/.068))-1.)*.068,w); pg=max(pg,az(abs((length(vec2((max(a.x,a.y)-.19)/.125,min(a.x,a.y)/.055))-1.)*.055)-.013,w)); oc=max(az(r-.058,w),az(c-.066,w)); pg=max(pg,az(abs(c-.165)-.032,w)); md=.38; }
+  else if(k<2.5){ float d=abs(a.x+a.y-.5)*.7071, q=min(max(a.x,a.y)-.085,(a.x+a.y)*.7071-.085); pg=max(max(az(d-.050,w),az(abs(d-.092)-.011,w)),az(q,w)); oc=max(az(length(a-vec2(.5,0.))-.055,w),az(length(a-vec2(0.,.5))-.055,w)); md=.42; }
+  else { float d=(a.x+a.y-.5)*.7071, lado=az(f.x*sign(f.y),w); pg=mix(lado,1.-lado,az(d,w)); oc=az(abs(d)-.030,w); pg*=1.-oc; md=.47; vec2 g=d<0.?sign(f):-sign(f); bx=g.x*.20; by=g.y*.20; }
+  vec3 leite=mix(vec3(.80,.78,.70),vec3(.70,.70,.66),h), tinta=vC1*(.78+.5*det(uv*.9+h,5.).b), ocre=vec3(.70,.43,.10), t=mix(mix(leite,tinta,pg),ocre,oc), longe=mix(mix(vec3(.77,.75,.68),vC1,md),ocre,.05); float j=smoothstep(.030+w*2.,.012,min(e.x,e.y))*perto, falta=step(.988,h21(m*1.7+k+3.))*perto;
+  vec3 pl=det(p*1.3,6.); t=mix(longe,t,perto); t=mix(t,t*.55,j); t=mix(t,vec3(.46,.41,.34)*(.7+.6*pl.b),falta); vec3 g=det(vec2(p.x*.11,vLp.y*.035)+vS*.13,1.); t*=1.-smoothstep(.45,.85,g.b)*.22-smoothstep(1.1,0.,vLp.y)*.18*g.b*step(-.5,vLp.y); s.a*=t; s.r=mix(.20+.16*pl.b,.9,max(j*.8,falta)); s.cc=.9*(1.-falta)*(1.-j);
+  vec2 o=(vec2(h,h21(m+11.))-.5)*.05+vec2(bx,by)*perto; s.n=normalize(vR*normalize(ln+(T*o.x+B*o.y)*perto*(1.-falta))); if(!gl_FrontFacing) s.n=-s.n; }
 /** Ashlar: courses of squared stone, each block a little lighter or darker than the next, lime in the joints. */
 void cantaria(inout Surf s,vec3 ln,float dist){
   vec3 T,B; vec2 p=cube(vLp,ln,T,B).xy, fw=max(fwidth(p),vec2(1e-5)); float w=max(fw.x,fw.y), near=smoothstep(46.,9.,dist), h=.42, r=floor(p.y/h), L=.62+.34*h11(r*1.7+3.), x=p.x/L+h11(r*3.1)*7.; vec2 f=vec2(fract(x)*L,fract(p.y/h)*h), q=min(f,vec2(L,h)-f); float d=min(q.x,q.y), t=h21(vec2(floor(x),r)+7.), k=mix(.90,smoothstep(.006,.016+w*1.4,d),smoothstep(.20,.05,w));
@@ -401,7 +412,7 @@ void main(){
   if(hole(vP)) discard;
 #endif
   if(vK>32.5&&vK<33.5){ /* falling water: veils that run down over each other, torn at their edges */ float h=vLp.x*.9+vLp.z*.55, y=vLp.y, w0=vB.w, f=det(vec2(h*.10,y*.020+uTime*.13),6.).b*.5+det(vec2(h*.31+.3,y*.042+uTime*.24),5.).b*.34+det(vec2(h*.9,y*.085+uTime*.40),2.).b*.24; if(f<w0) discard; float w=smoothstep(w0,w0+.24,f); s.a=mix(vec3(.27,.39,.44),vec3(.88,.92,.94),w); s.r=.4; s.m=0.; s.trans=.4; s.ao=1.; }
-  else if(vK>34.5) cantaria(s,ln,dist); else if(vK>33.5) rocha(s,vP); else if(vK>30.5) casa(s,ln,dist); else
+  else if(vK>35.5) azulejo(s,ln,dist); else if(vK>34.5) cantaria(s,ln,dist); else if(vK>33.5) rocha(s,vP); else if(vK>30.5) casa(s,ln,dist); else
   if(vK>19.5&&vK<20.5){
     glass(s,N,V,ln);
   } else if(vK<.5&&vB.w>.27&&vB.w<.33) stone(s,vP,max(vLp.y,0.));
@@ -514,7 +525,7 @@ void main(){
   else { if(vK>17.5&&vK<18.5&&vC2.x>1.5){ s.a=dicoCloth(floor(vC.b*3.984+.5)); } else if(vK>17.5&&vK<18.5){ float p=floor(vC.b*3.984+.5); vec2 q=vec2((mod(p,2.)+clamp(vC.r,.002,.998))*.5,(p<1.5?clamp(vC.g,.002,.998)*608.:608.+clamp(vC.g,.004,.996)*240.)/848.); vec3 k=texture(uTC,vec3(q,max(vC2.x,0.))).rgb; s.a=tc.rgb*2.*(vC2.x<-.5?vC1:toLin(k)); } else s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); vec4 q=cube(vLp,ln,T,B); float w=smoothstep(7.,1.5,dist)*step(s.m,.5)*step(.45,s.r); vec3 d=det(q.xy*21.,15.); s.a*=1.+.26*(d.b-.5)*w; nt+=(d.rg*2.-1.)*.16*w; }
   if(vK<17.5||vK>18.5) s.a*=max(vC.rgb,0.); if(!eye) s.n=nmap(N,vP,vU,nt*(1.05-.25*length(nt)));
 #else
-  { if(is(1.)||is(21.)) s.a*=vC1; else if(is(2.)||is(22.)) s.a*=vC2; else if(is(25.)){ s.e=mix(vC.rgb*uAtm.w*11.,vC.rgb*uInA*5.,inside(vP))*luz(vP.xz)*(1.-vB.w); } else if(is(26.)){ s.e=mix(vC.rgb*uAtm.w*1.2,vC.rgb*uInA*1.7,inside(vP))*luz(vP.xz); } else if(is(28.)){ s.e=vC.rgb*(8.+4.*sin(uTime*23.+vLp.y*30.)); } else if(is(27.)){ s.a*=s.m>.5?vC2:vC1; s.m=0.; s.trans=.45; float w=smoothstep(9.,2.,dist); if(w>0.){ vec4 q=cube(vLp,ln,T,B); s.a*=1.+.34*(det(q.xy*9.,15.).b-.5)*w; } } else if(is(3.)){ s.a*=.2; s.r=.07; } else if(is(24.)&&vB.w>.2){ vec4 d=wood(vLp,vB.w); s.a*=.62+.72*d.z; s.r=clamp(s.r+.2*(.5-d.w),.2,1.); } else if(is(24.)||is(29.)||is(30.)){ vec4 q=cube(vLp,ln,T,B); vec3 d=det(q.xy*.7,vK>29.5?7.:vK>28.5?8.:9.); s.a*=.55+.75*d.b; }
+  { if(is(1.)||is(21.)) s.a*=vC1; else if(is(2.)||is(22.)) s.a*=vC2; else if(is(25.)){ s.e=mix(vC.rgb*uAtm.w*11.,vC.rgb*uInA*5.,inside(vP))*luz(vP.xz)*(1.-vB.w); } else if(is(26.)){ s.e=mix(vC.rgb*uAtm.w*1.2,vC.rgb*uInA*1.7,inside(vP))*luz(vP.xz); } else if(is(28.)){ s.e=vC.rgb*(8.+4.*sin(uTime*23.+vLp.y*30.)); } else if(is(27.)){ s.a*=s.m>.5?vC2:vC1; s.m=0.; s.trans=.45; float w=smoothstep(9.,2.,dist); if(w>0.){ vec4 q=cube(vLp,ln,T,B); s.a*=1.+.34*(det(q.xy*9.,15.).b-.5)*w; } } else if(is(3.)){ s.a*=.2; s.r=.07; } else if(is(36.)){ s.a*=mix(vec3(.77,.75,.68),vC1,.42); s.r=.35; } else if(is(24.)&&vB.w>.2){ vec4 d=wood(vLp,vB.w); s.a*=.62+.72*d.z; s.r=clamp(s.r+.2*(.5-d.w),.2,1.); } else if(is(24.)||is(29.)||is(30.)){ vec4 q=cube(vLp,ln,T,B); vec3 d=det(q.xy*.7,vK>29.5?7.:vK>28.5?8.:9.); s.a*=.55+.75*d.b; }
 #ifdef PROP
     else if(vK<30.5&&dist<40.&&s.m<.5){ vec4 q=cube(vLp,ln,T,B); vec3 d=det(q.xy*.9,6.); s.a*=.86+.28*mix(.5,d.b,dk); s.r=clamp(s.r+.12*(d.b-.5),.05,1.); }
 #endif
@@ -636,11 +647,11 @@ void main(){
   vec3 grass=mix(uTom[0],uTom[1],gh*.75+mac.b*.35); grass=mix(grass,uTom[2],smoothstep(.56,.95,mac.b*.6+mid.b*.55)*.55); vec3 nn=mix(g2,g,.6);
   vec3 di=det(vP.xz*.36,5.); vec3 dirt=mix(uTom[3],uTom[4],di.b); vec3 sa=det(vP.xz*.33,3.), sb=det(vP.xz*.06,3.); vec3 sand=mix(uTom[5],uTom[6],sa.b*.6+sb.b*.4);
   vec3 a=grass; float r=.92; float dw=clamp(b.g*1.7-.35+(di.b-.5)*.9,0.,1.); a=mix(a,dirt,dw); nn=mix(nn,di,dw); a*=mix(1.,.55,b.a*(1.-near*.35)); float sw=smoothstep(.35,.65,b.r+(sa.b-.5)*.25); a=mix(a,sand,sw); nn=mix(nn,sa,sw);
-  float slope=1.-n.y, rk=smoothstep(.20,.34,slope+(mid.b-.5)*.12); vec3 T=vec3(1.,0.,0.),B=vec3(0.,0.,1.); if(rk>.01){ vec3 w=abs(n); vec2 q=w.x>w.z?vP.zy:vP.xy; vec3 rd=det(q*.16,4.), rf=det(q*.6+.4,4.); vec3 rl=det(q*.031,1.), rs=det(vec2(q.x*.21,q.y*.026),6.); float bd=.5+.5*sin(vP.y*1.9+rl.b*9.+q.x*.05); vec3 rock=mix(vec3(.10,.082,.068),vec3(.36,.31,.26),clamp(mix(rl.b,rd.b,.35+.35*near)*.62+rf.b*.38,0.,1.))*(.70+.34*mac.b+.34*rl.b)*(.84+.26*bd); rock=mix(rock,rock*vec3(1.18,.96,.74),smoothstep(.5,.8,rs.b)*.7); rock*=mix(1.,.66,smoothstep(.62,.82,rs.r)*.8); { float ms=uTom[12].x*smoothstep(4.5,9.,vP.y); rock=mix(rock,rock*vec3(1.45,.82,.5),uTom[12].y); rock=mix(rock,mix(vec3(.10,.12,.05),mix(uTom[0],uTom[1],rd.b)*.85,ms),smoothstep(.55-.5*ms,.85-.42*ms,mid.b*.7+rf.b*.3)*(.45+.5*ms)); } a=mix(a,rock,rk); nn=mix(nn,(rd+rf)*.5,rk); vec3 t2=w.x>w.z?vec3(0.,0.,1.):vec3(1.,0.,0.); T=normalize(mix(T,t2,rk)); B=normalize(mix(B,vec3(0.,1.,0.),rk)); r=mix(r,.8,rk); }
+  float slope=1.-n.y, rk=smoothstep(.20,.34,slope+(mid.b-.5)*.12)*(1.-smoothstep(.70,.88,b.r)); /* a dune is sand all the way down */ vec3 T=vec3(1.,0.,0.),B=vec3(0.,0.,1.); if(rk>.01){ vec3 w=abs(n); vec2 q=w.x>w.z?vP.zy:vP.xy; vec3 rd=det(q*.16,4.), rf=det(q*.6+.4,4.); vec3 rl=det(q*.031,1.), rs=det(vec2(q.x*.21,q.y*.026),6.); float bd=.5+.5*sin(vP.y*1.9+rl.b*9.+q.x*.05); vec3 rock=mix(vec3(.10,.082,.068),vec3(.36,.31,.26),clamp(mix(rl.b,rd.b,.35+.35*near)*.62+rf.b*.38,0.,1.))*(.70+.34*mac.b+.34*rl.b)*(.84+.26*bd); rock=mix(rock,rock*vec3(1.18,.96,.74),smoothstep(.5,.8,rs.b)*.7); rock*=mix(1.,.66,smoothstep(.62,.82,rs.r)*.8); { float ms=uTom[12].x*smoothstep(4.5,9.,vP.y); rock=mix(rock,rock*vec3(1.45,.82,.5),uTom[12].y); rock=mix(rock,mix(vec3(.10,.12,.05),mix(uTom[0],uTom[1],rd.b)*.85,ms),smoothstep(.55-.5*ms,.85-.42*ms,mid.b*.7+rf.b*.3)*(.45+.5*ms)); } a=mix(a,rock,rk); nn=mix(nn,(rd+rf)*.5,rk); vec3 t2=w.x>w.z?vec3(0.,0.,1.):vec3(1.,0.,0.); T=normalize(mix(T,t2,rk)); B=normalize(mix(B,vec3(0.,1.,0.),rk)); r=mix(r,.8,rk); }
 #ifdef LONGE
   { vec3 c=det(vP.xz*.021,2.), c2=det(vP.xz*.0067,6.); a=mix(a,mix(uTom[0]*.42,uTom[1]*.62,c.b*.7+c2.b*.4),clamp(uTom[9].y+smoothstep(.45,.60,c2.b)*.55,0.,1.)*(1.-rk)); }
 #endif
-  float wetb=smoothstep(1.15,.15,vP.y+sb.b*.5); a*=mix(1.,.5,wetb); r=mix(r,.28,wetb*.8);
+  float wetb=smoothstep(1.15,.15,vP.y+sb.b*.5); a*=mix(1.,mix(.5,.80,smoothstep(.78,.88,uTom[6].r)),wetb); r=mix(r,.28,wetb*.8);
   Surf s; s.a=a; s.n=bump(n,T,B,nn,mix(.35,1.1,near)); s.r=r; s.m=0.; s.ao=1.-b.a*.35; s.e=vec3(0.); s.cc=0.; s.trans=0.; float w=wetness(s.n,vP,1.); s.r=mix(s.r,.3,w*.6); s.a*=1.-w*.35;
   gl_FragColor=vec4(applyFog(shade(s,vP),vP),1.);
 }`;

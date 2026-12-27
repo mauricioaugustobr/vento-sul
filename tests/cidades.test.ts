@@ -73,7 +73,7 @@ describe('Santa Ladeira', () => {
   }, 120000);
   it('serves its stew in the market, sells from four stalls and plays from the carnival lorry', async () => {
     const g = await chega('santaladeira'), d = g.dir!, m = g.lay.spots.moqueca, P = g.player, q = d.places.find((p) => p.kind === 'bar' && Math.hypot(p.x - m.x, p.z - m.z) < 1)!; expect(q).toBeTruthy(); P.warp(m.x, m.y + 0.1, m.z, 0); run(g, 0.5); expect(Math.abs(P.y - m.y)).toBeLessThan(0.3); let loja: { items: () => { buy: () => void }[] } | null = null; g.hud = { open: (_k: string, s: never) => { loja = s; }, toast() {}, fade() {} } as never; q.use(); P.me.hp = 20; loja!.items()[0].buy(); expect(P.me.hp).toBe(P.me.max); g.hud = null;
-    expect(d.places.filter((p) => p.sabor !== undefined).length).toBe(4); expect(g.lay.spots[CIDADE.palco!.em]).toBeTruthy(); for (const f of CIDADE.palco!.faixas) expect(existsSync(new URL(`../public/audio/${f}.mp3`, import.meta.url)), f).toBe(true);
+    expect(d.places.filter((p) => p.sabor !== undefined).length).toBe(4); for (const k of [CIDADE.palco!, ...(CIDADE.palcos ?? [])]) expect(g.lay.spots[k.em]).toBeTruthy(); for (const f of [CIDADE.palco!, ...(CIDADE.palcos ?? [])].flatMap((k) => k.faixas)) expect(existsSync(new URL(`../public/audio/${f}.mp3`, import.meta.url)), f).toBe(true);
   }, 60000);
 });
 

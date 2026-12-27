@@ -32,6 +32,7 @@ As gravações foram feitas com pessoas de verdade no laboratório da Carnegie M
 | --- | --- | --- |
 | [Blender](https://www.blender.org) | modelagem | GPL (não se aplica ao que é criado com ele) |
 | [ElevenLabs](https://elevenlabs.io) (`eleven_v4` e vozes brasileiras da biblioteca) | gravações de `public/vozes` | [termos da ElevenLabs](https://elevenlabs.io/terms-of-use), fora da licença MIT |
+| [VoxCPM2](https://github.com/OpenBMB/VoxCPM), da OpenBMB, modelo aberto de fala | falas em `public/vozes` dos amigos das outras cidades (Seu Tião, Dona Lourdes, Tati, Mestre Didi, Comandante Raimunda, Otto, Mestra Socorro, Chico Pantaneiro). As vozes foram inventadas a partir de descrições, sem copiar ninguém | [Apache 2.0](https://github.com/OpenBMB/VoxCPM/blob/main/LICENSE) |
 | [ElevenLabs Music](https://elevenlabs.io) (`music_v2_5`), com letras escritas para o jogo | 19 gravações de `public/audio` listadas em `tools/audio/musicas.json` | [termos de música da ElevenLabs](https://elevenlabs.io/music-terms), fora da licença MIT: só para jogar Vento Sul |
 | Sound | 74 instrumentais de `public/audio` catalogados em [`tools/audio/sound.json`](tools/audio/sound.json) e [`src/audio/regionais.json`](src/audio/regionais.json) | O projeto não concede licença adicional para essas gravações. Veja [o aviso da pasta](public/audio/LICENCA.txt). |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | caminho aberto para refazer as vozes | Apache 2.0 |

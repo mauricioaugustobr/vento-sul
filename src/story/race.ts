@@ -5,7 +5,7 @@ import type { Auto } from '../actors/auto.ts';
 import { Driver, Skipper } from '../actors/driver.ts';
 import type { Game } from '../game/game.ts';
 import { head, V, type P2 } from './kit.ts';
-import type { Flow, Run } from './run.ts';
+import { NA_AGUA, type Flow, type Run } from './run.ts';
 
 export interface Gate { x: number; y: number; z: number; r: number; lane: number; /** half width of the opening */ w: number; tilt?: number }
 export interface Rival { car: string; c1: number; c2: number; name: string; /** how fast they are, around 1 */ skill: number; /** character at the wheel */ key?: string; id?: string }
@@ -52,7 +52,7 @@ export function* race(m: Run, me: Auto, gates: Gate[], o: RaceOpts): Flow {
 
 /** Rings in the sky, one after the other. Missing one only costs the bonus. */
 export function* rings(m: Run, a: Auto, pts: [number, number, number][], r: number, text: Txt, back?: Txt): Flow {
-  const G = openGates(pts, r, false), P = m.g.player; m.bag.aneis = 0; for (let i = 0; i < G.length; i++) { const q = G[i], show = () => { m.unmark(); if (P.auto !== a) { m.mark(() => a.v.b.p, 'carro', 2, false); m.goal(back ?? ['Volte para a aeronave', 'Get back in the aircraft', 'Vuelve a la aeronave']); return; } m.goal(text); const k = m.mark(V(q.x, q.y, q.z), 'anel', r, false); k.yaw = q.r; if (i + 1 < G.length) { const w = G[i + 1], n = m.mark(V(w.x, w.y, w.z), 'anel', r, false); n.yaw = w.r; n.next = true; } }; let was: Auto | null | undefined; for (;;) { if (P.auto !== was) { was = P.auto; show(); } const p = a.v.b.p, dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, d = Math.hypot(dx, dy, dz), past = dx * Math.sin(q.r) + dz * Math.cos(q.r); if (P.auto === a) { if (d < r * 1.12) { m.bag.aneis++; m.g.audio?.ui('portao'); break; } if (past > r * 0.7 && d < r * 9) break; } yield 0; } } m.unmark();
+  const G = openGates(pts, r, false), P = m.g.player; m.bag.aneis = 0; m.never(() => a.v.flood > 0.25, NA_AGUA); for (let i = 0; i < G.length; i++) { const q = G[i], show = () => { m.unmark(); if (P.auto !== a) { m.mark(() => a.v.b.p, 'carro', 2, false); m.goal(back ?? ['Volte para a aeronave', 'Get back in the aircraft', 'Vuelve a la aeronave']); return; } m.goal(text); const k = m.mark(V(q.x, q.y, q.z), 'anel', r, false); k.yaw = q.r; if (i + 1 < G.length) { const w = G[i + 1], n = m.mark(V(w.x, w.y, w.z), 'anel', r, false); n.yaw = w.r; n.next = true; } }; let was: Auto | null | undefined; for (;;) { if (P.auto !== was) { was = P.auto; show(); } const p = a.v.b.p, dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, d = Math.hypot(dx, dy, dz), past = dx * Math.sin(q.r) + dz * Math.cos(q.r); if (P.auto === a) { if (d < r * 1.12) { m.bag.aneis++; m.g.audio?.ui('portao'); break; } if (past > r * 0.7 && d < r * 9) break; } yield 0; } } m.unmark();
 }
 /** Stays around a place in the air until a reading is complete. */
 export function* survey(m: Run, a: Auto, at: { x: number; y: number; z: number }, r: number, secs: number, text: Txt, verb: Txt): Flow {

@@ -14,6 +14,7 @@ export const CAST: Record<string, Speaker> = {
   motorista: { name: ['Motorista', 'Driver', 'Conductor'], col: '#d8c7a8', pitch: 122, rough: 0.2, speed: 1.12 },
   socorro: { name: ['Mestra Socorro', 'Mestra Socorro', 'Maestra Socorro'], col: '#ffb07a', pitch: 186, rough: 0.22, speed: 1.02 },
   chico: { name: ['Chico Pantaneiro', 'Chico Pantaneiro', 'Chico Pantaneiro'], col: '#9fd08a', pitch: 104, rough: 0.4, speed: 0.9 },
+  mundica: { name: ['Dona Mundica', 'Dona Mundica', 'Doña Mundica'], col: '#f2c9a8', pitch: 172, rough: 0.3, speed: 0.9 },
   capanga: { name: ['Homem da Escudo', 'Escudo man', 'Hombre de Escudo'], col: '#ff9f9f', pitch: 106, rough: 0.4, speed: 1.02 },
   neusa: { name: ['Neusa, da Cai-Cai', 'Neusa from Cai-Cai', 'Neusa, de Cai-Cai'], col: '#ffb26b', pitch: 176, rough: 0.36, speed: 1.02 },
   ura: { name: ['ELEN (gravação)', 'ELEN (recording)', 'ELEN (grabación)'], col: '#c9a4ff', pitch: 208, rough: 0.04, speed: 1 }, jurema: { name: ['Jurema, da ELEN', 'Jurema from ELEN', 'Jurema, de ELEN'], col: '#d8b4ff', pitch: 184, rough: 0.22, speed: 0.98 }, valdir: { name: ['Seu Valdir, da ELEN', 'Valdir from ELEN', 'Don Valdir, de ELEN'], col: '#c9a4ff', pitch: 104, rough: 0.45, speed: 0.96 }, cleiton: { name: ['Cleiton, da ELEN', 'Cleiton from ELEN', 'Cleiton, de ELEN'], col: '#b0c4ff', pitch: 138, rough: 0.18, speed: 1.1 },

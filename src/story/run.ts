@@ -20,6 +20,8 @@ import { PREFABS } from '../world/layout.ts';
 import type { Weather } from '../world/env.ts';
 import { CAST } from './cast.ts';
 
+export const NA_AGUA: Txt = ['A aeronave caiu na água.', 'The aircraft went into the water.', 'La aeronave cayó al agua.'];
+
 export type Wait = number | (() => boolean);
 export type Flow = Generator<Wait, void, void>;
 /** Speaker, then the line in Portuguese, English and Spanish. */
@@ -84,9 +86,11 @@ export class Run {
     let a = this.cast.get(key); if (a && !a.p.gone && !a.p.dead) return a; const g = this.g, y = g.phys.floor(x, z, (o.y ?? g.lay.ground(x, z)) + 1.6), p = g.person(o.id ?? key, x, y, z, yaw, o.outfit ?? {}, 'missao'); p.name = key; p.an.ease(0); if (o.mortal) { p.hp = p.max = 220; const why = o.mortal; this.guards.push({ f: () => p.dead, why, stage: this.stage }); } else p.invincible = true; a = new Actor(g, p); a.loop = o.loop ?? ''; this.cast.set(key, a); return a;
   }
   car(key: string, id: string, x: number, z: number, yaw: number, o: { y?: number; c1?: number; c2?: number; kit?: string; box?: boolean; role?: Role; must?: Txt | false } = {}): Auto {
-    const old = this.cars.get(key), g = this.g; if (old && !old.gone && !old.v.dead) { if (o.must !== false) this.keepAlive(old, o.must); return old; } g.traffic?.clear(x, z, 9); g.frota.clear(x, z, 16); const M = ['arraia', 'espuma', 'traineira'].includes(id), y = o.y ?? (M ? 0.2 : g.phys.floor(x, z, g.lay.ground(x, z) + 2.5) + 0.15), a = g.auto(id, x, y, z, yaw, { c1: o.c1, c2: o.c2, kit: o.kit, box: o.box, role: o.role ?? 'missao', tag: 'missao' }); a.keep = true; this.cars.set(key, a); if (o.must !== false) this.keepAlive(a, o.must); return a;
+    const old = this.cars.get(key), g = this.g; if (old && !old.gone && !old.v.dead) { if (o.must !== false) this.keepAlive(old, o.must); this.seco(old); return old; } g.traffic?.clear(x, z, 9); g.frota.clear(x, z, 16); const M = ['arraia', 'espuma', 'traineira'].includes(id), y = o.y ?? (M ? 0.2 : g.phys.floor(x, z, g.lay.ground(x, z) + 2.5) + 0.15), a = g.auto(id, x, y, z, yaw, { c1: o.c1, c2: o.c2, kit: o.kit, box: o.box, role: o.role ?? 'missao', tag: 'missao' }); a.keep = true; this.cars.set(key, a); if (o.must !== false) this.keepAlive(a, o.must); this.seco(a); return a;
   }
   private keepAlive(a: Auto, why?: Txt) { this.guards.push({ f: () => a.v.dead || a.gone, why: why ?? ['O veículo foi destruído.', 'The vehicle was destroyed.', 'El vehículo quedó destruido.'], stage: this.stage }); }
+  /** An aircraft that lies in the sea with the player in it will not fly again: back to the last checkpoint. */
+  private seco(a: Auto) { if ('flaps' in a.v || 'rotor' in a.v) this.never(() => this.g.player.auto === a && a.v.flood > 0.25, NA_AGUA); }
   /** Puts a character into a vehicle at once. */
   aboard(key: string, a: Auto, seat: number, o: { id?: string } = {}): Actor { const q = a.v.b.p, c = this.cast.get(key) ?? this.actor(key, q.x, q.z, 0, { id: o.id, y: q.y }); if (c.p.auto !== a) { c.goal = c.follow = null; this.g.par?.yield(a, seat); a.board(c.p, seat); c.p.an.ease(0); } return c; }
   squad(k: string): Squad { let s = this.squads.get(k); if (!s) this.squads.set(k, (s = new Squad())); return s; }

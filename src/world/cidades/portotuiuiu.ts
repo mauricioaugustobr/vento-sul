@@ -48,7 +48,7 @@ const CX = -905, CZ = 262, FX = -262, FZ = 1128;
 
 function monta(L: Layout) {
   const r = L.rng, N = Math.PI, H = N / 2, y = (x: number, z: number) => L.ground(x, z), yt = (x: number, z: number) => L.ter.y(x, z), put = (n: string, x: number, z: number, a: number, k?: number, yy?: number) => { if (yy !== undefined) { const i = L.put(n, x, z, a, { y: yy }); if (k !== undefined) i.k = k; return i; } return assenta(L, n, x, z, a, 1, true, k === undefined ? {} : { k }); };
-  const rede = { list: L.plants }, arv = (n: string, x: number, z: number, s = 1, pad = 0.4) => L.tryPut(n, x, z, r.next() * TAU, pad, { ...rede, s, y: y(x, z) - 0.08 });
+  const rede = { get list() { return L.plants; } }, arv = (n: string, x: number, z: number, s = 1, pad = 0.4) => L.tryPut(n, x, z, r.next() * TAU, pad, { ...rede, s, y: y(x, z) - 0.08 });
   const passeio = (x0: number, z0: number, x1: number, z1: number, w: number, k: 'patio' | 'pedra' | 'terreiro' = 'pedra') => { const l = hypot(x1 - x0, z1 - z0), o = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.atan2(x1 - x0, z1 - z0) }; L.patches.push({ poly: ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]) => L.local(o, (a * w) / 2, (b * l) / 2)), k, x: o.x, z: o.z, r: o.r, tint: 0xffffff }); };
   // the railway first: nothing may stand on it
   const terra = [LINHA.filter((p) => p[1] <= PZ0), LINHA.filter((p) => p[1] >= PZ1)]; for (const p of terra) L.strips.push({ kind: 'trilho', p, w: 3.8, y: YL }); for (let i = 0; i + 1 < LINHA.length; i++) { const a = LINHA[i], b = LINHA[i + 1]; L.reserve([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 3, hypot(b[0] - a[0], b[1] - a[1]) / 2 + 0.5, Math.atan2(b[0] - a[0], b[1] - a[1])]); }

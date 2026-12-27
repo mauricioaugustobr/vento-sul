@@ -3,7 +3,7 @@
 import { clamp, fbm2, hypot, inPoly, lerp, noise2, sat, segDist2, segT, smooth, spline, type V2 } from '../core/math.ts';
 
 export const SEA = 0;
-/** River (a line with a width, or one width per point) or lake (an outline). `k`: kind of shore as in the coast, 0 beach, 1 cliff, 2 quay, 3 mud. */
+/** River (a line with a width, or one width per point) or lake (an outline). `k`: kind of shore as in the coast, 0 beach, 1 cliff, 2 quay, 3 mud, 6 a pool between dunes. */
 export interface Rio { p: V2[]; w?: number | number[]; k: number }
 export interface Lugar { x: number; z: number; yaw?: number; n: string }
 export interface Pista { x0: number; x1: number; z: number; w: number; y: number }
@@ -30,10 +30,11 @@ export interface Cidade {
   /** sights of the city for the passport: name of the spot, title, and something true about the place it recalls */ postais?: { k: string; nome: readonly [string, string, string]; fato: readonly [string, string, string]; r?: number }[];
   /** lifts and stairs to a lookout: spot below, spot above */ subidas?: { de: string; para: string; nome: readonly [string, string, string]; volta: readonly [string, string, string]; preco: number }[];
   /** food stalls of the region: state and wished place; tables where one can eat: spot, name, greeting, dishes with price and health */ sabores?: [string, V2][]; mesas?: { em: string; nome: readonly [string, string, string]; fala: readonly [string, string, string]; pratos: readonly { nome: readonly [string, string, string]; preco: number; vida: number }[] }[];
-  /** music in the open: at which spot, which tracks, how far it carries */ palco?: { em: string; faixas: string[]; raio: number };
+  /** music in the open: at which spot, which tracks, how far it carries */ palco?: { em: string; faixas: string[]; raio: number }; /** and at others */ palcos?: { em: string; faixas: string[]; raio: number }[];
   /** paved grounds by the water: x0, z0, x1, z1, height (or 0: laid over the ground as it is), kind */ lajes?: [number, number, number, number, number, 'patio' | 'calcada'][];
   /** where people stroll away from the pavements of the streets: covered streets, squares, the shore of a lake */ passeios?: V2[][];
   /** animals that move about */ bichos?: import('../game/bichos.ts').Bando[];
+  /** wind turbines (eolica_t) whose rotors turn */ helices?: number;
   /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha;
   /** Fills the map: called by Layout in place of the steps of São Telmo. */ monta?: (L: import('./layout.ts').Layout) => void;
 }
@@ -91,7 +92,7 @@ const PLANOS: [number, number, number, number, number, number][] = [
 
 /** Natural ground before roads are carved in. */
 export function baseHeight(x: number, z: number, d: number, kind: number): number {
-  if (d < 0 && CIDADE.seca && kind === 5) return 0.25; if (d < 0) { const q = -d, near = kind === 2 ? Math.min(8, 1.2 + q * 1.4) : kind === 1 ? q * 0.3 : kind === 3 ? 0.35 + q * 0.04 : q * 0.05; return -Math.min(18, lerp(near, 3 + q * 0.065, smooth(12, 110, q))); }
+  if (d < 0 && CIDADE.seca && kind === 5) return 0.25; if (d < 0) { const q = -d, near = kind === 2 ? Math.min(8, 1.2 + q * 1.4) : kind === 1 ? q * 0.3 : kind === 3 ? 0.35 + q * 0.04 : kind === 6 ? q * 0.085 : q * 0.05; return -Math.min(18, lerp(near, 3 + q * 0.065, smooth(12, 110, q))); }
   let h: number; if (CIDADE.relevo) { h = CIDADE.relevo(x, z, d, kind); for (const c of HILLS) h += morro(c, x, z, 1); return margem(x, z, h, d, kind); }
   const city = 4.2 + 4.5 * smooth(720, 120, x) * smooth(-900, -300, z);
   const wild = smooth(40, -260, x) * 0.9 + 0.1 * smooth(-560, -760, z);
@@ -102,10 +103,10 @@ export function baseHeight(x: number, z: number, d: number, kind: number): numbe
 const morro = (c: Hill, x: number, z: number, wild: number): number => { const dx = (x - c.x) / (c.ax ?? 1), dz = (z - c.z) / (c.az ?? 1), q = (dx * dx + dz * dz) / (c.r * c.r); if (q >= 1) return 0; const k = 1 - q; return c.h * k * k * (0.86 + 0.28 * fbm2(x / 90 + c.x, z / 90, 3) * wild + 0.0); };
 /** The land comes down to its shore, and the flat areas are laid out. */
 function margem(x: number, z: number, h: number, d: number, kind: number): number {
-  if (kind === 0) h = lerp(Math.min(h, 0.05 * d + 0.0004 * d * d), h, smooth(50, 80, d)); else if (kind === 1) h *= 0.25 + 0.75 * smooth(0, 26, d); else if (kind === 3) h = lerp(Math.min(h, 0.25 + d * 0.06), h, smooth(25, 120, d)); else if (kind === 4) h = Math.min(4 + 12 * smooth(20, 100, d), 0.05 + d * 0.16);
+  if (kind === 0) h = lerp(Math.min(h, 0.05 * d + 0.0004 * d * d), h, smooth(50, 80, d)); else if (kind === 1) h *= 0.25 + 0.75 * smooth(0, 26, d); else if (kind === 3) h = lerp(Math.min(h, 0.25 + d * 0.06), h, smooth(25, 120, d)); else if (kind === 6) h = lerp(Math.min(h, 0.09 * d + 0.006 * d * d), h, smooth(4, 24, d)); else if (kind === 4) h = Math.min(4 + 12 * smooth(20, 100, d), 0.05 + d * 0.16);
   if (kind === 2) h = Math.max(h, 3.4); if (kind === 5) h *= smooth(0, 90, d);
   for (const f of FLATS) { const ox = Math.max(f[0] - x, 0, x - f[2]), oz = Math.max(f[1] - z, 0, z - f[3]), o = hypot(ox, oz); if (o < f[5]) h = lerp(f[4], h, smooth(0, 1, o / f[5])); }
-  return Math.max(h, kind === 0 ? Math.min(d * 0.05, 1) : 0.4);
+  return Math.max(h, kind === 0 || kind === 6 ? Math.min(d * 0.05, 1) : 0.4);
 }
 
 // ---- roads -----------------------------------------------------------------

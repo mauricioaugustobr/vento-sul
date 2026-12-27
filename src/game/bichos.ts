@@ -5,26 +5,38 @@ import { CIDADE } from '../world/map.ts';
 import type { Game } from './game.ts';
 
 /** A group of animals: what, where, how far they roam, how many. */
-export interface Bando { tipo: 'boto' | 'garca' | 'tuiuiu' | 'arara' | 'jacare'; x: number; z: number; r: number; n: number }
+export interface Bando { tipo: 'boto' | 'garca' | 'tuiuiu' | 'arara' | 'jacare' | 'guara' | 'boi'; x: number; z: number; r: number; n: number }
 interface Boto { b: Bando; h: number; x: number; z: number; yaw: number; v: number; s: number; /** seconds until the next leap; below zero: how long it has been in the air */ t: number; salto: { t: number; d: number; h: number } | null; fase: number; /** for the splashes */ fora: boolean }
 /** A flock: its leader follows a wide loop of its own, the others keep their place behind it. */
 interface Voo { b: Bando; h: number[][]; a: number; w: number; alt: number; fase: number[]; x: number; y: number; z: number; yaw: number; roll: number }
 /** Body, wing span, metres per second, beats per second, share of the time it glides, colours of the wings, height it likes. */
-const AVES = { garca: { n: 'garca_v', s: 0.95, asa: 0.78, v: 9, bate: 2.3, plana: 0.12, c1: 0xf6f5ef, c2: 0xeeece4, alt: 15, vao: 2.3 }, tuiuiu: { n: 'tuiuiu_v', s: 1.15, asa: 1.32, v: 8, bate: 1.4, plana: 0.62, c1: 0xf2f0e9, c2: 0xefece4, alt: 34, vao: 6.5 }, arara: { n: 'arara_v', s: 0.72, asa: 0.6, v: 11, bate: 3.4, plana: 0.05, c1: 0x2347b8, c2: 0x16307f, alt: 11, vao: 1.5 } } as const;
+const AVES = { garca: { n: 'garca_v', s: 0.95, asa: 0.78, v: 9, bate: 2.3, plana: 0.12, c1: 0xf6f5ef, c2: 0xeeece4, alt: 15, vao: 2.3 }, tuiuiu: { n: 'tuiuiu_v', s: 1.15, asa: 1.32, v: 8, bate: 1.4, plana: 0.62, c1: 0xf2f0e9, c2: 0xefece4, alt: 34, vao: 6.5 }, arara: { n: 'arara_v', s: 0.72, asa: 0.6, v: 11, bate: 3.4, plana: 0.05, c1: 0x2347b8, c2: 0x16307f, alt: 11, vao: 1.5 }, guara: { n: 'guara_v', s: 0.86, asa: 0.66, v: 9.5, bate: 2.7, plana: 0.18, c1: 0xd9301c, c2: 0xb02014, alt: 13, vao: 1.9, asas: ['asa_ge', 'asa_gd'] } } as const;
 const M = new Matrix4(), A = new Matrix4(), B = new Matrix4(), P = new Vector3(), Q = new Quaternion(), E = new Euler(), S = new Vector3(), VE = 520, VA = 420;
 
 export class Bichos {
-  g: Game; botos: Boto[] = []; voos: Voo[] = [];
+  g: Game; botos: Boto[] = []; voos: Voo[] = []; /** oxen of the June feast, and the rotors of the wind turbines */ bois: { x: number; z: number; r: number; h: number; a: number; w: number; f: number; n: string }[] = []; helices: { x: number; y: number; z: number; r: number; h: number; a: number; w: number }[] = [];
   constructor(g: Game) {
-    this.g = g; for (const b of CIDADE.bichos ?? []) {
+    this.g = g; for (const i of CIDADE.helices ? g.lay.inst : []) if (i.n === 'eolica_t') this.helices.push({ x: i.x + Math.sin(i.r) * 4.6, y: i.y + 82, z: i.z + Math.cos(i.r) * 4.6, r: i.r, h: -1, a: g.rnd() * 6.283, w: 1.1 + g.rnd() * 0.25 });
+    for (const b of CIDADE.bichos ?? []) {
+      if (b.tipo === 'boi') { for (let i = 0; i < b.n; i++) this.bois.push({ x: b.x, z: b.z, r: b.r * (0.42 + 0.29 * i), h: -1, a: (i / b.n) * 6.283, w: i % 2 ? -1 : 1, f: g.rnd() * 6, n: ['boi_m', 'boi_n', 'boi_o'][i % 3] }); continue; }
       if (b.tipo === 'boto' || b.tipo === 'jacare') for (let i = 0; i < b.n; i++) { let x = b.x, z = b.z; for (let q = 0; q < 30; q++) { const a = g.rnd() * 6.283, d = Math.sqrt(g.rnd()) * b.r; x = b.x + Math.cos(a) * d; z = b.z + Math.sin(a) * d; if (b.tipo === 'boto' || g.ter.shore(x, z) < -5) break; } this.botos.push({ b, h: -1, x, z, yaw: g.rnd() * 6.283, v: b.tipo === 'boto' ? 1.6 + g.rnd() : 0.35 + g.rnd() * 0.4, s: 0.85 + g.rnd() * 0.3, t: 2 + g.rnd() * 9, salto: null, fase: g.rnd() * 6, fora: false }); }
       else this.voos.push({ b, h: [], a: g.rnd() * 6.283, w: g.rnd() < 0.5 ? 1 : -1, alt: AVES[b.tipo].alt * (0.85 + g.rnd() * 0.4), fase: Array.from({ length: b.n }, () => g.rnd() * 6.283), x: b.x, y: 0, z: b.z, yaw: 0, roll: 0 });
     }
   }
-  update(dt: number) { this.nada(dt); for (const q of this.voos) this.voa(q, dt); }
+  update(dt: number) { this.nada(dt); for (const q of this.voos) this.voa(q, dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
+  /** Under the skirt somebody runs, stops, bows and spins with the drums. */
+  private danca(dt: number) {
+    const g = this.g, c = g.cam.pos, t = g.time; for (const q of this.bois) {
+      if (hypot(q.x - c.x, q.z - c.z) > 190) { if (q.h >= 0) { g.props.free(q.h); q.h = -1; } continue; } if (q.h < 0) q.h = g.props.alloc(q.n, 0xffffff, 0xffffff, 190); q.f += dt; const s = q.f % 11, corre = s < 6.2 ? 1 : 0, volta = s > 8.2 && s < 10.2 ? (s - 8.2) / 2 : 0; q.a += ((dt * 2.1 * corre) / q.r) * q.w; const x = q.x + Math.cos(q.a) * q.r, z = q.z + Math.sin(q.a) * q.r, frente = Math.atan2(-Math.sin(q.a) * q.w, Math.cos(q.a) * q.w), pulo = Math.abs(Math.sin(t * 6.9 + q.r)), y = g.lay.ground(x, z) + pulo * (corre ? 0.075 : 0.045);
+      M.compose(P.set(x, y, z), Q.setFromEuler(E.set((corre ? 0.05 : 0.17 * Math.sin(t * 3.45)) + pulo * 0.03, frente + 0.24 * Math.sin(t * 3.45 + q.r) + volta * volta * (3 - 2 * volta) * 6.283, 0.09 * Math.sin(t * 6.9), 'YXZ')), S.set(1, 1, 1)); if (q.h >= 0) g.props.put(q.h, M);
+    }
+  }
+  private gira(dt: number) {
+    const g = this.g, c = g.cam.pos, v = 0.75 + 0.5 * Math.min(1, g.env.wind ?? 0.5); for (const q of this.helices) { if (hypot(q.x - c.x, q.z - c.z) > 2400) { if (q.h >= 0) { g.props.free(q.h); q.h = -1; } continue; } if (q.h < 0) q.h = g.props.alloc('eolica_h', 0xffffff, 0xffffff, 2400); q.a += dt * q.w * v; M.compose(P.set(q.x, q.y, q.z), Q.setFromEuler(E.set(0, q.r, q.a, 'YXZ')), S.set(1, 1, 1)); if (q.h >= 0) g.props.put(q.h, M); }
+  }
   private voa(q: Voo, dt: number) {
     const g = this.g, c = g.cam.pos, d = AVES[q.b.tipo as keyof typeof AVES], on = hypot(q.b.x - c.x, q.b.z - c.z) < q.b.r + VA && g.env.night < 0.75; if (!on) { if (q.h.length) { for (const l of q.h) for (const i of l) g.props.free(i); q.h = []; } return; }
-    if (!q.h.length) q.h = q.fase.map(() => [g.props.alloc(d.n, 0xffffff, 0xffffff, VA), g.props.alloc('asa_e', d.c1, d.c2, VA), g.props.alloc('asa_d', d.c1, d.c2, VA)]);
+    if (!q.h.length) q.h = q.fase.map(() => [g.props.alloc(d.n, 0xffffff, 0xffffff, VA), g.props.alloc('asas' in d ? d.asas[0] : 'asa_e', d.c1, d.c2, VA), g.props.alloc('asas' in d ? d.asas[1] : 'asa_d', d.c1, d.c2, VA)]);
     // the loop is not a circle: it swells and shrinks, and so do the turns
     const pos = (a: number): [number, number] => { const r = q.b.r * (0.62 + 0.3 * Math.sin(a * 2 + q.fase[0]) + 0.08 * Math.sin(a * 5)); return [q.b.x + Math.cos(a) * r, q.b.z + Math.sin(a) * r]; }; const [x0, z0] = pos(q.a), e = 0.02 * q.w, [x1, z1] = pos(q.a + e); q.a += ((d.v * dt) / (hypot(x1 - x0, z1 - z0) || 1)) * e; const yaw = Math.atan2(x1 - x0, z1 - z0), dy = wrapPi(yaw - q.yaw); q.roll += (Math.max(-0.7, Math.min(0.7, (-dy / Math.max(dt, 0.004)) * 0.9)) - q.roll) * Math.min(1, dt * 1.4); q.yaw = yaw; q.x = x0; q.z = z0; const chao = Math.max(0, g.ter.y(x0, z0)), alvo = chao + q.alt + 3 * Math.sin(q.a * 3); q.y = q.y ? q.y + (alvo - q.y) * Math.min(1, dt * 0.6) : alvo;
     const cy = Math.cos(q.yaw), sy = Math.sin(q.yaw); q.fase.forEach((f, i) => {

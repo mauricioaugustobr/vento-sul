@@ -1,6 +1,6 @@
 # A história de Vento Sul
 
-Dez capítulos. A cidade principal é São Telmo; a partir do capítulo 2, cada um começa com uma viagem a outra cidade e termina de volta em casa.
+Dez capítulos. A cidade principal é São Telmo; do capítulo 2 ao 9, cada um começa com uma viagem a outra cidade e termina de volta em casa. No último, a viagem vem depois.
 
 ## O fio da meada
 
@@ -21,7 +21,7 @@ Téo volta para o enterro com Nando, que um dia dirigiu para essa gente. Cada p�
 | 7 | **Nova Neblina**: O Andar que Não Existe. Otto, arquiteto, o teleférico e a serra na neblina | A planta da torre | Arquivo Morto |
 | 8 | **Juá do Sertão**: O Sertão Chama o Mar. Mestra Socorro, a poeta que falava com navios, a barragem e o rádio no alto da colina | A válvula do farol, e quem tem coragem de dizer bom dia | Carga Pesada |
 | 9 | **Porto Tuiuiú**: A Comitiva do Ar. Chico Pantaneiro, o trem na ponte de ferro, a pista tomada e um voo em formação sobre a planície | A ordem de um aviso de verdade, e nove aviões na escuta | Olho da Tempestade |
-| 10 | em construção: Ponta dos Ventos | | Vento Sul |
+| 10 | **Ponta dos Ventos**, depois de tudo: O Último Pouso. Dona Mundica, o farol, as dunas de bugre e um pouso na praia | A última página: por que eram nove pousos | Vento Sul |
 
 As missões estão em `src/story`: `ato1.ts` a `ato3.ts` em São Telmo, `viagens/` nas outras cidades. A ordem fica em `missions.ts`.
 

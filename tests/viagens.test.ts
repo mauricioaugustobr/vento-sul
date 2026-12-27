@@ -17,6 +17,6 @@ describe('capítulos fora de São Telmo', () => {
   it.each(fora.map((m) => [m.cidade!, m.id]))('%s: %s', async (cidade, id) => {
     const g = await newGame({}, 60, cidade), i = MISSIONS.findIndex((m) => m.id === id), d = MISSIONS[i], s = g.lay.spots.chegada; g.spawnPlayer('teo', s.x, s.y, s.z, s.r, {}); const D = (g.dir = new Director(g)), P = g.player; D.save.done = MISSIONS.slice(0, i).map((m) => m.id); expect(D.offers.map((m) => m.id)).toContain(id);
     if (d.n >= 3) { P.give('taco'); P.give('pistola', 60); } if (d.n >= 7) P.give('smg', 120); const q = D.spotOf(d); P.warp(q.x, g.phys.floor(q.x, q.z, q.y + 1.6) + 0.03, q.z, 0); g.par?.join(); const r = play(g, d, { retry: true, limit: 90 }); expect(r.why).toBe(''); expect(r.ok).toBe(true); expect(D.save.done).toContain(id);
-    D.quiet = false; const p = D.proximo; expect(p?.d.id).toBe(MISSIONS[i + 1]?.id); expect(p?.metros).toBeNull(); // the screen says where the story goes on
+    D.quiet = false; const p = D.proximo; expect(p?.d.id).toBe(MISSIONS[i + 1]?.id); if (MISSIONS[i + 1]) expect(p?.metros).toBeNull(); else expect(p).toBeNull(); // the screen says where the story goes on, and after the last chapter nothing
   }, 180000);
 });

@@ -48,6 +48,11 @@ export function campo(L: Layout, o: { passo?: number; onde: (x: number, z: numbe
   }
 }
 
+/** A ring of people round a dance: they look at its middle, clap, sway or dance along; `pares` couples dance close together inside it. */
+export function roda(L: Layout, x: number, z: number, raio: number, n: number, pares = 0, y?: number, a0 = 0, a1 = TAU) {
+  const r = L.rng, em = (px: number, pz: number) => y ?? L.ground(px, pz); for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * (i + 0.5)) / n + r.range(-0.06, 0.06), d = raio * r.range(0.96, 1.12), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; if (!L.isFree([px, pz, 0.3, 0.3, 0], 0.1)) continue; L.figuras.push({ x: px, y: em(px, pz), z: pz, r: a + Math.PI + r.range(-0.25, 0.25), loop: r.weighted([['danca', 4], ['salsa', 2.4], ['bracos', 1.4], ['cintura', 1.2], ['twist', 0.6]] as const) }); }
+  for (let i = 0; i < pares; i++) { const a = (i / pares) * TAU + 0.4, d = raio * (pares > 1 ? 0.5 : 0), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, t = r.range(0, TAU), duo = 4e5 + L.figuras.length; for (const e of [-1, 1]) { const qx = px + Math.sin(t) * 0.33 * e, qz = pz + Math.cos(t) * 0.33 * e; L.figuras.push({ x: qx, y: em(qx, qz), z: qz, r: t + (e > 0 ? Math.PI : 0), loop: 'lambada', duo }); } }
+}
 /** The airfield lies in the same place in every city: runway, hangars, terminal and gates. */
 export function aeroporto(L: Layout) { L.airfield(); L.aeroporto(); }
 
