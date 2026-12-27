@@ -240,7 +240,7 @@ def mar_p(L, seed=1, n=15, S=118.):
 
 def bandeir(L):
     """The Monument to the Flags, by Victor Brecheret, at the edge of the park: two riders, the crowd behind them and the canoe they drag, all of granite, on a long mound of slabs. The head of the march looks to -y."""
-    import esculturas as Es; P = Prefab(17, 51, 15.4, seed=31); b = P.b; GR = [Mat(c, .86) for c in ('b3a893', 'ada28c', 'b8ae9a', 'a89d87', 'b1a68f')]; JU = Mat('7d7362', .9); topo = lambda y: 3.25 - .045 * (y + 18) if y < 24 else 1.36
+    import esculturas as Es; P = Prefab(17, 51, 15.4, seed=31); b = P.b; GR = [Mat(c, .86) for c in ('b0a590', 'aea38e', 'b2a792', 'aca18c', 'b0a58f')]; JU = Mat('7d7362', .9); topo = lambda y: 3.25 - .045 * (y + 18) if y < 24 else 1.36
     # the mound: an eight-sided ring at the ground, one at the top, slabs in rows between them
     def anel(k):
         """k = 0 at the ground … 1 on top"""
