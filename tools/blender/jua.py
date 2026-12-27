@@ -112,24 +112,33 @@ def batina(b, at, h, m, L=0, tris=(11000, 2600, 520)):
 
 
 def padrinho(L):
-    """The priest of the hill, twenty-two metres of white concrete on a stepped base; the names of the pilgrims cover its walls."""
-    P = Prefab(26, 26, 28, seed=3); b, rg = P.b, P.rg; W_ = Mat('eeebe3', .8); W2 = Mat('d9d4c8', .85)
-    for r, z0, z1 in ((13., -2.5, .45), (8.6, .45, 1.1), (6.6, 1.1, 1.75)): b.box((0, 0, (z0 + z1) / 2), (2 * r, 2 * r, z1 - z0), CIM if r > 9 else W2, .05, 1); P.solid(0, 0, z0, 2 * r, 2 * r, z1 - z0)
-    b.box((0, 0, 3.3), (8.4, 8.4, 3.1), W_, .06, 1); b.box((0, 0, 4.95), (9.2, 9.2, .35), W2, .05, 1); P.solid(0, 0, 0, 8.6, 8.6, 5.1)
-    for q in range(3): r = 13. - q * .0; nq = 3
-    for i in range(3): stairs(b, (0, -13. - .9 + i * 0, -.0), (0, -13., .45), 7., W2, 3) if i == 0 else None
-    for y0, z0, y1, z1 in ((-9.7, .45, -8.6, 1.1), (-7.7, 1.1, -6.6, 1.75)): stairs(b, (0, y0, z0), (0, y1, z1), 6., W_, 4); [P.solid(0, y0 + (y1 - y0) * (i + .5) / 4, z0 - .3, 6., (y1 - y0) / 4, .3 + (z1 - z0) * (i + 1) / 4) for i in range(4)]
-    [P.solid(0, -13.9 + .3 * (i + .5), -.3, 7., .3, .3 + .15 * (i + 1)) for i in range(3)]
-    batina(b, (0, .2, 5.1), 22., W_, L); P.casco([(q * math.cos(a), q * .8 * math.sin(a), z) for q, z in ((3.6, 5.), (3.4, 22.), (1.8, 27.)) for a in np.arange(12) * TAU / 12])
-    if L == 0:
-        for F in faces(b, 8.4, 8.4, 0, 0, 1.75): [F.rect(a, z, a + rg.uniform(.35, .9), z + .035, Mat(('2a4a8a', '7a2a2a', '333333', '2a6a3a')[int(rg.integers(4))], .9), .062) for a, z in zip(rg.uniform(.2, 7.2, 60), rg.uniform(.15, 2.7, 60))]
-    F = Face(b, (-2.2, -4.2, 2.35), (1, 0, 0), L); F.box(0, 0, 4.4, 1.3, 0, .1, BRONZE2); P.sign(F, .15, .12, 4.25, 1.18, .12, 'nome')
-    if L < 2: # railing round the terrace
-        for k, F in enumerate(faces(b, 25.6, 25.6, 0, 0, .45)):
-            for a, c in (((0, 9.), (16.6, 25.6)) if k == 0 else ((0, 25.6),)): F.rail(a, c, 0, -.1, .95, METAL, L, 'bars', .16, False)
-    for k in range(4): 
-        for a, c in (((-12.7, -3.6), (3.6, 12.7)) if k == 0 else ((-12.7, 12.7),)): m = (a + c) / 2; l = c - a; q = [(m, -12.75, l, .1), (12.75, m, .1, l), (m, 12.75, l, .1), (-12.75, m, .1, l)][k]; P.solid(q[0], q[1], .45, q[2], q[3], 1.)
-    [P.light((x, y, 3.2), 'fff0d0', 14) for x, y in ((-7.5, -8), (7.5, -8), (0, 8.5))]; return P
+    """Father Cícero on the hill of the Horto, twenty-seven metres in all: seventeen of a priest in white concrete, bareheaded, one hand on his stick and the hat in the other, on an eight-sided base with a balcony that two stairs lead up to."""
+    import esculturas as Es; from lencois import giro; P = Prefab(26, 26, 27.4, seed=3); b, rg = P.b, P.rg; W_ = Mat('f1f0eb', .7); W2 = Mat('dedbd2', .8); H = 9.9; oc = lambda r: [(r / math.cos(math.pi / 8) * math.cos(math.pi * (k + .5) / 4), r / math.cos(math.pi / 8) * math.sin(math.pi * (k + .5) / 4)) for k in range(8)]
+    b.box((0, 0, -1.02), (26, 26, 2.94), CIM, .05, 1); P.solid(0, 0, -2.5, 26, 26, 2.95); stairs(b, (0, -13.9, 0), (0, -13., .45), 7., W2, 3); [P.solid(0, -13.9 + .3 * (i + .5), -.3, 7., .3, .3 + .15 * (i + 1)) for i in range(3)]
+    for r, z0, z1, m in ((8.0, .45, 1.0, W2), (7.6, 1.0, H - .75, W_), (7.85, H - .75, H - .45, W2), (8.35, H - .45, H, W_)): b.extrude(oc(r), z0, z1, m)
+    [P.solid(0, 0, .45, 15.4, 6.5, H - .45, a) for a in (0, math.pi / 4, math.pi / 2, 3 * math.pi / 4)]
+    # railing of the balcony: open where the stairs arrive, at both sides
+    if L < 2:
+        Q = oc(8.2)
+        for k in range(8):
+            p, q = np.array(Q[k]), np.array(Q[(k + 1) % 8]); m = (p + q) / 2
+            if abs(m[1]) < 1 : continue
+            n = max(2, int(np.linalg.norm(q - p) / .62)); [b.box((*(p + (q - p) * t / n), H + .52), (.09, .09, 1.04), W_, 0, 1) for t in range(n)] if L == 0 else None; [b.tube([(*p, H + z), (*q, H + z)], .055, W_, 5, caps=False) for z in (.42, 1.05)]
+    for k in range(8): p, q = np.array(oc(8.2)[k]), np.array(oc(8.2)[(k + 1) % 8]); m = (p + q) / 2; abs(m[1]) >= 1 and P.solid(m[0], m[1], H, np.linalg.norm(q - p), .12, 1.05, math.atan2(q[1] - p[1], q[0] - p[0]))
+    # two stairs, one on each side: up along the slanting face, a landing, up along the side
+    for s in (-1, 1):
+        a, c0, c1 = np.array((s * 3.0, -10.2)), np.array((s * 9.6, -3.6)), np.array((s * 9.6, 4.6)); zm = .45 + (H - .45) * .53
+        for (p, q, z0, z1) in ((a, c0, .45, zm), (c0 + (0, .9), c1, zm, H)):
+            l = np.linalg.norm(q - p); n = int(round((z1 - z0) / .19)); u = (q - p) / l; ang = math.atan2(u[1], u[0]); w = 1.7
+            for i in range(n): m = p + u * l * (i + .5) / n; h = z0 + (z1 - z0) * (i + 1) / n; L < 2 and b.box((*m, h - .16), (l / n + .02, w, .32), W2 if i % 2 else W_, 0, 1, giro(0, 0, ang)); P.solid(*m, h - .5, l / n + .02, w, .5, ang)
+            v = np.array((-u[1], u[0])); A, B_ = p, q; [b.add([(*(A + v * e * w / 2), z0 - 1.0 * 0 + (-.55)), (*(B_ + v * e * w / 2), z1 - .55), (*(B_ + v * e * w / 2), z1 + .02), (*(A + v * e * w / 2), z0 + .02)], [(0, 1, 2, 3), (3, 2, 1, 0)], W_) for e in (-1, 1)]; L < 2 and [b.tube([(*(A + v * e * w / 2), z0 + 1.0), (*(B_ + v * e * w / 2), z1 + 1.0)], .05, W_, 5) for e in (-1, 1)]; L == 0 and [b.tube([(*(A + (B_ - A) * t + v * e * w / 2), z0 + (z1 - z0) * t), (*(A + (B_ - A) * t + v * e * w / 2), z0 + (z1 - z0) * t + 1.0)], .035, W_, 4) for e in (-1, 1) for t in np.linspace(0, 1, 9)]
+        b.box((s * 9.6, -3.4, zm - .16), (2.0, 2.4, .32), W_); P.solid(s * 9.6, -3.4, zm - .5, 2.0, 2.4, .5); [b.box((s * 9.6, y, zm / 2), (.5, .5, zm), W_) for y in (-3.4,)]; b.box((s * 9.0, 5.5, H - .16), (2.9, 2.4, .32), W_); P.solid(s * 9.0, 5.5, H - .5, 2.9, 2.4, .5); [b.box((s * 9.6, y, H / 2 - .1), (.45, .45, H - .2), W_) for y in (5.6,)]; P.solid(s * 9.6, 5.6, 0, .45, .45, H - .6)
+        L < 2 and b.tube([(s * 10.4, 4.6, H + 1.0), (s * 10.4, 6.6, H + 1.0), (s * 7.6, 6.6, H + 1.0)], .05, W_, 5); P.solid(s * 10.4, 5.6, H, .12, 2.0, 1.05); P.solid(s * 9.1, 6.65, H, 2.7, .12, 1.05)
+    # arched door in the face to the right of the front, plaques, the names the pilgrims leave
+    r8 = 7.6; ang = -math.pi / 4; u = (math.cos(ang + math.pi / 2), math.sin(ang + math.pi / 2)); F = Face(b, (r8 * math.cos(ang) - u[0] * 1.1, r8 * math.sin(ang) - u[1] * 1.1, 0), (u[0], u[1], 0), L); F.door(.1, 1.0, 2.1, 5.0, Mat('8c9094', .6), L, .02, 2, 1.0) if L < 2 else F.rect(.1, 1.0, 2.1, 4.6, Mat('8c9094', .6), .03)
+    F = Face(b, (-3.1, -7.6, 0), (1, 0, 0), L); F.box(.9, 3.2, 5.3, 4.5, 0, .10, BRONZE2); P.sign(F, 1.05, 3.32, 5.15, 4.38, .12, 'nome')
+    if L == 0: [F.rect(a, z, a + rg.uniform(.35, .9), z + .035, Mat(('2a4a8a', '7a2a2a', '333333', '2a6a3a')[int(rg.integers(4))], .9), .012) for a, z in zip(rg.uniform(.1, 5.4, 70), rg.uniform(1.1, 2.9, 70))]
+    P.cards = Es.cicero(L, 17.3, H - .02); P.solid(0, 0, H, 5.2, 4.4, 13.6); P.solid(0, .1, H + 13.6, 2.6, 2.6, 3.8); [P.light((x, y, 1.4), 'fff4dc', 22) for x, y in ((-9, -11.5), (9, -11.5), (0, 11.5))]; return P
 
 
 def milagres(L):

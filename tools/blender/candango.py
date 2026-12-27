@@ -62,10 +62,11 @@ def catedral(L):
         b.box((0, 9, .35), (12, 7, .5), MARB, .04, 1); b.box((0, 9.5, 1.1), (4.2, 1.2, 1.0), MARB, .05, 1); b.box((0, 9.5, 1.66), (4.8, 1.5, .14), W_, .03, 1); b.box((0, 12.4, 3.2), (.22, .22, 5.8), WOOD); b.box((0, 12.4, 4.7), (2.4, .2, .22), WOOD); P.solid(0, 9, 0, 12, 7, .6); P.solid(0, 9.5, 0, 4.8, 1.5, 1.7)
         for i in range(6):
             for s in (-1, 1): b.box((s * 5.2, 3.6 - i * 2.1, .56), (6.4, .5, .08), WOOD, .02, 1); b.box((s * 5.2, 3.35 - i * 2.1, .92), (6.4, .07, .66), WOOD, .02, 1); [b.box((s * 5.2 + e, 3.5 - i * 2.1, .32), (.1, .5, .44), WOOD) for e in (-3, 0, 3)]; P.solid(s * 5.2, 3.5 - i * 2.1, 0, 6.4, .55, .62)
-        for i, (x, yy, z, h) in enumerate(((-2.4, 1.5, 13.5, 3.0), (2.0, 3.0, 16.5, 2.4), (.2, -.8, 19.2, 1.9))):
-            estatua(b, 'orador', (x, yy, z), h, ALU, i * 1.3, 0 if L == 0 else 1); b.tube([(x, yy, z + h * .9), (x * .3, yy * .3, 26)], .02, METAL, 4)
-            for s in (-1, 1): a = i * 1.3; u = np.array([math.cos(a), math.sin(a), 0]) * s; v = np.array([math.sin(a), -math.cos(a), 0]) * -.12; b0 = np.array([x, yy, z + h * .78]) + v; b.add([b0, b0 + u * h * .35 + (0, 0, h * .22), b0 + u * h * .72 + (0, 0, h * .1), b0 + u * h * .6 - (0, 0, h * .18), b0 + u * h * .3 - (0, 0, h * .3), b0 - (0, 0, h * .18)], [(0, 1, 2, 3, 4, 5), (5, 4, 3, 2, 1, 0)], ALU)
-        for i in range(4): x = (-1 if i < 2 else 1) * 6.2; yy = -29.5 - 5.2 * (i % 2); b.box((x, yy, .5), (1.4, 1.4, 1.0), CONCR, .05, 1); estatua(b, ('padre', 'guarda', 'orador', 'padre')[i], (x, yy, 1.0), 3.1, BRONZE2, 0, 0 if L == 0 else 1); P.solid(x, yy, 0, 1.4, 1.4, 4)
+        import esculturas as Es; from lencois import giro; C_ = []
+        for x, yy, z, h, r in ((-1.6, 1.2, 11.6, 4.25, (.30, .16, .5)), (1.5, 2.4, 16.2, 3.40, (.62, -.40, -.7)), (.3, .2, 20.4, 2.22, (1.25, .1, 1.3))): # the largest hangs lowest and almost upright, the smallest flies near the top
+            C_.append(Es.anjo(L, h, z, (x, yy), giro(*r))); b.tube([(x, yy, z + h * .62), (x * .3, yy * .3, 26)], .018, METAL, 4)
+        for k, (x, yy) in enumerate(((-6.6, -28.0), (-6.6, -32.4), (-6.6, -36.8), (6.6, -32.4))): b.box((x, yy, .16), (1.5, 1.5, .32), CONCR, .03, 1); C_.append(Es.evangelista(k, L, 3.0, .30, (x, yy), (.5 if x < 0 else -.5))); P.solid(x, yy, 0, 1.3, 1.3, 3.3)
+        P.cards = Es.junta(*C_)
     P.olho((0, 0, 1.7), (4., -10., 1.7), (-9., 2., 1.7), (9., 2., 1.7), (0, 10., 1.7)); P.light((0, 3, 9), 'cfe6ff', 24); P.light((0, -30, 4), 'fff0d0', 12); return P
 
 
@@ -181,14 +182,10 @@ def sqs(L, seed=1, w=64.):
 
 
 def candangos(L):
-    """The two pioneers with their poles, eight metres of bronze."""
-    P = Prefab(6, 3, 9.6); b = P.b; b.box((0, 0, .3), (6.4, 3.2, .6), CONCR, .05, 1); P.solid(0, 0, 0, 5, 2.4, 8); m = BRONZE2; n = 10 if L == 0 else 5
-    for s in (-1, 1):
-        x = s * 1.15; hip = np.array([x, 0, 4.0]); ch = np.array([x + s * .1, 0, 6.6]); 
-        for e in (-1, 1): b.tube([(x + e * .75, e * .25, .6), (x + e * .5, e * .1 - .1, 2.4), tuple(hip + (e * .28, 0, 0))], [.2, .23, .3], m, n)
-        b.tube([tuple(hip - (0, 0, .1)), tuple((hip + ch) / 2), tuple(ch)], [.42, .34, .6], m, n, squash=.6); b.tube([tuple(ch + (0, 0, .1)), tuple(ch + (0, 0, .75))], [.2, .15], m, n); hd = ch + (0, 0, 1.25); b.revolve([(.0, -.5), (.36, -.35), (.46, 0), (.36, .35), (0, .5)], m, n + 4, 'z', tuple(hd)); b.revolve([(.0, -.3), (.2, -.2), (.2, .2), (0, .3)], DARK, 8, 'y', tuple(hd + (0, -.42, .05))) if L == 0 else None
-        o = s * -1; b.tube([tuple(ch + (s * .55, 0, 0)), (x + s * 1.35, -.35, 5.6), (x + s * 1.2, -.7, 4.8)], [.2, .16, .13], m, n); b.tube([(x + s * 1.2, -.7, .6), (x + s * 1.2, -.7, 9.4)], .07, m, 6); b.tube([tuple(ch + (o * .55, 0, 0)), (0, .1, 6.1), (o * .55, -.1, 6.4)], [.2, .16, .12], m, n)
-    return P
+    """The Warriors of Bruno Giorgi, whom everybody calls the Candangos: two flat figures of dark bronze joined at the breast, eight metres tall, elbows like points, a spear in the hand each of them lifts."""
+    import esculturas as Es; P = Prefab(5.6, 1.6, 8.4, seed=6); b = P.b; BZ = Mat('2f2922', .5, .7); b.box((0, 0, .03), (5.3, .95, .06), BZ, 0, 1); P.solid(0, 0, 0, 5.3, .95, .07)
+    for x, y in ((-1.9, -1.9), (1.9, -1.9), (-1.9, 1.9), (1.9, 1.9)): b.box((x, y, .13), (.72, .72, .26), Mat('9a7a62', .85), .02 if L == 0 else 0, 1, None, (.62, .62)); P.solid(x, y, 0, .7, .7, .26)
+    P.cards = Es.candangos(L, 8.3, .05); [P.solid(s * x, 0, z0, w, .5, h) for s in (-1, 1) for x, z0, w, h in ((1.55, .05, .9, 2.4), (.30, .05, .5, 3.6), (.85, 2.4, .8, 2.4), (.95, 5.9, 2.0, 2.2))]; [P.light((x, y, .5), 'ffe2b0', 12) for x, y in ((-1.9, -1.9), (1.9, -1.9), (0, 1.9))]; return P
 
 
 def teatro_p(L):

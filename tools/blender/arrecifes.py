@@ -21,46 +21,31 @@ def pena(b, o, d, u, l, w, m, curva=0., L=0):
 
 
 def galo_g(L):
-    """The Rooster of the Early Hours, seventeen metres of painted sheet with sunglasses on, on a round stage."""
-    P = Prefab(13, 15, 18.4, seed=2); b = P.b; n = (22, 12, 7)[L]; V, A, Z, D, O_ = Mat('d8322a', .5), Mat('f2b81c', .45), Mat('1f56b8', .5), Mat('1f8f5a', .5), Mat('f07a1c', .5)
+    """The Rooster of the Early Hours as it stands over the bridge every carnival: golden scales, red wings, a comb like a crown, a white face and a tail of every colour, more than twenty metres from the round stage to the tip of its feathers."""
+    import esculturas as Es; P = Prefab(13, 21, 24.6, seed=2); b = P.b; n = (22, 12, 7)[L]; V, A, Z, D = Mat('d8322a', .5), Mat('f2b81c', .45), Mat('1f56b8', .5), Mat('1f8f5a', .5)
     b.revolve([(6.2, 0), (6.2, 1.5), (0, 1.5)], Mat('f4f1e8', .7), n * 2, 'z', (0, 0, 0)); [b.add([(6.24 * math.cos(a0), 6.24 * math.sin(a0), .1), (6.24 * math.cos(a1), 6.24 * math.sin(a1), .1), (6.24 * math.cos(a1), 6.24 * math.sin(a1), 1.42), (6.24 * math.cos(a0), 6.24 * math.sin(a0), 1.42)], [(0, 1, 2, 3)], [V, A, Z, D][i % 4]) for i in range(24) for a0, a1 in ((TAU * i / 24, TAU * (i + 1) / 24),)]
-    for s in (-1, 1): # legs and toes
-        b.tube([(s * 1.25, .3, 1.5), (s * 1.2, .5, 3.6), (s * 1.0, .1, 6.2)], [.26, .28, .6], O_, 10 if L == 0 else 5); [b.tube([(s * 1.25, .3, 1.62), (s * 1.25 + 1.5 * math.sin(a), .3 - 1.5 * math.cos(a), 1.62)], [.24, .09], O_, 6 if L == 0 else 4) for a in (-.6, 0, .6, math.pi)]
-    b.sphere((0, .2, 8.2), (2.7, 3.7, 3.0), V, n // 2 + 2, n); b.sphere((0, -1.9, 9.4), (2.0, 2.0, 2.5), O_, n // 2, n); b.tube([(0, -2.1, 9.6), (0, -2.9, 11.6), (0, -3.1, 13.4)], [1.9, 1.35, 1.0], A, n); b.sphere((0, -3.25, 14.2), (1.12, 1.25, 1.2), V, n // 2, n)
-    b.add([(-.42, -4.2, 14.35), (.42, -4.2, 14.35), (0, -4.25, 13.75), (0, -5.75, 13.9)], [(0, 1, 3), (1, 2, 3), (2, 0, 3)], A); [b.sphere((s * .3, -4.1, 13.1), (.24, .3, .55), V, 6, 8) for s in (-1, 1)]
-    for i, (y, h) in enumerate(((-4.1, 1.1), (-3.6, 1.6), (-3.0, 1.75), (-2.45, 1.4), (-2.0, .95))): b.add([(e, y - .34, 15.05) for e in (-.13, .13)] + [(e, y + .34, 15.05) for e in (-.13, .13)] + [(e, y + .12, 15.2 + h) for e in (-.09, .09)], [(0, 1, 5, 4), (1, 3, 5), (3, 2, 4, 5), (2, 0, 4)], V)
-    for s in (-1, 1): b.box((s * .62, -4.32, 14.62), (1.0, .14, .62), PRETO, .12 if L == 0 else 0, 2); b.tube([(s * 1.1, -4.3, 14.7), (s * 1.28, -3.1, 14.6)], .07, PRETO, 5)
-    b.box((0, -4.36, 14.72), (.4, .1, .12), PRETO)
-    if L < 2:
-        q = 2 if L else 1
-        for r, (z, y, R_, l, m) in enumerate(((13.2, -3.1, 1.05, 2.3, A), (12.3, -2.9, 1.3, 2.4, O_), (11.3, -2.6, 1.6, 2.5, A), (10.4, -2.2, 1.95, 2.4, D))): # collar
-            for i in range(0, 18, q): a = TAU * (i + r * .5) / 18; pena(b, (R_ * math.cos(a), y + R_ * math.sin(a), z), (math.cos(a) * .55, math.sin(a) * .55, -1), (-math.sin(a), math.cos(a), 0), l, .34 * q ** .7, m, 0, L)
-        for s in (-1, 1): # wings
-            for r, (m, l, x, z) in enumerate(((Z, 4.8, 2.75, 9.4), (D, 3.9, 2.95, 9.7), (A, 3.0, 3.12, 10.0), (V, 2.1, 3.25, 10.2))):
-                for i in range(0, 9, q): a = -.25 + 1.15 * i / 8; pena(b, (s * x, -1.4 + .28 * i, z - .05 * i), (s * .22, math.cos(a), -math.sin(a) * .95), (0, math.sin(a), math.cos(a)), l, .36 * q ** .7, m, 0, L)
-    for i in range((15, 8, 5)[L]): # tail
-        t = i / (15, 8, 5)[L]; s = (i % 3 - 1); l = 10.4 - 2.6 * abs(s) * .5 - 2.6 * t; a0 = 1.42 - .95 * t; K = [(s * .35, 3.2, 9.2)]
-        for j in range(1, 9 if L == 0 else 5): f = j / (8 if L == 0 else 4); g = a0 - 2.1 * f * f; pj = K[-1]; h = l / (8 if L == 0 else 4); K.append((pj[0] + s * .09 * (8 / (8 if L == 0 else 4)), pj[1] + h * math.cos(g), pj[2] + h * math.sin(g)))
-        W_ = [(.62 * math.sin(math.pi * (.12 + .82 * j / (len(K) - 1)))) for j in range(len(K))]; v = []; [v.extend([(p[0] - e, p[1], p[2]), (p[0] + e, p[1], p[2])]) for p, e in zip(K, W_)]; b.add(v, [(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(len(K) - 1)] + [(2 * j + 2, 2 * j + 3, 2 * j + 1, 2 * j) for j in range(len(K) - 1)], [Z, D, V, A, O_, Mat('6a2f9a', .5)][i % 6])
-    P.solid(0, 0, 0, 11, 11, 1.5); P.solid(0, 0, 1.5, 4.6, 7, 15); [P.light((6.6 * math.cos(a), 6.6 * math.sin(a), 2), 'ffe2a8', 16) for a in (-.9, -2.2, .9, 2.2)]; return P
+    P.cards = Es.galo(L, 21.5, 1.5); P.solid(0, 0, 0, 11, 11, 1.5); [P.solid(s * 1.16, 0, 1.5, 1.0, 1.4, 7) for s in (-1, 1)]; P.solid(0, 0, 8, 6, 8.4, 6); P.solid(0, -2.6, 13, 3, 3.4, 8); P.solid(0, 9, 11, 7, 7, 11); [P.light((6.6 * math.cos(a), 6.6 * math.sin(a), 2), 'ffe2a8', 20) for a in (-.9, -2.2, .9, 2.2)]; return P
 
 
 # ------------------------------------------------------------------ giant puppets
 def boneco(L, k):
     """A puppet of papier-mâché four metres tall with somebody underneath: the hands swing, the head never stops smiling."""
-    P = Prefab(1.9, 1.3, 4.2, seed=5 + k); P.x['air'] = 1; b = P.b; n = (18, 10, 6)[L]; C = [(Mat('23202c', .7), Mat('f4f1ea', .7), Mat('1f8f5a', .7)), (Mat('d8408a', .8), Mat('f2b81c', .7), Mat('f4f1ea', .8)), (Mat('2f7fd0', .75), Mat('f4f1ea', .7), Mat('d8322a', .7)), (Mat('f07a1c', .75), Mat('6a2f9a', .7), Mat('f2d25a', .7))][k]; pe = PELE[k]
+    P = Prefab(1.9, 1.3, 4.2, seed=5 + k); P.x['air'] = 1; b = P.b; n = (18, 10, 6)[L]; C = [(Mat('1f7a48', .7), Mat('f4f1ea', .7), Mat('17161a', .6)), (Mat('2f7fc8', .8), Mat('f2b81c', .7), Mat('e0762a', .8)), (Mat('2f7fd0', .75), Mat('f4f1ea', .7), Mat('d8322a', .7)), (Mat('f07a1c', .75), Mat('6a2f9a', .7), Mat('f2d25a', .7))][k]; pe = PELE[k]
     for s in (-1, 1): b.tube([(s * .14, 0, .05), (s * .13, .02, .75)], .075, Mat('2f4a78', .85), 7 if L == 0 else 4); b.box((s * .14, -.05, .05), (.12, .30, .10), WHITE, .03 if L == 0 else 0, 1)
     S = lambda z, r, f=.7: [(r * math.cos(a) * (1 + .045 * math.sin(a * 7) * (z < 1.4)), r * f * math.sin(a) * (1 + .045 * math.sin(a * 7) * (z < 1.4)), z) for a in np.linspace(0, TAU, n + 1)]; b.grid(np.array([S(.62, .66), S(1.3, .52), S(1.9, .46), S(2.5, .56), S(2.78, .42), S(2.92, .16)]), C[0], flip=True); b.add([tuple(p) for p in S(.62, .66)[:-1]], [tuple(range(n))[::-1]], C[0])
     if L < 2:
         b.grid(np.array([S(.60, .70), S(.74, .665)]), C[1], flip=True)
-        if k in (0, 2): b.add([(-.16, -.42, 2.62), (.16, -.42, 2.62), (.09, -.41, 1.75), (-.09, -.41, 1.75)], [(0, 1, 2, 3)], C[1]); b.box((0, -.44, 2.60), (.30, .06, .14), C[2], .02 if L == 0 else 0, 1)
+        if k == 0: # the Man of Midnight: wide white lapels, a double row of buttons, bow tie
+            b.add([(-.27, -.40, 2.66), (.27, -.40, 2.66), (.16, -.445, 2.2), (0, -.43, 1.84), (-.16, -.445, 2.2)], [(0, 1, 2, 3, 4)], C[1]); [b.add([(s * .10, -.425, 2.62), (s * .36, -.385, 2.60), (s * .24, -.450, 2.12), (s * .02, -.445, 1.80)], [(0, 1, 2, 3), (3, 2, 1, 0)], WHITE) for s in (-1, 1)]; [b.revolve([(.062, 0), (.062, .03), (0, .036)], WHITE, 9, 'y', (s * .20, -.40 - .03 * i, 1.72 - .27 * i)) for s in (-1, 1) for i in range(3)]; [b.sphere((s * .10, -.46, 2.68), (.115, .035, .075), C[2], 5, 8) for s in (-1, 1)]; b.sphere((0, -.475, 2.68), (.04, .035, .045), C[2], 5, 7)
+        elif k == 2: b.add([(-.16, -.42, 2.62), (.16, -.42, 2.62), (.09, -.41, 1.75), (-.09, -.41, 1.75)], [(0, 1, 2, 3)], C[1]); b.box((0, -.44, 2.60), (.30, .06, .14), C[2], .02 if L == 0 else 0, 1)
+        elif k == 1: b.grid(np.array([S(1.62, .485), S(1.80, .478)]), C[2], flip=True); b.add([(-.30, -.40, 2.70), (0, -.45, 2.50), (.30, -.40, 2.70), (.16, -.36, 2.80), (-.16, -.36, 2.80)], [(0, 1, 2, 3, 4)], pe)
         else: [b.sphere((.50 * math.cos(a) * 1.0, .35 * math.sin(a), 1.2 + .5 * (i % 3)), .06, C[1 + i % 2], 4, 6) for i, a in enumerate(np.linspace(math.pi * 1.05, math.pi * 1.95, 13))]
-    for s in (-1, 1): b.tube([(s * .44, 0, 2.66), (s * .72, -.05, 2.2), (s * .78, -.08, 1.72)], [.17, .15, .13], C[0], 9 if L == 0 else 5); b.sphere((s * .79, -.09, 1.56), (.10, .13, .17), pe, 6, 8)
+    for s in (-1, 1): b.tube([(s * .44, 0, 2.66), (s * .72, -.05, 2.2), (s * .78, -.08, 1.72)], [.17, .15, .13], C[1] if k == 1 else C[0], 9 if L == 0 else 5); b.sphere((s * .79, -.09, 1.56), (.10, .13, .17), pe, 6, 8)
     z = 3.42; b.tube([(0, 0, 2.85), (0, 0, 3.05)], .17, pe, 8 if L == 0 else 5); b.sphere((0, 0, z), (.40, .38, .52), pe, n // 2 + 2, n); b.sphere((0, -.05, z - .30), (.31, .32, .24), pe, 7 if L == 0 else 4, n)
     if L < 2:
         for s in (-1, 1): b.sphere((s * .15, -.33, z + .08), (.085, .05, .075), WHITE, 6, 9); b.sphere((s * .15, -.378, z + .07), .036, DARK, 5, 7); b.tube([(s * .15 + .10 * math.cos(a), -.335 - .02 * math.sin(a), z + .20 + .055 * math.sin(a)) for a in np.linspace(.25, math.pi - .25, 6)], .022, DARK, 5); b.sphere((s * .39, .02, z), (.05, .09, .12), pe, 5, 7)
         b.sphere((0, -.41, z - .05), (.07, .11, .09), pe, 6, 9); b.tube([(.19 * math.cos(a), -.335 - .05 * abs(math.sin(a)), z - .20 + .115 * math.sin(a)) for a in np.linspace(math.pi * 1.06, math.pi * 1.94, 9)], [.012, .03, .04, .045, .048, .045, .04, .03, .012], Mat('b8322a', .6), 6); b.tube([(.13 * math.cos(a), -.375 - .03 * abs(math.sin(a)), z - .19 + .09 * math.sin(a)) for a in np.linspace(math.pi * 1.12, math.pi * 1.88, 7)], .02, WHITE, 5)
-    if k == 0: b.revolve([(.56, 0), (.56, .04), (.36, .05), (.34, .52), (0, .53)], C[0], n, 'z', (0, .02, z + .30)); b.box((0, -.375, z - .165), (.26, .05, .05), DARK, .01 if L == 0 else 0, 1); b.revolve([(.37, 0), (.37, .09)], C[2], n, 'z', (0, .02, z + .36))
+    if k == 0: b.revolve([(.56, 0), (.56, .04), (.36, .05), (.37, .60), (0, .61)], C[2], n, 'z', (0, .02, z + .30)); [b.tube([(s * .01, -.455, z - .125), (s * .11, -.43, z - .15), (s * .19, -.385, z - .115)], [.030, .026, .010], C[2], 5) for s in (-1, 1)]; b.sphere((0, -.385, z - .43), (.055, .05, .085), C[2], 5, 7); b.box((.035, -.44, z - .235), (.035, .012, .035), Mat('e0b040', .25, .9)); b.revolve([(.37, 0), (.37, .07)], WHITE, n, 'z', (0, .02, z + .36))
     elif k == 1: b.sphere((0, .12, z + .12), (.47, .40, .50), DARK, n // 2, n); [b.sphere((.30 * math.cos(a), -.10 + .1 * math.sin(a), z + .50 + .06 * math.sin(a * 2)), .11, [C[1], FEST[0], WHITE][i % 3], 5, 7) for i, a in enumerate(np.linspace(0, math.pi, 6))] if L < 2 else None
     elif k == 2: b.sphere((0, .06, z + .18), (.43, .40, .40), Mat('3a2418', .9), n // 2, n); b.revolve([(.43, 0), (.40, .16), (.2, .28), (0, .30)], C[2], n, 'z', (0, .0, z + .24)); b.box((0, -.46, z + .26), (.42, .30, .04), C[2], .02 if L == 0 else 0, 1)
     else: b.sphere((0, .08, z + .18), (.45, .41, .44), Mat('e8e4da', .9), n // 2, n); [b.tube([(s * .15 + .1 * math.cos(a), -.37, z + .07 + .1 * math.sin(a)) for a in np.linspace(0, TAU, 9)], .014, OURO, 4) for s in (-1, 1)] if L < 2 else None
@@ -161,13 +146,19 @@ def torre_b(L):
 
 
 def carang_g(L):
-    """The crab of the mangrove, in rusty plates of iron, ten metres from claw to claw."""
-    P = Prefab(11, 7, 5.2, seed=24); b = P.b; n = (16, 10, 6)[L]; b.sphere((0, .4, 2.6), (2.7, 1.9, 1.0), FER, n // 2, n); b.sphere((0, .3, 2.25), (2.3, 1.6, .8), FER2, n // 2, n); [(b.tube([(s * .6, -1.2, 3.1), (s * .7, -1.45, 3.9)], .09, FER2, 6), b.sphere((s * .7, -1.48, 4.05), .24, Mat('f2ead0', .5), 7, 10), b.sphere((s * .7, -1.68, 4.08), .1, DARK, 5, 7)) for s in (-1, 1)]
+    """The crab of the Rua da Aurora, the monument to the mangue beat: a tray of rusty iron high on eight thin legs, eyes like antennae, one claw raised to the sky and the other, as long as a car, resting on the ground."""
+    P = Prefab(11, 6.4, 6.9, seed=24); b = P.b; FE = [Mat(c, .78, .35) for c in ('3a302a', '453830', '2f2723')]
+    def chapa(V, y, e, m): # a plate cut from sheet: outline in x, z
+        n = len(V); b.add([(x, y - e / 2, z) for x, z in V] + [(x, y + e / 2, z) for x, z in V], [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)], m)
+    t, u = [(-1.75, -1.15), (1.75, -1.15), (1.75, 1.15), (-1.75, 1.15)], [(-1.28, -.80), (1.28, -.80), (1.28, .80), (-1.28, .80)]; b.add([(x, y, 4.60) for x, y in t] + [(x, y, 3.72) for x, y in u] + [(x * .94, y * .92, 4.60) for x, y in t] + [(x * .96, y * .9, 4.05) for x, y in u], [(4, 5, 1, 0), (5, 6, 2, 1), (6, 7, 3, 2), (7, 4, 0, 3), (7, 6, 5, 4), (0, 1, 9, 8), (1, 2, 10, 9), (2, 3, 11, 10), (3, 0, 8, 11), (8, 9, 13, 12), (9, 10, 14, 13), (10, 11, 15, 14), (11, 8, 12, 15), (12, 13, 14, 15)], FE[0])
     for s in (-1, 1):
-        for k in range(4): y = -.5 + .75 * k; b.tube([(s * 1.9, y * .8, 2.4), (s * 3.4, y * 1.2, 3.5 - .15 * k), (s * 4.3, y * 1.5, 1.6), (s * 4.7, y * 1.7, .0)], [.26, .24, .18, .05], [FER, FER2][k % 2], (8, 5, 3)[L])
-        b.tube([(s * 2.0, -.8, 2.6), (s * 3.3, -2.0, 3.3), (s * 3.9, -2.9, 3.9)], [.34, .36, .42], FER, (9, 6, 4)[L]); b.sphere((s * 4.1, -3.2, 4.2), (.72, .6, .9), FER, n // 2, n); [b.tube([(s * 4.1 + e * .3, -3.3, 4.7), (s * 4.1 + e * .62, -3.55, 5.3), (s * 4.1 + e * .14, -3.7, 5.9)], [.32, .24, .04], [FER, FER2][(e + 1) // 2], (7, 5, 3)[L]) for e in (-1, 1)]
-    if L == 0: [b.sphere((2.3 * math.cos(a) * .9, .4 + 1.6 * math.sin(a) * .9, 3.0), .07, FER2, 4, 6) for a in np.arange(16) * TAU / 16]
-    P.solid(0, .4, 1.5, 5.2, 3.6, 2.2); [P.solid(s * 4.4, .6, 0, .8, 3.4, 1.8) for s in (-1, 1)]; [P.solid(s * 4., -3.1, 3, 1.4, 1.2, 2.5) for s in (-1, 1)]; return P
+        b.tube([(s * .52, -.55, 4.5), (s * .66, -.62, 5.50)], .045, FE[1], 6); b.tube([(s * .655, -.62, 5.38), (s * .675, -.625, 5.62)], .085, FE[2], 7)
+        for k in range(4): y = -.78 + .50 * k; q = [(s * 1.45, y, 3.95 + .10 * (k % 2)), (s * (2.95 + .10 * k), y * 1.9, 4.05 - .12 * k), (s * (4.15 - .12 * k), y * 2.9, 1.95), (s * (4.75 - .26 * k), y * 3.3, 0)]; b.tube(q, [.075, .065, .060, .045], FE[k % 3], 5 if L == 0 else 4); P.solid(q[3][0], q[3][1], 0, .3, .3, 2.0)
+    b.tube([(1.45, -.75, 4.10), (2.05, -.85, 4.35), (2.50, -.92, 4.95), (2.42, -.95, 5.55)], [.13, .17, .20, .17], FE[1], 7); b.tube([(-1.35, -.80, 3.85), (-1.62, -.95, 3.35), (-1.30, -1.10, 2.85), (-.75, -1.2, 2.55)], [.15, .20, .24, .22], FE[1], 7)
+    chapa([(2.16, 5.30), (2.62, 5.35), (2.72, 5.80), (2.68, 6.15), (2.78, 6.45), (2.58, 6.88), (2.50, 6.50), (2.40, 6.18), (2.34, 5.92), (2.22, 6.02), (2.06, 6.30), (2.10, 6.52), (1.86, 6.82), (1.74, 6.42), (1.84, 6.05), (1.98, 5.70)], -.95, .24, FE[0])
+    chapa([(-1.08, 2.86), (-.62, 2.90), (.10, 2.72), (.95, 2.52), (1.62, 2.38), (2.35, 2.02), (3.25, 1.22), (2.62, 1.34), (2.36, 1.62), (2.10, 1.48), (1.78, 1.74), (1.45, 1.52), (1.20, 1.76), (.92, 1.50), (1.00, 1.16), (1.30, .98), (1.42, .70), (1.72, .74), (1.86, .48), (2.20, .54), (2.42, .30), (3.12, .16), (2.86, .0), (1.60, .0), (.98, .20), (.52, .72), (.10, 1.32), (-.36, 1.90), (-.80, 2.36)], -1.22, .30, FE[0])
+    if L < 2: b.tube([(-.9, -1.40, 2.70), (.6, -1.42, 2.10), (1.9, -1.42, 1.95)], .05, FE[2], 5); b.tube([(-.3, -1.40, 1.95), (.6, -1.42, .95), (1.8, -1.42, .30)], .05, FE[2], 5); [b.sphere((x, -1.38, z), (.05, .04, .05), FE[1], 4, 6) for x, z in ((-.6, 2.6), (0, 2.4), (.6, 2.2), (1.3, 2.1), (.4, 1.3), (.9, .7), (1.4, .35))]
+    P.solid(0, 0, 3.7, 3.4, 2.2, .95); P.solid(.95, -1.22, 0, 4.2, .4, 2.6); P.light((0, -3.4, .8), 'ffb070', 10); return P
 
 
 def sombrinha(b, x, y, z, r, k, L, cabo=True, inv=False):

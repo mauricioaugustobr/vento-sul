@@ -67,9 +67,10 @@ def camara(L):
     b.add([(-w / 2 + .3, y - d / 2 + .3, H), (w / 2 - .3, y - d / 2 + .3, H), (w / 2 - .3, y + d / 2 - .3, H), (-w / 2 + .3, y + d / 2 - .3, H)], [(0, 1, 2, 3)], ROOF); hip_roof(b, w - 5, d - 4, H + .1, 2.2, TILE, 0, y, .3, max(1, L))
     for x0, x1 in ((.2, c - 6.1), (c + 6.1, w - .2)): balaustrada(F, x0, x1, H + .05, 1.15, SAB, L)
     for Q in (Rr, Lf, Bk): balaustrada(Q, .2, Q.L - .2, H + .05, 1.15, SAB, max(L, 1 if Q is Bk else 0))
-    for i, x in enumerate((.55, bay * 3, bay * 6, w - .55)):
-        q = F.p(x, H, -.12); b.box(q + (0, 0, .8), (1.0, 1.0, 1.6), SAB, .04, 1)
-        if L < 2: estatua(b, ('orador', 'guarda', 'guarda', 'orador')[i], q + (0, 0, 1.6), 2.3, SABD, (.2, -.25, .3, -.2)[i], 1)
+    import esculturas as Es; V_ = []  # the four virtues stand at the corners of the roof, as on the museum of the Inconfidência
+    for x in (bay * 3, bay * 6): b.box(F.p(x, H, -.12) + (0, 0, .62), (.8, .8, 1.24), SAB, .04, 1)
+    for k, (Q, x) in enumerate(((F, .55), (F, w - .55), (Bk, .55), (Bk, w - .55))): q = Q.p(x, H, -.12); b.box(q + (0, 0, .8), (1.0, 1.0, 1.6), SAB, .04, 1); V_.append(Es.virtude(k, L, 2.45, q[2] + 1.58, (q[0], q[1]), 0. if Q is F else math.pi))
+    P.cards = Es.junta(*V_)
     # clock tower
     ty = y - 1.2; tw = 5.2; T = faces(b, tw, tw, 0, ty, H); zt = 9.6
     for k, Q in enumerate(T):
@@ -124,7 +125,7 @@ def igr_b(L):
         b.revolve([(0, .06), (1.36, .06)], SABD, 26 if L == 0 else 12, 'y', co)
         if L == 0:
             for a in np.arange(14) * math.pi / 7: e = np.array([math.cos(a), 0, math.sin(a)]); b.tube([co + e * .52 + (0, -.1, .1), co + e * 1.08 + (0, -.08, .1)], [.055, .012], T, 5)
-            estatua(b, 'orador', co + (0, .02, -.78), 1.25, T, .12, 1)
+            import esculturas as Es; P.cards = Es.junta(getattr(P, 'cards', None), Es.evangelista(3, 1, 1.25, co[2] - .74, (co[0], co[1] + .04)))
     # towers
     for s in (-1, 1):
         R_, zt, cy = 2.35, 16.4, y0 + 3.9; cx = s * 7.1; n = 14 if L == 0 else 8; ps = [(cx + R_ * math.cos(a), cy + R_ * math.sin(a)) for a in [2 * math.pi * k / n for k in range(n + 1)]]; Q = segs(b, ps)
@@ -326,13 +327,20 @@ def mina(L):
 
 
 def coluna(L):
-    """Column of the square: a man with one arm raised, on a tall shaft above granite steps."""
-    P = Prefab(6.4, 6.4, 14.5); b = P.b; z = degraus(b, 4.3, 3, .22, GRAN); b.box((0, 0, z + .3), (3.0, 3.0, .6), GRAN, .05, 1); b.box((0, 0, z + 1.7), (2.2, 2.2, 2.2), GRAN, .06, 1); b.box((0, 0, z + 2.9), (2.6, 2.6, .22), GRAND, .04, 1); n = 20 if L == 0 else 8
-    b.revolve([(.95, 0), (.95, .2), (.78, .3), (.7, .5), (.6, 5.6), (.62, 5.7), (.86, 6.0), (.86, 6.15)], GRAN, n, 'z', (0, 0, z + 3.0)); b.box((0, 0, z + 9.3), (1.9, 1.9, .3), GRAND, .04, 1); estatua(b, 'orador', (0, 0, z + 9.45), 2.9, BRONZE, 0., 0 if L == 0 else 1); P.solid(0, 0, 0, 4.6, 4.6, .7); P.solid(0, 0, 0, 2.4, 2.4, 14)
+    """The monument to Tiradentes on the square of Ouro Preto: a tall tapering pier of stone with bands of wreaths and palms, a heavy cornice, and on top the martyr in bronze, in the robe of the condemned, the rope round his neck and his hands tied behind his back."""
+    import esculturas as Es; P = Prefab(6.8, 6.8, 17.6, seed=9); b = P.b; e = .05 if L == 0 else 0; PE, PE2, BZ = Mat('c2a878', .86), Mat('9c8258', .88), Mat('4a4034', .5, .5); z = degraus(b, 4.7, 3, .2, GRAN); [P.solid(0, 0, 0, 6.6 - .45 * i, 6.6 - .45 * i, .2 * (i + 1)) for i in range(3)]
+    def tronco(w0, w1, z0, z1, m): c = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; b.add([(x * w0 / 2, y * w0 / 2, z + z0) for x, y in c] + [(x * w1 / 2, y * w1 / 2, z + z1) for x, y in c], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], m)
+    for w, z0, z1, m in ((4.1, 0, .5, GRAND), (3.75, .5, 2.7, PE), (4.0, 2.7, 2.85, PE2), (4.5, 2.85, 3.0, PE2), (4.75, 3.0, 3.18, PE2)): b.box((0, 0, z + (z0 + z1) / 2), (w, w, z1 - z0), m, e, 1)
+    tronco(3.3, 2.5, 3.18, 4.0, PE); b.box((0, 0, z + 4.1), (2.6, 2.6, .2), PE2, e, 1); tronco(2.3, 1.95, 4.2, 5.2, PE); b.box((0, 0, z + 5.28), (2.05, 2.05, .16), PE2, e, 1); tronco(1.72, 1.66, 5.36, 6.9, BZ); tronco(1.62, 1.36, 6.9, 9.7, PE); tronco(1.44, 1.40, 9.7, 10.2, BZ); tronco(1.34, 1.33, 10.2, 10.45, PE); tronco(1.44, 1.42, 10.45, 10.95, BZ); b.box((0, 0, z + 11.02), (1.62, 1.62, .14), PE2, e, 1); tronco(1.40, 1.40, 11.09, 11.8, PE); b.box((0, 0, z + 11.88), (1.6, 1.6, .16), PE2, e, 1); tronco(1.62, 2.35, 11.96, 12.45, PE2); b.box((0, 0, z + 12.55), (2.7, 2.7, .22), GRAND, e, 1)
+    b.revolve([(.62, 0), (.60, .16), (.50, .30), (.46, .62), (0, .62)], PE, (20, 12, 8)[L], 'z', (0, 0, z + 12.66)); P.solid(0, 0, 0, 4.2, 4.2, z + 3.2); P.solid(0, 0, z, 1.9, 1.9, 12.6); P.solid(0, 0, z + 12.3, 2.5, 2.5, .4)
     if L < 2:
-        for k, Q in enumerate(faces(b, 2.2, 2.2, 0, 0, z + .6)): Q.box(.35, .5, 1.85, 1.6, 0, .04, BRONZE2); [Q.box(.5, .72 + i * .2, 1.7, .78 + i * .2, .04, .05, BRASS) for i in range(4)] if L == 0 else None
-        for x, y_ in ((-1, -1), (1, -1), (1, 1), (-1, 1)): b.sphere((x * 1.22, y_ * 1.22, z + .75), .16, GRAND, 6, 9)
-    return P
+        for k, Q in enumerate(faces(b, 1.70, 1.70, 0, 0, z + 5.36)): # palms on the dark band, wreaths above, dentils under the cornice, the plate below
+            [b.tube([tuple(Q.p(.85, .10, .02)), tuple(Q.p(.85 + .62 * math.sin(w), .15 + 1.15 * math.cos(w * .85), .05))], [.05, .02], BRONZE2, 5) for w in np.linspace(-1.1, 1.1, 7 if L == 0 else 5)]
+        for Q in faces(b, 1.42, 1.42, 0, 0, z + 9.95): b.tube([tuple(Q.p(.71 + .17 * math.cos(w), .17 * math.sin(w), .02)) for w in np.linspace(0, 2 * math.pi, 11)], .045, BRONZE2, 5)
+        for Q in faces(b, 1.44, 1.44, 0, 0, z + 10.70): b.tube([tuple(Q.p(.72 + .17 * math.cos(w), .17 * math.sin(w), .02)) for w in np.linspace(0, 2 * math.pi, 11)], .045, BRONZE2, 5)
+        if L == 0: [Q.box(.10 + .30 * i, 0, .27 + .30 * i, .15, .0, .13, PE) for Q in faces(b, 2.36, 2.36, 0, 0, z + 12.28) for i in range(8)]
+        for k, Q in enumerate(faces(b, 3.75, 3.75, 0, 0, z + .5)): Q.box(.85, .55, 2.9, 1.75, 0, .05, BRONZE2); [Q.box(1.02, .72 + i * .22, 2.73 - .3 * (i % 2), .78 + i * .22, .05, .065, BRASS) for i in range(4)] if L == 0 else None
+    P.cards = Es.tiradentes(L, 3.0, z + 13.26); P.solid(0, 0, z + 13.2, .8, .8, 3); [P.light((x, y, 1.2), 'ffe6bf', 12) for x, y in ((-3, -3.4), (3, -3.4), (0, 4))]; return P
 
 
 REG = dict(camara=camara, igr_b=igr_b, capela=capela, sol_a=solar, chafariz=chafariz, est_trem=est_trem, maria_f=maria_f, vagao=vagao, mina=mina, coluna=coluna)

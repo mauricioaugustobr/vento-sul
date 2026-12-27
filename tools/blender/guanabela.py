@@ -241,14 +241,14 @@ def estad_m(L):
 
 # ------------------------------------------------------------------ the monument on the peak
 def monum_a(L):
-    """Christ the Redeemer: thirty metres of soapstone with the arms opened over the city, on a pedestal eight metres tall with a small chapel inside (the figure is in cristo.py)."""
-    import cristo; P = Prefab(29, 14, 38.4, seed=13); b = P.b; h = 30.; z0 = 8.2; o = [(5.6 * math.cos(math.pi * (k + .5) / 4), 5.6 * math.sin(math.pi * (k + .5) / 4)) for k in range(8)]; esc = lambda f: [(x * f, y * f) for x, y in o]; GN = Mat('4d4a46', .42); GN2 = Mat('3e3b38', .38)
-    for f0, a, c, m in ((1.14, 0, .45, GN2), (1.06, .45, 1.1, GN), (.93, 1.1, 7.0, GN), (.97, 7.0, 7.35, GN2), (1.03, 7.35, 7.8, SABAO2), (1.08, 7.8, z0, SABAO)): b.extrude(esc(f0), a, c, m)
-    ap = 5.6 * math.cos(math.pi / 8); F = arch.Face(b, (-1.4, -ap * .93, 0), (1, 0, 0), L); [F.box(x0, .45, x1, z1, -.3, .24, SABAO) for x0, x1, z1 in ((0, .42, 4.05), (2.38, 2.8, 4.05))]; F.box(-.14, 4.05, 2.94, 4.5, -.3, .3, SABAO); MP = Mat('5a3a24', .7); F.box(.42, .45, 2.38, 4.05, -.3, .06, MP); L < 2 and [F.box(x + .08, z + .08, x + .90, z + .98, .05, .10, Mat('6d4a30', .7)) for x in (.42, 1.40) for z in (.45, 1.62, 2.82)]; F.box(-.45, 5.05, 3.25, 6.45, 0, .1, OURO); P.sign(F, -.35, 5.15, 3.15, 6.35, .12, 'nome')
-    if L < 2: # joints of the granite and a cross over the door
-        for k in range(8): a0, a1 = math.pi * (k - .5) / 4, math.pi * (k + .5) / 4; [b.tube([(5.6 * .932 * math.cos(q), 5.6 * .932 * math.sin(q), z) for q in (a0, a1)], .025, GN2, 4, caps=False) for z in (2.6, 4.1, 5.6)] if L == 0 else None
+    """Christ the Redeemer: thirty metres of soapstone with the arms opened over the city, on eight metres of dark granite with the door of a small chapel at the back (the figure is in cristo.py, after photographs of the monument)."""
+    import cristo; P = Prefab(30.4, 13, 38.4, seed=13); b = P.b; h = 30.; z0 = 8.2; oc = lambda m, c, d: [(m, -c * d / m), (m, c * d / m), (c, d), (-c, d), (-m, c * d / m), (-m, -c * d / m), (-c, -d), (c, -d)]; GN = [Mat(c, .42) for c in ('4a4038', '463d35', '4e443b')]; GN2 = Mat('3b332c', .38)
+    for i, (m, a, z) in enumerate(((6.36, 0, .5), (6.24, .5, 2.6), (6.16, 2.6, 4.7), (6.08, 4.7, 6.8))): b.extrude(oc(m, m * .62, m * .92), a, z, GN2 if i == 0 else GN[i % 3])
+    for m, a, z, q in ((5.42, 6.8, 7.95, GN[1]), (5.50, 7.95, z0, GN2)): b.extrude(oc(m, m * .62, m * .86), a, z, q)
+    F = arch.Face(b, (1.4, 5.66, 0), (-1, 0, 0), L); [F.box(x0, .5, x1, z1, -.3, .22, SABAO) for x0, x1, z1 in ((0, .42, 4.05), (2.38, 2.8, 4.05))]; F.box(-.14, 4.05, 2.94, 4.45, -.3, .28, SABAO); MP = Mat('5a3a24', .7); F.box(.42, .5, 2.38, 4.05, -.3, .06, MP); L < 2 and [F.box(x + .08, z + .08, x + .90, z + .98, .05, .10, Mat('6d4a30', .7)) for x in (.42, 1.40) for z in (.5, 1.67, 2.87)]
+    F = arch.Face(b, (-1.7, -5.60, 0), (1, 0, 0), L); F.box(0, 3.15, 3.4, 4.35, 0, .09, Mat('6a5228', .4, .7)); P.sign(F, .10, 3.25, 3.3, 4.25, .11, 'nome')
     P.cards = cristo.figura(L, h, z0 - .02)
-    P.solid(0, 0, 0, 10.6, 10.6, z0); P.solid(0, 0, z0, 5.6, 4.4, 17); P.solid(0, 0, z0 + 17, 22.4, 2.0, 8.2); P.solid(0, 0, z0 + 22.6, 28, 1.0, 2.2); P.solid(0, 0, z0 + 25, 2.6, 2.6, 5); [P.light(p, c, r) for p, c, r in (((-9, -11, 1.2), 'f4f6ff', 24), ((9, -11, 1.2), 'f4f6ff', 24), ((0, 11, 1.2), 'f4f6ff', 20))]; return P
+    P.solid(0, 0, 0, 12.4, 7.8, 6.8); P.solid(0, 0, 0, 8.4, 11.4, 6.8); P.solid(0, 0, 6.8, 10.6, 8.6, z0 - 6.8); P.solid(0, 0, z0, 7.8, 5.4, 20.4); P.solid(0, 0, z0 + 20.4, 21, 2.0, 4.9); P.solid(0, 0, z0 + 23.6, 30, 1.0, 1.6); P.solid(0, 0, z0 + 25, 3, 3, 5); [P.light(p, c, r) for p, c, r in (((-9, -11, 1.2), 'f4f6ff', 24), ((9, -11, 1.2), 'f4f6ff', 24), ((0, 8.4, 1.2), 'f4f6ff', 18))]; return P
 
 
 def mirante_a(L):

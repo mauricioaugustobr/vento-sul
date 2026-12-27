@@ -189,10 +189,20 @@ def aud_f(L):
 
 
 def obelisco(L):
-    """Obelisk of white marble, forty metres."""
-    P = Prefab(12, 12, 42); b = P.b; z = degraus(b, 8., 3, .3, MARB_, 4); b.add([(-2.3, -2.3, z), (2.3, -2.3, z), (2.3, 2.3, z), (-2.3, 2.3, z), (-1.45, -1.45, 37), (1.45, -1.45, 37), (1.45, 1.45, 37), (-1.45, 1.45, 37), (0, 0, 41.5)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 8), (5, 6, 8), (6, 7, 8), (7, 4, 8)], MARB_); P.solid(0, 0, 0, 9.6, 9.6, .9); P.solid(0, 0, 0, 3.8, 3.8, 38)
-    if L < 2: [Q.rect(.5, .3, 4.1, 5.4, Mat(c, .4), .02) for Q, c in zip(faces(b, 4.62, 4.62, 0, 0, z), ('b8963f', '8f7a4a', 'b8963f', '8f7a4a'))]
-    P.light((0, -5, 3), 'fff0d8', 14); return P
+    """The obelisk of the heroes of 1932, beside the park: seventy-two metres of white travertine that hardly narrows, cut flat on top, figures in relief on its lower third, and the two lines everybody knows on the wall at its foot."""
+    import esculturas as Es; from props import text; from carkit import M4; P = Prefab(17, 17, 74.6, seed=12); b = P.b; TV, TV2 = Mat('e4dfd2', .7), Mat('cfc8b8', .78); BZ = Mat('6d6552', .5, .4); h = 2.5; b.box((0, 0, h / 2 - .3), (15, 15, h + .6), TV, .05 if L == 0 else 0, 1); b.box((0, 0, h + .02), (15.3, 15.3, .22), TV2); P.solid(0, 0, -.5, 15, 15, h + .62)
+    for s_ in (-1, 1): stairs(b, (s_ * 8.6, 3.0, 0), (s_ * 7.5, 3.0, h), 3.0, TV2, 9) if False else None
+    n = 10; [(b.box((x, 7.5 + .34 * (n - i - .5), h * (i + 1) / n - .5), (5.0, .36, 1.0), TV2, 0, 1), P.solid(x, 7.5 + .34 * (n - i - .5), h * (i + 1) / n - 1, 5.0, .34, 1.0)) for i in range(n) for x in (0,)]  # stairs at the back
+    w0, w1, H = 4.3, 3.3, 72.; c = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; k = (14, 6, 1)[L]
+    for i in range(k): a0, a1 = w0 + (w1 - w0) * i / k, w0 + (w1 - w0) * (i + 1) / k; z0, z1 = h + H * i / k, h + H * (i + 1) / k; b.add([(x * a0, y * a0, z0) for x, y in c] + [(x * a1, y * a1, z1) for x, y in c], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], TV if i % 2 == 0 else Mat('e0dbcd', .72))
+    b.add([(x * w1, y * w1, h + H) for x, y in c], [(0, 1, 2, 3)], TV2); P.solid(0, 0, h, 2 * w0, 2 * w0, 24); P.solid(0, 0, h + 24, 7.4, 7.4, 48)
+    for x in np.linspace(-7.1, 7.1, 7): L < 2 and b.box((x, -7.1, h + .62), (.42, .42, 1.0), TV, .03 if L == 0 else 0, 1)
+    L < 2 and [b.tube([(-7.1, -7.1, h + z), (7.1, -7.1, h + z)], .055, Mat('4a4a46', .5, .4), 6) for z in (.55, .95)]; P.solid(0, -7.1, h, 14.4, .4, 1.15)
+    B_ = np.c_[[1, 0, 0], [0, 0, 1], [0, -1, 0]]; [text(b, t, .62, BZ, M4(B_, (0, -7.54, z))) for t, z in (('VIVERAM POUCO PARA MORRER BEM', 1.62), ('MORRERAM JOVENS PARA VIVER SEMPRE', .72))]
+    F = Face(b, (-1.3, -w0 + .03, 0), (1, 0, 0), L); F.box(0, h, 2.6, h + 4.0, -.2, .12, TV2); F.box(.35, h, 2.25, h + 3.6, .1, .14, Mat('3a3530', .6, .3))
+    C_ = []; W = lambda z: w0 + (w1 - w0) * (z - h) / H
+    for x, z, k_, a in ((-2.5, 9.5, 0, 3.9), (.3, 10.8, 1, 4.2), (2.7, 9.0, 3, 3.6), (-1.7, 16.2, 2, 4.0), (1.7, 17.0, 0, 3.8), (-.1, 22.6, 3, 4.4)): C_.append(Es.relevo(k_, max(L, 1), a, z, (x, -W(z + 2) + .10), 0.)); C_.append(Es.relevo((k_ + 1) % 4, max(L, 1), a, z, (W(z + 2) - .10, x), math.pi / 2)) if L == 0 else None
+    P.cards = Es.junta(*C_); [P.light((x, y, 3.6), 'fff2dc', 30) for x, y in ((-6.6, -6.6), (6.6, -6.6), (0, 6.8))]; return P
 
 
 def mastro_a(L, arcos=False):
