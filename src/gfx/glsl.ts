@@ -871,7 +871,10 @@ void main(){ float r=length(vU); if(r>1.) discard; float n=vT<0.?.5:texture(uDet
   float a=smoothstep(1.,.25,r+(n-.5)*.7)*vC.a; float l=.62+.38*vU.y;
   // by night smoke is grey, not sky blue, and takes the light of the street lamps
   vec3 am=uAmbT*.9+uAmbS*.5; am=mix(am,vec3(dot(am,vec3(.3,.5,.2))),.78*uAtm.w); vec4 lm=texture(uLamp,(vP.xz-uMap.xy)*uMap.z); am+=lm.rgb*lm.rgb*uMap.w*uAtm.w*.5*smoothstep(11.,3.,vP.y-lm.a*255.)*luz(vP.xz);
-  vec3 c=toLin(vC.rgb)*(am+uSunC*.42*l); gl_FragColor=vec4(applyFog(c,vP)*a,a); }`;
+  vec3 c=toLin(vC.rgb)*(am+uSunC*.42*l);
+  // drops of water (and not smoke) open the light at 42 degrees round the point opposite the sun: a rainbow, where a real one would stand
+  if(vC.b>.95){ float q=(degrees(acos(clamp(-dot(normalize(vP-uCam),uSun),-1.,1.)))-39.4)/3.8; if(q>0.&&q<1.) c+=max(vec3(0.),1.-abs(vec3(q)-vec3(.80,.52,.24))*vec3(4.2,3.6,3.8))*uSunC*.62*(1.-uAtm.w)*smoothstep(0.,40.,distance(vP,uCam)); }
+  gl_FragColor=vec4(applyFog(c,vP)*a,a); }`;
 export const SIGN_VERT = /* glsl */ `
 ${COMMON}
 varying vec3 vP,vN; varying vec2 vU; attribute float aE; varying float vE; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; vN=mat3(modelMatrix)*normal; vU=uv; vE=aE; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;

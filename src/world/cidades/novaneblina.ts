@@ -83,7 +83,7 @@ function monta(L: Layout) {
 }
 
 const novaneblina: Cidade = {
-  id: 'novaneblina', nome: 'Nova Neblina', seca: true, costa: [], ilha: null, rios: [{ p: LAGO, k: 3 }, { p: POCO, k: 1 }, { p: CANION, w: [40, 30, 26, 24, 24, 26, 26, 28, 28, 30, 34, 40], k: 1 }],
+  id: 'novaneblina', nome: 'Nova Neblina', seca: true, costa: [], ilha: null, nevoa: [{ x: QUEDA.x, y: 2, z: QUEDA.z - 20, r: 11, dx: 0, dz: -1, n: 7 }], rios: [{ p: LAGO, k: 3 }, { p: POCO, k: 1 }, { p: CANION, w: [40, 30, 26, 24, 24, 26, 26, 28, 28, 30, 34, 40], k: 1 }],
   montes: [{ x: -1090, z: 700, r: 460, h: 90 }, { x: -420, z: 940, r: 430, h: 46 }, { x: -1120, z: -60, r: 330, h: 60 }, { x: 1130, z: 20, r: 300, h: 60 }, { x: -700, z: -900, r: 380, h: 50 }, { x: 1080, z: -760, r: 330, h: 70 }],
   planos: [[-215, -1000, 760, -690, 11, 60], [150, -640, 200, -593, 14.5, 22], [560, 560, 760, 644, 50, 26], [570, 770, 730, 878, BORDA, 40], [730, 822, 790, 868, BORDA, 30]], relevo, longe: serra,
   ruas: RUAS, pista: { x0: -180, x1: 720, z: -870, w: 32, y: 11 }, campo: null,

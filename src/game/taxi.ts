@@ -64,7 +64,7 @@ export class Taxi {
   get disponivel() {
     const g = this.g, p = g.player;
     return !this.atual && !!g.traffic && !g.dir?.run && !g.dir?.ending && !g.police?.level && !g.predios.dentro &&
-      !g.trem?.vou && !p.me.down && !p.auto && !p.enter && !p.load && !p.locked && p.control && p.busy <= 0 &&
+      !g.embarcado && !p.me.down && !p.auto && !p.enter && !p.load && !p.locked && p.control && p.busy <= 0 &&
       !g.empina.on && p.walker.mode === 'chao';
   }
 
@@ -173,7 +173,7 @@ export class Taxi {
     if (!c) return;
     const g = this.g, p = g.player, a = c.carro, v = a.v, b = v.b.p, d = c.piloto;
     const esperando = c.fase === 'buscando' || c.fase === 'esperando';
-    if (g.dir?.run || g.dir?.ending || g.police?.level || p.me.down || p.enter || g.trem?.vou || g.predios.dentro ||
+    if (g.dir?.run || g.dir?.ending || g.police?.level || p.me.down || p.enter || g.embarcado || g.predios.dentro ||
         (esperando ? p.auto !== null : p.auto !== a) || a.gone || v.dead || v.broken || v.b.u.y < .3 ||
         c.motorista.down || a.driver !== c.motorista) {
       this.liberar(); return;

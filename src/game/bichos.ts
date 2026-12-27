@@ -34,7 +34,21 @@ export class Bichos {
       f.t += dt; if (f.t > 45 || hypot(P.x - f.x, P.z - f.z) > 60) { g.props.free(f.h); return false; } M.compose(P0.set(f.x, f.y, f.z), Q.setFromEuler(E.set(f.y > f.chao ? f.t * 5 : 1.4, f.x * 7, 0, 'YXZ')), S.set(1, 1, 1)); if (f.h >= 0) g.props.put(f.h, M); return true;
     });
   }
-  update(dt: number) { this.nada(dt); if (CIDADE.mangas) this.mangas(dt, CIDADE.mangas); for (const q of this.voos) this.voa(q, dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
+  /** Clouds of spray at the foot of the falls, blown downriver. */
+  private neblina(dt: number) { const g = this.g, c = g.cam.pos; for (const q of CIDADE.nevoa!) { const d = hypot(q.x - c.x, q.z - c.z); if (d > 420) continue; let k = q.n * dt * (d < 200 ? 1 : 0.5); while (k > 0) { if (g.rnd() < k) { const a = (g.rnd() - 0.5) * 2 * q.r; g.fx.puff(q.x - q.dz * a, q.y + g.rnd() * 3, q.z + q.dx * a, 1, 5.5 + g.rnd() * 5, [0.94, 0.97, 0.99], 0.3, 3.3, 5.4, 3); } k -= 1; } } }
+  /** Coatis wait by the walk: whoever stops close loses a biscuit, not every time. */
+  private ladroes: { h: number; x: number; y: number; z: number; r: number; t: number; alvo: [number, number] | null }[] | null = null; private folga = 12;
+  private quatis(dt: number) {
+    const g = this.g, P = g.player, Z = CIDADE.quatis!, c = g.cam.pos; if (hypot(Z.x - c.x, Z.z - c.z) > Z.r + 120) { if (this.ladroes) { for (const q of this.ladroes) g.props.free(q.h); this.ladroes = null; } return; }
+    this.ladroes ??= Array.from({ length: Z.n }, () => { const a = g.rnd() * 6.283, d = Math.sqrt(g.rnd()) * Z.r, x = Z.x + Math.sin(a) * d, z = Z.z + Math.cos(a) * d; return { h: g.props.alloc('quati', 0xffffff, 0xffffff, 120), x, y: g.lay.ground(x, z), z, r: g.rnd() * 6.283, t: g.rnd() * 5, alvo: null }; }); this.folga -= dt;
+    for (const q of this.ladroes) {
+      const d = hypot(P.x - q.x, P.z - q.z), pe = !P.auto && P.walker.mode === 'chao' && Math.abs(P.y - q.y) < 1.5; if ((q.t -= dt) < 0) { q.t = 2 + g.rnd() * 6; if (pe && d < 11 && this.folga < 4) q.alvo = [P.x + (g.rnd() - 0.5) * 1.6, P.z + (g.rnd() - 0.5) * 1.6]; else if (g.rnd() < 0.55) { const a = g.rnd() * 6.283, e = Math.sqrt(g.rnd()) * Z.r; q.alvo = [Z.x + Math.sin(a) * e, Z.z + Math.cos(a) * e]; } else q.alvo = null; }
+      let anda = 0; if (q.alvo) { const dx = q.alvo[0] - q.x, dz = q.alvo[1] - q.z, l = hypot(dx, dz); if (l < 0.35) q.alvo = null; else { const v = d < 11 ? 2.3 : 1.1, nx = q.x + (dx / l) * v * dt, nz = q.z + (dz / l) * v * dt, y = g.lay.ground(nx, nz); if (Math.abs(y - q.y) < 0.5 && g.ter.shore(nx, nz) > 1.5) { q.x = nx; q.z = nz; q.y = y; anda = v; } else q.alvo = null; q.r += wrapPi(Math.atan2(dx, dz) - q.r) * Math.min(1, dt * 7); } } else if (pe && d < 9) q.r += wrapPi(Math.atan2(P.x - q.x, P.z - q.z) - q.r) * Math.min(1, dt * 4);
+      if (pe && d < 1.35 && this.folga < 0 && !g.dir?.quiet) { this.folga = 45 + g.rnd() * 40; const n = Math.min(3, P.money); P.money -= n; g.audio?.ui('passa'); g.hud?.toast(['O quati levou o seu biscoito!', 'The coati took your biscuit!', '¡El coatí te robó la galleta!'], ['Ele agradece. Mentira, não agradece.', 'It says thank you. No, it doesn’t.', 'Te lo agradece. Mentira, no lo agradece.'], 'lugar'); const a = Math.atan2(q.x - P.x, q.z - P.z); q.alvo = [q.x + Math.sin(a) * 9, q.z + Math.cos(a) * 9]; q.t = 5; }
+      const s = g.time * 11 + q.t; M.compose(P0.set(q.x, q.y + (anda ? Math.abs(Math.sin(s)) * 0.03 : 0), q.z), Q.setFromEuler(E.set(anda ? 0.05 * Math.sin(s) : 0, q.r + (anda ? 0.09 * Math.sin(s * 0.5) : 0), 0, 'YXZ')), S.set(1, 1, 1)); if (q.h >= 0) g.props.put(q.h, M);
+    }
+  }
+  update(dt: number) { this.nada(dt); if (CIDADE.nevoa) this.neblina(dt); if (CIDADE.quatis) this.quatis(dt); if (CIDADE.mangas) this.mangas(dt, CIDADE.mangas); for (const q of this.voos) this.voa(q, dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
   /** Under the skirt somebody runs, stops, bows and spins with the drums. */
   private danca(dt: number) {
     const g = this.g, c = g.cam.pos, t = g.time; for (const q of this.bois) {

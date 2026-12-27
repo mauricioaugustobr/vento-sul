@@ -25,7 +25,7 @@ export interface Cidade {
   /** what is written in the streets: names on great buildings (text|ground|letters|face) in the order of Inst.k, other names for shops and services, six hotels, the big one of the town, where the highway leads */
   placas?: { nome?: string[]; troca?: Record<string, string>; hotel?: string[]; grande?: string; /** names of the office towers, by their letter */ torres?: Record<string, string>; rumo?: [string, string][]; trem?: string; /** painted walls and the paintings of a museum */ arte?: boolean; /** boards of the market stalls */ feira?: string[] };
   /** colours that differ from those of São Telmo, by their place in TOM of gfx/materials.ts, tint of the leaves, line where two waters meet */ tons?: Record<number, [number, number, number]>; folha?: [number, number, number]; encontro?: [number, number, number, number];
-  /** how often each weather comes, and how thick the air is */ clima?: Partial<Record<'limpo' | 'nublado' | 'neblina' | 'chuva' | 'temporal', number>>; ar?: number; /** the hours between which it rains every single day */ chuvaDaTarde?: [number, number]; /** model of the trees that drop ripe fruit on whoever is below, and of the fruit */ mangas?: [string, string];
+  /** how often each weather comes, and how thick the air is */ clima?: Partial<Record<'limpo' | 'nublado' | 'neblina' | 'chuva' | 'temporal', number>>; ar?: number; /** the hours between which it rains every single day */ chuvaDaTarde?: [number, number]; /** model of the trees that drop ripe fruit on whoever is below, and of the fruit */ mangas?: [string, string]; /** spray of a waterfall: middle of its foot, reach along it, direction it blows to, how much */ nevoa?: { x: number; y: number; z: number; r: number; dx: number; dz: number; n: number }[]; /** thieves of biscuits */ quatis?: { x: number; z: number; r: number; n: number };
   /** model groups that nothing here uses, and groups of other cities that are used here */ dispensa?: string[]; traz?: string[];
   /** what the title screen shows while the game waits: a camera move, where the city around it is alive, hour and sky */ vistas?: { de: [number, number, number]; de2: [number, number, number]; para: [number, number, number]; para2: [number, number, number]; fov: number; hora: number; ceu: 'limpo' | 'nublado' | 'neblina' | 'chuva' | 'temporal' }[];
   /** sights of the city for the passport: name of the spot, title, and something true about the place it recalls */ postais?: { k: string; nome: readonly [string, string, string]; fato: readonly [string, string, string]; r?: number }[];
@@ -36,7 +36,7 @@ export interface Cidade {
   /** where people stroll away from the pavements of the streets: covered streets, squares, the shore of a lake */ passeios?: V2[][];
   /** animals that move about */ bichos?: import('../game/bichos.ts').Bando[];
   /** wind turbines (eolica_t) whose rotors turn */ helices?: number;
-  /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha;
+  /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha; /** and other rides on lines of their own */ trens?: import('../game/trem.ts').Linha[];
   /** Fills the map: called by Layout in place of the steps of São Telmo. */ monta?: (L: import('./layout.ts').Layout) => void;
 }
 export const X0 = -1300, Z0 = -1250, CELL = 5, N = 520, SIZE = N * CELL;          // height grid: N cells per side
