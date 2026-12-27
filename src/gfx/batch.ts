@@ -1,4 +1,5 @@
 // GPU batches: thousands of objects of many shapes in one multi-draw call, culled and LOD-selected per pass on the CPU.
+import { INTEIROS } from './inteiros.ts';
 import { BufferAttribute, BufferGeometry, DataTexture, FloatType, GLBufferAttribute, Mesh, RedIntegerFormat, RGBAFormat, UnsignedIntType, type Camera, type Material, type Matrix4 } from 'three';
 import type { Dados, Geo, Malha } from './glb.ts';
 
@@ -42,7 +43,7 @@ export class GeoPool {
   geometry: BufferGeometry; start: number[] = []; count: number[] = []; rad: number[] = []; mid: number[] = []; ids = new Map<string, number>();
   constructor(list: { key: string; g: Geo }[], pele = false) {
     // where a simpler level has to do, it answers to both names
-    const tem = new Set(list.map((q) => q.key)), troca: [string, string][] = [], L = list.filter(({ key, g }) => { const b = key.replace(/\.0$/, '.1'); if (b === key || !tem.has(b) || !PLACA.simples?.(g)) return true; troca.push([key, b]); return false; });
+    const tem = new Set(list.map((q) => q.key)), troca: [string, string][] = [], L = list.filter(({ key, g }) => { const b = key.replace(/\.0$/, '.1'); if (b === key || !tem.has(b) || !PLACA.simples?.(g) || INTEIROS.has(key)) return true; troca.push([key, b]); return false; });
     let nv = 0, ni = 0; for (const { g } of L) { nv += g.nv; ni += g.ni; } const c = new Cofre(nv, ni, pele); this.geometry = c.geometry; let v = 0, k = 0;
     const poe = (d: Dados) => { c.poe(d, v, k); this.rad.push(d.r); this.mid.push(d.cx, d.cy, d.cz); }; for (const { key, g } of L) { const m = g as Partial<Malha>; if (m.mostra && PLACA.gl) (g as Malha).mostra(poe); else poe(g); this.ids.set(key, this.start.length); this.start.push(k * 4); this.count.push(g.ni); v += g.nv; k += g.ni; m.solta?.(); } for (const [a, b] of troca) this.ids.set(a, this.ids.get(b)!); for (const [k, i] of [...this.ids]) if (k.endsWith('.1')) { const z = k.slice(0, -1) + '0'; if (!this.ids.has(z)) this.ids.set(z, i); }
   }

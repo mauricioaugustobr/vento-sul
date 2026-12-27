@@ -16,6 +16,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Seis máquinas dividem os testes: cada uma leva um sexto dos arquivos e um sexto das cidades.
+  testar:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.parte }}/6 --exclude tests/cidades.test.ts
+      - run: npm test -- tests/cidades.test.ts
+        env:
+          PARTE: ${{ matrix.parte }}/6
+
   montar:
     runs-on: ubuntu-latest
     steps:
@@ -26,7 +44,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
@@ -35,7 +52,7 @@ jobs:
 
   publicar:
     if: github.event_name != 'pull_request'
-    needs: montar
+    needs: [testar, montar]
     runs-on: ubuntu-latest
     permissions:
       pages: write

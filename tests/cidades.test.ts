@@ -17,7 +17,9 @@ const loja = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem:
 /** A game that has just arrived. */
 async function chega(id: string, modo: Modo | '' = ''): Promise<Game> { const g = await newGame({}, 60, id), s = fresh(), z = g.lay.spots.zefa; g.spawnPlayer('teo', z.x, z.y, z.z, z.r); g.dir = new Director(g); s.cidade = id; s.chega = modo; s.money = 5000; if (modo === '') { s.x = z.x; s.y = z.y; s.z = z.z; } g.dir.load(s); return g; }
 
-describe.each(DESTINOS.filter((d) => d.id !== 'saotelmo').map((d) => d.id))('%s', (id) => {
+/** On GitHub six machines share the cities: PARTE=2/6 takes every sixth one, from the second on. Without it all of them are looked at. */
+const [PARTE, DE] = (process.env.PARTE ?? '1/1').split('/').map(Number), minha = (id: string) => DESTINOS.findIndex((d) => d.id === id) % DE === PARTE - 1;
+describe.each(DESTINOS.filter((d) => d.id !== 'saotelmo' && minha(d.id)).map((d) => d.id))('%s', (id) => {
   it('is built whole: every model is fetched, every great building found its place, nothing stands in the road', async () => {
     const g = await chega(id), L = g.lay, tem = new Set(grupos(id, CIDADE.dispensa, CIDADE.traz)); expect(CIDADE.id).toBe(id); expect(L.apertos, 'without room').toEqual([]); const falta = new Set<string>(); for (const i of [...L.inst, ...L.plants]) if (!tem.has(PREFABS[i.n].g)) falta.add(i.n); expect([...falta], 'models of groups that are not fetched').toEqual([]);
     const rua: string[] = []; for (const i of L.inst) { const m = PREFABS[i.n]; if (m.h * i.s < 4 || m.w * m.d < 30 || /^(portico|guindaste|ponte|arcos|apot)/.test(i.n)) continue; if (L.roadDist(i.x, i.z, false) < Math.min(m.w, m.d) * 0.3) rua.push(`${i.n} ${i.x | 0},${i.z | 0}`); } expect(rua, 'in the road').toEqual([]); expect(existsSync(new URL(`../public/assets/postais/${id}.webp`, import.meta.url)), 'postcard').toBe(true);
@@ -45,7 +47,7 @@ describe.each(DESTINOS.filter((d) => d.id !== 'saotelmo').map((d) => d.id))('%s'
 /** Walks in a straight line over the ground. */
 function anda(g: Game, x: number, z: number, secs = 12): boolean { const P = g.player; P.control = false; P.script = { x, z, speed: 2.6 }; const ok = run(g, secs, () => !P.script); P.control = true; P.script = null; return ok; }
 
-describe('São Garoa', () => {
+describe.skipIf(!minha('saogaroa'))('São Garoa', () => {
   it('lets one climb to the paintings of the museum and walk among them', async () => {
     const g = await chega('saogaroa'), i = g.lay.inst.find((q) => q.n === 'museu_v')!, P = g.player, L = (a: number, b: number) => g.lay.local(i, a, b), em = (a: number, b: number, t = 12) => { const q = L(a, b); return anda(g, q[0], q[1], t); }, q = L(-11, 1.3); P.warp(q[0], g.phys.floor(q[0], q[1], i.y + 2) + 0.05, q[1], 0); run(g, 0.4); const y0 = P.y;
     expect(em(-21.3, 1.3)).toBe(true); expect(P.y - y0).toBeGreaterThan(3.9); expect(em(-21.3, -1.3)).toBe(true); expect(em(-11, -1.3)).toBe(true); expect(P.y - i.y).toBeCloseTo(8.7, 0); expect(em(-9.6, 11.8)).toBe(true); expect(em(24, 11.8, 20)).toBe(true); expect(P.y - i.y).toBeCloseTo(8.7, 0); expect(em(24, 20)).toBe(false); /* the glass holds */ expect(P.y - i.y).toBeGreaterThan(8);
@@ -61,7 +63,7 @@ describe('São Garoa', () => {
   }, 60000);
 });
 
-describe('Santa Ladeira', () => {
+describe.skipIf(!minha('santaladeira'))('Santa Ladeira', () => {
   it('has a lift between its two towns, and a bridge from the tower to the terrace', async () => {
     const g = await chega('santaladeira'), S = g.lay.spots, P = g.player, d = g.dir!, i = g.lay.inst.find((q) => q.n === 'elevador_l')!, perto = (k: string) => d.places.find((p) => p.kind === 'mirante' && Math.hypot(p.x - S[k].x, p.z - S[k].z) < 1 && Math.abs(p.y - S[k].y) < 1)!;
     P.warp(0, g.phys.floor(0, 462, 6.5) + 0.05, 462, Math.PI); run(g, 0.3); expect(anda(g, S.elevador.x, S.elevador.z, 14), 'from the street into the hall').toBe(true); const m = P.money; perto('elevador').use(); run(g, 3); expect(P.money).toBe(m - 1); expect(P.y).toBeGreaterThan(61); expect(P.y - i.y).toBeCloseTo(57.6, 0);
@@ -79,7 +81,7 @@ describe('Santa Ladeira', () => {
   }, 60000);
 });
 
-describe('Barra do Boto', () => {
+describe.skipIf(!minha('barradoboto'))('Barra do Boto', () => {
   it('lets one walk from the square into the opera house, down to the stage, and through the iron market', async () => {
     const g = await chega('barradoboto'), P = g.player, te = g.lay.inst.find((q) => q.n === 'teatro_o')!, me = g.lay.inst.find((q) => q.n === 'mercado_fe')!, L = (i: typeof te, a: number, b: number, t = 20) => { const q = g.lay.local(i, a, b); return anda(g, q[0], q[1], t); }, em = (i: typeof te, a: number, b: number) => { const q = g.lay.local(i, a, b); P.warp(q[0], g.phys.floor(q[0], q[1], i.y + 4) + 0.05, q[1], 0); run(g, 0.3); };
     em(te, 0, 39.5); expect(L(te, 0, 31), 'up the steps').toBe(true); expect(P.y - te.y).toBeCloseTo(1.9, 0); expect(L(te, 0, 20), 'into the foyer').toBe(true); expect(L(te, 0, 9), 'into the hall').toBe(true); expect(L(te, 0, -5.4), 'down the aisle').toBe(true); expect(P.y - te.y).toBeCloseTo(1.9, 0); expect(g.phys.ray(P.x, P.y + 1.6, P.z, 0, 1, 0, 40), 'a roof above').not.toBeNull();
@@ -96,7 +98,7 @@ describe('Barra do Boto', () => {
   }, 200000);
 });
 
-describe('travelling', () => {
+describe.skipIf(!minha('ouroalto'))('travelling', () => {
   it('takes the car along on the road and brings it into the garage list', async () => {
     const g = await chega('ouroalto'), S = g.lay.spots.estrada, d = g.dir!; d.save.garage.push({ id: 'hum', c1: 0xa8291f, c2: 0x1c1c1e, kit: '', box: false }); const a = g.auto('hum', S.x, S.y + 0.2, S.z, S.r, { c1: 0xa8291f, c2: 0x1c1c1e, tag: 'meu' }); d.owned.set(0, a); g.garage.add(a); g.player.sitIn(a, 0); a.v.hp = 640; run(g, 0.5); expect(parte(g, 'saotelmo', 'estrada')).toBe(true); const s = loadGame()!; expect(s.carona).toMatchObject({ id: 'hum', dono: 0 });
     const h = await newGame({}, 60, 'saotelmo'), z = h.lay.spots.zefa; h.spawnPlayer('teo', z.x, z.y, z.z, z.r); h.dir = new Director(h); h.dir.load(s); run(h, 1); expect(h.player.auto?.id).toBe('hum'); expect(Math.round(h.player.auto!.v.hp / 40)).toBe(16); expect(h.dir.owned.get(0)).toBe(h.player.auto); expect(Math.hypot(h.player.x - h.lay.spots.estrada.x, h.player.z - h.lay.spots.estrada.z)).toBeLessThan(14); expect(h.dir.offers.length).toBeGreaterThan(0);

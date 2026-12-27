@@ -10,6 +10,7 @@ import type { Rig } from '../actors/rig.ts';
 import type { Assento } from '../actors/motion.ts';
 import type { Piece } from '../physics/debris.ts';
 import type { Inst } from '../world/layout.ts';
+import { CIDADE } from '../world/map.ts';
 import { CAIXA, GRITOS, LOCUTOR, NA_FILA } from './locutor.ts';
 import { ANIVERSARIO, BELEZA } from './desafios.ts';
 import type { Game } from './game.ts';
@@ -71,7 +72,7 @@ export class Mercado {
   private liga() { const D = this.g.dir, f = D?.save.flags; if (!D || !f) return; const q = !f.tv_beleza ? BELEZA : !f.tv_aniversario ? ANIVERSARIO : (f.tv = 1 - (f.tv ?? 0)) ? BELEZA : ANIVERSARIO; this.direto = false; f['tv_' + q.id] = 1; D.start(q); }
   /** Out of nowhere: a while after they came to town the couple is on the sofa, and there it comes. Once for each commercial. */
   private chama(dt: number) {
-    const g = this.g, P = g.player, D = g.dir, f = D?.save.flags; if (!D || !f || !g.lay.spots.casa_sofa) return; if (f.desafio && !D.run && !D.quiet && P.control && !P.locked && !P.me.down && !g.embarcado) { /* chosen in the list of the cities */ const q = f.desafio === 2 ? ANIVERSARIO : BELEZA; delete f.desafio; g.police?.clear(true); f['tv_' + q.id] = 1; this.direto = false; D.start(q); return; } if (f.tv_beleza && f.tv_aniversario) return; if (D.run || P.auto || P.locked || !P.control || P.me.down || P.walker.mode !== 'chao' || g.police?.level || g.par?.p.down || g.embarcado || P.carrinho || D.offers.length || P.y > g.ter.y(P.x, P.z) + 7) return; this.tedio += dt; if (this.tedio > (f.tv_beleza ? 260 : 80)) { this.tedio = 0; this.liga(); }
+    const g = this.g, P = g.player, D = g.dir, f = D?.save.flags; if (!D || !f || !g.lay.spots.casa_sofa) return; if (f.desafio && !D.run && !D.quiet && P.control && !P.locked && !P.me.down && !g.embarcado) { /* chosen in the list of the cities */ const q = f.desafio === 2 ? ANIVERSARIO : BELEZA; delete f.desafio; g.police?.clear(true); f['tv_' + q.id] = 1; this.direto = false; D.start(q); return; } if (f.tv_beleza && f.tv_aniversario) return; if (D.run || P.auto || P.locked || !P.control || P.me.down || P.walker.mode !== 'chao' || g.police?.level || g.par?.p.down || g.embarcado || P.carrinho || D.offers.length || P.y > g.ter.y(P.x, P.z) + 7 || P.walker.speed > 3.6 || g.hud?.asking) return; { /* never in the middle of a match */ const E = CIDADE.estadio; if (E && hypot(P.x - E.x, P.z - E.z) < 100) return; } this.tedio += dt; if (this.tedio > (f.tv_beleza ? 260 : 80)) { this.tedio = 0; this.liga(); }
   }
 
   // ---- the sofa

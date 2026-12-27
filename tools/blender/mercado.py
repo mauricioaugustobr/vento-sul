@@ -212,10 +212,41 @@ def pendura(b, P, x, y, z0, w, h, kind, zt, sx=1.):
     [b.tube([(x + e * w * .38, y, z0 + h), (x + e * w * .38, y, zt)], .006, PRT, 3) for e in (-1, 1)]; b.box((x, y, z0 + h / 2), (w, .03, h), BRG); P.sign(Face(b, (x - w / 2, y - .015, 0), (1, 0, 0), 0), 0, z0, w, z0 + h, .006, kind); P.sign(Face(b, (x + w / 2, y + .015, 0), (-1, 0, 0), 0), 0, z0, w, z0 + h, .006, kind)
 
 
+def miolo(b, z):
+    """The hall in big pieces: phones never get the finest level (tools/leves.ts), and still have to find shelves, tills and counters where they walk."""
+    w, d = W - .7, D - .7; zt = z + HI; T1, T2, T3 = Mat('e6e4dd', .22), Mat('dad8d0', .24), Mat('1c5cb0', .3); cx = lambda x, y, zz, a, c, h, m: b.box((x, y, z + zz + h / 2), (a, c, h), m, 0, 1, None, (1, 1), ('bottom',)); K = [Mat(c, .45) for c in ('dd2a1f', 'ffd21a', '2f8f4a', '2f6fd0', 'f4f3ee', '8a4fc0', 'f27a1c', '6a3a1a')]
+    for i in range(13):
+        for j in range(8): x0, x1, ya, yb = -w / 2 + w * i / 13, -w / 2 + w * (i + 1) / 13, -d / 2 + d * j / 8, -d / 2 + d * (j + 1) / 8; b.add([(x0, ya, z), (x1, ya, z), (x1, yb, z), (x0, yb, z)], [(0, 1, 2, 3)], (T1, T2)[(i + j) % 2])
+    y0, y1 = -d / 2 + d * 4 / 25, -d / 2 + d * 5 / 25; b.add([(-w * .22, y0, z + .006), (w / 2, y0, z + .006), (w / 2, y1, z + .006), (-w * .22, y1, z + .006)], [(0, 1, 2, 3)], T3)
+    I = [Face(b, (w / 2, -d / 2, z), (-1, 0, 0), 0), Face(b, (w / 2, d / 2, z), (0, -1, 0), 0), Face(b, (-w / 2, d / 2, z), (1, 0, 0), 0), Face(b, (-w / 2, -d / 2, z), (0, 1, 0), 0)]; I[0].wall(0, 0, w, HI, [(W - .35 - c, 0, W - .35 - a, 3.3 - z, 0) for a, c in (SAI, ENT)], BRG, 0, .02)
+    [I[0].rect(W - .35 - (16.3 + 5.0 * i), .5, W - .35 - (11.7 + 5.0 * i), 3.2, Mat('cfe2ee', .12), .006) for i in range(5)]
+    for q in (1, 2, 3): l = d if q % 2 else w; I[q].rect(0, 0, l, HI, BRG); I[q].rect(0, 3.55, l, 3.90, AMG, .02); I[q].rect(0, 3.45, l, 3.55, VMG, .02)
+    b.add([(-w / 2, -d / 2, zt), (w / 2, -d / 2, zt), (w / 2, d / 2, zt), (-w / 2, d / 2, zt)], [(3, 2, 1, 0)], Mat('fbfcfc', .8)); [b.box((x, 0, zt - .16), (.16, d, .24), CIN) for x in np.arange(-w / 2 + 3.2, w / 2, 5.2)]; [b.box((x, y, zt - .72), (.24, 8.2, .08), LUZ) for x in (-19.5, -11.4, -6.6, -1.8, 3.0, 7.8, 12.6, 18.6) for y in (-9.6, .6, 10.6)]
+    for x in (-11.6, 14.4):
+        for y in (-4.6, 9.8): cx(x, y, 0, .5, .5, HI, BRG); cx(x, y, 0, .54, .54, 1.2, VMG)
+    for i in range(7): x = -8.6 + 3.3 * i; cx(x, -8.45, 0, .82, 3.7, .86, AZG); b.box((x, -8.45, z + .70), (.84, 3.71, .07), AMG); b.box((x, -8.75, z + .87), (.6, 2.6, .03), PRT); cx(x + .26, -8.95, .86, .08, .36, .72, PRT); b.box((x, -10.1, z + 2.3), (.5, .16, .42), VMG); b.box((x, -10.1, z + 1.5), (.05, .05, 1.3), CIN2)
+    for g, x in enumerate((-9.0, -4.2, .6, 5.4, 10.2)): # shelves: five boards a side, goods in runs of one colour
+        cx(x, 2.9, 0, 1.0, 11, .14, PRT); cx(x, 2.9, .14, .05, 11, 1.9, BRG2); cx(x, 2.9, 2.0, .14, 11, .07, AZG)
+        for k, zz in enumerate((.14, .56, .97, 1.35, 1.70)):
+            k and b.box((x, 2.9, z + zz - .012), (.94, 11, .024), BRG)
+            for e in (-1, 1):
+                for q in range(5): cx(x + e * .24, -2.6 + 11 / 5 * (q + .5), zz, .36, 2.05, (.30, .30, .28, .25, .22)[k], K[(g * 3 + k * 2 + q + (e > 0) * 5) % 8])
+        cx(x, -3.55, 0, 1.3, 1.0, .14, PALETE); cx(x, -3.55, .14, 1.2, .92, 1.35, K[(g * 2 + 1) % 8]); cx(x, 9.35, 0, 1.3, 1.0, .14, PALETE); cx(x, 9.35, .14, 1.2, .92, 1.1, K[(g * 3 + 2) % 8]); cx(x, -4.08, 0, .05, .04, 3.15, CIN2)
+    FR = [Mat(c, .5) for c in ('d83a22', 'f2a31c', '3f8f2f', 'e8d23a', '7a2f5a', '8fbf3a')]
+    for q, (x, y) in enumerate([(-22.6, v) for v in (-1.6, 2.6, 6.8)] + [(-17.8, .4), (-17.8, 5.6)]): a = 1.1 if q < 3 else 2.3; cx(x, y, 0, a, 3.6, .72, MAD_); [cx(x, y - 1.2 + 1.2 * j, .72, a - .1, 1.12, .24, FR[(q * 2 + j) % 6]) for j in range(3)]
+    cx(-14, 3, 0, 1.5, 1.5, 1.0, PALETE); cx(-14, 3, 1.0, 1.25, 1.25, .3, Mat('2c6b2f', .5))
+    xc = -5.7; cx(xc, 12.6, 0, 13.4, 1.0, .84, INOX); b.box((xc, 12.09, z + .30), (13.4, .02, .34), VMG); [cx(xc - 6 + 1.33 * j, 12.45, .84, 1.2, .6, .10, Mat(('9a1c24', 'c24a3a', 'b32a30')[j % 3], .4)) for j in range(10)]; cx(xc, 12.9, 1.28, 13.4, .42, .05, INOX); [b.box((xc - 5 + 1.6 * j, d / 2 - .25, z + 2.3), (.5, .16, 1.0), Mat(('9a1c24', 'd8b08a', 'b32a30')[j % 3], .5)) for j in range(7)]
+    cx(8.3, 12.7, 0, 9.4, .9, .9, MAD_); cx(8.3, 12.7, .9, 9.46, 1.0, .05, Mat('eadfc6', .3)); [cx(4.4 + 1.1 * j, 12.6, .95, .9, .6, .2, Mat(('c98a45', 'a8662c', 'dba75f')[j % 3], .7)) for j in range(8)]; [(cx(6 + 3.4 * j, d / 2 - .35, 0, 2.2, .5, 2.1, MAD_), [b.box((6 + 3.4 * j, d / 2 - .55, z + .5 + .5 * q), (2.0, .4, .2), Mat('c98a45', .7)) for q in range(4)]) for j in range(2)]
+    x = w / 2 - .5; cx(x + .36, 4.8, 0, .10, 17.6, 2.3, GEL); cx(x, 4.8, 0, .82, 17.6, .24, PRT); cx(x, 4.8, 2.25, .86, 17.6, .34, AZG); [(b.box((x + .05, 4.8, z + .25 + .40 * k), (.62, 17.5, .024), BRG), [cx(x + .05, -4 + 2.2 * (q + .5), .26 + .40 * k, .5, 2.05, .28, K[(k * 3 + q * 5) % 8]) for q in range(8)]) for k in range(5)]
+    for y, l in ((1.2, 6.4), (9.4, 5.4)): cx(19.4, y, 0, 1.7, l, .84, BRG); b.box((19.4, y, z + .38), (1.72, l + .02, .16), AZG); [cx(19.4, y - l / 2 + l / 5 * (j + .5), .84, 1.4, l / 5 - .1, .05, K[(j * 3 + 3) % 8]) for j in range(5)]
+    for k in range(5): m = 5 - k; cx(-19.0, -8.2, .02 + .30 * k, m * .43, m * .30, .295, (VMG, AZG2)[k % 2])
+    cx(-13.6, -12.4, 0, 2.4, 2.0, .3, AZG); cx(-13.6, -12.4, .3, 2.42, 2.02, .03, AMG); [cx(-13.6 + e, -13.0, .32, .42, .36, 1.05, PRT) for e in (-1, 1)]; cx(21.5, -13.6, 0, 4.2, .8, 1.1, AZG); cx(21.5, -13.6, 1.1, 4.3, .95, .05, BRG); [cx(-24.6 + .9 * e, -12.5, .45, .55, 2.6, .5, CIN2) for e in (0, 1)]
+
+
 def merc_gb(L):
     """The store."""
     P = Prefab(W + .8, D + 9.2, 12.6, seed=7); b, rg = P.b, P.rg; Fs = arch.faces(b, W, D); F = Fs[0]; z = Z0; b.box((0, 0, z / 2 - .3), (W + .5, D + .5, z + .52), CIN2); J = [(11.7 + 5.0 * i, .55, 16.3 + 5.0 * i, 3.45) for i in range(5)]; ho = [(ENT[0], .02, ENT[1], 3.3), *J, (SAI[0], .02, SAI[1], 3.3)]
-    F.wall(0, 0, W, H - .5, ho, BRG, L, .3); [F.glaze(*h, rg, L, .2, 3, 1, AZG, .07, ty='loja') for h in J]; [F.rect(h[0], .02, h[2], h[3], DARK, .012) for h in (ho[0], ho[-1]) if L]
+    F.wall(0, 0, W, H - .5, ho if L != 1 else [ho[0], ho[-1]], BRG, 0 if L < 2 else L, .3); [F.glaze(*h, rg, L, .2, 3, 1, AZG, .07, ty='loja') for h in J]; [F.rect(h[0], .02, h[2], h[3], DARK, .012) for h in (ho[0], ho[-1]) if L == 2]
     # the blue front with the great sign standing out over its edge
     F.box(0, 5.15, W, H, 0, .42, AZG, costas=True); F.box(0, 4.90, W, 5.15, 0, .46, AMG); F.box(0, 4.68, W, 4.90, 0, .44, VMG); F.box(-.02, H, W + .02, H + .12, -.1, .48, AMG); marca(b, F, 18.2, 6.05, 14.6, .42, L)
     if L < 2:
@@ -264,6 +295,7 @@ def merc_gb(L):
         for i in range(9): carrinho(b, -24.6, -13.6 + .26 * i, z, math.pi, 0, 0, i > 0)
         for i in range(6): carrinho(b, -23.7, -13.6 + .26 * i, z, math.pi, 0, 0, i > 0)
         P.solid(-24.15, -12.4, 0, 1.6, 3.4, 1.0); b.box((21.5, -13.6, z + .55), (4.2, .8, 1.1), AZG, .03, 1); b.box((21.5, -13.6, z + 1.12), (4.3, .95, .05), BRG, .015, 1); P.solid(21.5, -13.6, 0, 4.3, 1.0, 1.2); b.box((21.5, -13.15, z + .7), (4.0, .02, .3), AMG)
+    elif L == 1: miolo(b, z)
     e = .4; P.solid(-W / 2 + e / 2, 0, 0, e, D, H); P.solid(W / 2 - e / 2, 0, 0, e, D, H); P.solid(0, D / 2 - e / 2, 0, W, e, H); [P.solid((a + c) / 2 - W / 2, -D / 2 + e / 2, 0, c - a, e, H) for a, c in ((0, ENT[0]), (ENT[1], SAI[0]), (SAI[1], W))]; [P.solid((a + c) / 2 - W / 2, -D / 2 + e / 2, 3.3, c - a, e, H - 3.3) for a, c in (ENT, SAI)]; P.solid(0, 0, z + HI, W, D, H - 1.35 - z - HI); P.solid(-1.5, -D / 2 - 2.0, 4.05, 43, 4.6, .5)
     P.olho((-19, -11, 2), (0, -5, 2), (-13, 3, 2), (15, 5, 2), (0, 10.8, 2)); P.x['entra'] = 1; [P.light((x, y, 4.4), 'fff4dc', 13) for x, y in ((-19, -9), (-6, -9), (8, -9), (-19, 4), (-6.6, 4), (3, 4), (15.5, 4), (0, 12))]; [P.light((x, -D / 2 - 2.4, 3.8), 'fff0d0', 10) for x in (-19, -1, 15)]; return P
 
