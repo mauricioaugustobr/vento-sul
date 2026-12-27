@@ -550,6 +550,11 @@ void main(){
 #endif
 }`;
 
+/** The leaf atlas: two rows of tiles as wide as high (kind 23), below them the strip of the araucaria (kind 38). */
+const FOLHAS = /* glsl */ `
+bool eFolha(float k){ return (k>22.5&&k<23.5)||k>37.5; }
+vec2 folhaUV(vec2 u,float k){ return vec2(u.x,k>37.5?(2.+u.y)/3.:u.y*(2./3.)); }
+`;
 export const LEAF_VERT = /* glsl */ `
 
 #include <batching_pars_vertex>
@@ -557,6 +562,7 @@ export const LEAF_VERT = /* glsl */ `
 /* a draw stands for all models of one kind: the list says where they begin, then which ones they are */ float indice(){ return getIndirectIndex(int(getIndirectIndex(gl_DrawID)+.5)+gl_InstanceID); }
 #endif
 ${COMMON}
+${FOLHAS}
 attribute vec4 _pbr; attribute vec4 acol; varying vec3 vP,vN,vLp; varying vec4 vC; varying vec2 vU; flat varying float vK; varying float vD;
 void main(){
   mat4 M=modelMatrix; 
@@ -565,21 +571,22 @@ void main(){
 #else
   float md=0.;
 #endif
-  vec3 pos=position; if(md>0.) pos*=smoothstep(md,md*.86,distance(uCam,M[3].xyz)); vK=floor(_pbr.z*255.+.5); vC=vec4(toLin(acol.rgb),acol.a); vU=_pbr.xy; vec3 o=M[3].xyz; float ph=dot(o.xz,vec2(.13,.17));
-  vec4 w=M*vec4(pos,1.); float hgt=max(w.y-o.y,0.), gust=.55+.45*sin(uTime*.6+o.x*.03+o.z*.02); float bend=uWind.z*gust*.0035*hgt*hgt*.6; w.xz+=uWind.xy*min(bend,hgt*.35)*(1.+.25*sin(uTime*2.1+ph*6.));
-  if(vK>22.5&&vK<23.5){ float a=_pbr.w*(.05+.11*uWind.z); w.xyz+=a*vec3(sin(uTime*2.7+pos.x*1.9+ph*9.),.6*sin(uTime*3.3+pos.z*2.3+ph*5.),cos(uTime*2.3+pos.y*1.7+ph*7.)); }
+  vec3 pos=position; if(md>0.) pos*=smoothstep(md,md*.86,distance(uCam,M[3].xyz)); vK=floor(_pbr.z*255.+.5); vC=vec4(toLin(acol.rgb),acol.a); vU=folhaUV(_pbr.xy,vK); vec3 o=M[3].xyz; float ph=dot(o.xz,vec2(.13,.17));
+  vec4 w=M*vec4(pos,1.); float hgt=max(w.y-o.y,0.), gust=.55+.45*sin(uTime*.6+o.x*.03+o.z*.02); float bend=uWind.z*gust*.0035*hgt*min(hgt,8.)*.6; /* tall trunks are stiff */ w.xz+=uWind.xy*min(bend,hgt*.35)*(1.+.25*sin(uTime*2.1+ph*6.));
+  if(eFolha(vK)){ float a=_pbr.w*(.05+.11*uWind.z); w.xyz+=a*vec3(sin(uTime*2.7+pos.x*1.9+ph*9.),.6*sin(uTime*3.3+pos.z*2.3+ph*5.),cos(uTime*2.3+pos.y*1.7+ph*7.)); }
   vP=w.xyz; vN=mat3(M)*normal; vLp=position; vD=distance(uCam,vP); gl_Position=projectionMatrix*viewMatrix*w;
 }`;
 export const LEAF_FRAG = /* glsl */ `
 precision highp float;
 ${COMMON}
 ${LIGHT}
+${FOLHAS}
 uniform sampler2D uLeaf; uniform vec4 uSee; uniform vec3 uFolha; varying vec3 vP,vN,vLp; varying vec4 vC; varying vec2 vU; flat varying float vK; varying float vD;
 void main(){
   Surf s; s.n=normalize(vN); s.a=max(vC.rgb,0.); s.ao=clamp(vC.a,0.,1.); s.r=.62; s.m=0.; s.e=vec3(0.); s.cc=0.; s.trans=0.; float al=1.;
-  if(vK>22.5&&vK<23.5){ if(uSee.w>0.){ /* leaves between the camera and what it follows give way */ vec3 a=uSee.xyz-uCam, q=vP-uCam; float L=length(a), t=dot(q,a/L); if(smoothstep(.55,1.,length(q-a/L*t)/uSee.w+max(0.,t-L+.8))<fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))) discard; }
-    vec4 t=texture(uLeaf,vU); al=t.a; float w=max(fwidth(al),.0001); vec3 gn=cross(dFdx(vP),dFdy(vP)); float fc=abs(dot(normalize(gn+1e-9),normalize(uCam-vP))); al=clamp((al-.42)/w*.7+.5,0.,1.)*smoothstep(.10,.34,fc); if(al<.35) discard; vec3 lt=toLin(t.rgb); float bl=step(.5,vU.y)*step(vU.x,.5); lt=mix(vec3(dot(lt,vec3(.32,.58,.10))),lt,.68+.32*bl); s.a=mix(vec3(dot(s.a,vec3(.3,.6,.1))),s.a,.86+.14*bl)*lt*mix(1.75,1.12,bl)*mix(uFolha,vec3(1.),bl*.6)+.003; s.ao=mix(.28,1.,s.ao); s.trans=mix(.62,.38,bl); if(!gl_FrontFacing) s.n=mix(-s.n,s.n,.55); s.n=normalize(s.n+vec3(0.,.35,0.)); }
-  else { vec3 T,B; vec4 q=cube(vLp,s.n,T,B); vec3 d=det(q.xy*.8,vK<.5?4.:9.); s.a*=.5+.85*d.b; if(vK<.5) s.n=bump(s.n,T,B,d,.5); s.r=.85; }
+  if(eFolha(vK)){ if(uSee.w>0.){ /* leaves between the camera and what it follows give way */ vec3 a=uSee.xyz-uCam, q=vP-uCam; float L=length(a), t=dot(q,a/L); if(smoothstep(.55,1.,length(q-a/L*t)/uSee.w+max(0.,t-L+.8))<fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))) discard; }
+    vec4 t=texture(uLeaf,vU); al=t.a; float w=max(fwidth(al),.0001); vec3 gn=cross(dFdx(vP),dFdy(vP)); float fc=abs(dot(normalize(gn+1e-9),normalize(uCam-vP))); al=clamp((al-.42)/w*.7+.5,0.,1.)*(vK>37.5?smoothstep(.03,.12,fc):smoothstep(.10,.34,fc)); if(al<.35) discard; vec3 lt=toLin(t.rgb); float bl=step(1./3.,vU.y)*step(vU.y,2./3.)*step(vU.x,.5), gr=step(37.5,vK), cor=max(bl,gr); lt=mix(vec3(dot(lt,vec3(.32,.58,.10))),lt,.68+.32*cor); s.a=mix(vec3(dot(s.a,vec3(.3,.6,.1))),s.a,.86+.14*cor)*lt*mix(mix(1.75,.80,gr),1.12,bl)*mix(uFolha,vec3(1.),cor*.6)+.003; s.ao=mix(.28,1.,s.ao); s.trans=mix(mix(.62,.2,gr),.38,bl); s.r=mix(.62,.94,gr); if(!gl_FrontFacing) s.n=mix(-s.n,s.n,.55); s.n=normalize(s.n+vec3(0.,.35,0.)); }
+  else { /* stones; bark: the same cracks, drawn out along the trunk */ vec3 T,B; vec4 q=cube(vLp,s.n,T,B); bool ca=vK>.5; vec3 d=det(ca?q.xy*vec2(1.45,.52):q.xy*.8,4.); s.a*=ca?.36+1.02*d.b:.5+.85*d.b; s.n=bump(s.n,T,B,d,ca?.8:.5); s.r=ca?.92:.85; }
   float w=wetness(s.n,vP,s.ao); s.r=mix(s.r,.22,w*.7); s.a*=1.-w*.25;
   gl_FragColor=vec4(applyFog(shade(s,vP),vP),al);
 }`;
@@ -591,6 +598,7 @@ export const DEPTH_VERT = /* glsl */ `
 #ifdef USE_BATCHING
 /* a draw stands for all models of one kind: the list says where they begin, then which ones they are */ float indice(){ return getIndirectIndex(int(getIndirectIndex(gl_DrawID)+.5)+gl_InstanceID); }
 #endif
+${FOLHAS}
 attribute vec4 _pbr, acol; varying vec2 vU; varying float vK; flat varying float vL; uniform vec4 uWind; uniform float uTime; uniform vec4 uInP,uInQ;
 #ifdef SKIN
 uniform highp sampler2D uBones; attribute vec4 skinIndex, skinWeight;
@@ -604,7 +612,7 @@ vec4 skin(int r,inout vec3 p,inout vec3 n){
 #endif
 void main(){ mat4 M=modelMatrix; vec3 pos=position; vU=vec2(0.); vK=0.; vL=0.;
 #ifdef LEAF
-  vU=_pbr.xy; vK=floor(_pbr.z*255.+.5);
+  vK=floor(_pbr.z*255.+.5); vU=folhaUV(_pbr.xy,vK);
 #endif
 #ifdef SKIN
   int row=int(indice()+.5); vec3 nn=normal; M=mat4(1.); M[3].xyz=skin(row,pos,nn).xyz; vU=uv; vK=floor(_pbr.z*255.+.5); vL=floor(_pbr.w*255.+.5);
@@ -617,17 +625,18 @@ void main(){ mat4 M=modelMatrix; vec3 pos=position; vU=vec2(0.); vK=0.; vL=0.;
     vec3 e=pos-vec3(normal.z,0.,-normal.x)*(_pbr.x-.5)*acol.r*acol.r*60.; e.y-=(_pbr.y-.5)*(floor(acol.g*31.875+.01)*.2+.4); vec3 q=(M*vec4(e,1.)).xyz-uInP.xyz, d=uInQ.xyz+.35-abs(vec3(q.x*uInP.w-q.z*uInQ.w,q.y,q.x*uInQ.w+q.z*uInP.w)); if(min(d.x,min(d.y,d.z))>0.){ gl_Position=vec4(2.,2.,2.,1.); return; } }
 #endif
 #ifdef LEAF
-  float hgt=max(w.y-M[3].y,0.), gust=.55+.45*sin(uTime*.6+M[3].x*.03+M[3].z*.02); w.xz+=uWind.xy*min(uWind.z*gust*.0035*hgt*hgt*.6,hgt*.35);
+  float hgt=max(w.y-M[3].y,0.), gust=.55+.45*sin(uTime*.6+M[3].x*.03+M[3].z*.02); w.xz+=uWind.xy*min(uWind.z*gust*.0035*hgt*min(hgt,8.)*.6,hgt*.35);
 #endif
   gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const DEPTH_FRAG = /* glsl */ `
 precision highp float; varying vec2 vU; varying float vK; flat varying float vL; uniform sampler2D uLeaf; uniform highp sampler2DArray uTA;
+${FOLHAS}
 void main(){
 #ifdef SKIN
   if((abs(vK-11.)<.5||vK>30.5)&&texture(uTA,vec3(vU,vL)).a<.42) discard;
 #endif
 #ifdef LEAF
-  if(vK>22.5&&vK<23.5&&texture(uLeaf,vU).a<.4) discard;
+  if(eFolha(vK)&&texture(uLeaf,vU).a<.4) discard;
 #endif
   gl_FragColor=vec4(1.); }`;
 
@@ -897,7 +906,7 @@ varying vec3 vP,vN; varying vec4 vC; varying vec2 vU;
 void main(){
   float S=uGr.y; vec2 c=floor((uCam.xz-iO)/S+.5)*S+iO; vec2 id=floor(c/uGr.x+.5); float h=h21(id), h2=fract(h*71.7), h3=fract(h*317.3); vec2 q=c+(vec2(h2,h3)-.5)*uGr.x*1.1; vec2 uv=(q-uMapS.xy)*uMapS.z; vec4 b=texture(uBio,uv); float d=distance(q,uCam.xz), keep=step(h,b.b*uGr.w)*smoothstep(S*.5,S*.36,d);
   float y=texture(uDepth,uv).r; float a=h*6.283, ca=cos(a), sa=sin(a), s=keep*uGr.z*(.55+.75*h2)*(.6+.6*b.b); vec3 p=position; vec3 w=vec3((p.x*ca+p.z*sa)*s*1.25,p.y*s,(-p.x*sa+p.z*ca)*s*1.25); float g=uWind.z*(.6+.4*sin(uTime*.7+q.x*.05)); w.xz+=uWind.xy*p.y*p.y*s*(.10*g+.10*sin(uTime*2.3+q.x*.7+q.y*.5)*min(g,1.3));
-  vP=vec3(q.x,y-.03,q.y)+w; vN=normalize(vec3(sa*.25,1.,ca*.25)); vU=uv; vU=vec2(p.x+.5,1.-p.y)*.5+vec2(.5,.5); vC=vec4(mix(vec3(.30,.50,.17),vec3(.66,.62,.27),h3*h3*.75+.25*(.5+.5*sin(q.x*.05+q.y*.031)))*mix(vec3(1.),uTom[1]/vec3(.175,.215,.062),.8),.42+.58*p.y); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+  vP=vec3(q.x,y-.03,q.y)+w; vN=normalize(vec3(sa*.25,1.,ca*.25)); vU=uv; vU=(vec2(p.x+.5,1.-p.y)*.5+vec2(.5,.5))*vec2(1.,2./3.); vC=vec4(mix(vec3(.30,.50,.17),vec3(.66,.62,.27),h3*h3*.75+.25*(.5+.5*sin(q.x*.05+q.y*.031)))*mix(vec3(1.),uTom[1]/vec3(.175,.215,.062),.8),.42+.58*p.y); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`;
 export const GRASS_FRAG = /* glsl */ `
 precision highp float;

@@ -2580,7 +2580,7 @@
  "O boto deu o sinal!": "イルカの合図だ！",
  "Pesca com Botos": "イルカとの漁",
  "Ponte Hercílio Lume": "エルシリオ・ルメ橋",
- "Ponte pênsil, montanha-russa com looping, roda-gigante, vila de enxaimel, festa do chope e pesca com botos": "吊り橋、ループのあるジェットコースター、観覧車、木組みの町並み、ビール祭り、イルカとの漁",
+ "Ponte pênsil, montanha-russa com looping, roda-gigante, vila de enxaimel, festa do chope, pesca com botos e serra com araucárias": "吊り橋、ループのあるジェットコースター、観覧車、木組みの町並み、ビール祭り、イルカとの漁、パラナマツの高原",
  "Que passeio!": "最高だった！",
  "Rede vazia": "網は空っぽ",
  "Ribeirão da Renda": "レースの小川",
@@ -2903,5 +2903,16 @@
  "um ímã de geladeira da própria Xepee": "シェピー特製の冷蔵庫マグネット",
  "uma figurinha repetida": "ダブったシール",
  "{l}: pedido {n}": "{l}：注文{n}",
- "{n}: {q} balas": "{n}：{q}発"
+ "{n}: {q} balas": "{n}：{q}発",
+ "A Serra do Rio do Rastro, entre Lauro Müller e Bom Jardim da Serra, tem 284 curvas. Desde 2002 ela é toda iluminada à noite.": "ラウロ・ミュレルとボン・ジャルジン・ダ・セーハを結ぶセーハ・ド・ヒオ・ド・ハストロには284のカーブがある。2002年から夜は全線が照明で照らされている。",
+ "A mata de araucárias já cobriu quase 45% de Santa Catarina. Por lei, o pinhão só pode ser colhido a partir de 1º de abril.": "パラナマツの森はかつてサンタカタリーナ州の約45％を覆っていた。法律により、実を採れるのは4月1日からと決まっている。",
+ "Araucária do Mirante": "展望台のパラナマツ",
+ "Caiu pinha na cabeça!": "頭に松ぼっくりが落ちた！",
+ "Debaixo de araucária não se tira soneca": "パラナマツの下で昼寝は禁物",
+ "Entrevero de pinhão": "パラナ松の実のエントレヴェーロ",
+ "Maçã da serra": "高原のりんご",
+ "Paçoca de pinhão": "パラナ松の実のパソカ",
+ "Pinhão Quentinho da Dona Nena": "ネナおばさんの熱々パラナ松の実",
+ "Pinhão se come quente, em pé e falando do frio.": "パラナ松の実は熱いうちに、立ったまま、寒さの話をしながら食べるもの。",
+ "Serra do Rio do Rastrinho": "セーハ・ド・ヒオ・ド・ハストリーニョ"
 }

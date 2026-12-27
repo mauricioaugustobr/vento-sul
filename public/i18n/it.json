@@ -2580,7 +2580,7 @@
  "O boto deu o sinal!": "Il delfino ha dato il segnale!",
  "Pesca com Botos": "Pesca con i delfini",
  "Ponte Hercílio Lume": "Ponte Hercílio Lume",
- "Ponte pênsil, montanha-russa com looping, roda-gigante, vila de enxaimel, festa do chope e pesca com botos": "Ponte sospeso, montagne russe con giro della morte, ruota panoramica, case a graticcio, festa della birra e pesca con i delfini",
+ "Ponte pênsil, montanha-russa com looping, roda-gigante, vila de enxaimel, festa do chope, pesca com botos e serra com araucárias": "Ponte sospeso, montagne russe con giro della morte, ruota panoramica, case a graticcio, festa della birra, pesca con i delfini e montagne con araucarie",
  "Que passeio!": "Che giro!",
  "Rede vazia": "Rete vuota",
  "Ribeirão da Renda": "Il Ruscello del Merletto",
@@ -2903,5 +2903,16 @@
  "um ímã de geladeira da própria Xepee": "una calamita da frigo di Xepee",
  "uma figurinha repetida": "una figurina doppia",
  "{l}: pedido {n}": "{l}: ordine {n}",
- "{n}: {q} balas": "{n}: {q} colpi"
+ "{n}: {q} balas": "{n}: {q} colpi",
+ "A Serra do Rio do Rastro, entre Lauro Müller e Bom Jardim da Serra, tem 284 curvas. Desde 2002 ela é toda iluminada à noite.": "La Serra do Rio do Rastro, tra Lauro Müller e Bom Jardim da Serra, ha 284 curve. Dal 2002 di notte è illuminata per intero.",
+ "A mata de araucárias já cobriu quase 45% de Santa Catarina. Por lei, o pinhão só pode ser colhido a partir de 1º de abril.": "La foresta di araucarie copriva un tempo quasi il 45% di Santa Catarina. Per legge i pinoli si raccolgono solo dal 1º aprile.",
+ "Araucária do Mirante": "L’araucaria del belvedere",
+ "Caiu pinha na cabeça!": "Una pigna in testa!",
+ "Debaixo de araucária não se tira soneca": "Sotto un’araucaria non si fa il pisolino",
+ "Entrevero de pinhão": "Entrevero con pinoli di araucaria",
+ "Maçã da serra": "Mela di montagna",
+ "Paçoca de pinhão": "Paçoca di pinoli di araucaria",
+ "Pinhão Quentinho da Dona Nena": "I pinoli caldi di Dona Nena",
+ "Pinhão se come quente, em pé e falando do frio.": "I pinoli si mangiano caldi, in piedi e parlando del freddo.",
+ "Serra do Rio do Rastrinho": "Serra do Rio do Rastrinho"
 }

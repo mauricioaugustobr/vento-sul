@@ -259,4 +259,6 @@ def placa_b(L):
 
 
 REG = dict(montr_a=trilho, montr_e=estacao, carr_ma=lambda L: carrinho(L, True), carr_mb=lambda L: carrinho(L, False), rodg_a=aro, rodg_b=pes, gond_rg=gondola, port_zc=portal, castl_b=castelinho, pavil_c=pavilhao, blum_a=lambda L: enx(L, 21, 9.6, 10., 2), blum_b=lambda L: enx(L, 22, 11.4, 10., 3), blum_c=lambda L: enx(L, 23, 8.4, 10., 3), blum_d=lambda L: enx(L, 24, 13.2, 11., 2, False, 3), blum_e=lambda L: enx(L, 25, 7.6, 9.4, 2), figu_c=figueira, renda_v=renda, golf_b=golfinho, tarr_b=tarrafa, luz_pt=lampada, maib_c=maibaum, placa_b=placa_b)
+from serra import REG as SERRA # the highlands above the town
+REG |= SERRA
 if __name__ == '__main__': arch.run(REG, ('castl_b', 'pavil_c', 'blum_a', 'blum_b', 'blum_c', 'blum_d', 'blum_e', 'figu_c', 'maib_c'))

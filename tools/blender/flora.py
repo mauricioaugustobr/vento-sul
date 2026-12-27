@@ -31,9 +31,9 @@ class Cards:
     def baked(s): return Baked(np.concatenate(s.P), np.concatenate(s.N), np.concatenate(s.C), np.concatenate(s.Q), np.array(s.I, np.uint32))
 
 
-def palm(L, h=8.5, lean=1.6, seed=1, n=21, fl=4.1, fat=.17, col=('5f8a3a', '86a048'), imperial=False, coco=True, droop=1.):
+def palm(L, h=8.5, lean=1.6, seed=1, n=21, fl=4.1, fat=.17, col=('5f8a3a', '86a048'), imperial=False, coco=True, droop=1., trilho=None):
     P = Prefab(2 * fl, 2 * fl, h + 1.5, seed=seed); b, rg = P.b, P.rg; C = Cards(seed); k = [15, 6, 3][L]; t = np.linspace(0, 1, k); a0 = rg.random() * 6
-    px, py = lean * t ** 1.7 * math.cos(a0), lean * t ** 1.7 * math.sin(a0); path = np.c_[px, py, -.4 + (h + .4) * t]; rad = fat * (1.0 - .38 * t + .9 * np.exp(-t * 14)); 
+    px, py = lean * t ** 1.7 * math.cos(a0), lean * t ** 1.7 * math.sin(a0); path = np.c_[px, py, -.4 + (h + .4) * t] if trilho is None else np.array(trilho(k), float); rad = fat * (1.0 - .38 * t + .9 * np.exp(-t * 14)); 
     if imperial: rad = fat * (1.25 + .35 * np.sin(np.clip(t * 1.6, 0, 1) * math.pi) - .55 * t)
     if L == 0: rad = rad * (1 + .07 * (np.arange(k) % 2))
     b.tube(path, rad, BARKL if imperial else BARK, [9, 5, 3][L], caps=False); top = path[-1]
@@ -74,16 +74,10 @@ def tree(L, h=2.6, r=.24, l=2.0, depth=2, blob=1.6, cards=11, size=.95, col='527
     P.cards = C.baked(); P.w = P.d = float(Rm[0] + Rm[1]); P.h = float(cen[2] + Rm[2]); P.solid(0, 0, 0, r * 2.2, r * 2.2, h); return P
 
 
-def araucaria(L, h=15, seed=1):
-    """Candelabra pine of the southern highlands."""
-    P = Prefab(9, 9, h + 1, seed=seed); b, rg = P.b, P.rg; C = Cards(seed); b.tube([(0, 0, -.5), (0, 0, h * .5), (.1, 0, h)], [.42, .30, .16], BARKD, [8, 5, 3][L], caps=False); tiers = [(h * .80, 4.3, 9), (h * .88, 3.6, 8), (h * .95, 2.7, 7), (h * 1.0, 1.4, 5)]; c = np.array(hexc('33552f'))
-    for z, r, n in tiers:
-        for i in range(n if L < 2 else 4):
-            a = i * 2 * math.pi / (n if L < 2 else 4) + z; d = np.array((math.cos(a), math.sin(a), 0)); e = d * r * rg.uniform(.85, 1.1); tip = np.array((0, 0, z)) + e + (0, 0, r * .30)
-            if L < 2: b.tube([(0, 0, z), np.array((0, 0, z - .12)) + e * .55, tip], [.09, .07, .04], BARKD, 4 if L == 0 else 3, caps=False)
-            cen = np.array((0, 0, h * .9)); C.blob(tip, (.75, .75, .42) if L < 2 else (.9, .9, .5), [7, 3, 1][L], [.62, .9, 1.7][L], c * rg.uniform(.85, 1.15), cen, np.array((5, 5, 3.)), sway=.25)
-            if L == 0: C.blob(np.array((0, 0, z)) + e * .62 + (0, 0, r * .05), (.4, .4, .2), 3, .5, c * .9, cen, np.array((5, 5, 3.)), sway=.2)
-    P.cards = C.baked(); P.solid(0, 0, 0, .8, .8, h * .8); return P
+def araucaria(L, v=0):
+    """The pine of the southern highlands, see araucaria.py: grown, old, young."""
+    import araucaria as A
+    return A.arvore(L, v)
 
 
 def bush(L, r=(.9, .8, .7), n=22, size=.55, col='4f7a36', col2=None, p2=0., seed=1):
@@ -148,7 +142,7 @@ def rock(L, s=(1.4, 1.1, .9), seed=1, col='8b857a', more=0):
 REG = dict(
     coq_a=lambda L: palm(L, 9.0, 1.5, 1), coq_b=lambda L: palm(L, 7.2, 2.7, 2), coq_c=lambda L: palm(L, 11.0, .8, 4, 23), palm_a=lambda L: palm(L, 13.5, 0., 3, 19, 3.8, .27, ('557f38', '789a48'), True, False), palm_b=lambda L: palm(L, 3.0, .25, 5, 18, 2.4, .13, ('5b8a42', '8aa650'), False, False, .9), banana=banana,
     arv_a=lambda L: tree(L, 2.7, .26, 2.0, 2, 1.55, 11, .92, '55803a', None, 0, 1, .95, .15, .62), arv_b=lambda L: tree(L, 2.4, .24, 2.3, 2, 1.65, 11, .95, '5f8a3e', 'd8432a', .62, 2, 1.15, .05, .45), arv_c=lambda L: tree(L, 3.1, .20, 1.7, 2, 1.35, 10, .85, 'e0b020', 'f3c51f', .80, 3, .75, .35, .8, BARKL), arv_d=lambda L: tree(L, 3.0, .42, 2.6, 2, 2.1, 14, 1.15, '46702f', None, 0, 4, 1.0, .12, .6, BARKL, 13, 6), arv_e=lambda L: tree(L, 3.4, .20, 1.7, 2, 1.4, 10, .85, '4b7534', None, 0, 6, .7, .45, .95), arv_f=lambda L: tree(L, 2.2, .18, 1.5, 2, 1.25, 9, .8, '6a8f45', 'b86fc4', .6, 7, .85, .3, .75),
-    arauc=araucaria, mangue=mangue, mato_a=lambda L: bush(L), mato_b=lambda L: bush(L, (1.3, 1.1, .95), 30, .62, '42692f', None, 0, 2), flor_a=lambda L: bush(L, (.75, .7, .6), 20, .45, '55803a', 'e0568a', .45, 3), flor_b=lambda L: bush(L, (.75, .7, .6), 20, .45, '5c8a3f', 'f2a83a', .45, 4), capim=lambda L: tuft(L), capim_b=lambda L: tuft(L, 1.1, 6, '6f8f3f', 2), restinga=lambda L: tuft(L, .5, 5, 'a8a860', 3, .5),
+    arauc=araucaria, arauc_b=lambda L: araucaria(L, 1), arauc_j=lambda L: araucaria(L, 2), mangue=mangue, mato_a=lambda L: bush(L), mato_b=lambda L: bush(L, (1.3, 1.1, .95), 30, .62, '42692f', None, 0, 2), flor_a=lambda L: bush(L, (.75, .7, .6), 20, .45, '55803a', 'e0568a', .45, 3), flor_b=lambda L: bush(L, (.75, .7, .6), 20, .45, '5c8a3f', 'f2a83a', .45, 4), capim=lambda L: tuft(L), capim_b=lambda L: tuft(L, 1.1, 6, '6f8f3f', 2), restinga=lambda L: tuft(L, .5, 5, 'a8a860', 3, .5),
     ped_a=lambda L: rock(L, more=1), ped_b=lambda L: rock(L, (2.6, 2.0, 1.7), 2, '8d8474', 2), ped_c=lambda L: rock(L, (.8, .6, .45), 3, '948d80'), ped_d=lambda L: rock(L, (5.0, 3.8, 3.6), 5, '857d70', 3))
 
 if __name__ == '__main__': run(REG)

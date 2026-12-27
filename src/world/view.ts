@@ -17,7 +17,7 @@ import { hideSigns, signAtlas, signMesh } from '../gfx/signs.ts';
 import { APARELHO } from '../core/aparelho.ts';
 import { seaGrid, type Sea } from './sea.ts';
 
-export const LEAFY = new Set(['coq_a', 'coq_b', 'coq_c', 'palm_a', 'palm_b', 'banana', 'arv_a', 'arv_b', 'arv_c', 'arv_d', 'arv_e', 'arv_f', 'arauc', 'mangue', 'mato_a', 'mato_b', 'flor_a', 'flor_b', 'capim', 'capim_b', 'restinga', 'vaso', /* other biomes */ 'cer_a', 'cer_b', 'cer_c', 'buriti', 'carnauba', 'caranda', 'acai', 'seca_a', 'seca_b', 'juazeiro', 'caju', 'cipreste', 'platano', 'hort_a', 'hort_b', 'sama', 'mata_a', 'videira', 'ipe_r', 'ipe_a', 'aguape', 'buriti_l', 'jucara_l', 'caju_l', 'salsa_p', 'arv_mg', 'acai_nz', 'sama_nz', 'cer_ga', 'cer_gb', 'cer_gc', 'buri_g', 'soja_q']);
+export const LEAFY = new Set(['coq_a', 'coq_b', 'coq_c', 'palm_a', 'palm_b', 'banana', 'arv_a', 'arv_b', 'arv_c', 'arv_d', 'arv_e', 'arv_f', 'arauc', 'arauc_b', 'arauc_j', 'macieira', 'hort_sa', 'hort_sb', 'mangue', 'mato_a', 'mato_b', 'flor_a', 'flor_b', 'capim', 'capim_b', 'restinga', 'vaso', /* other biomes */ 'cer_a', 'cer_b', 'cer_c', 'buriti', 'carnauba', 'caranda', 'acai', 'seca_a', 'seca_b', 'juazeiro', 'caju', 'cipreste', 'platano', 'hort_a', 'hort_b', 'sama', 'mata_a', 'videira', 'ipe_r', 'ipe_a', 'aguape', 'buriti_l', 'jucara_l', 'caju_l', 'salsa_p', 'arv_mg', 'acai_nz', 'sama_nz', 'cer_ga', 'cer_gb', 'cer_gc', 'buri_g', 'soja_q']);
 /** Street furniture that gives way when hit by a vehicle. */
 export const LOOSE = new Set(['hidrante', 'orelhao', 'lixeira', 'pare', 'rua', 'cone', 'barreira', 'cavalete', 'banco', 'caixa', 'caixa_g', 'barril', 'guardasol', 'cadeira', 'mesa', 'fradinho', 'cesta', 'pallet', 'bola', 'poste_s', 'lanterna']);
 export type Lib = Map<string, Geo>;

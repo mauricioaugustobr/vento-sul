@@ -1,4 +1,4 @@
-"""Leaf atlas (2x2): broad leaves, palm frond, blossoms, grass. White pixels are tinted by the vertex colour."""
+"""Leaf atlas: broad leaves, palm frond, blossoms, grass (2 x 2 tiles); below them a strip with the araucaria, drawn by `araucaria.py --folhas`. White pixels are tinted by the vertex colour."""
 import math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -15,13 +15,24 @@ def leaf(d, x, y, a, l, w, g):
     d.polygon(L + Rr[::-1], fill=(g, g, int(g * .96), 255)); g2 = int(g * .86); d.polygon(L + [(x + c * l * t / 12, y + s * l * t / 12) for t in range(12, -1, -1)], fill=(g2, g2, int(g2 * .95), 255)); d.line([(x, y), (x + c * l, y + s * l)], fill=(min(255, g + 22),) * 3 + (255,), width=Q)
 
 
-def tile(fn):
-    n = S * Q; im = Image.new('RGBA', (n, n), (150, 150, 145, 0)); fn(ImageDraw.Draw(im), n); a = np.asarray(im).astype(float); al = a[..., 3:] / 255
-    # bleed colour outwards so mip levels do not darken the edges
-    rgb = a[..., :3] * al; w = al.copy(); im2 = im
+def sangra(im):
+    """Bleeds the colour outwards so that mip levels do not darken the edges."""
+    a = np.asarray(im).astype(float); al = a[..., 3:] / 255; rgb = a[..., :3] * al; w = al.copy()
     for r in (4, 12, 40):
         b = np.asarray(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(float); bw = np.asarray(Image.fromarray((w[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(float)[..., None] / 255; f = np.where(bw > .004, b / np.maximum(bw, .004), 0); rgb = np.where(w > .5, rgb, f * (bw > .004)); w = np.maximum(w, (bw > .004) * 1.)
-    o = np.dstack([np.clip(np.where(w > 0, rgb, 150), 0, 255), a[..., 3]]).astype(np.uint8); return Image.fromarray(o, 'RGBA').resize((S, S), Image.LANCZOS)
+    return Image.fromarray(np.dstack([np.clip(np.where(w > 0, rgb, 150), 0, 255), a[..., 3]]).astype(np.uint8), 'RGBA')
+
+
+def tile(fn):
+    n = S * Q; im = Image.new('RGBA', (n, n), (150, 150, 145, 0)); fn(ImageDraw.Draw(im), n); return sangra(im).resize((S, S), Image.LANCZOS)
+
+
+def araucaria():
+    """The strip of the araucaria, 1024 x 512: the crown from two sides and from above, a tuft from the side and from above, one shoot, the young tree."""
+    from araucaria import R_
+    d = os.path.join(os.path.dirname(OUT), 'araucaria'); o = Image.new('RGBA', (S * 2, S), (40, 56, 26, 0))
+    for n, (x0, y0, x1, y1) in R_.items(): o.paste(sangra(Image.open(os.path.join(d, n + '.png')).convert('RGBA')).resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
+    return o
 
 
 def broad(d, n):
@@ -59,4 +70,4 @@ def grass(d, n):
 
 
 if __name__ == '__main__':
-    A = Image.new('RGBA', (S * 2, S * 2)); [A.paste(tile(f), p) for f, p in ((broad, (0, 0)), (frond, (S, 0)), (bloom, (0, S)), (grass, (S, S)))]; A.paste((255, 255, 255, 255), (0, 0, 4, 4)); A.save(OUT); print(A.size, os.path.getsize(OUT) // 1024, 'KB')
+    A = Image.new('RGBA', (S * 2, S * 3)); [A.paste(tile(f), p) for f, p in ((broad, (0, 0)), (frond, (S, 0)), (bloom, (0, S)), (grass, (S, S)))]; A.paste(araucaria(), (0, S * 2)); A.paste((255, 255, 255, 255), (0, 0, 4, 4)); A.save(OUT); print(A.size, os.path.getsize(OUT) // 1024, 'KB')

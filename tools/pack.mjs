@@ -51,7 +51,7 @@ if (kinds.includes('b')) {
   }
   writeFileSync(join(root, 'src/world/prefabs.json'), JSON.stringify(meta));
   console.log('prefabs', Object.keys(meta).length, (statSync(join(root, 'src/world/prefabs.json')).size / 1024) | 0, 'KB');
-  if (existsSync(join(from, 'leaves.png'))) await sharp(join(from, 'leaves.png')).webp({ quality: 86, alphaQuality: 92 }).toFile(join(root, 'public/assets/leaves.webp'));
+  if (existsSync(join(from, 'leaves.png'))) { const f = join(from, 'leaves.png'), q = { quality: 86, alphaQuality: 92 }; await sharp(f).webp(q).toFile(join(root, 'public/assets/leaves.webp')); /* half the size for phones */ await sharp(f).resize({ width: 512 }).webp(q).toFile(join(root, 'public/assets/leaves_m.webp')); }
   console.log('leaves', (statSync(join(root, 'public/assets/leaves.webp')).size / 1024) | 0, 'KB');
 }
 console.log('total', (total / 1048576).toFixed(2), 'MB');

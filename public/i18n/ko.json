@@ -2580,7 +2580,7 @@
  "O boto deu o sinal!": "돌고래가 신호를 보냈다!",
  "Pesca com Botos": "돌고래와 함께하는 고기잡이",
  "Ponte Hercílio Lume": "에르실리우 루메 다리",
- "Ponte pênsil, montanha-russa com looping, roda-gigante, vila de enxaimel, festa do chope e pesca com botos": "현수교, 루프가 있는 롤러코스터, 대관람차, 목조 가옥 마을, 맥주 축제, 돌고래와 함께하는 고기잡이",
+ "Ponte pênsil, montanha-russa com looping, roda-gigante, vila de enxaimel, festa do chope, pesca com botos e serra com araucárias": "현수교, 루프가 있는 롤러코스터, 대관람차, 목조 가옥 마을, 맥주 축제, 돌고래와 함께하는 고기잡이, 파라나소나무 고원",
  "Que passeio!": "정말 굉장했어!",
  "Rede vazia": "빈 그물",
  "Ribeirão da Renda": "레이스 개울",
@@ -2903,5 +2903,16 @@
  "um ímã de geladeira da própria Xepee": "셰피 냉장고 자석",
  "uma figurinha repetida": "이미 있는 스티커",
  "{l}: pedido {n}": "{l}: 주문 {n}",
- "{n}: {q} balas": "{n}: {q}발"
+ "{n}: {q} balas": "{n}: {q}발",
+ "A Serra do Rio do Rastro, entre Lauro Müller e Bom Jardim da Serra, tem 284 curvas. Desde 2002 ela é toda iluminada à noite.": "라우루 뮐레르와 봉 자르징 다 세하를 잇는 세하 두 히우 두 하스트루에는 굽잇길이 284개 있다. 2002년부터 밤이면 전 구간에 불이 켜진다.",
+ "A mata de araucárias já cobriu quase 45% de Santa Catarina. Por lei, o pinhão só pode ser colhido a partir de 1º de abril.": "파라나소나무 숲은 한때 산타카타리나의 약 45%를 덮었다. 법에 따라 열매는 4월 1일부터만 딸 수 있다.",
+ "Araucária do Mirante": "전망대의 파라나소나무",
+ "Caiu pinha na cabeça!": "머리에 솔방울이 떨어졌다!",
+ "Debaixo de araucária não se tira soneca": "파라나소나무 밑에서는 낮잠 금지",
+ "Entrevero de pinhão": "파라나소나무 열매 엔트레베루",
+ "Maçã da serra": "산골 사과",
+ "Paçoca de pinhão": "파라나소나무 열매 파소카",
+ "Pinhão Quentinho da Dona Nena": "네나 아주머니의 따끈한 파라나 열매",
+ "Pinhão se come quente, em pé e falando do frio.": "파라나 열매는 뜨거울 때, 서서, 춥다는 얘기를 하며 먹는 거야.",
+ "Serra do Rio do Rastrinho": "세하 두 히우 두 하스트리뉴"
 }

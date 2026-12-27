@@ -2580,7 +2580,7 @@
  "O boto deu o sinal!": "Дельфин подал знак!",
  "Pesca com Botos": "Рыбалка с дельфинами",
  "Ponte Hercílio Lume": "Мост Эрсилиу-Луме",
- "Ponte pênsil, montanha-russa com looping, roda-gigante, vila de enxaimel, festa do chope e pesca com botos": "Висячий мост, горки с мёртвой петлёй, колесо обозрения, фахверковые дома, праздник пива и рыбалка с дельфинами",
+ "Ponte pênsil, montanha-russa com looping, roda-gigante, vila de enxaimel, festa do chope, pesca com botos e serra com araucárias": "Висячий мост, горки с мёртвой петлёй, колесо обозрения, фахверковые дома, праздник пива, рыбалка с дельфинами и горы с араукариями",
  "Que passeio!": "Вот это поездка!",
  "Rede vazia": "Пустая сеть",
  "Ribeirão da Renda": "Кружевной Ручей",
@@ -2903,5 +2903,16 @@
  "um ímã de geladeira da própria Xepee": "магнит на холодильник от самой Xepee",
  "uma figurinha repetida": "наклейка, которая уже есть",
  "{l}: pedido {n}": "{l}: заказ {n}",
- "{n}: {q} balas": "{n}: {q} патронов"
+ "{n}: {q} balas": "{n}: {q} патронов",
+ "A Serra do Rio do Rastro, entre Lauro Müller e Bom Jardim da Serra, tem 284 curvas. Desde 2002 ela é toda iluminada à noite.": "На дороге Серра-ду-Риу-ду-Растру между Лауру-Мюллер и Бон-Жардин-да-Серра 284 поворота. С 2002 года ночью она освещена целиком.",
+ "A mata de araucárias já cobriu quase 45% de Santa Catarina. Por lei, o pinhão só pode ser colhido a partir de 1º de abril.": "Араукариевый лес когда-то покрывал почти 45 % Санта-Катарины. По закону орехи можно собирать только с 1 апреля.",
+ "Araucária do Mirante": "Араукария у смотровой площадки",
+ "Caiu pinha na cabeça!": "Шишка упала на голову!",
+ "Debaixo de araucária não se tira soneca": "Под араукарией не дремлют",
+ "Entrevero de pinhão": "Энтреверу с орехами араукарии",
+ "Maçã da serra": "Горное яблоко",
+ "Paçoca de pinhão": "Пасока из орехов араукарии",
+ "Pinhão Quentinho da Dona Nena": "Горячие орешки доны Нены",
+ "Pinhão se come quente, em pé e falando do frio.": "Орешки араукарии едят горячими, стоя и жалуясь на холод.",
+ "Serra do Rio do Rastrinho": "Серра-ду-Риу-ду-Растринью"
 }
