@@ -124,7 +124,7 @@ export class RoadNet {
       if (seen[h0]) continue; const loop: number[] = []; let h = h0; while (!seen[h]) { seen[h] = 1; loop.push(h); h = this.corners[h].nx; }
       const poly: V2[] = [], walk: number[] = [], he: number[] = [];
       for (const q of loop) { const e = this.edges[q >> 1], c = this.corners[q]; for (const v of this.curb(q, start.get(q)!, e.len - c.s1)) { poly.push(v); walk.push(e.walk[q & 1]); he.push(q); } const w1 = e.walk[q & 1], w2 = this.edges[c.nx >> 1].walk[c.nx & 1]; c.arc.forEach((v, k) => { poly.push(v); walk.push(w1 + ((w2 - w1) * (k + 1)) / (c.arc.length + 1)); he.push(-1); }); }
-      const area = polyArea(poly), block = area > 300 && area < (CIDADE.quadraMax ?? 30000) && loop.every((q) => this.edges[q >> 1].c.city);
+      const area = polyArea(poly), block = area > 300 && area < (CIDADE.quadraMax ?? 30000) && loop.every((q) => this.edges[q >> 1].c.city && !this.edges[q >> 1].bridge /* between two bridges there is water */);
       this.faces.push({ loop, poly, walk, he, area, block, inner: block ? insetPoly(poly, walk) : [] });
     }
   }

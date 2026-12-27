@@ -167,7 +167,7 @@ def museu_d(L):
 def conf_c(L):
     """Columbina's tea room, open to visitors: tall mirrors in rosewood frames, marble tables, cakes under glass and a skylight of coloured panes."""
     w, d = 16.4, 23.; H0, H1 = 6.4, 4.6; alt = H0 + H1; P = Prefab(w + .4, d + 1.6, alt + 3.2, seed=11); b, rg = P.b, P.rg; Fs = faces(b, w, d); F = Fs[0]; J = Mat('4a2416', .45); u = w / 3; z = .16
-    ho = [(u * i + .75, .02, u * (i + 1) - .75, 4.9, 1.1) for i in range(3)]; H2 = [(w * (i + .5) / 5 - .72, H0 + .5, w * (i + .5) / 5 + .72, H0 + 3.7, .72) for i in range(5)]; b.box((0, 0, z / 2 - .2), (w + .3, d + .3, z + .4), LIOZ_)
+    ho = [(u * i + .75, .02, u * (i + 1) - .75, 4.9, 1.1) for i in range(3)]; H2 = [(w * (i + .5) / 5 - .72, H0 + .5, w * (i + .5) / 5 + .72, H0 + 3.7, .72) for i in range(5)]; b.box((0, 0, z / 2 - .22), (w + .3, d + .3, z + .36), LIOZ_)
     F.wall(0, 0, w, alt, ho + H2, CR, L, .34, rm=LIOZ_, zs=(1.,)); [moldura(F, h, LIOZ_, .24, .12, L, True, False) for h in ho + H2] if L < 2 else None
     for i in (0, 2): F.glaze(ho[i][0], .9, ho[i][2], 4.9, rg, L, .2, 2, 1, J, .08, 1.1, ty='loja'); F.box(ho[i][0], .16, ho[i][2], .92, -.24, -.12, J)
     a, _, c, t, r = ho[1]; F.rect(a, .02, c, t - r * .3, DARK, .01) if L else [F.box(x0, .16, x1, 3.6, -.30, -.24, J, costas=True) for x0, x1 in ((a - .02, a + .06), (c - .06, c + .02))]; F.glaze(a, 3.6, c, t, rg, 0, .2, 3, 1, J, .06, 1.1) if L == 0 else None

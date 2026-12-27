@@ -7,7 +7,7 @@ import type { Boca } from './fonemas.ts';
 import type { Teto } from '../physics/specs.ts';
 import { B, NB, Rig, qAxis, qEuler, qMul, qRot, type Arr, type RigDef } from './rig.ts';
 
-export type Hold = '' | 'pistola' | 'fuzil' | 'taco' | 'sinal' | 'celular' | 'ligar' | 'filmar' | 'sacola' | 'caixa' | 'lanterna' | 'escada' | 'trilhos' | 'joga' | 'pipa' | 'copo';
+export type Hold = '' | 'pistola' | 'fuzil' | 'taco' | 'sinal' | 'celular' | 'ligar' | 'filmar' | 'sacola' | 'caixa' | 'lanterna' | 'escada' | 'trilhos' | 'joga' | 'pipa' | 'copo' | 'sombrinha';
 export type Loop = '' | 'conversa' | 'explica' | 'discute' | 'ouve' | 'bracos' | 'cintura' | 'maos' | 'medo' | 'danca' | 'lambada' | 'salsa' | 'twist' | 'macarena' | 'sentado' | 'chao' | 'deitado' | 'encostado' | 'fuma' | 'acena' | 'trabalha' | 'aperta' | 'pinta' | 'varre' | 'chora' | 'ri' | 'pesca' | 'amarrado' | 'guarda' | 'toca';
 export type Act = '' | 'soco1' | 'soco2' | 'soco3' | 'chute' | 'taco' | 'atira' | 'recarrega' | 'lanca' | 'pega' | 'entrega' | 'dano' | 'aponta' | 'festeja' | 'conserta' | 'empurra' | 'sim' | 'nao' | 'porta' | 'come' | 'bebe' | 'bola' | 'pouso' | 'rola' | 'levanta_f' | 'levanta_c' | 'golpe' | 'chinelada';
 /** Single actions. d: seconds in the game; c: recording, a..b: the part of it that is played; all: the whole body even while walking; up: only from the waist up; free: the feet are not pinned. */
@@ -387,6 +387,7 @@ export class Anim {
     else if (h === 'joga') { if (a > 0) { const [x, y, z] = at(-0.2, -0.3, 0.17 + sw); this.reach(1, x, y, z, a * k, -lx * 0.9 - A[0] * 0.3, -0.5, -lz * 0.9 - A[2] * 0.3, -A[0] * 0.55, 0.85, -A[2] * 0.55, lx, 0.1, lz); const [u, v, q] = at(0.45, 0.1, 0.02 + sw); this.reach(0, u, v, q, a * k, lx * 0.6, -1, lz * 0.6, A[0], A[1] + 0.12, A[2], 0, 1, 0); r.tail(handL + 1, 3); } r.grip(1, 0.78, 0.6); r.tail(handR + 1, 3); }
     else if (h === 'pipa') { /* the reel rests at the belly; the other hand holds the line towards the kite and tugs at it */ const Lk = this.look ?? [0, 2.4, 2], ex = Lk[0], ey = Lk[1] - cy, ez = Lk[2], el = Math.hypot(ex, ey, ez) || 1, f = [ex / el, Math.max(0.1, ey / el), Math.max(0.25, ez / el)], q = this.puxao, r0 = 0.43 - 0.2 * q; this.reach(1, cx - 0.12, cy - 0.31, cz + 0.27, k, -0.9, -0.5, -0.5, 0.75, 0.05, 0.66, 0.1, 1, 0); this.reach(0, cx + 0.05 + f[0] * r0, cy - 0.17 - 0.1 * q + f[1] * r0 * 0.8, cz + 0.12 + f[2] * r0, k, 0.8, -1, -0.1, f[0] * 0.5 - 0.35, 0.72, f[2] * 0.6 + 0.2, -0.5, 0.55, 0.65); r.grip(1, 0.95, 0.6); r.grip(0, 0.94, 0.95); r.tail(handR + 1, 3); r.tail(handL + 1, 3); }
     else if (h === 'copo' && this.copo) this.brinda(k, cx, cy, cz);
+    else if (h === 'sombrinha') { /* the small umbrella of the frevo leaps and leans with the steps */ const t = this.t * 5.4 + this.phase * 6, s = Math.sin(t), c = Math.cos(t * 0.5); this.reach(1, cx - 0.25 + 0.07 * c, cy + 0.39 + 0.06 * Math.abs(s), cz + 0.2 + 0.05 * s, k, -1, -0.3, -0.35, 0.35, 0.15, 0.92, 0.3 * c, 1, 0.24 * s); r.grip(1, 0.95, 0.6); r.tail(handR + 1, 3); }
     else if (h === 'escada') { const q = this.grab[1]; this.clutch(1, q[0], q[1], q[2], k, -0.9, -0.55, -0.35, 0.25, -0.95, 0.1, 0, 0.1, 1, 0.9); }
     else if (h === 'trilhos') for (let i = 0; i < 2; i++) { const q = this.grab[i], sd = i ? -1 : 1; this.clutch(i, q[0], q[1], q[2], k, sd * 0.8, -1, -0.2, -sd * 0.35, 0.1, 0.93, 0, 1, 0.05, 0.92); }
   }

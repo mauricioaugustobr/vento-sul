@@ -12,6 +12,7 @@ const LUGARES: Record<string, string[]> = {
   portotuiuiu: ['casa_pan', 'sede_f', 'pousada_p', 'galpao_c', 'matriz_t', 'barco_h'],
   pontadosventos: ['casa_f', 'mercado_t', 'rest_l', 'clube_r', 'ruina_a', 'fonte_r'],
   guanabela: ['conf_c', 'museu_d', 'estad_m', 'sambo_a', 'est_b'],
+  arrecifes: ['casa_c'],
 };
 const OLHAR = Array.from({ length: 27 }, (_, r) => { if (r === 26) return [0.01, 1, 0.01]; const e = -0.15 + (r % 5) * 0.27, a = r * 2.399; return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]; });
 

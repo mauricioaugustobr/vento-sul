@@ -18,6 +18,11 @@ def hb(z, y):
     return HALF * (1 if y > -1.4 else math.sqrt(max(0, 1 - ((-1.4 - y) / 2.4) ** 2)) * .35 + .65)
 
 
+def ze(z, y):
+    """Station of a plate at height y: forward of the promenade the plates end at the raking stem, not at one upright line."""
+    return z if z <= 58 else 58 + (z - 58) * (81 + 12 * min(1, max(0, (y + 1) / 11.8)) ** 1.15 - 58) / 34.9
+
+
 def lado(b, s, L, x, z0, z1, y=0.):
     """Face of a side wall at half breadth x from z0 to z1, and the function that turns a station z into its coordinate."""
     F = Face(b, V3(s * x, z1 if s > 0 else z0, y), (0, 1, 0) if s > 0 else (0, -1, 0), L); return F, (lambda z: z1 - z) if s > 0 else (lambda z: z - z0)
@@ -38,7 +43,7 @@ def casco(b, L):
     for s in (1, -1):
         for i in range(len(ys) - 1):
             V, F = [], []
-            for z in zs: V += [V3(s * hb(z, ys[i]), z, ys[i]), V3(s * hb(z, ys[i + 1]), z, ys[i + 1])]
+            for z in zs: V += [V3(s * hb(e, y), e, y) for y in ys[i:i + 2] for e in (ze(z, y),)]
             for j in range(len(zs) - 1):
                 if s > 0 and L < 2 and ys[i] == 4.2 and abs(zs[j] - 2.6) < 1e-6: continue
                 q = (2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1); F.append(q if s < 0 else q[::-1])
@@ -47,7 +52,7 @@ def casco(b, L):
         top = [7.5, 9.2, 10.8, 12.0] if L < 2 else [7.5, 12.]; zz = [z for z in zs if z >= 58] if L < 2 else [58, 74, 92.9]
         for i in range(len(top) - 1):
             V, F = [], []
-            for z in zz: V += [V3(s * hb(z, top[i]), z, top[i]), V3(s * hb(z, top[i + 1]), z, top[i + 1])]
+            for z in zz: V += [V3(s * hb(e, y), e, y) for y in top[i:i + 2] for e in (ze(z, y),)]
             for j in range(len(zz) - 1): q = (2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1); F.append(q if s < 0 else q[::-1])
             b.add(V, F, WH)
         q = [V3(s * PASS, 58, 7.5)] + [V3(s * hb(58, y), 58, y) for y in (7.5, 9.2, 10.8)] + [V3(s * PASS, 58, 10.8)]; b.add(q, [tuple(range(5))], WH); b.add([v + V3(0, .02, 0) for v in q], [tuple(range(5))[::-1]], WH) # end wall of the promenade

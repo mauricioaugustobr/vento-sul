@@ -5,7 +5,7 @@ import { CIDADE } from '../world/map.ts';
 import type { Game } from './game.ts';
 
 /** A group of animals: what, where, how far they roam, how many. */
-export interface Bando { tipo: 'boto' | 'garca' | 'tuiuiu' | 'arara' | 'jacare' | 'guara' | 'boi'; x: number; z: number; r: number; n: number }
+export interface Bando { tipo: 'boto' | 'garca' | 'tuiuiu' | 'arara' | 'jacare' | 'guara' | 'boi'; x: number; z: number; r: number; n: number; /** who dances in place of the oxen */ quem?: string[] }
 interface Boto { b: Bando; h: number; x: number; z: number; yaw: number; v: number; s: number; /** seconds until the next leap; below zero: how long it has been in the air */ t: number; salto: { t: number; d: number; h: number } | null; fase: number; /** for the splashes */ fora: boolean }
 /** A flock: its leader follows a wide loop of its own, the others keep their place behind it. */
 interface Voo { b: Bando; h: number[][]; a: number; w: number; alt: number; fase: number[]; x: number; y: number; z: number; yaw: number; roll: number }
@@ -18,7 +18,7 @@ export class Bichos {
   constructor(g: Game) {
     this.g = g; for (const i of CIDADE.helices ? g.lay.inst : []) if (i.n === 'eolica_t') this.helices.push({ x: i.x + Math.sin(i.r) * 4.6, y: i.y + 82, z: i.z + Math.cos(i.r) * 4.6, r: i.r, h: -1, a: g.rnd() * 6.283, w: 1.1 + g.rnd() * 0.25 });
     for (const b of CIDADE.bichos ?? []) {
-      if (b.tipo === 'boi') { for (let i = 0; i < b.n; i++) this.bois.push({ x: b.x, z: b.z, r: b.r * (0.42 + 0.29 * i), h: -1, a: (i / b.n) * 6.283, w: i % 2 ? -1 : 1, f: g.rnd() * 6, n: ['boi_m', 'boi_n', 'boi_o'][i % 3] }); continue; }
+      if (b.tipo === 'boi') { for (let i = 0; i < b.n; i++) this.bois.push({ x: b.x, z: b.z, r: b.r * (0.42 + 0.29 * i), h: -1, a: (i / b.n) * 6.283, w: i % 2 ? -1 : 1, f: g.rnd() * 6, n: (b.quem ?? ['boi_m', 'boi_n', 'boi_o'])[i % (b.quem?.length ?? 3)] }); continue; }
       if (b.tipo === 'boto' || b.tipo === 'jacare') for (let i = 0; i < b.n; i++) { let x = b.x, z = b.z; for (let q = 0; q < 30; q++) { const a = g.rnd() * 6.283, d = Math.sqrt(g.rnd()) * b.r; x = b.x + Math.cos(a) * d; z = b.z + Math.sin(a) * d; if (b.tipo === 'boto' || g.ter.shore(x, z) < -5) break; } this.botos.push({ b, h: -1, x, z, yaw: g.rnd() * 6.283, v: b.tipo === 'boto' ? 1.6 + g.rnd() : 0.35 + g.rnd() * 0.4, s: 0.85 + g.rnd() * 0.3, t: 2 + g.rnd() * 9, salto: null, fase: g.rnd() * 6, fora: false }); }
       else this.voos.push({ b, h: [], a: g.rnd() * 6.283, w: g.rnd() < 0.5 ? 1 : -1, alt: AVES[b.tipo].alt * (0.85 + g.rnd() * 0.4), fase: Array.from({ length: b.n }, () => g.rnd() * 6.283), x: b.x, y: 0, z: b.z, yaw: 0, roll: 0 });
     }

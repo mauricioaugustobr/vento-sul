@@ -16,7 +16,7 @@ import type { Person } from './person.ts';
 
 type State = 'anda' | 'parado' | 'foge' | 'medo' | 'olha' | 'briga' | 'espera' | 'desvia' | 'liga' | 'volta';
 type Pt = { e: number; k: number; x: number; z: number };
-type Stand = { x: number; y: number; z: number; r: number; loop: Loop; zone: string; /** both ends of a conversation carry the same number: nobody talks to thin air */ duo?: number; id?: string; hold?: 'celular' | '' ; day?: boolean; /** what the seat is like, when it is no bench of the street */ assento?: Assento; /** something cold in the hand */ bebida?: Bebida; /** part of a dance in the open: these places fill first */ festa?: boolean };
+type Stand = { x: number; y: number; z: number; r: number; loop: Loop; zone: string; /** both ends of a conversation carry the same number: nobody talks to thin air */ duo?: number; id?: string; hold?: 'celular' | 'sombrinha' | ''; day?: boolean; /** what the seat is like, when it is no bench of the street */ assento?: Assento; /** something cold in the hand */ bebida?: Bebida; /** part of a dance in the open: these places fill first */ festa?: boolean };
 /** The folding chairs of the bars. */
 const CADEIRA: Assento = { y: 0.455, z: -0.05, tras: 0.1 };
 class Ped {
@@ -43,7 +43,7 @@ export class Peds {
       if (i.n === 'totem' && i.x > -30) { /* passengers in line for the ship, and the sailor who checks the tickets */ const G = i.x - 7.6, Z = i.z; for (const [a, b, r, l] of [[-0.9, 11.2, 0, 'cintura'], [0.1, 9.6, 0, 'bracos'], [0.5, 8.7, 0.3, 'conversa'], [-0.2, 7.9, 3.4, 'ouve'], [0.2, 6.6, 0, 'bracos'], [-0.6, 5.2, 0.5, 'cintura'], [0.3, 1, 0.2, 'bracos']] as const) add(G + a, Z + b, r, l, b > 11 ? 'porto' : 'orla', { y: i.y, hold: l === 'bracos' && rnd() < 0.5 ? 'celular' : '' }); }
       if (i.n === 'guindaste' || i.n === 'caixa_g' || i.n === 'gerador') { const [x, z] = at(3, 3); add(x, z, i.r, 'trabalha', 'porto', { id: 'p_worker' }); }
     }
-    for (const f of g.lay.figuras) add(f.x, f.z, f.r, f.loop as Loop, zoneOf(district(f.x, f.z)), { y: f.y, duo: f.duo, festa: true });
+    for (const f of g.lay.figuras) add(f.x, f.z, f.r, f.loop as Loop, zoneOf(district(f.x, f.z)), { y: f.y, duo: f.duo, hold: f.hold, festa: true });
     // couples and groups chatting on the pavements
     n.walks.forEach((w, k) => { if (w.cross >= 0 || w.len < 20 || k % 3) return; const m = w.p[w.p.length >> 1], [x, z] = m, a = rnd() * 6.28, zone = zoneOf(district(x, z)); add(x + Math.sin(a) * 0.55, z + Math.cos(a) * 0.55, a + Math.PI, 'conversa', zone, { duo: k }); add(x - Math.sin(a) * 0.55, z - Math.cos(a) * 0.55, a, 'conversa', zone, { duo: k }); });
   }
