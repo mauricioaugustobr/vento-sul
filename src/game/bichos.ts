@@ -8,7 +8,7 @@ import type { Person } from '../actors/person.ts';
 import type { Game } from './game.ts';
 
 /** A group of animals: what, where, how far they roam, how many. */
-export interface Bando { tipo: 'boto' | 'garca' | 'tuiuiu' | 'arara' | 'jacare' | 'guara' | 'boi'; x: number; z: number; r: number; n: number; /** who dances in place of the oxen */ quem?: string[] }
+export interface Bando { tipo: 'boto' | 'garca' | 'tuiuiu' | 'arara' | 'jacare' | 'guara' | 'boi'; x: number; z: number; r: number; n: number; /** who dances in place of the oxen */ quem?: string[]; /** two files that ride round each other at a gallop */ galope?: boolean }
 interface Boto { b: Bando; h: number; x: number; z: number; yaw: number; v: number; s: number; /** seconds until the next leap; below zero: how long it has been in the air */ t: number; salto: { t: number; d: number; h: number } | null; fase: number; /** for the splashes */ fora: boolean }
 /** A flock: its leader follows a wide loop of its own, the others keep their place behind it. */
 interface Voo { b: Bando; h: number[][]; a: number; w: number; alt: number; fase: number[]; x: number; y: number; z: number; yaw: number; roll: number }
@@ -17,10 +17,11 @@ const AVES = { garca: { n: 'garca_v', s: 0.95, asa: 0.78, v: 9, bate: 2.3, plana
 const M = new Matrix4(), A = new Matrix4(), B = new Matrix4(), P0 = new Vector3(), P = new Vector3(), Q = new Quaternion(), E = new Euler(), S = new Vector3(), VE = 520, VA = 420;
 
 export class Bichos {
-  g: Game; botos: Boto[] = []; voos: Voo[] = []; /** oxen of the June feast, and the rotors of the wind turbines */ bois: { x: number; z: number; r: number; h: number; a: number; w: number; f: number; n: string }[] = []; helices: { x: number; y: number; z: number; r: number; h: number; a: number; w: number }[] = [];
+  g: Game; botos: Boto[] = []; voos: Voo[] = []; /** oxen of the June feast, and the rotors of the wind turbines */ bois: { x: number; z: number; r: number; h: number; a: number; w: number; f: number; n: string; galope?: boolean }[] = []; helices: { x: number; y: number; z: number; r: number; h: number; a: number; w: number }[] = [];
   constructor(g: Game) {
     this.g = g; for (const i of CIDADE.helices ? g.lay.inst : []) if (i.n === 'eolica_t') this.helices.push({ x: i.x + Math.sin(i.r) * 4.6, y: i.y + 82, z: i.z + Math.cos(i.r) * 4.6, r: i.r, h: -1, a: g.rnd() * 6.283, w: 1.1 + g.rnd() * 0.25 });
     for (const b of CIDADE.bichos ?? []) {
+      if (b.tipo === 'boi' && b.galope) { const m = b.n >> 1; for (let i = 0; i < b.n; i++) { const k = i < m ? 0 : 1, j = i % m; this.bois.push({ x: b.x, z: b.z, r: b.r - k * 5, h: -1, a: j * (3.6 / (b.r - k * 5)) + k * 3.1, w: k ? -1 : 1, f: g.rnd() * 6, n: b.quem![k % b.quem!.length], galope: true }); } continue; }
       if (b.tipo === 'boi') { for (let i = 0; i < b.n; i++) this.bois.push({ x: b.x, z: b.z, r: b.r * (0.42 + 0.29 * i), h: -1, a: (i / b.n) * 6.283, w: i % 2 ? -1 : 1, f: g.rnd() * 6, n: (b.quem ?? ['boi_m', 'boi_n', 'boi_o'])[i % (b.quem?.length ?? 3)] }); continue; }
       if (b.tipo === 'boto' || b.tipo === 'jacare') for (let i = 0; i < b.n; i++) { let x = b.x, z = b.z; for (let q = 0; q < 30; q++) { const a = g.rnd() * 6.283, d = Math.sqrt(g.rnd()) * b.r; x = b.x + Math.cos(a) * d; z = b.z + Math.sin(a) * d; if (b.tipo === 'boto' || g.ter.shore(x, z) < -5) break; } this.botos.push({ b, h: -1, x, z, yaw: g.rnd() * 6.283, v: b.tipo === 'boto' ? 1.6 + g.rnd() : 0.35 + g.rnd() * 0.4, s: 0.85 + g.rnd() * 0.3, t: 2 + g.rnd() * 9, salto: null, fase: g.rnd() * 6, fora: false }); }
       else this.voos.push({ b, h: [], a: g.rnd() * 6.283, w: g.rnd() < 0.5 ? 1 : -1, alt: AVES[b.tipo].alt * (0.85 + g.rnd() * 0.4), fase: Array.from({ length: b.n }, () => g.rnd() * 6.283), x: b.x, y: 0, z: b.z, yaw: 0, roll: 0 });
@@ -38,7 +39,7 @@ export class Bichos {
     });
   }
   /** Clouds of spray at the foot of the falls, blown downriver. */
-  private neblina(dt: number) { const g = this.g, c = g.cam.pos; for (const q of CIDADE.nevoa!) { const d = hypot(q.x - c.x, q.z - c.z); if (d > 420) continue; let k = q.n * dt * (d < 200 ? 1 : 0.5); while (k > 0) { if (g.rnd() < k) { const a = (g.rnd() - 0.5) * 2 * q.r; g.fx.puff(q.x - q.dz * a, q.y + g.rnd() * 3, q.z + q.dx * a, 1, 5.5 + g.rnd() * 5, [0.94, 0.97, 0.99], 0.3, 3.3, 5.4, 3); } k -= 1; } } }
+  private neblina(dt: number) { const g = this.g, c = g.cam.pos; for (const q of CIDADE.nevoa!) { const d = hypot(q.x - c.x, q.z - c.z); if (d > 420) continue; let k = q.n * dt * (d < 200 ? 1 : 0.5); while (k > 0) { if (g.rnd() < k) { const a = (g.rnd() - 0.5) * 2 * q.r; g.fx.puff(q.x - q.dz * a, q.y + g.rnd() * 3, q.z + q.dx * a, 1, (5.5 + g.rnd() * 5) * (q.s ?? 1), [0.94, 0.97, 0.99], q.s ? 0.16 : 0.3, 3.3 * (q.s ?? 1), q.s ? 3.6 : 5.4, 3 * (q.s ?? 1)); } k -= 1; } } }
   /** Coatis wait by the walk: whoever stops close loses a biscuit, not every time. */
   private ladroes: { h: number; x: number; y: number; z: number; r: number; t: number; alvo: [number, number] | null }[] | null = null; private folga = 12;
   private quatis(dt: number) {
@@ -81,7 +82,7 @@ export class Bichos {
   /** Under the skirt somebody runs, stops, bows and spins with the drums. */
   private danca(dt: number) {
     const g = this.g, c = g.cam.pos, t = g.time; for (const q of this.bois) {
-      if (hypot(q.x - c.x, q.z - c.z) > 190) { if (q.h >= 0) { g.props.free(q.h); q.h = -1; } continue; } if (q.h < 0) q.h = g.props.alloc(q.n, 0xffffff, 0xffffff, 190); q.f += dt; const s = q.f % 11, corre = s < 6.2 ? 1 : 0, volta = s > 8.2 && s < 10.2 ? (s - 8.2) / 2 : 0; q.a += ((dt * 2.1 * corre) / q.r) * q.w; const x = q.x + Math.cos(q.a) * q.r, z = q.z + Math.sin(q.a) * q.r, frente = Math.atan2(-Math.sin(q.a) * q.w, Math.cos(q.a) * q.w), pulo = Math.abs(Math.sin(t * 6.9 + q.r)), y = g.lay.ground(x, z) + pulo * (corre ? 0.075 : 0.045);
+      if (hypot(q.x - c.x, q.z - c.z) > 190) { if (q.h >= 0) { g.props.free(q.h); q.h = -1; } continue; } if (q.h < 0) q.h = g.props.alloc(q.n, 0xffffff, 0xffffff, 190); q.f += dt; if (q.galope) { /* an oval, with the lift and the fall of the gallop */ q.a += ((dt * 5.6) / q.r) * q.w; const ca = Math.cos(q.a), sa = Math.sin(q.a), x = q.x + ca * q.r * 1.55, z = q.z + sa * q.r * 0.8, frente = Math.atan2(-sa * 1.55 * q.w, ca * 0.8 * q.w), e = Math.sin(q.f * 13.5); M.compose(P.set(x, g.lay.ground(x, z) + 0.05 + 0.10 * Math.max(0, e), z), Q.setFromEuler(E.set(0.075 * Math.cos(q.f * 13.5), frente, -0.06 * q.w, 'YXZ')), S.set(1, 1, 1)); if (q.h >= 0) g.props.put(q.h, M); if (hypot(x - c.x, z - c.z) < 60 && e > 0.985 && g.rnd() < 0.25) g.fx.puff(x, g.lay.ground(x, z) + 0.1, z, 1, 0.35, [0.62, 0.48, 0.36], 0.22, 0.5, 1.1, 0.6); continue; } const s = q.f % 11, corre = s < 6.2 ? 1 : 0, volta = s > 8.2 && s < 10.2 ? (s - 8.2) / 2 : 0; q.a += ((dt * 2.1 * corre) / q.r) * q.w; const x = q.x + Math.cos(q.a) * q.r, z = q.z + Math.sin(q.a) * q.r, frente = Math.atan2(-Math.sin(q.a) * q.w, Math.cos(q.a) * q.w), pulo = Math.abs(Math.sin(t * 6.9 + q.r)), y = g.lay.ground(x, z) + pulo * (corre ? 0.075 : 0.045);
       M.compose(P.set(x, y, z), Q.setFromEuler(E.set((corre ? 0.05 : 0.17 * Math.sin(t * 3.45)) + pulo * 0.03, frente + 0.24 * Math.sin(t * 3.45 + q.r) + volta * volta * (3 - 2 * volta) * 6.283, 0.09 * Math.sin(t * 6.9), 'YXZ')), S.set(1, 1, 1)); if (q.h >= 0) g.props.put(q.h, M);
     }
   }

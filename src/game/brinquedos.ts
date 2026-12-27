@@ -13,7 +13,8 @@ const T = (a: string, b: string, c: string): Txt => [a, b, c];
 export interface Pista { passo: number; /** where the nose stands at the station, where the chain takes hold and lets go, where the brakes begin */ estacao: number; corrente: number[]; freio: number; p: number[][] }
 export interface Montanha { tipo: 'montanha'; x: number; y: number; z: number; pista: Pista; /** the first carriage and the others */ carros: [string, string]; vagoes: number; sai: string; preco: number; nome: Txt }
 export interface Roda { tipo: 'roda'; /** the hub */ x: number; y: number; z: number; /** the way the gondolas look */ r: number; R: number; n: number; /** metres a second along the rim */ v: number; aro: string; gondola: string; sai: string; preco: number; nome: Txt }
-export type Brinquedo = Montanha | Roda;
+export interface Toboga { tipo: 'toboga'; x: number; y: number; z: number; /** the lowest line of the flume, from the top of the tower to the water */ pista: { passo: number; p: number[][] }; /** where one buys the ride and climbs, and where one comes out */ sai: string; cai: string; preco: number; nome: Txt }
+export type Brinquedo = Montanha | Roda | Toboga;
 interface Passageiro { p: Person; k: number; i: number; lado: number }
 const M = new Matrix4(), UM = new Vector3(1, 1, 1), A = new Vector3(), B = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0);
 /** A hard seat with a bar over the knees; the bench of a gondola. */
@@ -24,6 +25,7 @@ abstract class Passeio {
   g: Game; h: number[] = []; gente: Passageiro[] = []; vou: { k: number; i: number; t: number } | null = null; protected saindo = false;
   constructor(g: Game) { this.g = g; }
   abstract get sai(): string; abstract get preco(): number; abstract assento(k: number, i: number, lado: number, p: Vector3, q: Quaternion): void; abstract livre(): { k: number; i: number }; abstract avisa(): [Txt, Txt]; abstract tomba: boolean;
+  /** where one is set down again */ get chega() { return this.sai; }
   protected pode(d: number): boolean { const g = this.g, P = g.player, S = g.lay.spots[this.sai]; return !(this.vou || this.saindo || P.auto || P.me.down || !P.control || P.locked || P.walker.mode !== 'chao' || g.dir?.run || g.police?.level) && !!S && hypot(P.x - S.x, P.z - S.z) < d && Math.abs(P.y - S.y) < 2.5; }
   protected poe(p: Person, k: number, i: number, lado: number) { this.assento(k, i, lado, A, qa); p.p.x = A.x; p.p.y = A.y; p.p.z = A.z; p.andar = A.y; p.an.loop = 'sentado'; p.an.assento = DURO; if (this.tomba) (p.giro ??= { x: 0, y: 0, z: 0, w: 1 }, p.giro.x = qa.x, p.giro.y = qa.y, p.giro.z = qa.z, p.giro.w = qa.w); else { B.copy(Z).applyQuaternion(qa); p.yaw = Math.atan2(B.x, B.z); } }
   protected solta(p: Person) { p.an.loop = ''; p.an.assento = null; p.giro = null; }
@@ -33,7 +35,7 @@ abstract class Passeio {
     });
   }
   desce() {
-    const g = this.g, P = g.player; if (!this.vou || this.saindo) return; this.saindo = true; g.hud?.fade(1, 0.3); g.combat.after(0.4, () => { const S = g.lay.spots[this.sai]; this.fim(); P.warp(S.x, g.phys.floor(S.x, S.z, S.y + 1.7) + 0.04, S.z, S.r); if (g.par) { g.par.stay = false; g.par.join(); } g.cam.snap(S.r); g.hud?.fade(0, 0.6); });
+    const g = this.g, P = g.player; if (!this.vou || this.saindo) return; this.saindo = true; g.hud?.fade(1, 0.3); g.combat.after(0.4, () => { const S = g.lay.spots[this.chega]; this.fim(); P.warp(S.x, g.phys.floor(S.x, S.z, S.y + 1.7) + 0.04, S.z, S.r); if (g.par) { g.par.stay = false; g.par.join(); } g.cam.snap(S.r); g.hud?.fade(0, 0.6); });
   }
   protected comeca() { /* where the picture starts */ }
   private fim() { const g = this.g; this.vou = null; this.saindo = false; g.cam.montado = null; g.player.locked = false; this.solta(g.player.me); if (g.par) this.solta(g.par.p); }
@@ -97,12 +99,33 @@ export class RodaGigante extends Passeio {
   }
 }
 
+/** Down the flume, sitting in the water: whoever is heavier or luckier is not faster, everybody arrives with a splash. */
+export class Toboagua extends Passeio {
+  L: Toboga; s = 0; v = 0; tomba = true; /** the others who slide: how far each has come, how fast, seconds until the next turn */ private fila: { p: Person; s: number; v: number; t: number }[] = []; private pingo = 0;
+  constructor(g: Game, L: Toboga) { super(g); this.L = L; }
+  get sai() { return this.L.sai; } get chega() { return this.L.cai; } get preco() { return this.L.preco; } get fimS() { return (this.L.pista.p.length - 1) * this.L.pista.passo; }
+  avisa(): [Txt, Txt] { return [T('Toboágua', 'Water slide', 'Tobogán'), T('Segura a respiração lá embaixo!', 'Hold your breath at the bottom!', '¡Aguanta la respiración abajo!')]; }
+  livre() { this.s = 0; this.v = 1.2; return { k: 0, i: 0 }; }
+  private em(s: number, p: Vector3, q: Quaternion) { const W = this.L.pista, u = clamp(s / W.passo, 0, W.p.length - 1.001), i = Math.floor(u), a = W.p[i], b = W.p[i + 1], t = u - i; p.set(this.L.x + a[0] + (b[0] - a[0]) * t, this.L.y + a[1] + (b[1] - a[1]) * t, this.L.z + a[2] + (b[2] - a[2]) * t); q.set(a[3], a[4], a[5], a[6]); qb.set(b[3], b[4], b[5], b[6]); q.slerp(qb, t); }
+  assento(k: number, _i: number, lado: number, p: Vector3, q: Quaternion) { this.em(k ? this.fila[k - 1].s : lado > 0 ? this.s - 2.6 : this.s, p, q); p.add(B.set(0, -0.40, 0).applyQuaternion(q)); }
+  offer(): { name: Txt; use: () => void; alt: null } | null { return this.pode(3.5) ? { name: fmt(this.L.nome, { n: money(this.L.preco) }), use: () => this.sobe(), alt: null } : null; }
+  private corre(s: number, v: number, dt: number): number { this.em(s, A, qa); const d = B.copy(Z).applyQuaternion(qa).y; return Math.max(1.6, v + (-GIRO * d - 0.28 - 0.011 * v * v) * dt); }
+  private respinga(s: number, k: number) { this.em(s, A, qa); const g = this.g; g.fx.splash(A.x, A.y + 0.25, A.z, k); }
+  update(dt: number) {
+    const g = this.g, c = g.cam.pos, longe = hypot(c.x - this.L.x, c.z - this.L.z), F = this.fimS; if (longe > 190 && !this.vou) { for (const q of this.fila) g.dismiss(q.p); this.fila.length = 0; return; }
+    if (!this.fila.length && longe < 160 && g.crowd.left > 16 && !g.dir?.quiet) { const S = g.lay.spots[this.sai]; for (let i = 0; i < 3; i++) { const id = someone('praia', g.rnd); this.fila.push({ p: g.person(id, S.x, S.y, S.z, 0, outfit(id, g.rnd), 'civil'), s: 0, v: 1.5, t: i * 7 }); } }
+    this.fila = this.fila.filter((q) => !q.p.gone); this.fila.forEach((q, i) => { if (q.t > 0) { q.t -= dt; q.p.show(false); if (q.t <= 0) { q.s = 0; q.v = 1.5; if (this.vou && this.s < 16) q.t = 5; } return; } q.p.show(true); q.v = this.corre(q.s, q.v, dt); q.s += q.v * dt; if (q.s >= F) { this.respinga(F, 5); g.audio?.at('mergulho', A.x, A.y, A.z, 0.6, 1, 80); q.t = 5 + g.rnd() * 9; q.p.show(false); return; } this.poe(q.p, i + 1, 0, 0); });
+    const w = this.vou; if (!w || this.saindo) return; w.t += dt; if (w.t > 0.5) { this.v = this.corre(this.s, this.v, dt); this.s += this.v * dt; } if ((this.pingo -= dt) < 0) { this.pingo = 0.09; this.respinga(this.s + 0.5, 0.35 + this.v * 0.06); }
+    if (this.s >= F) { this.s = F; this.respinga(F + 1, 7); g.audio?.at('mergulho', A.x, A.y, A.z, 0.9, 0.9, 90); this.leva(); this.desce(); return; } this.leva(); const m = (g.cam.montado ??= { p: new Vector3(), d: new Vector3(0, 0, 1), u: new Vector3(0, 1, 0), fov: 76 }); this.em(this.s - 4.6, A, qa); m.p.copy(A).add(B.set(0, 1.75, 0).applyQuaternion(qa)); m.u.copy(Y).applyQuaternion(qa); this.em(this.s + 2.2, A, qa); A.add(B.set(0, 0.55, 0).applyQuaternion(qa)); m.d.copy(A).sub(m.p).normalize();
+  }
+}
+
 export class Brinquedos {
-  l: (MontanhaRussa | RodaGigante)[];
-  constructor(g: Game, L: Brinquedo[]) { this.l = L.map((q) => (q.tipo === 'montanha' ? new MontanhaRussa(g, q) : new RodaGigante(g, q))); }
+  l: (MontanhaRussa | RodaGigante | Toboagua)[];
+  constructor(g: Game, L: Brinquedo[]) { this.l = L.map((q) => (q.tipo === 'montanha' ? new MontanhaRussa(g, q) : q.tipo === 'roda' ? new RodaGigante(g, q) : new Toboagua(g, q))); }
   get vou() { return this.l.some((q) => !!q.vou); }
   /** Wind in the ears, 0 to 1. */
-  get vento() { for (const q of this.l) if (q.vou && q instanceof MontanhaRussa) return clamp(q.v / 26, 0, 1); return 0; }
+  get vento() { for (const q of this.l) if (q.vou && !(q instanceof RodaGigante)) return clamp(q.v / 26, 0, 1); return 0; }
   offer() { for (const q of this.l) { const o = q.offer(); if (o) return o; } return null; }
   update(dt: number) { for (const q of this.l) q.update(dt); }
 }

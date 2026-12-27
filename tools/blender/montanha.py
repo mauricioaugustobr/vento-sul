@@ -44,6 +44,31 @@ def quat(M):
     i = int(np.argmax(np.diag(M))); j, k = (i + 1) % 3, (i + 2) % 3; s = math.sqrt(1 + M[i, i] - M[j, j] - M[k, k]) * 2; q = np.zeros(4); q[i] = s / 4; q[j] = (M[j, i] + M[i, j]) / s; q[k] = (M[k, i] + M[i, k]) / s; q[3] = (M[k, j] - M[j, k]) / s; return q
 
 
+# the water slide of Pequinópolis: from its tower once and a half round and out into the pool (the lowest line of the flume)
+TOB = [(-1.7, .5, 15.2), (3, .4, 14.7)] + [(8 + 8 * math.cos(math.radians(a)), 8.5 + 8 * math.sin(math.radians(a)), 14.0 - 9.8 * (a + 90) / 540) for a in range(-90, 451, 45)] + [(-2, 16.6, 3.2), (-12, 16.4, 2.0), (-21, 15.6, 1.05), (-29, 14.4, .52), (-35.5, 13.2, .45)]
+
+
+def aberto(Q, passo=1.0, v0=7.):
+    """An open way: points, directions, the way up (leaning into the bends as for somebody who comes at v0 metres a second), step."""
+    P = np.array(Q, float); d = np.linalg.norm(np.diff(P, axis=0), axis=1) ** .6; t = np.r_[0, np.cumsum(d)]; E = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); te = np.r_[t[0] - d[0], t, t[-1] + d[-1]]; U = np.linspace(0, t[-1], 6001); X = np.empty((len(U), 3))
+    for a, u in enumerate(U): # centripetal Catmull-Rom
+        i = min(int(np.searchsorted(te, u, 'right')) - 1, len(te) - 3); i = max(i, 1); p = [E[i - 1], E[i], E[i + 1], E[i + 2]]; q = [te[i - 1], te[i], te[i + 1], te[i + 2]]; L = lambda A, B, x, y: A * (y - u) / (y - x) + B * (u - x) / (y - x); a1, a2, a3 = L(p[0], p[1], q[0], q[1]), L(p[1], p[2], q[1], q[2]), L(p[2], p[3], q[2], q[3]); X[a] = L(L(a1, a2, q[0], q[2]), L(a2, a3, q[1], q[3]), q[1], q[2])
+    S = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1))]; n = int(round(S[-1] / passo)) + 1; s = np.linspace(0, S[-1], n); X = np.stack([np.interp(s, S, X[:, k]) for k in range(3)], 1); T = np.gradient(X, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; ds = S[-1] / (n - 1); K = np.gradient(T, axis=0) / ds; up = np.zeros_like(X)
+    for i in range(n): w = np.array([0, 0, 1.]) - T[i][2] * T[i]; w /= np.linalg.norm(w); lado = np.cross(T[i], w); g = max(-.9, min(.9, math.atan2(v0 ** 2 * (K[i] @ lado), 9.8))); up[i] = w * math.cos(g) + lado * math.sin(g)
+    for _ in range(6): up[1:-1] = (up[:-2] + 2 * up[1:-1] + up[2:]) / 4
+    up -= (up * T).sum(1)[:, None] * T; up /= np.linalg.norm(up, axis=1)[:, None]; return X, T, up, ds
+
+
+def lista(X, T, up):
+    J = lambda v: np.array([v[0], v[2], -v[1]]); o = []; ant = None
+    for x, t, u in zip(X, T, up): z, y = J(t), J(u); q = quat(np.stack([np.cross(y, z), y, z], 1)); q = -q if ant is not None and q @ ant < 0 else q; ant = q; o.append([*(round(float(v), 3) for v in J(x)), *(round(float(v), 4) for v in q)])
+    return o
+
+
+def grava_toboga():
+    X, T, up, ds = aberto(TOB); f = os.path.join(os.path.dirname(AQUI), 'toboga.json'); json.dump(dict(passo=round(ds, 6), p=lista(X, T, up)), open(f, 'w'), separators=(',', ':')); print('toboga.json', len(X), 'pontos, %.0f m' % (ds * (len(X) - 1)), 'inclinação máx %.0f' % math.degrees(math.asin(np.abs(T[:, 2]).max())))
+
+
 def grava():
     X, T, up, ds, sk = caminho(); J = lambda v: np.array([v[0], v[2], -v[1]]); o = []; ant = None
     for x, t, u in zip(X, T, up): # the axes of the game: y up, z south; the train looks along its own +z
@@ -67,4 +92,4 @@ if __name__ == '__main__':
         else: v = max(3., v + g * .02)
         s += v * .02; t += .02; vm = max(vm, v); k = (T[(i + 2) % n] - T[i - 2]) / (4 * ds) * v * v + np.array([0, 0, 9.8]); G.append((k @ up[i]) / 9.8)
         if s > n * ds + sk[2] - 1: break
-    print('passeio %.0f s, máxima %.0f km/h, peso %.1f a %.1f g, chega a %.1f m/s' % (t, vm * 3.6, min(G), max(G), v)); '--grava' in sys.argv and grava()
+    print('passeio %.0f s, máxima %.0f km/h, peso %.1f a %.1f g, chega a %.1f m/s' % (t, vm * 3.6, min(G), max(G), v)); '--grava' in sys.argv and grava(); '--toboga' in sys.argv and grava_toboga()
