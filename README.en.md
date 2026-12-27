@@ -47,6 +47,7 @@ Nothing to install, no account, no download page. Open the link and play.
 | ![Dunes and pools of Ponta dos Ventos](docs/imagens/pontadosventos-dunas.webp) | ![The village of straw and the lighthouse](docs/imagens/pontadosventos-vila.webp) |
 | ![The town of tiles](docs/imagens/pontadosventos-azulejos.webp) | ![The feast of the ox](docs/imagens/pontadosventos-arraial.webp) |
 | ![Christ the Redeemer, in Guanabela](docs/imagens/guanabela-cristo.webp) | ![The arches of Lapinha](docs/imagens/guanabela-arcos.webp) |
+| ![The couple on the sofa, a second before the Beauty Week commercial](docs/imagens/guanabela-sofa.webp) | ![The queue for the Guanabelo Birthday Sale before the shutter goes up](docs/imagens/guanabela-aniversario.webp) |
 | ![The Guanabelo supermarket, on the north side of Guanabela](docs/imagens/guanabela-guanabelo.webp) | ![The tills of Guanabelo, with the announcer in the background](docs/imagens/guanabela-caixas.webp) |
 | ![The giant rooster on the river, in Arrecifes](docs/imagens/arrecifes-galo.webp) | ![The Street of Umbrellas](docs/imagens/arrecifes-sombrinhas.webp) |
 | ![The iron market and its little boats, in Nazarém](docs/imagens/nazarem-mercado.webp) | ![The Theatre of the Nap](docs/imagens/nazarem-teatro.webp) |

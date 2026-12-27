@@ -1,0 +1,24 @@
+/* A commercial of the supermarket, seen as the couple sees it: over the whole screen, loud, with lettering that jumps. The words on it stay in Portuguese, the subtitle below speaks the language of the player. */
+.comercial{position:absolute;inset:0;overflow:hidden;background:#120308;animation:cm-liga .34s cubic-bezier(.2,.9,.3,1) both;--p:#ff2f8e;--a:#ffe100;--v:#d8071f}
+.comercial .tela{position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 42%,#ff9ccb 0,#ff4f9e 42%,#c4146b 100%)}
+.comercial.aniversario .tela{background:radial-gradient(circle at 50% 42%,#fff27a 0,#ffd400 38%,#f08a00 100%)}
+.comercial .raios{position:absolute;left:50%;top:42%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(rgba(255,255,255,.26) 0 9deg,transparent 9deg 18deg);animation:cm-gira 26s linear infinite}
+.comercial .marca{position:absolute;left:50%;top:2.4vh;width:min(40vh,34vw);transform:translateX(-50%);animation:cm-cai .5s .12s cubic-bezier(.2,1.5,.4,1) both;filter:drop-shadow(0 .8vh 0 rgba(0,0,0,.25))}
+.comercial h2{position:absolute;left:0;right:0;top:25.5vh;margin:0;text-align:center;font:400 min(7.6vh,7vw)/.92 'Anton',sans-serif;color:#fff;text-shadow:0 .7vh 0 rgba(0,0,0,.28);letter-spacing:.01em}
+.comercial h2 span{display:block;animation:cm-soco .4s .45s cubic-bezier(.2,1.6,.4,1) both}.comercial h2 em{display:block;font:400 min(14.5vh,13vw)/.9 'Lobster',cursive;color:var(--a);-webkit-text-stroke:.35vh var(--v);paint-order:stroke fill;animation:cm-soco .45s .72s cubic-bezier(.2,1.7,.4,1) both,cm-pulsa 1.1s 1.4s ease-in-out infinite}
+.comercial.aniversario h2{color:var(--v);text-shadow:0 .5vh 0 #fff}.comercial.aniversario h2 em{font:400 min(11.5vh,9.4vw)/1 'Anton',sans-serif;color:#fff;-webkit-text-stroke:.6vh var(--v)}
+.comercial .prods{position:absolute;left:3vw;right:3vw;bottom:25.5vh;display:flex;justify-content:center;gap:min(3vw,4vh)}
+.comercial figure{margin:0;width:min(17vw,24vh);text-align:center;animation:cm-pula .5s calc(1.9s + var(--i)*.62s) cubic-bezier(.2,1.7,.4,1) both}
+.comercial figure>svg{height:min(13.5vh,11vw);width:auto;display:block;margin:0 auto;filter:drop-shadow(0 .6vh .4vh rgba(0,0,0,.3));animation:cm-danca .9s calc(var(--i)*.2s) ease-in-out infinite alternate}
+.comercial figcaption{font:400 min(2.6vh,2.3vw)/1 'Anton',sans-serif;color:#17181c;background:#fff;border-radius:1vh;padding:.7vh .6vw .9vh;margin-top:.8vh;box-shadow:0 .5vh 0 rgba(0,0,0,.22)}
+.comercial figcaption b{display:block;font:400 min(4.7vh,4.1vw)/1 'Anton',sans-serif;color:var(--v)}
+.comercial .bordao{position:absolute;inset:0;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--p);color:#fff;font:400 min(13vh,9.4vw)/1.05 'Anton',sans-serif;text-align:center;opacity:0;animation:cm-entra .16s var(--b) linear forwards}
+.comercial.aniversario .bordao{background:var(--v)}.comercial .bordao i{font-style:normal;animation:cm-soco .36s var(--b) cubic-bezier(.2,1.6,.4,1) both}.comercial .bordao i+i{color:var(--a);animation-delay:calc(var(--b) + .7s)}
+.comercial .letrinhas{position:absolute;left:0;bottom:1.6vh;white-space:nowrap;font:500 min(1.7vh,1.6vw)/1 'Barlow Condensed',sans-serif;color:rgba(0,0,0,.72);background:rgba(255,255,255,.55);padding:.4vh 0;animation:cm-corre 5.5s linear infinite}
+.comercial .linhas{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.10) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 18vh rgba(0,0,0,.4)}
+.comercial .canal{position:absolute;right:3vw;top:4vh;font:400 min(3vh,2.4vw)/1 'Righteous',sans-serif;color:rgba(255,255,255,.7)}
+.comercial.fim{animation:cm-desliga .3s ease-in both}
+@keyframes cm-liga{from{transform:scaleY(.01) scaleX(.6);filter:brightness(6)}to{transform:none;filter:none}}@keyframes cm-desliga{to{transform:scaleY(.004) scaleX(.5);filter:brightness(7);opacity:.2}}
+@keyframes cm-gira{to{transform:rotate(360deg)}}@keyframes cm-cai{from{transform:translate(-50%,-60vh) rotate(-14deg)}}@keyframes cm-soco{from{transform:scale(3.2) rotate(-7deg);opacity:0}}@keyframes cm-pulsa{50%{transform:scale(1.05) rotate(-1.4deg)}}
+@keyframes cm-pula{from{transform:translateY(40vh) scale(.3) rotate(20deg);opacity:0}}@keyframes cm-danca{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}@keyframes cm-entra{to{opacity:1}}@keyframes cm-corre{from{transform:translateX(4vw)}to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.comercial .raios,.comercial figure>svg,.comercial h2 em{animation:none}}

@@ -380,7 +380,7 @@ def _lac():
     return {'corpo': (corpo, (-.225, -.062, -.170), (.235, .895, .180), .0032, (22000, 5200, 700), .0019), 'maos': (maos, (-.235, .120, -.040), (.325, .545, .210), .0021, (9000, 2200, 260), .0012), 'cabeca': (cabeca, (-.075, .810, -.085), (.085, 1.015, .110), .0014, (7000, 1500, 170), .0009)}
 
 
-def lacador(L, alt, z0, at=(0, 0), yaw=0.): return talha('lacador', _lac(), L, alt, z0, bronze('5f5850', '7a8478', '37322c'), metal=.25, rug=.5, ao_d=.08, at=at, yaw=yaw)
+def lacador(L, alt, z0, at=(0, 0), yaw=0.): return talha('lacador', _lac(), L, alt, z0, bronze('7d7264', '8f978a', '4b443b'), metal=.25, rug=.5, ao_d=.08, at=at, yaw=yaw)
 
 
 # ------------------------------------------------------------------ Brasília: Justice, by Alfredo Ceschiatti, blindfold and with the sword across her knees
@@ -388,13 +388,61 @@ def _just():
     def corpo(p):
         x, y, z = p.T; ax = np.c_[np.abs(x), y, z]; n = S.noise(p, 6, 3); base = S.box(p, (0, .022, .060), (.250, .022, .290), .004); banco = S.box(p, (0, .225, -.090), (.185, .185, .165), .012)
         saia = S.union([S.box(p, (0, .400, .070), (.166, .062, .190), .050), S.box(p, (0, .235, .205), (.158, .195, .068), .052)], .035); sulco = .012 * np.exp(-(x / .020) ** 2) * step(.10, .20, z); saia = saia + sulco - .0030 * prega(x * 26 + .6 * np.sin(6 * y) + .5 * n) * step(.10, .22, z) * step(.40, .10, y); saia = S.smax(saia, .072 - y, .006)
-        t, a = coluna(p, [.40, .47, .56, .66, .715, .750, .790, .82], [.125, .100, .088, .112, .122, .092, .042, .034], [.095, .078, .068, .078, .070, .056, .038, .032], -.050); t = S.union([t, S.ell(ax, (.048, .640, .020), (.040, .042, .034))], .03); t = S.smax(S.smax(t, .40 - y, .01), y - .822, .006); d = S.union([saia, t], .040)
+        t, a = coluna(p, [.40, .47, .56, .66, .715, .750, .790, .82], [.125, .100, .088, .112, .122, .092, .042, .034], [.095, .078, .068, .078, .070, .056, .038, .032], -.050); t = S.union([t, S.ell(ax, (.043, .642, .004), (.034, .036, .031))], .045); t = S.smax(S.smax(t, .40 - y, .01), y - .822, .006); d = S.union([saia, t], .040)
         br = S.union([S.chain(ax, [(.118, .712, -.052), (.176, .580, -.050), (.160, .500, .035), (.096, .480, .130)], [.040, .036, .031, .022], .025)], .01); d = S.union([d, br], .014); d = S.union([d] + [S.ell(ax, (.080, .474, .150), (.030, .019, .024)), S.chain(ax, [(.070, .480, .150), (.050, .472, .170), (.044, .456, .172)], [.012, .011, .008], .004)], .008)
         pes = S.union([S.ell(ax, (.066, .062, .272), (.036, .020, .058))] + [S.ell(ax, (.044 + .0125 * i, .054, .326 - .004 * i), (.0070, .0085, .0140)) for i in range(5)], .006); d = S.union([d, pes], .006); d = S.union([d, banco], .010); d = S.union([d, base], .004)
         q = S.rot(p, (0, .478, .165), 'z', -5); esp = S.union([S.box(q, (-.090, .478, .170), (.250, .0135, .0055), .003), S.box(q, (.170, .478, .170), (.0085, .040, .010), .004), S.cone(q, (.175, .478, .170), (.262, .478, .170), .0100, .0095), S.ell(q, (.274, .478, .170), (.0165, .0165, .0150))], .003); return S.union([d, esp], .003)
     def cabeca(p):
-        u = local(p, (0, .800, -.022), .150, rx=2); x, y, z = u.T; f = face(u, .98, 1.1); r = np.hypot(x / 1.0, (z - .0) / 1.12); venda = S.smax(r - (.385 + .10 * step(.55, 1.05, y) ** 1.4), S.smax(y - 1.06, .455 - .10 * z - y, .02), .03) - .008 * step(.02, .0, np.abs(y - .735)) + .006 * np.exp(-((y - .70) / .012) ** 2); topo = S.smax(np.hypot(x, z / 1.10) - .40, np.abs(y - 1.03) - .075, .05); return S.union([S.union([f, venda, topo], .012) * .150, S.cone(p, (0, .765, -.050), (0, .825, -.032), .038, .035)], .008)
+        u = local(p, (0, .800, -.022), .150, rx=2); x, y, z = u.T; f = face(u, .98, 1.1); r = np.hypot(x / 1.0, (z - .0) / 1.12); venda = S.smax(r - (.375 + .070 * step(.55, 1.05, y) ** 1.4), S.smax(y - 1.06, .455 - .10 * z - y, .02), .03) - .008 * step(.02, .0, np.abs(y - .735)) + .006 * np.exp(-((y - .70) / .012) ** 2); topo = S.smax(np.hypot(x, z / 1.10) - .40, np.abs(y - 1.03) - .075, .05); return S.union([S.union([f, venda, topo], .012) * .150, S.cone(p, (0, .765, -.050), (0, .825, -.032), .038, .035)], .008)
     return {'corpo': (corpo, (-.265, -.004, -.275), (.310, .835, .370), .0042, (15000, 3600, 480), .0026), 'cabeca': (cabeca, (-.085, .770, -.105), (.085, .985, .060), .0017, (6000, 1300, 150), .0010)}
 
 
 def justica(L, alt, z0, at=(0, 0), yaw=0.): return talha('justica', _just(), L, alt, z0, pedra('ddd3bf', 'cdc1a9', 'a2967e'), rug=.8, ao_d=.10, at=at, yaw=yaw)
+
+
+# ------------------------------------------------------------------ São Paulo: the Monument to the Bandeiras of Victor Brecheret
+def _cavalos():
+    """Two horses side by side with their riders on a wedge of stone; metres, the front towards +z."""
+    def cavalo(p, vira, abre):
+        ax = np.c_[np.abs(p[:, 0]), p[:, 1:]]; n = S.noise(p, .55, 3); c = S.chain(p, [(0, 5.0, -2.5), (0, 4.75, -.2), (0, 5.05, 2.1)], [1.32, 1.26, 1.42], .5); c = S.union([c, S.ell(ax, (.62, 4.7, -2.7), (.78, 1.25, 1.10)), S.ell(ax, (.55, 4.7, 2.5), (.85, 1.15, 1.05))], .45)
+        nk = [(0, 5.9, 2.4), (vira * .10, 7.35, 3.05), (vira * .30, 8.55, 3.85)]; pc = S.chain(p, nk, [1.18, .92, .60], .4); q = S.rot(p, nk[2], 'y', vira * 22); h = S.chain(q, [(vira * .30, 8.60, 3.85), (vira * .30, 7.85, 4.75), (vira * .30, 6.95, 5.35)], [.62, .50, .36], .18); quei = S.chain(q, [(vira * .30, 7.95, 4.05), (vira * .30, 7.05 - abre, 4.95 - abre * .3)], [.44, .24], .12); h = S.union([h, quei], .10)
+        h = S.union([h] + [S.cone(q, (vira * .30 + e * .26, 8.95, 3.70), (vira * .30 + e * .34, 9.62, 3.62), .19, .05) for e in (-1, 1)], .08); h = S.smax(h, -S.union([S.ell(q, (vira * .30 + e * .40, 8.15, 4.62), (.10, .14, .17)) for e in (-1, 1)], .02), .05); h = S.smax(h, -S.union([S.ell(q, (vira * .30 + e * .20, 6.98, 5.62), (.10, .13, .12)) for e in (-1, 1)], .02), .04)
+        cr = S.chain(p, [(0, 6.6, 1.30), (vira * .08, 7.9, 2.15), (vira * .25, 9.05, 3.35)], [.34, .36, .22], .2) - .07 * prega(p[:, 1] * 2.1 + p[:, 2] * 1.4)
+        fr = S.union([S.chain(ax, [(.75, 4.3, 2.6), (.92, 3.75, 4.05), (.95, 3.35, 4.55)], [.74, .50, .42], .2), S.chain(ax, [(.95, 3.35, 4.55), (.93, 2.35, 3.95), (.92, 1.75, 3.35)], [.42, .31, .36], .12)], .12); tr = S.chain(ax, [(.78, 4.3, -2.8), (.88, 2.95, -2.05), (.90, 1.75, -2.95), (.90, .55, -2.60), (.90, .12, -2.35)], [1.02, .60, .37, .33, .46], .25)
+        rb = S.chain(p, [(0, 5.5, -3.75), (0, 4.2, -4.25), (0, 2.4, -4.05), (0, 1.2, -3.6)], [.36, .42, .36, .20], .2) - .05 * prega(p[:, 0] * 3.2 + n); return S.union([S.union([c, pc], .7), h, cr, fr, tr, rb], .16) - .03 * n
+    def cavaleiro(p, barba):
+        e = 4.7; q = (p - v3(0, 6.05, -.25)) / e; J = dict(pelve=(0, .015, 0), peito=(0, .205, .012), pescoco=(0, .340, .022), ombro_d=(-.118, .290, .012), cotovelo_d=(-.165, .150, .040), punho_d=(-.070, .085, .150), ombro_e=(.118, .290, .012), cotovelo_e=(.168, .150, .030), punho_e=(.070, .085, .150), quadril_d=(-.075, .000, .030), joelho_d=(-.215, -.120, .175), pe_d=(-.235, -.350, .115), quadril_e=(.075, .0, .030), joelho_e=(.215, -.120, .175), pe_e=(.235, -.350, .115))
+        d = nu(q, J, 1.16); cab = S.union([S.ell(q, (0, .432, .032), (.058, .076, .066)), S.cone(q, (0, .428, .092), (0, .405, .108), .014, .018), S.ell(q, (0, .462, .010), (.066, .056, .072))], .014); cab = S.smax(cab, -S.union([S.ell(q, (s * .024, .440, .098), (.015, .008, .014)) for s in (-1, 1)], .003), .006)
+        if barba: cab = S.union([cab, S.chain(q, [(0, .392, .075), (0, .335, .090), (0, .285, .082)], [.040, .036, .014], .02) - .004 * prega(q[:, 0] * 60)], .012); d = S.union([d, S.ell(q, (0, .10, -.02), (.115, .175, .085)) - .006 * prega(q[:, 0] * 26)], .03)
+        return S.union([d, cab], .016) * e
+    def corpo(p):
+        a = S.union([cavalo(p - v3(-1.85, 0, 0), -.6, .28), cavaleiro(p - v3(-1.85, 0, 0), True)], .10); b = S.union([cavalo(p - v3(1.85, 0, .5), .8, .0), cavaleiro(p - v3(1.85, 0, .5), False)], .10); x, y, z = p.T
+        cunha = S.smax(S.smax(np.abs(x) - (3.45 - .30 * y), np.abs(z - 1.6) - (3.5 - .42 * y), .25), y - 4.3, .3); cunha = S.smax(cunha, -.05 - y, .05); return S.union([a, b, cunha], .14)
+    return {'corpo': (corpo, (-4.9, -.10, -5.0), (4.9, 10.9, 6.9), .105, (30000, 7000, 900), .05)}
+
+
+def _homem(k):
+    """One of those who pull, k = 0 … 4 (4: the one who pushes the canoe from behind); one unit tall, leaning into the strap."""
+    s = 1 if k % 2 else -1; lado = lambda n, v: {n + ('e' if s > 0 else 'd'): v[0], n + ('d' if s > 0 else 'e'): v[1]}; sx = lambda v, t: (abs(v[0]) * (1 if t == 'e' else -1), v[1], v[2])
+    if k < 4:
+        inc = (.05, .10, .07, .13)[k]; pv, pt, pc = (0, .50, -.02), (0, .705, -.02 + inc * .8), (0, .835, -.02 + inc * 1.3); J = dict(pelve=pv, peito=pt, pescoco=pc)
+        A = {0: ((.17, .640, .02), (.10, .555, .115), (.16, .655, -.02), (.12, .520, -.10)), 1: ((.17, .690, .14), (.05, .775, .175), (.17, .640, .02), (.13, .505, -.06)), 2: ((.16, .650, -.02), (.10, .510, -.10), (.16, .650, -.02), (.10, .510, -.10)), 3: ((.17, .720, .17), (.07, .800, .20), (.16, .650, .0), (.09, .560, .13))}[k]; J.update(ombro_d=(-.112, .782, pt[2] + .015), ombro_e=(.112, .782, pt[2] + .015), cotovelo_d=sx(A[0], 'd'), punho_d=sx(A[1], 'd'), cotovelo_e=sx(A[2], 'e'), punho_e=sx(A[3], 'e'))
+        J.update(quadril_d=(-.055, .49, -.02), quadril_e=(.055, .49, -.02)); F, T_ = ((.060, .285, .085), (.060, .035, .055)), ((.062, .265, -.055), (.064, .060, -.215)); d, e = ('d', 'e') if s < 0 else ('e', 'd'); J.update({'joelho_' + d: sx(F[0], d), 'pe_' + d: sx(F[1], d), 'joelho_' + e: sx(T_[0], e), 'pe_' + e: sx(T_[1], e)})
+    else: J = dict(pelve=(0, .400, -.10), peito=(0, .560, .06), pescoco=(0, .655, .155), ombro_d=(-.115, .620, .120), ombro_e=(.115, .620, .120), cotovelo_d=(-.150, .560, .270), punho_d=(-.120, .600, .400), cotovelo_e=(.150, .560, .270), punho_e=(.120, .600, .400), quadril_d=(-.056, .395, -.11), joelho_d=(-.065, .300, .080), pe_d=(-.065, .040, .010), quadril_e=(.056, .395, -.11), joelho_e=(.065, .215, -.270), pe_e=(.066, .040, -.440))
+    pc = v3(*J['pescoco']); c = pc + ((0, .088, .030) if k < 4 else (0, .050, .080))
+    def corpo(p):
+        d = nu(p, J, 1.10); h = S.union([S.ell(p, tuple(c), (.054, .070, .062)), S.ell(p, tuple(c + (0, .022, -.014)), (.061, .056, .068)), S.cone(p, tuple(c + (0, -.004, .056)), tuple(c + (0, -.022, .072)), .012, .015)], .014); h = S.smax(h, -S.union([S.ell(p, tuple(c + (s_ * .022, .006, .064)), (.013, .007, .012)) for s_ in (-1, 1)], .002), .005)
+        if k in (1, 3): h = S.union([h, S.ell(p, tuple(c + (0, -.062, .040)), (.040, .046, .036)) - .003 * prega(p[:, 0] * 70)], .012)
+        tanga = S.ell(p, (0, J['pelve'][1] - .015, J['pelve'][2]), (.088, .062, .080)) - .004 * prega(p[:, 0] * 40 + p[:, 2] * 30); d = S.union([d, tanga, S.cone(p, tuple(pc - (0, .03, 0)), tuple(c - (0, .03, 0)), .040, .038)], .018); return S.union([d, h], .012)
+    return {'corpo': (corpo, (-.24, -.004, -.52 if k == 4 else -.28), (.24, .80 if k == 4 else 1.03, .46 if k == 4 else .32), .0125, (1500, 460, 70), .007)}
+
+
+def bandeiras(L):
+    """Everything carved in granite on top of the long mound, metres, the horses towards -y."""
+    G = pedra('b3a893', 'a2967f', '776c59'); C_ = [talha('cavalos', _cavalos(), L, 1., 0., G, rug=.85, ao_d=1.3, at=(0, -9.6))]; r = np.random.default_rng(5)
+    for f in range(7):
+        for c in range(4):
+            if (f, c) in ((6, 0), (6, 3)): continue
+            k = int((f * 3 + c * 2 + f // 2) % 4); h = 5.7 - .13 * f + float(r.uniform(-.15, .15)); C_.append(talha(f'homem{k}', _homem(k), L, h, -.02, G, rug=.85, ao_d=.13, at=(-2.55 + 1.7 * c + float(r.uniform(-.14, .14)), -3.7 + 1.62 * f + float(r.uniform(-.18, .18))), yaw=float(r.uniform(-.16, .16))))
+    for k, h, x, y, z, a in ((4, 6.2, -.6, 20.4, -.02, .10), (4, 5.8, 1.15, 19.8, -.02, -.12), (1, 5.0, -.5, 9.6, .9, .1), (0, 4.9, .7, 10.6, .9, -.2)): C_.append(talha(f'homem{k}', _homem(k), L, h, z, G, rug=.85, ao_d=.13, at=(x, y), yaw=a))
+    return junta(*C_)

@@ -5,7 +5,7 @@ import { PREFABS, type Inst, type Layout } from '../world/layout.ts';
 import type { RoadNet } from '../world/roads.ts';
 import { SABORES } from '../world/brasil.ts';
 import { CIDADE } from '../world/map.ts';
-import { COVERS, MURAIS, PAPERS, POSTERS, QUADROS, cover, mural, oferta, paper, plate, poster, quadro } from './prints.ts';
+import { COVERS, MURAIS, PAPERS, POSTERS, QUADROS, cover, mural, oferta, paper, plate, poster, quadro, telinha } from './prints.ts';
 
 const SHOPS = `Padaria Pão da Hora|Farmácia Boa Vida|Mercearia Oxente|Lanchonete Dois Irmãos|Açaí do Cais|Pastel e Caldo de Cana|Barbearia Navalha Fina|Livraria Maresia|Ótica Bom Olhar|Tecidos Aurora|Botas Rancho Goiano|Sorvetes do Pará|Churrascaria Querência|Pizzaria Forno Velho|Empório Mineiro Uai|Floricultura Ipê Amarelo|Pet Shop Focinho|Papelaria Caderneta|Academia Corpo Forte|Casa das Ferragens|Eletrônica Faísca|Lavanderia Espuma Azul|Brechó da Vovó|Lotérica Trevo|Banco do Litoral|Móveis Jacarandá|Relojoaria Ponteiro|Tatuagem Âncora|Casa do Surfe|Pousada Vista Mar|Choperia Colarinho|Clínica Sorriso|Autoescola 1ª Marcha|Cordel & Vinil|Café do Porto|Armazém da Serra Gaúcha|Chaveiro 24h|Rendas de Bilro|Tapiocaria Mainha|Bazar do Seu Nilo|Armarinho Botão|Estofaria Ramos|Cine Telmo|Moqueca da Tia Lu|Ervas do Norte|Frutos do Cerrado|Bicicletaria Pedal|Roupas Maré Mansa`.split('|');
 /** What each shop sells (0 food, 1 clothes, 2 books and records, 3 pharmacy and services, 4 hardware): the glass shader furnishes the shop with the same number, seed mod 5. */
@@ -46,7 +46,7 @@ export async function signAtlas(streets: string[] = [], k = 1, imoveis: Layout['
   const daqui = new Set((CIDADE.sabores ?? []).map((q) => q[0])); SABORES.forEach((s, i) => { if (!casa && !daqui.has(s.uf)) { (cells.sabor ??= []).push([0, 0, 1, 1]); return; } const [x, y, w, h] = cell('sabor', 340, 94), [a, b] = lum(s.c1) > 0.8 ? [s.c2, s.c1] : [s.c1, s.c2], ink = lum(a) > 0.58 ? '#20160f' : '#ffffff'; g.fillStyle = '#f7efdb'; g.fillRect(x, y, w, h); g.fillStyle = hx(a); g.fillRect(x, y, 88, h); g.fillRect(x + 88, y + h - 15, w - 88, 8); g.fillStyle = hx(lum(b) > 0.9 ? 0xd9cdb2 : b); g.fillRect(x + 88, y + h - 7, w - 88, 7); text(s.uf, x, y + 5, 88, 58, 'Alfa Slab One', 400, ink, 0.84); text(s.estado, x + 2, y + 62, 84, 25, 'Barlow Condensed', 700, ink, 0.86); text(s.prato, x + 92, y + 4, w - 96, h - 20, ['Lobster', 'Righteous', 'Pacifico'][i % 3], 400, '#3a2114', i % 3 === 2 ? 0.52 : 0.6); });
   if (!casa) { cx = 0; cy += rowH + 4; rowH = 0; const N = L.feira ?? ['Queijos e Doces', 'Empório da Feira', 'Banca do Seu Zé', 'Temperos da Vó', 'Carne de Sol', 'Frutas da Roça']; N.slice(0, 6).forEach((s, i) => board('feira', s, 338, 40, ['#3a2a20', '#7a1f1f', '#1f4d3a', '#e9d8a6', '#22334f', '#8a4b1f'][i % 6], ['#f4e3b2', '#fff1d0', '#f7f0da', '#4a2413', '#f3d9a0', '#fff3d6'][i % 6], ['Lobster', 'Alfa Slab One', 'Righteous'][i % 3], 400, false)); }
   if (L.arte) { cx = 0; cy += rowH + 4; rowH = 0; for (let i = 0; i < MURAIS; i++) mural(g, i, ...cell('mural', 508, 210), text); for (let i = 0; i < QUADROS; i++) quadro(g, i, ...cell('quadro', 252, 197)); }
-  if (L.ofertas) { cx = 0; cy += rowH + 4; rowH = 0; for (const s of L.ofertas) oferta(g, s, ...cell('oferta', 146, 194), text); cx = 0; cy += rowH + 4; rowH = 0; for (const s of L.setores ?? []) board('setor', s, 340, 38, '#d8071f', '#ffffff', 'Archivo Black', 400, false); }
+  if (L.ofertas) { cx = 0; cy += rowH + 4; rowH = 0; for (const s of L.ofertas) oferta(g, s, ...cell('oferta', 146, 194), text); cx = 0; cy += rowH + 4; rowH = 0; for (const s of L.setores ?? []) board('setor', s, 340, 38, '#d8071f', '#ffffff', 'Archivo Black', 400, false); telinha(g, ...cell('tela', 240, 136), text); }
   // The five boards fit the unused half-row beside the last three food stalls.
   if (casa) for (const { nome } of imoveis) {
     const [x, y, w, h] = cell('garagem', 204, 94);
@@ -79,7 +79,7 @@ export async function signAtlas(streets: string[] = [], k = 1, imoveis: Layout['
 }
 function shade(h: string, k: number) { const v = parseInt(h.slice(1), 16); return `rgb(${[16, 8, 0].map((s) => Math.min(255, ((v >> s) & 255) * k) | 0).join(',')})`; }
 
-const GLOW: Record<string, number> = { aerotopo: 2.2, portao: 1, topo: 3.4, mare: 1.4, cartaz: 0.55, linhas: 0.5, revista: 0.28, jornal: 0.22, rua: 0.05, rua2: 0.05, cont: 0, marca: 0, mural: 0.04, feira: 0.3, quadro: 0.2, oferta: 0.42, setor: 0.7 }, BARE = new Set(['topo', 'aerotopo', 'cont', 'marca']), LOOSE_SIGNS = new Set(['rua']);
+const GLOW: Record<string, number> = { aerotopo: 2.2, portao: 1, topo: 3.4, mare: 1.4, cartaz: 0.55, linhas: 0.5, revista: 0.28, jornal: 0.22, rua: 0.05, rua2: 0.05, cont: 0, marca: 0, mural: 0.04, feira: 0.3, quadro: 0.2, oferta: 0.42, setor: 0.7, tela: 2.6 }, BARE = new Set(['topo', 'aerotopo', 'cont', 'marca']), LOOSE_SIGNS = new Set(['rua']);
 /** All sign quads of the static world in one mesh. Wide signs repeat the edge colour instead of stretching the lettering. */
 export function signMesh(lay: Layout, cells: Record<string, Cell[]>, net?: RoadNet, streets: string[] = []): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], e: number[] = [], ix: number[] = [], at = new Map<Inst, [number, number]>();

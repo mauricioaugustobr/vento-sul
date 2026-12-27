@@ -1,4 +1,5 @@
 // Everything drawn over the game while playing. Built once, then only the parts that change are touched.
+import { comercial, type Anuncio } from './comercial.ts';
 import { VELAMES } from '../physics/walker.ts';
 import { callPage } from './elen.ts';
 import { recitalPage } from './recital.ts';
@@ -92,6 +93,8 @@ export class Hud {
   line(name: string | null, text = '', col = '', secs = 0, _key = '') { const e = this.e.sub; this.ui.classList.toggle('falando', !!name); if (!name) { this.lineT = 0; e.replaceChildren(); this.ui.style.removeProperty('--sub'); return; } this.lineT = secs; const n = h('b', '', name); n.style.color = col; e.replaceChildren(h('p', '', n, h('span', '', text))); this.ui.style.setProperty('--sub', e.offsetHeight + 'px'); }
   /** How far the skip key has been held, 0 to 1. */
   skipping(k: number) { this.e.skip.style.setProperty('--f', Math.max(0, Math.min(1, k)).toFixed(2)); }
+  /** A commercial over the whole picture; what comes back takes it off. */
+  anuncio(q: Anuncio, secs: number): () => void { return comercial(this.ui, q, secs); }
   cinema(on: boolean) { this.film = on; this.filmT = 0; this.ui.classList.toggle('cine', on); if (!on) show(this.e.skip, false); }
   fade(k: number, secs = 0.5) { const e = this.e.fade; e.style.transition = secs > 0.02 ? `opacity ${secs}s linear` : 'none'; void e.offsetWidth; e.style.opacity = String(k); this.busyFade = k; }
   get dark() { return this.busyFade > 0.5; }

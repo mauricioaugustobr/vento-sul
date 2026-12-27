@@ -75,6 +75,16 @@
    "voz": "Mulher brasileira de 40 anos, dona de quiosque na praia, voz forte, alegre e calorosa, gravação limpa de estúdio, sem ruído",
    "frase": "Chega aqui, meu bem, senta na sombra! Tem bebida geladinha e a cadeira é por conta da casa.",
    "ref": "ref/vendedora.mp3"
+  },
+  "freguesa": {
+   "voz": "Mulher brasileira de 52 anos, dona de casa do subúrbio do Rio de Janeiro, voz forte, aguda e engraçada, fala rápida e gritada, sotaque carioca, gravação limpa de estúdio, sem ruído",
+   "frase": "Ô meu filho, dá licença, que eu acordei às quatro da manhã por causa dessa promoção! Sai da frente do papel higiênico!",
+   "ref": "ref/freguesa.mp3"
+  },
+  "fregues": {
+   "voz": "Homem brasileiro de 38 anos, morador do subúrbio do Rio de Janeiro, voz aguda, afobada e engraçada, fala rápida e gritada, sotaque carioca, gravação limpa de estúdio, sem ruído",
+   "frase": "Calma, minha gente, calma! Tem pra todo mundo! Opa, esse aí é meu, eu já tava com a mão nele!",
+   "ref": "ref/fregues.mp3"
   }
  },
  "tom": {
@@ -100,6 +110,17 @@
   "A pista agora é da firma! Voltem pro trem!": "gritando de longe, ameaçador",
   "O sertão mandou recado, escrito em letra bonita: amor, quando é de verdade, até na areia acredita.": "recitando verso, com emoção e ritmo",
   "Dessa vez o sino toca porque eu mandei.": "feliz, orgulhoso",
-  "E a comitiva está pousando. Trouxemos cobertor, vacina e a professora.": "firme, no rádio"
+  "E a comitiva está pousando. Trouxemos cobertor, vacina e a professora.": "firme, no rádio",
+  "Abre! Abre! Abre!": "gritando em coro, impaciente",
+  "Eu tô aqui desde ontem!": "gritando, indignado e engraçado",
+  "Olha a fila, minha gente! Eu cheguei primeiro!": "gritando, indignado",
+  "Eu vi primeiro!": "gritando, disputando",
+  "Ai, meu pé!": "gritando de dor, engraçado",
+  "Larga que é meu!": "gritando, disputando com raiva",
+  "Pega seis! Pega dez! Depois a gente vê onde guarda!": "gritando, eufórico",
+  "Cuidado com o ovo! Olha o ovo!": "gritando, desesperado e engraçado",
+  "Segura aqui que eu vou na picanha!": "gritando, afobado",
+  "Perdi meu marido! Deixa, depois eu acho!": "gritando, afobada e engraçada",
+  "Não empurra, que eu sou de idade!": "gritando, indignado"
  }
 }

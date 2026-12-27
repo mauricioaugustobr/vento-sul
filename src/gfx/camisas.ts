@@ -70,12 +70,19 @@ export const CAMISAS: Camisa[] = [
   { id: 'empadao', uf: 'GO', cidade: 'Goiânia', nome: 'Empadão|Vermelho', base: '#c81a2c', p: peito(262, [BRANCO, 64]), gola: BRANCO, tinta: BRANCO, contorno: '#7d0e1c', s: 'empadao' },
   { id: 'pequi', uf: 'GO', cidade: 'Goiânia', nome: 'Pequi|Rubro-negro', base: PRETO, p: listras(33, [PRETO, '#c3162a']), gola: '#c3162a', tinta: '#f7c727', contorno: PRETO, s: 'pequi' },
 ];
-export const camisa = (id: string): Camisa | undefined => CAMISAS.find((q) => q.id === id);
+/** Shirts nobody can buy: the supermarket gives them to whoever gets through its two great days (game/desafios.ts). */
+export const BRINDES: Camisa[] = [
+  { id: 'beleza', uf: 'RJ', cidade: 'Guanabela', nome: 'Semana|da Beleza', base: '#f0559a', p: LISA, gola: '#ffe100', punho: '#ffe100', tinta: '#ffffff', contorno: '#a3125a', letra: ['#ffe100', '#a3125a'], s: 'esmalte', t: 190, meio: true },
+  { id: 'aniversario', uf: 'RJ', cidade: 'Guanabela', nome: 'Sobrevivi ao|Aniversário', base: '#ffe100', p: peito(262, ['#d8071f', 74]), gola: '#d8071f', punho: '#d8071f', tinta: '#17181c', contorno: '#ffffff', letra: ['#d8071f', '#ffffff'], s: 'carrinho', t: 190, meio: true },
+];
+export const camisa = (id: string): Camisa | undefined => CAMISAS.find((q) => q.id === id) ?? BRINDES.find((q) => q.id === id);
 
 // ---------------------------------------------------------------- emblems, on a grid of 48
 const roda = (n: number, f: (a: number, i: number) => string) => Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2, i)).join(''), F = (v: number) => v.toFixed(2), disco = (x: number, y: number, r: number) => `M${F(x - r)} ${F(y)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`, ponto = (x: number, y: number, r: number, a: number) => `${F(x + Math.sin(a) * r)} ${F(y - Math.cos(a) * r)}`;
 /** Filled shapes (holes by the even-odd rule), then lines with their width; a third part gives a piece a colour of its own. */
 const SIMBOLOS = {
+  esmalte: ['M19 2H29L31 20H17ZM15 21H33C38 21 40 24 40 28V39C40 43.5 37 46 33 46H15C11 46 8 43.5 8 39V28C8 24 10 21 15 21Z', 'M14.5 28V38.5|-3', 'M41 6L43 10M45.5 13L41.5 14M36 3L36.500 7|2.4'],
+  carrinho: ['M11 12H45L40.5 30H15.5Z', 'M2.5 6H8L15.5 35H39|3.6', 'M20 12.5L21.5 29.5M28 12.5V29.5M36 12.5L34.500 29.5M12.500 18H43.500M14 24H42|-1.9', disco(18.5, 41.5, 3.7) + disco(36, 41.5, 3.7)],
   estrela: ['M' + Array.from({ length: 10 }, (_, i) => ponto(24, 26, i % 2 ? 8.8 : 22.5, (i * Math.PI) / 5)).join('L') + 'Z'],
   caneca: ['M7 17H33V42.5A3.5 3.5 0 0 1 29.5 46H10.5A3.5 3.5 0 0 1 7 42.5Z', 'M34 22H38.5C42 22 43.5 25 43.5 30S42 38.5 38.5 38.5H34|4', 'M5 19.5C1.5 16 3.5 9.5 9 10C10 3.5 18 2 21.5 6.5C26 2.5 33.5 5 33.5 10.5C38.5 11.5 38.5 18 34.5 20C33 22.5 30 22.5 28.5 20.5C26.5 23.5 22 23.5 20 20.5C17 24 12.5 23.5 11 20.5C9 22 6 21.5 5 19.5Z||#f4f3ef', 'M' + Array.from({ length: 10 }, (_, i) => ponto(20, 34.4, i % 2 ? 3.9 : 10, (i * Math.PI) / 5)).join('L') + 'Z||#f4f3ef'],
   urubu: ['M1 15C8 10 16 12 22 21L24 17.5L26 21C32 12 40 10 47 15C42 15.5 39 17.5 37 20.5L34.5 20L34.5 24L31 23.5L30.5 27.5L27 27.5L29.5 36L24 33.5L18.5 36L21 27.5L17.5 27.5L17 23.5L13.5 24L13.5 20L11 20.5C9 17.5 6 15.5 1 15Z'],

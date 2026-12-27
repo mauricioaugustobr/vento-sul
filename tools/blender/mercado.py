@@ -7,7 +7,7 @@ from bebida import letras, plano, FONTES
 import bpy
 from props import mv
 
-TAU = 2 * math.pi; AZG = Mat('083d81', .38); AZG2 = Mat('1c5cb0', .42); AMG = Mat('ffe100', .42); AMG2 = Mat('f5b700', .42); VMG = Mat('d8071f', .40); BRG = Mat('f4f3ee', .6); BRG2 = Mat('e2e3df', .75); CIN = Mat('b4b8bb', .5); CIN2 = Mat('7d8286', .6); INOX = Mat('c8ccd0', .28, .85); PRT = Mat('1d1f22', .5); ASF = Mat('4a4d50', .95); TINTA_ = Mat('efeee8', .8); LUZ = Mat('fff8e6', .3, 0, 'lamp'); LAM = Mat('ffe200', .42, 0, 'sign'); LAM2 = Mat('f5b700', .42, 0, 'sign'); LVM = Mat('dc0a22', .40, 0, 'sign'); LBR = Mat('fbfaf5', .42, 0, 'sign'); GEL = Mat('d6e8ee', .12); MAD_ = Mat('a8743e', .7); PALETE = Mat('b98d56', .85)
+TAU = 2 * math.pi; AZG = Mat('083d81', .38); AZG2 = Mat('1c5cb0', .42); AMG = Mat('ffe100', .42); AMG2 = Mat('f5b700', .42); VMG = Mat('d8071f', .40); BRG = Mat('f4f3ee', .6); BRG2 = Mat('e2e3df', .75); CIN = Mat('b4b8bb', .5); CIN2 = Mat('7d8286', .6); INOX = Mat('c8ccd0', .28, .85); PRT = Mat('1d1f22', .5); ASF = Mat('4a4d50', .95); TINTA_ = Mat('efeee8', .8); LUZ = Mat('fff8e6', .3, 0, 'lamp'); LAM = Mat('ffe200', .42, 0, 'sign'); LAM2 = Mat('f5b700', .42, 0, 'sign'); LVM = Mat('dc0a22', .40, 0, 'sign'); LBR = Mat('fbfaf5', .42, 0, 'sign'); GEL = Mat('d6e8ee', .12); MAD_ = Mat('a8743e', .7); PALETE = Mat('b98d56', .85); OURO_ = Mat('d9a63a', .32, .85)
 W, D, H, Z0, HI = 52., 33., 9.4, .16, 5.3; ENT, SAI = (4., 10.), (38., 44.)
 
 
@@ -307,5 +307,96 @@ def totem_gb(L):
     P.solid(0, 0, 0, 3.8, 1.3, .5); [P.solid(s * 1.3, 0, 0, .4, .4, 9) for s in (-1, 1)]; P.solid(0, 0, 3.3, 2.4, .3, 3.4); P.solid(0, 0, 7.2, 4.7, .7, 5.2); P.light((0, -1.6, 10), 'dfeaff', 12); return P
 
 
-REG = dict(merc_gb=merc_gb, patio_gb=patio_gb, totem_gb=totem_gb, carr_gb=carr_gb, carr_gc=carr_gc)
+# ------------------------------------------------------------------ the couple's rented house next door, where the television is always on
+def casa_tv(L):
+    """Little front-door house: a living room with a sofa in front of the television, a corner kitchen, curtains, the family on the wall. The sofa faces -x, the screen +x."""
+    import casa as Ca; w, d, h, z = 9.0, 7.6, 3.0, .16; P = Prefab(w + .5, d + 1.6, 5.2, seed=21); b, rg = P.b, P.rg; PAR, PAR2 = Mat('e79a5a', .85), Mat('f3ede0', .8); BRC = Mat('f4f1ea', .6); TEL = Mat('b9552f', .85); Fs = arch.faces(b, w, d); F = Fs[0]; b.box((0, 0, z / 2 - .25), (w + .3, d + .3, z + .5), CIN2)
+    po, ja = (1.0, .02, 2.05, 2.35), (4.2, 1.0, 6.6, 2.25); F.wall(0, 0, w, h + .3, [po, ja], PAR, L, .22); F.glaze(*ja, rg, L, .12, 2, 1, BRC, .06); F.box(ja[0] - .12, ja[1] - .12, ja[2] + .12, ja[1], 0, .12, BRC); L and F.rect(po[0], .02, po[2], po[3], DARK, .012); [F.box(x0, 0, x1, po[3] + .1, 0, .06, BRC) for x0, x1 in ((po[0] - .12, po[0]), (po[2], po[2] + .12))]; F.box(po[0] - .12, po[3], po[2] + .12, po[3] + .12, 0, .06, BRC)
+    for k in (1, 2, 3): Fs[k].rect(0, 0, Fs[k].L, h + .3, PAR)
+    [Q.rect(0, 0, Q.L, .5, Mat('b8683a', .85), .008) for Q in Fs[1:]]; F.rect(0, 0, po[0] - .12, .5, Mat('b8683a', .85), .008); F.rect(po[2] + .12, 0, w, .5, Mat('b8683a', .85), .008)
+    R_ = [(-w / 2 - .35, -d / 2 - .5, h + .25), (w / 2 + .35, -d / 2 - .5, h + .25), (w / 2 + .35, 0, h + 1.75), (-w / 2 - .35, 0, h + 1.75), (w / 2 + .35, d / 2 + .5, h + .25), (-w / 2 - .35, d / 2 + .5, h + .25)]; b.add(R_, [(0, 1, 2, 3), (3, 2, 4, 5)], TEL); b.add([(x, y, zz - .09) for x, y, zz in R_], [(3, 2, 1, 0), (5, 4, 2, 3)], MAD_); [b.add([(s * w / 2, -d / 2, h + .3), (s * w / 2, d / 2, h + .3), (s * w / 2, 0, h + 1.68)], [(0, 1, 2) if s > 0 else (2, 1, 0)], PAR) for s in (-1, 1)]
+    if L == 0: [b.tube([(x, -d / 2 - .5, h + .30), (x, 0, h + 1.80)], .055, TEL, 5, caps=False) for x in np.arange(-w / 2 - .2, w / 2 + .3, .34)]; [b.tube([(x, d / 2 + .5, h + .30), (x, 0, h + 1.80)], .055, TEL, 5, caps=False) for x in np.arange(-w / 2 - .2, w / 2 + .3, .34)]; b.tube([(-w / 2 - .35, 0, h + 1.82), (w / 2 + .35, 0, h + 1.82)], .09, TEL, 7); b.tube([(3.1, 1.4, h + 1.2), (3.1, 1.4, h + 3.0)], .02, INOX, 5); [b.tube([(3.1 - q, 1.4, h + 2.4 + .16 * k), (3.1 + q, 1.4, h + 2.4 + .16 * k)], .010, INOX, 4) for k, q in enumerate((.62, .52, .42, .32))]
+    if L == 0:
+        W_, D_ = w - .46, d - .46; nx, ny = 12, 10; A1, A2 = Mat('c9a877', .35), Mat('bf9c6a', .38)
+        for i in range(nx):
+            for j in range(ny): x0, x1, ya, yb = -W_ / 2 + W_ * i / nx, -W_ / 2 + W_ * (i + 1) / nx, -D_ / 2 + D_ * j / ny, -D_ / 2 + D_ * (j + 1) / ny; b.add([(x0, ya, z), (x1, ya, z), (x1, yb, z), (x0, yb, z)], [(0, 1, 2, 3)], (A1, A2)[(i + j) % 2])
+        I = [Face(b, (W_ / 2, -D_ / 2, z), (-1, 0, 0), 0), Face(b, (W_ / 2, D_ / 2, z), (0, -1, 0), 0), Face(b, (-W_ / 2, D_ / 2, z), (1, 0, 0), 0), Face(b, (-W_ / 2, -D_ / 2, z), (0, 1, 0), 0)]; ho = [(w - .23 - ja[2], ja[1] - z, w - .23 - ja[0], ja[3] - z, 0), (w - .23 - po[2], 0, w - .23 - po[0], po[3] - z, 0)]; H_ = h - z
+        I[0].wall(0, 0, W_, H_, ho, PAR2, 0, .02); I[0].rect(ho[0][0], ho[0][1], ho[0][2], ho[0][3], Mat('dcebf2', .12), -.03); I[1].rect(0, 0, D_, H_, PAR2); I[2].rect(0, 0, W_, H_, Mat('5f9a94', .85)); I[3].rect(0, 0, D_, H_, Mat('e8c46a', .85)); b.add([(-W_ / 2, -D_ / 2, h), (W_ / 2, -D_ / 2, h), (W_ / 2, D_ / 2, h), (-W_ / 2, D_ / 2, h)], [(3, 2, 1, 0)], Mat('faf8f2', .85)); [q.box(0, 0, q.o[0] * 0 + (D_ if k % 2 else W_), .10, 0, .02, BRC) for k, q in enumerate(I) if k]
+        def poe(n, x, y, rz, zz=0.): e = Ca.CASA[n](0).b; b.merge(e, mv(x, y, z + zz, rz))
+        poe('rack_tv', -W_ / 2 + .30, -.35, 90); poe('sofa', .35, -.35, -90); poe('mesa_c', -1.45, -.35, 90); poe('estante', -W_ / 2 + .22, 2.45, 90); poe('luminaria', .5, 1.15, 0); poe('palmeirinha', -W_ / 2 + .5, -2.75, 0); poe('quadro_a', -2.2, D_ / 2 - .03, 0, 1.45); poe('quadro_b', -.6, D_ / 2 - .03, 0, 1.45); poe('cozinha', 2.6, D_ / 2 - .33, 0); poe('fogao', 1.05, D_ / 2 - .33, 0); poe('geladeira', W_ / 2 - .38, 1.9, -90); poe('mesa_j', 2.7, -1.0, 0); poe('plafon', -1.2, 0, 0, H_ - .09); poe('plafon', 2.4, 1.0, 0, H_ - .09)
+        b.box((-1.1, -.35, z + .012), (2.6, 2.9, .02), Mat('8a2f3a', .95)); b.box((-1.1, -.35, z + .014), (2.3, 2.6, .022), Mat('b8523f', .95)); Fv = Face(b, (-W_ / 2 + .30 + .043, -.35 - .62, z), (0, 1, 0), 0); P.sign(Fv, 0, .595, 1.24, 1.295, .003, 'tela'); b.box((-1.3, -.62, z + .455), (.16, .05, .025), PRT, .006, 1)
+        [b.box((x, -D_ / 2 + .07, z + 1.35), (.42, .05, 1.95), Mat('d86a8a', .9), .02, 1) for x in (ja[0] - w / 2 - .22, ja[2] - w / 2 + .22)]; b.tube([(ja[0] - w / 2 - .5, -D_ / 2 + .08, z + 2.35), (ja[2] - w / 2 + .5, -D_ / 2 + .08, z + 2.35)], .014, INOX, 5)
+    t = .22; P.solid(-w / 2 + t / 2, 0, 0, t, d, h + .3); P.solid(w / 2 - t / 2, 0, 0, t, d, h + .3); P.solid(0, d / 2 - t / 2, 0, w, t, h + .3); [P.solid((x0 + x1) / 2 - w / 2, -d / 2 + t / 2, 0, x1 - x0, t, h + .3) for x0, x1 in ((0, po[0]), (po[2], w))]; P.solid(po[0] + .525 - w / 2, -d / 2 + t / 2, po[3], 1.05, t, h + .3 - po[3]); P.solid(0, 0, h, w, d, .5); P.solid(0, 0, h + .5, w, 2.4, 1.1)
+    W_, D_ = w - .46, d - .46; P.solid(-W_ / 2 + .30, -.35, 0, .5, 1.9, 1.5); P.solid(.42, -.35, 0, .9, 2.1, .95); P.solid(-1.45, -.35, 0, .6, 1.1, .6); P.solid(-W_ / 2 + .22, 2.45, 0, .4, 1.2, 2.2); P.solid(2.2, D_ / 2 - .33, 0, 3.6, .66, 1.1); P.solid(W_ / 2 - .38, 1.9, 0, .76, .8, 1.9); P.solid(2.7, -1.0, 0, 1.2, 1.0, .9)
+    P.olho((-1, -2.4, 1.6), (2, .6, 1.6), (-.6, 2.2, 1.6)); P.x['entra'] = 1; P.light((-1.2, 0, 2.5), 'ffe0b0', 6); P.light((2.4, 1.0, 2.5), 'ffe0b0', 6); P.light((po[0] + .5 - w / 2, -d / 2 - .4, 2.6), 'ffe0b0', 6); return P
+
+
+def expo_b(L):
+    """The pink stand of the beauty week: three round shelves of shampoo, varnish and scent under a mirror with bulbs."""
+    P = Prefab(1.3, 1.3, 2.5, seed=8); b = P.b; n = (26, 12, 8)[L]; ROS, ROS2 = Mat('f0559a', .35), Mat('ffb3d3', .4); C = [Mat(c, .3) for c in ('8a4fc0', 'ffffff', 'e0322b', '2fb0c8', 'ffd21a', 'f27a1c')]; b.revolve([(.60, 0), (.60, .12), (.10, .16)], ROS, n, 'z', (0, 0, 0)); b.tube([(0, 0, .1), (0, 0, 1.7)], .07, ROS2, 8 if L == 0 else 5)
+    for k, (z, r) in enumerate(((.42, .56), (.86, .46), (1.28, .36))):
+        b.revolve([(0, z - .03), (r, z - .03), (r + .015, z), (r, z + .015), (0, z + .015)], ROS2, n, 'z', (0, 0, 0)); m = int(TAU * (r - .08) / (.115 if L == 0 else .3))
+        for i in range(m if L < 2 else 0):
+            a = TAU * i / m; x, y = (r - .08) * math.cos(a), (r - .08) * math.sin(a); c = C[(i // 3 + k) % 6]
+            if L: b.box((x, y, z + .13), (.18, .18, .22), c); continue
+            if k == 0: b.revolve([(.040, 0), (.044, .02), (.044, .17), (.018, .20), (.018, .245), (0, .245)], c, 8, 'z', (x, y, z + .015))
+            elif k == 1: b.box((x, y, z + .085), (.07, .05, .14), c, .012, 1); b.box((x, y, z + .175), (.03, .03, .04), OURO_)
+            else: b.revolve([(.026, 0), (.028, .05), (.012, .06), (.013, .13), (0, .135)], c, 7, 'z', (x, y, z + .015))
+    b.box((0, 0, 1.98), (.92, .06, .62), ROS, .03 if L == 0 else 0, 2)
+    for s in (-1, 1):
+        G = Face(b, ((-.46 if s > 0 else .46), -.031 * s, 0), (s, 0, 0), 0); G.rect(.05, 1.73, .87, 2.23, Mat('fff0f7', .3, 0, 'sign'), .004); L < 2 and (plano(b, 'SEMANA DA', 'archivo', G, .46, 2.12, .085, VMG, .008, .74, 1 - L), plano(b, 'BELEZA', 'archivo', G, .46, 1.96, .15, Mat('e0207a', .4, 0, 'sign'), .008, .76, 1 - L), plano(b, 'GUANABELO', 'archivo', G, .46, 1.80, .075, VMG, .008, .74, 1 - L))
+        if L == 0: [b.sphere((-.40 + .16 * i, -.05 * s, 2.29 if q else 1.68), .022, LUZ, 5, 7) for i in range(6) for q in (0, 1)]
+    P.solid(0, 0, 0, 1.0, 1.0, 1.6); return P
+
+
+# ------------------------------------------------------------------ what flies through the hall on the birthday, and the steel shutter the crowd shakes
+def g_rolo(L):
+    """Twelve rolls of toilet paper in their plastic."""
+    P = Prefab(.36, .26, .42, seed=1); b = P.b; n = (12, 8, 5)[L]
+    if L == 2: b.box((0, 0, .21), (.34, .23, .40), Mat('f2f4f6', .4)); return P
+    for k in range(2):
+        for i in range(3):
+            for j in range(2): b.revolve([(.018, .0), (.052, .0), (.055, .006), (.055, .094), (.052, .1), (.018, .1)], Mat('fbfbf8', .85), n, 'z', (-.112 + .112 * i, -.056 + .112 * j, .02 + .2 * k)); L == 0 and b.revolve([(.018, .1), (.018, .0)], Mat('b98d56', .9), 8, 'z', (-.112 + .112 * i, -.056 + .112 * j, .02 + .2 * k))
+    b.box((0, 0, .17), (.345, .232, .10), Mat('d8071f', .3), .01, 1); b.box((0, -.117, .17), (.20, .006, .07), Mat('ffe100', .3)); b.box((0, .117, .17), (.20, .006, .07), Mat('ffe100', .3)); P.solid(0, 0, 0, .34, .23, .33); return P
+
+
+def g_arroz(L):
+    """Five kilos of rice, lying on its belly."""
+    P = Prefab(.30, .44, .13, seed=2); b = P.b; nx, ny = (8, 11) if L == 0 else (4, 11) if L == 1 else (2, 4)
+    for s in (1, -1):
+        G = [[(-.15 + .30 * i / nx, -.22 + .44 * j / ny, .062 + s * .060 * (1 - abs(2 * i / nx - 1) ** 3.2) ** .5 * (1 - abs(2 * j / ny - 1) ** 5) ** .5) for i in range(nx + 1)] for j in range(ny + 1)]; b.grid(G, Mat('f6f4ec', .4), s > 0)
+    L < 2 and (b.box((0, -.01, .118), (.17, .15, .012), Mat('d8071f', .35), .004 if L == 0 else 0, 1), b.box((0, -.01, .124), (.12, .05, .006), Mat('ffe100', .35))); P.solid(0, 0, 0, .28, .42, .12); return P
+
+
+def g_lata(L):
+    """Twelve cans of beer in a tray."""
+    P = Prefab(.40, .27, .14, seed=3); b = P.b; n = (12, 7, 4)[L]; b.box((0, 0, .02), (.40, .27, .04), Mat('b98d56', .8))
+    if L == 2: b.box((0, 0, .08), (.38, .25, .11), Mat('d9a21a', .3)); return P
+    for i in range(4):
+        for j in range(3): b.revolve([(0, .004), (.026, .004), (.032, .014), (.032, .104), (.027, .118), (.027, .121), (0, .117)], (Mat('d9a21a', .22, .3), Mat('d8071f', .25, .3))[(i + j) % 2], n, 'z', (-.146 + .097 * i, -.084 + .084 * j, .008))
+    P.solid(0, 0, 0, .39, .26, .13); return P
+
+
+def g_oleo(L):
+    P = Prefab(.09, .09, .28, seed=4); b = P.b; n = (12, 8, 5)[L]; b.revolve([(0, 0), (.040, 0), (.044, .01), (.044, .17), (.036, .20), (.015, .235), (.015, .255), (0, .255)], Mat('e8b020', .12), n, 'z'); b.revolve([(.0455, .05), (.0455, .14)], Mat('d8071f', .4), n, 'z'); b.revolve([(0, .28), (.017, .28), (.018, .25), (.018, .248)][::-1], Mat('d8071f', .4), n, 'z'); P.solid(0, 0, 0, .085, .085, .27); return P
+
+
+def g_xampu(L):
+    P = Prefab(.10, .07, .24, seed=5); b = P.b; b.box((0, 0, .09), (.085, .05, .18), Mat('8a4fc0', .2), .018 if L == 0 else 0, 2, None, (.92, .9)); b.box((0, 0, .205), (.045, .035, .05), Mat('f6f6f2', .3), .006 if L == 0 else 0, 1); L < 2 and b.box((0, -.0265, .09), (.06, .004, .09), Mat('ffe100', .4)); L < 2 and b.box((0, .0265, .09), (.06, .004, .09), Mat('ffe100', .4)); P.solid(0, 0, 0, .085, .05, .23); return P
+
+
+def g_picanha(L):
+    """A cap of sirloin on its tray, wrapped."""
+    P = Prefab(.30, .22, .08, seed=6); b = P.b; b.box((0, 0, .012), (.30, .22, .024), Mat('f4f4f0', .6), .008 if L == 0 else 0, 1); n = (14, 8, 5)[L]
+    c = [(.125 * math.cos(a) * (1 - .22 * math.sin(a)), .085 * math.sin(a)) for a in np.arange(n) * TAU / n]; V = [(x, y, .024) for x, y in c] + [(x * .86, y * .84, .066) for x, y in c]; b.add(V, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], Mat('9a1c24', .3)); b.add(V[n:], [tuple(range(n))], Mat('b32a30', .28)); b.box((-.02, .055, .060), (.17, .035, .022), Mat('f3dfca', .35), .008 if L == 0 else 0, 1); L < 2 and b.box((.09, -.07, .034), (.07, .05, .004), Mat('ffe100', .5)); P.solid(0, 0, 0, .29, .21, .07); return P
+
+
+def porta_gb(L):
+    """One of the six leaves of the rolling shutter: slats of steel, 6 m wide."""
+    P = Prefab(6.1, .10, .57, seed=9, air=1); b = P.b; A_ = Mat('c9ced3', .34, .8)
+    if L == 2: b.box((0, 0, .285), (6.1, .04, .57), A_); return P
+    m = 6 if L == 0 else 3; h = .57 / m; G = lambda s: [[(x, s * (.012 + .022 * math.sin(math.pi * (k % 3) / 2)), h * i + h * k / 3) for x in (-3.05, 3.05)] for i in range(m) for k in range(3)] + [[(x, s * .012, .57) for x in (-3.05, 3.05)]]; b.grid(G(-1), A_, False); b.grid(G(1), A_, True); [b.box((e * 3.05, 0, .285), (.09, .09, .57), Mat('6b7075', .45, .7)) for e in (-1, 1)]; return P
+
+
+REG = dict(g_rolo=g_rolo, g_arroz=g_arroz, g_lata=g_lata, g_oleo=g_oleo, g_xampu=g_xampu, g_picanha=g_picanha, porta_gb=porta_gb, casa_tv=casa_tv, expo_b=expo_b, merc_gb=merc_gb, patio_gb=patio_gb, totem_gb=totem_gb, carr_gb=carr_gb, carr_gc=carr_gc)
 if __name__ == '__main__': arch.run(REG)

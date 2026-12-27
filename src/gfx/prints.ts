@@ -99,6 +99,13 @@ export function oferta(g: G, s: string, x: number, y: number, w: number, h: numb
     g.strokeStyle = '#d8071f'; g.lineWidth = 3; g.strokeRect(x + 2, y + 2, w - 4, h - 4);
   });
 }
+/** What is on television in the little house beside the supermarket: a still of the commercial. */
+export function telinha(g: G, x: number, y: number, w: number, h: number, t: Put) {
+  clip(g, x, y, w, h, () => {
+    const r = g.createRadialGradient(x + w / 2, y + h * 0.44, 4, x + w / 2, y + h * 0.44, w * 0.62); r.addColorStop(0, '#ff9ccb'); r.addColorStop(0.5, '#ff4f9e'); r.addColorStop(1, '#c4146b'); g.fillStyle = r; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,255,255,.22)'; for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; g.beginPath(); g.moveTo(x + w / 2, y + h * 0.44); g.lineTo(x + w / 2 + Math.cos(a) * w, y + h * 0.44 + Math.sin(a) * w); g.lineTo(x + w / 2 + Math.cos(a + 0.157) * w, y + h * 0.44 + Math.sin(a + 0.157) * w); g.fill(); }
+    t('Semana da', x, y + h * 0.05, w, h * 0.22, 'Anton', 400, '#ffffff', 0.9); t('Beleza', x, y + h * 0.24, w, h * 0.38, 'Lobster', 400, '#ffe100', 0.95); g.fillStyle = '#ffd400'; g.fillRect(x, y + h * 0.68, w, h * 0.32); t('GUANABELO', x, y + h * 0.69, w, h * 0.3, 'Archivo Black', 400, '#d8071f', 0.82);
+  });
+}
 /** Blue enamel street plate. */
 export function plate(g: G, name: string, x: number, y: number, w: number, h: number, t: Put) {
   const m = /^(Av\.|Rua|Beco|Rodovia|Ponte|Acesso|Estrada|Ladeira|Travessa) (.*)$/.exec(name), kind = m ? (m[1] === 'Av.' ? 'AVENIDA' : m[1].toUpperCase()) : '', rest = (m ? m[2] : name).replace(/^(da|do|das|dos|de) /, (s) => s), n = 100 + ((name.length * 137) % 9) * 100; g.fillStyle = '#17417f'; g.fillRect(x, y, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 1.6; g.strokeRect(x + 3, y + 3, w - 6, h - 6); t(kind, x + 8, y + h * 0.09, w - 16, h * 0.23, 'Barlow Condensed', 700, '#cfe0ff', 0.92); t(rest, x + 8, y + h * 0.26, w - 16, h * 0.5, 'Barlow Condensed', 700, '#ffffff', 0.98); t(`${n} a ${n + 98} · São Telmo`, x + 8, y + h * 0.73, w - 16, h * 0.18, 'Barlow Condensed', 700, '#cfe0ff', 0.95);

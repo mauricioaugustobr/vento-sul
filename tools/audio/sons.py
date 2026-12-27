@@ -74,6 +74,58 @@ def bipe():
     n = sec(.16); t = np.arange(n) / SR; return [fin(np.tanh(1.6 * np.sin(2 * np.pi * f * t)) * np.interp(t, [0, .004, .085, .10, .16], [0, 1, 1, 0, 0]), .5, 0, 0, 24) for f in (1975., 1990.)]
 
 
+def _falas(n, seed):
+    """Takes of the open voices, cut out of their packs in public/vozes: the raw material of a crowd."""
+    D = os.path.join(ROOT, 'public/vozes'); J = json.load(open(D + '/index.json')); R = np.random.default_rng(seed); L = sorted(q for q in J['l'].values() if J['packs'][q[0]].startswith('c_') and 1300 < q[3] < 6500); R.shuffle(L); o = []
+    for p, at, size, _ in L[:n]:
+        with open(f"{D}/{J['packs'][p]}", 'rb') as f: f.seek(at); x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', '-', '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], input=f.read(size), capture_output=True).stdout, np.float32).astype(float); o.append(x / (np.abs(x).max() + 1e-9))
+    return o
+
+
+@lap('mercado', 72)
+def tumulto():
+    """Forty people talking, laughing and shouting at the same time in a tiled hall: none of them can be understood."""
+    T = 9.; R = np.random.default_rng(5); V = _falas(44, 3); x = np.zeros(sec(T + 1.2))
+    for i, v in enumerate(V * 2):
+        k = float(R.uniform(.86, 1.16)); m = np.interp(np.arange(0, len(v) - 1, k), np.arange(len(v)), v); d = float(R.uniform(.3, 1.)); m = lp(m, 900 + 4200 * d); at = float(R.uniform(0, T + .2)); put(x, m, at, .25 + .75 * d * d)
+    y = wet(x, room(1.3, .03, 3200), .55)[:len(x)]; y = hp(peak(y, 900, .8, 3), 160); w = np.sqrt(sg_media(y ** 2, sec(.6))) + 1e-6; return even(np.tanh(loop(y / w * np.median(w), .9) * 1.4), .62)
+
+
+def sg_media(x, n): c = np.cumsum(np.concatenate([np.zeros(n // 2 + 1), x, np.zeros(n - n // 2)])); return np.maximum(0, (c[n:n + len(x)] - c[:len(x)]) / n)
+
+
+@one('mercado')
+def empurrao():
+    """Somebody runs into somebody: cloth, a shoulder, a plastic bag."""
+    o = []
+    for v in range(4):
+        x = np.zeros(sec(.5)); put(x, env(lp(white(.3), 240), .004, .05), 0, 1.5); put(x, env(bp(white(.3), 1500 + 300 * v, .7), .01, .05), .012, .35); [put(x, env(bp(white(.05), rr(3200, 6500), 1.5), .001, rr(.004, .014)), rr(.02, .24), rr(.05, .2)) for _ in range(12)]; o.append(fin(x, .8, .5, .1, 50))
+    return o
+
+
+@one('mercado')
+def porta_aco():
+    """A rolling steel shutter goes up: the chain, slats that rattle over the drum, the stop at the top."""
+    T = 2.9; x = np.zeros(sec(T + .7)); n = 46
+    for i in range(n): a = .06 + 2.45 * (i / n) ** .92; put(x, mix(.16, (plate(.15, rr(210, 420), 9, .05, 1.1, .8), 0, .7), (env(bp(white(.1), rr(1800, 3600), .8), .0008, .018), .002, .5)), a, rr(.5, 1.) * (.6 + .4 * i / n))
+    put(x, mix(.7, (plate(.6, 118, 8, .22, 1.2, .8), 0, 1.), (env(lp(white(.3), 180), .002, .07), 0, 1.4)), 2.55, 1.5); r = bp(white(T), 520, .6) * np.interp(tt(T), [0, .1, 2.4, 2.6, T], [0, 1, 1, .1, 0]) * .28; put(x, r); return [fin(wet(x, room(.9, .03, 4200), .28), .9, .9, .2, 60)]
+
+
+@one('mercado')
+def jingle():
+    """The tune of the supermarket's commercials: brass, a tambourine and five notes one cannot get rid of."""
+    B = 60 / 138; T = 24 * B; x = np.zeros(sec(T + 1.4)); hz = lambda m: 440 * 2 ** ((m - 69) / 12)
+    def metal(m, d, g=1.): t = tt(d + .12); f = hz(m) * (1 + .0045 * np.sin(2 * np.pi * 5.4 * t) * np.minimum(1, t / .25)); a = np.minimum(1, t / .018) * np.interp(t, [0, d * .8, d + .1], [1, .8, 0]); y = pulses(np.full(len(t), 1.) * f, .24) + .6 * pulses(f * 1.004, .3); return moving(y, [(900 + 2400 * a, 1.2, 1.), (1500, 2, .5)]) * a * g
+    M = [(0, 67, .5), (.5, 67, .5), (1, 72, 1), (2, 71, .5), (2.5, 72, .5), (3, 74, 1), (4, 76, 1.5), (5.5, 74, .5), (6, 72, 1.6), (8, 69, .5), (8.5, 69, .5), (9, 74, 1), (10, 72, .5), (10.5, 71, .5), (11, 72, 1), (12, 74, 1.5), (13.5, 71, .5), (14, 67, 1.6), (16, 67, .5), (16.5, 67, .5), (17, 72, 1), (18, 71, .5), (18.5, 72, .5), (19, 74, 1), (20, 76, .5), (20.5, 77, .5), (21, 79, 1), (22, 84, 2.)]
+    for a, m, d in M: put(x, metal(m, d * B * .92), a * B, .30); put(x, metal(m - (3 if m % 12 in (4, 7, 11, 0) else 4) if m != 84 else 79, d * B * .92), a * B, .17)
+    for i, c in enumerate(((48, 52, 55), (43, 47, 50), (53, 57, 60), (48, 52, 55), (53, 57, 60), (50, 53, 57), (43, 47, 53), (43, 47, 53), (48, 52, 55), (43, 47, 50), (43, 50, 53), (48, 55, 60))):
+        b = i * 2 * B; put(x, env(np.sin(2 * np.pi * hz(c[0] - 12) * tt(.5)) + .3 * np.sin(4 * np.pi * hz(c[0] - 12) * tt(.5)), .004, .16), b, .42); put(x, env(np.sin(2 * np.pi * hz(c[2] - 12) * tt(.4)), .004, .12), b + B, .32)
+        for k in (.5, 1.5): [put(x, env(pulses(np.full(sec(.16), hz(m + 12) * 1.), .4), .002, .035), b + k * B, .10) for m in c]
+    for i in range(48): put(x, env(hp(white(.12), 6500), .001, .05 if i % 4 == 2 else .016), i * B / 2, .20 if i % 2 else .11)
+    for i in range(24): put(x, env(np.sin(2 * np.pi * np.cumsum(np.interp(tt(.2), [0, .05, .2], [150, 62, 48])) / SR), .001, .07) if i % 2 == 0 else env(bp(white(.2), 1900, .6), .001, .05), i * B, .5 if i % 2 == 0 else .3)
+    put(x, env(hp(white(1.4), 4200), .002, .4), 22 * B, .3); return [fin(wet(x, room(.5, .015, 8000), .14), .86, 1.1, .3, 40)]
+
+
 @one('rua')
 def dingdong():
     """Ding, dong: the loudspeakers of a shop before somebody speaks."""

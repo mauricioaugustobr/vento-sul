@@ -128,21 +128,28 @@ def casa_c(L):
 
 # ------------------------------------------------------------------ sculptures and small things
 def torre_b(L):
-    """A tower of baked clay on the reef, built like a chimney and finished like a flower, with a court of clay creatures round its foot."""
-    P = Prefab(15, 15, 25, seed=23); b = P.b; n = (20, 12, 7)[L]; b.revolve([(7.4, 0), (7.4, .8), (6.9, .8), (6.9, 1.3), (0, 1.3)], CO, n, 'z', (0, 0, 0)); prof = [(1.9, 1.3), (1.75, 6), (1.45, 12), (1.15, 18.4)]; b.revolve(prof, BARRO, n, 'z', (0, 0, 0)); R_ = lambda z: np.interp(z, [p[1] for p in prof], [p[0] for p in prof])
+    """The Crystal Column of the park of sculptures, as it stands on the reef across from the Zero Mark: thirty-two metres, a pedestal of brick, a shaft of glazed clay marbled in white and blue grey, two collars with spikes, and on top the bud of a flower; round its foot a court with a low brick wall and rows of clay creatures on their posts."""
+    P = Prefab(15.4, 15.4, 33, seed=23); b = P.b; n = (24, 14, 8)[L]; TIJ, TIJ2 = Mat('a4553a', .85), Mat('8c452f', .88); MB = [Mat(c, .28) for c in ('e4e6e6', 'c4cdd3', '93a3b0', 'd6dadb', '7b8b99')]; BRZ = Mat('6f6250', .45, .3)
+    b.box((0, 0, .60), (15.2, 15.2, 1.2), TIJ); b.box((0, 0, 1.22), (15.4, 15.4, .10), CO); W_ = lambda x, y, w, d: b.box((x, y, 1.72), (w, d, .92), TIJ2, .03 if L == 0 else 0, 1); [W_(s * 7.4, 0, .4, 15.2) for s in (-1, 1)]; W_(0, 7.4, 14.4, .4); [W_(s * 4.8, -7.4, 5.2, .4) for s in (-1, 1)]
+    b.box((0, 0, 1.5), (5.2, 5.2, .6), CO, .04 if L == 0 else 0, 1); b.box((0, 0, 3.6), (4.2, 4.2, 3.9), TIJ, .06 if L == 0 else 0, 1); [b.box((0, 0, z), (4.6 - .1 * k, 4.6 - .1 * k, .28), TIJ2, .04 if L == 0 else 0, 1) for k, z in enumerate((2.0, 5.55))]; L == 0 and [arch.Face(b, (-2.1 if a == 0 else 2.1, -2.12 if a == 0 else 2.12, 0), (1 if a == 0 else -1, 0, 0), 0).box(1.0, 2.6, 3.2, 4.9, 0, .06, Mat('d9c9a8', .8)) for a in (0, 1)]
+    zs = np.linspace(5.7, 26.2, (72, 26, 6)[L]); r = lambda z: 1.02 - .20 * (z - 5.7) / 20.5
+    G = np.array([[(r(z) * math.cos(TAU * k / n), r(z) * math.sin(TAU * k / n), z) for k in range(n)] for z in zs]); veia = lambda i, k: MB[int(2.5 + 2.4 * math.sin(k * TAU / n * 2 + zs[i] * 1.15 + 1.3 * math.sin(zs[i] * .8 + k * TAU / n)) * math.cos(zs[i] * .37 + k * .9)) % 5]; b.grid(G, None, flip=True, closed_v=True, matfn=veia)
+    for z, R1 in ((6.5, 1.75), (21.6, 1.6)): # collars
+        b.revolve([(r(z), -.45), (R1 * .82, -.30), (R1, 0), (R1 * .82, .30), (r(z), .45)], BRZ, n, 'z', (0, 0, z)); L < 2 and [b.tube([(R1 * .9 * math.cos(a), R1 * .9 * math.sin(a), z), ((R1 + .75) * math.cos(a), (R1 + .75) * math.sin(a), z + .06)], [.13, .05], BRZ, 6 if L == 0 else 4) for a in TAU * np.arange(8) / 8]
+    BO = Mat('a99c86', .5); bot = [(.82, 26.2), (1.25, 26.7), (1.10, 27.2), (1.62, 28.3), (1.72, 29.2), (1.38, 30.5), (.72, 31.6), (.22, 32.3), (0, 32.5)]; b.revolve(bot, BO, n, 'z', (0, 0, 0)); Rb = lambda z: float(np.interp(z, [p[1] for p in bot], [p[0] for p in bot]))
     if L < 2:
-        for k in range(3): b.tube([((R_(z) + .1) * math.cos(TAU * k / 3 + z * .55), (R_(z) + .1) * math.sin(TAU * k / 3 + z * .55), z) for z in np.linspace(1.4, 18.3, 60 if L == 0 else 24)], .20, BARRO2, 6 if L == 0 else 4)
-        [b.revolve([(R_(z), 0), (R_(z) + .34, .12), (R_(z) + .34, .34), (R_(z), .46)], BARRO2, n, 'z', (0, 0, z)) for z in (1.4, 6.6, 12., 17.6)]
-    for r, (m, l, up, z) in enumerate(((Mat('3f9a8a', .3), 3.1, .75, 18.2), (Mat('2f7fd0', .3), 2.8, 1.5, 18.4), (Mat('f2b81c', .35), 2.3, 3.0, 18.5))):
-        k = (12, 8, 5)[L]
-        for i in range(k): a = TAU * (i + r * .5) / k; d = np.array((math.cos(a), math.sin(a), up)); t = np.array((-math.sin(a), math.cos(a), 0)); d /= np.linalg.norm(d); o = np.array((.7 * math.cos(a), .7 * math.sin(a), z)); V = [o - t * .2, o + t * .2, o + d * l * .55 + t * .52, o + d * l, o + d * l * .55 - t * .52]; b.add([tuple(v) for v in V], [(0, 1, 2, 3, 4), (4, 3, 2, 1, 0)], m)
-    b.sphere((0, 0, 21.2), .8, OURO, 8 if L == 0 else 5, n)
-    for i in range(10 if L < 2 else 0): # eggs, birds and turtles
-        a = TAU * i / 10; x, y = 5.4 * math.cos(a), 5.4 * math.sin(a); k = i % 3; b.box((x, y, 1.75), (1.0, 1.0, .9), BARRO2, .05 if L == 0 else 0, 1, rot=giro(0, 0, a))
-        if k == 0: b.sphere((x, y, 2.9), (.45, .45, .75), BARRO, 8, 12)
-        elif k == 1: b.sphere((x, y, 2.6), (.42, .42, .42), BARRO, 7, 10); b.tube([(x, y, 2.8), (x + .12 * math.cos(a), y + .12 * math.sin(a), 3.6), (x + .5 * math.cos(a), y + .5 * math.sin(a), 3.8)], [.17, .13, .03], BARRO, 7)
-        else: b.sphere((x, y, 2.45), (.62, .62, .34), BARRO, 7, 10); b.sphere((x + .72 * math.cos(a), y + .72 * math.sin(a), 2.5), .2, BARRO, 6, 8)
-    P.solid(0, 0, 0, 13, 13, 1.3); P.solid(0, 0, 1.3, 3.4, 3.4, 18); P.light((0, -6.5, 2), 'ffd9a0', 20); return P
+        for q, (z0, h) in enumerate(((27.2, 1.5), (28.4, 1.6), (29.6, 1.6))): # the leaves that close over the bud
+            for i in range(9):
+                a = TAU * (i + .5 * (q % 2)) / 9; f = lambda da, z, e: ((Rb(z) + e) * math.cos(a + da), (Rb(z) + e) * math.sin(a + da), z); V = [f(-.30, z0, .02), f(.30, z0, .02), f(.27, z0 + h * .55, .13), f(0, z0 + h, .22), f(-.27, z0 + h * .55, .13)]; b.add(V, [(0, 1, 2, 3, 4), (4, 3, 2, 1, 0)], [Mat('c4b79c', .45), Mat('8d8069', .5), Mat('b3a688', .45)][(i + q) % 3])
+        for i in range(20): # posts with eggs, birds and turtles along the wall
+            u = -6.6 + 13.2 * (i % 5) / 4; x, y = ((u, 6.6), (6.6, u), (-6.6, u), (u, -6.6))[i // 5]
+            if i // 5 == 3 and abs(u) < 2.5: continue
+            h = 1.5 + .5 * (i % 3); b.revolve([(.34, 1.27), (.24, 1.5), (.20, 1.27 + h), (.36, 1.45 + h), (0, 1.45 + h)], BARRO2, 9 if L == 0 else 5, 'z', (x, y, 0)); z = 1.45 + h; k = i % 4
+            if k == 0: b.sphere((x, y, z + .5), (.34, .34, .52), BARRO, 7, 10)
+            elif k == 1: b.sphere((x, y, z + .34), (.34, .26, .32), BARRO, 7, 9); a = math.atan2(-y, -x); b.tube([(x, y, z + .5), (x + .12 * math.cos(a), y + .12 * math.sin(a), z + 1.15), (x + .46 * math.cos(a), y + .46 * math.sin(a), z + 1.25)], [.14, .10, .02], BARRO, 6)
+            elif k == 2: b.sphere((x, y, z + .20), (.46, .36, .24), BARRO, 6, 10); b.sphere((x, y - .46, z + .22), .13, BARRO, 5, 7)
+            else: b.tube([(x, y, z), (x + .2, y, z + .5), (x - .15, y, z + .9), (x + .1, y, z + 1.4)], [.20, .17, .12, .03], BARRO, 7)
+    P.solid(0, 0, 0, 15.2, 15.2, 1.25); P.solid(0, 0, 1.2, 5.2, 5.2, 4.6); P.solid(0, 0, 5.6, 2.2, 2.2, 27); [P.solid(s * 7.4, 0, 1.2, .5, 15.2, 1.) for s in (-1, 1)]; P.solid(0, 7.4, 1.2, 14.4, .5, 1.); [P.solid(s * 4.8, -7.4, 1.2, 5.2, .5, 1.) for s in (-1, 1)]; [P.light((5 * math.cos(a), 5 * math.sin(a), 3.2), 'ffdca0', 12) for a in (.8, 2.4, 3.9, 5.5)]; return P
 
 
 def carang_g(L):

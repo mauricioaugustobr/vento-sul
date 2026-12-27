@@ -215,5 +215,11 @@ def coreto_passarela(L):
 
 
 REG = dict(congresso=congresso, catedral=catedral, minist=minist, torre_tv=torre_tv, palacio=palacio, museu_c=museu_c, sqs_a=lambda L: sqs(L, 1, 64.), sqs_b=lambda L: sqs(L, 2, 48.), candangos=candangos, teatro_p=teatro_p, passarela_g=coreto_passarela, tor_g=lambda L: torre(L, 'vidro', 22, 30, 27, 7))
+def justi_c(L):
+    """Justice, as Alfredo Ceschiatti carved her in 1961 for the square of the three powers: a woman of granite, seated, blindfolded, the sword across her knees; three metres and thirty of a single block on a low sloping base."""
+    import esculturas as Es; P = Prefab(3.2, 3.4, 4.2, seed=7); b = P.b; b.box((0, 0, .29), (2.7, 2.9, .58), CONCR, .03 if L == 0 else 0, 1, None, (.84, .86)); P.cards = Es.justica(L, 3.3, .57); P.solid(0, 0, 0, 2.7, 2.9, .58); P.solid(0, .1, .5, 1.7, 1.9, 1.7); P.solid(0, .5, 2.0, 1.0, .7, 1.9); [P.light((x, -1.9, .4), 'fff0d4', 8) for x in (-1.1, 1.1)]; return P
+
+
+REG['justi_c'] = justi_c
 REG |= {k: PLANTAS[k] for k in ('cer_a', 'cer_b', 'cer_c', 'buriti')}
 if __name__ == '__main__': run(REG)

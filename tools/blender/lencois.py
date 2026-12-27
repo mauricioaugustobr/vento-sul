@@ -222,10 +222,16 @@ def ruina_a(L):
 
 
 def pelour(L):
-    """Pillory of the old square, with the arms of a kingdom that is gone."""
-    P = Prefab(3.6, 3.6, 6.6); b = P.b; z = 0; n = 24 if L == 0 else 8
-    for i in range(4): b.revolve([(0, 0), (1.8 - i * .36, 0), (1.8 - i * .36, .22), (0, .22)], CANT, 8, 'z', (0, 0, z)); P.solid(0, 0, 0, (1.8 - i * .36) * 1.7, (1.8 - i * .36) * 1.7, z + .22); z += .22
-    b.revolve([(.42, 0), (.42, .18), (.30, .26), (.26, .5), (.24, 3.4), (.30, 3.5), (.44, 3.72), (.44, 3.9), (.34, 3.96), (.34, 4.5), (.44, 4.56), (.40, 4.72), (.10, 5.2), (.16, 5.36), (.10, 5.5), (0, 5.56)], CANT, n, 'z', (0, 0, z)); P.solid(0, 0, 0, .8, .8, 6.); [b.box((s * .36, 0, z + 4.22), (.05, .34, .44), LIOZ, .02, 1) for s in (-1, 1)]; [b.box((0, s * .36, z + 4.22), (.34, .05, .44), LIOZ, .02, 1) for s in (-1, 1)]; [b.tube([(.26 * c, .26 * s, z + 2.4), (.52 * c, .52 * s, z + 2.4), (.52 * c, .52 * s, z + 2.2)], .02, IRON, 5) for c, s in ((1, 0), (-1, 0), (0, 1), (0, -1))] if L == 0 else None; return P
+    """The pillory of Alcântara, after the original on its lawn: a slab, a slender shaft of grey stone worn by the salt, a belt of rope, the block with the arms of the kingdom among scrolls, a crown like a bud, and four black posts round it."""
+    P = Prefab(3.6, 3.6, 6.2); b = P.b; n = (20, 12, 7)[L]; PD = [Mat(c, .92) for c in ('8d8a80', 'a5a196', '77756c', 'b3afa3')]; b.box((0, 0, .11), (2.3, 2.3, .22), CANT, .03 if L == 0 else 0, 1); b.box((0, 0, .32), (1.1, 1.1, .22), CANT, .03 if L == 0 else 0, 1)
+    prof = [(.30, .43), (.30, .62), (.24, .72), (.225, 1.6), (.215, 2.6), (.20, 3.55), (.205, 3.72), (.29, 3.80), (.29, 3.92), (.21, 4.0), (.24, 4.12), (.30, 4.24), (.31, 4.86), (.24, 4.96), (.19, 5.04), (.27, 5.16), (.29, 5.30), (.20, 5.50), (.12, 5.58), (.17, 5.70), (.15, 5.86), (.06, 6.02), (0, 6.06)]
+    G = np.array([[(r * (1 + (.018 * math.sin(k * 2.1 + z * 5.3) if L == 0 else 0)) * math.cos(TAU * k / n), r * (1 + (.018 * math.sin(k * 1.7 + z * 4.1) if L == 0 else 0)) * math.sin(TAU * k / n), z) for k in range(n)] for r, z in prof]); b.grid(G, None, flip=True, closed_v=True, matfn=lambda i, k: PD[(i * 3 + k * 5 + (i * k) % 3) % 4 if L == 0 else i % 2])
+    if L < 2:
+        for a in range(4): # shields among scrolls on the four sides
+            c, q = math.cos(a * TAU / 4), math.sin(a * TAU / 4); f = lambda u, d, z: (c * (.30 + d) - q * u, q * (.30 + d) + c * u, z); V = [f(-.13, .02, 4.72), f(.13, .02, 4.72), f(.13, .02, 4.48), f(0, .02, 4.32), f(-.13, .02, 4.48)]; b.add(V + [f(-.13, -.06, 4.72), f(.13, -.06, 4.72), f(.13, -.06, 4.48), f(0, -.06, 4.32), f(-.13, -.06, 4.48)], [(4, 3, 2, 1, 0)] + [(i, (i + 1) % 5, 5 + (i + 1) % 5, 5 + i) for i in range(5)], PD[3]); L == 0 and [b.tube([f(e * .16, .02, 4.36), f(e * .24, .05, 4.54), f(e * .20, .06, 4.72), f(e * .13, .04, 4.80)], [.03, .045, .04, .02], PD[1], 6) for e in (-1, 1)]; b.sphere(f(0, -.02, 5.24), .07, PD[1], 5, 7) if L == 0 else None
+        b.tube([(.235 * math.cos(t), .235 * math.sin(t), 3.0 + .012 * math.sin(t * 6)) for t in np.linspace(0, TAU, 17)], .028, PD[2], 5 if L == 0 else 3)
+    for x, y in ((-1.5, -1.5), (1.5, -1.5), (1.5, 1.5), (-1.5, 1.5)): b.revolve([(.10, 0), (.085, .72), (.12, .78), (.10, .86), (0, .95)], Mat('23231f', .6, .3), 9 if L == 0 else 5, 'z', (x, y, 0)); P.solid(x, y, 0, .2, .2, .9)
+    P.solid(0, 0, 0, 2.3, 2.3, .22); P.solid(0, 0, 0, .62, .62, 6.); return P
 
 
 def farol_m(L):

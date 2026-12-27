@@ -1,14 +1,14 @@
 # As vozes
 
-O jogo tem 856 falas gravadas, sempre em português do Brasil. Nenhuma voz imita uma pessoa conhecida.
+O jogo tem 924 falas gravadas, sempre em português do Brasil. Nenhuma voz imita uma pessoa conhecida.
 
 - **São Telmo**: 714 falas geradas na [ElevenLabs](https://elevenlabs.io) com o modelo `eleven_v4` e vozes brasileiras da biblioteca deles.
-- **As outras cidades**: 142 falas de Seu Tião, Dona Lourdes, Tati, Mestre Didi, Comandante Raimunda, Otto, Mestra Socorro, Chico Pantaneiro, Dona Mundica e dos capangas, gravadas com o [VoxCPM2](https://github.com/OpenBMB/VoxCPM), um modelo aberto. Cada voz foi inventada a partir de uma descrição escrita.
+- **As outras cidades e o supermercado**: 210 falas de Seu Tião, Dona Lourdes, Tati, Mestre Didi, Comandante Raimunda, Otto, Mestra Socorro, Chico Pantaneiro, Dona Mundica, dos capangas, dos ambulantes, do locutor, das caixas e da freguesia do Guanabelo, gravadas com o [VoxCPM2](https://github.com/OpenBMB/VoxCPM), um modelo aberto. Cada voz foi inventada a partir de uma descrição escrita.
 
 - **Quem fala com que voz**: `tools/voz/elenco.json` (São Telmo) e `tools/voz/elenco-aberto.json` (as outras cidades). O Nando tem voz de Alagoas, e as barracas de comida do Nordeste também usam essa voz.
 - **O tom de cada fala**: no mesmo arquivo, em `direcao`. "Mataram o meu pai." sai com a voz embargada; "Eu prefiro o chão!" sai gritado e em pânico.
 - **O que o jogo baixa**: pacotes em `public/vozes`, um por capítulo e um por cidade, só quando precisa.
-- **O que ainda não tem voz**: 109 falas da turma de São Telmo nas viagens e 12 dos ambulantes. Nelas aparece só a legenda.
+- **O que ainda não tem voz**: 125 falas da turma de São Telmo, nas viagens e nos desafios do Guanabelo. Nelas aparece só a legenda.
 
 O jogo não precisa de nada disto para rodar. Este guia serve para quem quer mudar ou acrescentar falas.
 

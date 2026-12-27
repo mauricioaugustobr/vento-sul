@@ -446,7 +446,15 @@ def fonte_n(L):
     P.light((0, 0, 1.2), 'bfe8ff', 7); return P
 
 
+def lacad_n(L):
+    """O Laçador, the gaucho of Antônio Caringi at the gates of Porto Alegre: four and a half metres of bronze, the lasso coiled in his right hand, on a tapering block of grey granite with his name."""
+    import esculturas as Es; from bebida import plano; import arch as A_; P = Prefab(3.6, 3.4, 6.9, seed=12); b = P.b; GR, GR2 = Mat('9d9a94', .8), Mat('8a8781', .85); b.box((0, 0, .12), (3.4, 3.2, .24), GR2, .03 if L == 0 else 0, 1); b.box((0, 0, 1.18), (2.5, 2.2, 1.90), GR, .04 if L == 0 else 0, 1, None, (.80, .80)); b.box((0, 0, 2.16), (2.12, 1.88, .10), GR2, .02 if L == 0 else 0, 1)
+    if L < 2: F = A_.Face(b, (-.6, -1.09, 0), (1, 0, 0), 0); F.box(0, .95, 1.2, 1.45, -.08, .04, Mat('6f5a34', .4, .6)); plano(b, 'O LAÇADOR', 'archivo', F, .6, 1.2, .17, Mat('e8d6a4', .4), .046, 1.05, 1)
+    P.cards = Es.lacador(L, 4.45, 2.21); P.solid(0, 0, 0, 3.4, 3.2, .24); P.solid(0, 0, .2, 2.4, 2.1, 2.); P.solid(0, 0, 2.2, 1.2, .9, 4.4); [P.light((x, -1.9, .5), 'ffe6b8', 9) for x in (-1.2, 1.2)]; return P
+
+
 from mato import PLANTAS
 CANT = Mat('9a9488', .86, 0, 'cantaria'); REG = dict(cat_p=lambda L: gotica(L, 25., 54., 12., 10., 19., 9.4, 36., 27., 1, CANT, GRAND, Mat('3f464a', .8), False), enx_a=lambda L: enx(L, 1, 8.2, 10., 2), enx_b=lambda L: enx(L, 2, 10.6, 10., 2, False, 2), enx_c=lambda L: enx(L, 3, 7.2, 10., 3), enx_d=lambda L: enx(L, 4, 12.4, 11., 2), enx_e=lambda L: enx(L, 5, 6.6, 9.4, 2), enx_f=lambda L: enx(L, 6, 15., 11., 3, False, 3, True, True), colono_a=lambda L: colono(L, 1), colono_b=lambda L: colono(L, 2, 8.6, 7.8), cafe_c=cafe_c, cantina=cantina, cine_p=cine_p, cascata=cascata, cisne=cisne, videira=lambda L: videira(L, 1), rua_cob=rua_cob, portico_n=portico_n, telef_e=telef_e, cad_t=cad_t, torre_t=torre_t, fogo_c=fogo_c, hot_n=hotel_n, cabo_t=cabo_t, fonte_n=fonte_n)
+REG['lacad_n'] = lacad_n
 REG |= {k: PLANTAS[k] for k in ('cipreste', 'platano', 'hort_a', 'hort_b')}
 if __name__ == '__main__': run(REG, [k for k in REG if k not in ('cipreste', 'platano', 'hort_a', 'hort_b', 'videira')])
