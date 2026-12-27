@@ -378,6 +378,27 @@ def aeee():
     return o
 
 
+@one('plateia', 96)
+def torcida_gol():
+    """A stadium when the ball goes in: a wall of voices that opens on a long "gôôôl", drums, a horn or two, clapping, and the echo of the concrete."""
+    o = []
+    for v in range(2):
+        T = 6.2; x = np.zeros(sec(T + .8)); u = tt(T) / T; roar = sum(bp(white(T), f, q) * g for f, q, g in ((480, 1.1, 1.), (820, 1.3, .8), (1450, 1.6, .35), (2500, 1.5, .13))); put(x, roar / np.abs(roar).max() * np.interp(u, [0, .03, .10, .45, .8, 1], [0, .55, 1., .8, .4, 0]) * (1 + .12 * drift(T, 5, -1, 1)), 0, 1.0)
+        for i in range(44):
+            d = rr(2.2, 4.6); s0 = abs(rr(-.05, .5)); mul = rr(0, 1) < .3; b = rr(210, 320) if mul else rr(125, 215); w = tt(d) / d; f = b * np.interp(w, [0, .08, .3, .8, 1], [.8, 1.16, 1.24, 1.15, .85]) * (1 + .014 * drift(d, 6, -1, 1)); y = _boca(f, d, ((0, 'o'), (.2, 'o'), (.9, 'o'), (1, 'a')), .2); y = np.tanh(y / (np.abs(y).max() + 1e-9) * 1.8) * np.interp(w, [0, .04, .2, .7, 1], [0, .8, 1, .7, 0]); put(x, y, s0, rr(.05, .17))
+        for i in range(22): put(x, modes(.4, [(88 * rr(.97, 1.03), 1, .11), (176, .4, .06), (310, .2, .03)], .001), .9 + i * .21 + rr(-.015, .015), .34 if i % 4 else .5)
+        for i in range(2): d = rr(.8, 1.3); k = tt(d) / d; f = np.interp(k, [0, .1, .9, 1], [.94, 1, 1, .96]) * (311 if i else 370); put(x, np.tanh(3 * pulses(f, .3)) * np.interp(k, [0, .05, .9, 1], [0, 1, .9, 0]), rr(1.2, 3.4), .05)
+        for i in range(260): a = rr(.5, 5.4); put(x, env(bp(white(.03), rr(900, 2100), 1.2), .0004, .006), a, rr(.03, .12) * np.interp(a, [.5, 1.2, 4, 5.4], [.3, 1, .7, .15]))
+        o.append(fin(wet(x, room(1.7, .05, 3800), .30), .95, 0, .9, 70))
+    return o
+
+
+@one('plateia')
+def apito_juiz():
+    """The referee's whistle: a little ball that shakes the tone thirty times a second."""
+    T = 1.05; k = tt(T); u = k / T; pea = .5 + .5 * np.sin(2 * np.pi * np.cumsum(31 + 3 * drift(T, 4, -1, 1)) / SR); f = 2780 * np.interp(u, [0, .04, .95, 1], [.9, 1, 1, .93]) * (1 + .012 * pea); y = (np.sin(2 * np.pi * np.cumsum(f) / SR) + .35 * np.sin(2 * np.pi * np.cumsum(f * 1.19) / SR) + .10 * bp(white(T), 3000, 1.5)) * (.35 + .65 * pea) * np.interp(u, [0, .03, .9, 1], [0, 1, .9, 0]); return [fin(wet(y, room(.8, .02, 6000), .15), .7, .4, .2, 700)]
+
+
 @lap('elen', 64)
 def fone_espera():
     """Hold music: Beethoven's little letter to Elise (1810), as every switchboard plays it, one thin voice down a telephone wire."""

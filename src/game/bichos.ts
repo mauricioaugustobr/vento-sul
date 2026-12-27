@@ -8,7 +8,7 @@ import type { Person } from '../actors/person.ts';
 import type { Game } from './game.ts';
 
 /** A group of animals: what, where, how far they roam, how many. */
-export interface Bando { tipo: 'boto' | 'garca' | 'tuiuiu' | 'arara' | 'jacare' | 'guara' | 'boi'; x: number; z: number; r: number; n: number; /** who dances in place of the oxen */ quem?: string[]; /** two files that ride round each other at a gallop */ galope?: boolean }
+export interface Bando { tipo: 'boto' | 'garca' | 'tuiuiu' | 'arara' | 'jacare' | 'guara' | 'boi' | 'peixe'; x: number; z: number; r: number; n: number; /** who dances in place of the oxen */ quem?: string[]; /** two files that ride round each other at a gallop */ galope?: boolean }
 interface Boto { b: Bando; h: number; x: number; z: number; yaw: number; v: number; s: number; /** seconds until the next leap; below zero: how long it has been in the air */ t: number; salto: { t: number; d: number; h: number } | null; fase: number; /** for the splashes */ fora: boolean }
 /** A flock: its leader follows a wide loop of its own, the others keep their place behind it. */
 interface Voo { b: Bando; h: number[][]; a: number; w: number; alt: number; fase: number[]; x: number; y: number; z: number; yaw: number; roll: number }
@@ -23,8 +23,18 @@ export class Bichos {
     for (const b of CIDADE.bichos ?? []) {
       if (b.tipo === 'boi' && b.galope) { const m = b.n >> 1; for (let i = 0; i < b.n; i++) { const k = i < m ? 0 : 1, j = i % m; this.bois.push({ x: b.x, z: b.z, r: b.r - k * 5, h: -1, a: j * (3.6 / (b.r - k * 5)) + k * 3.1, w: k ? -1 : 1, f: g.rnd() * 6, n: b.quem![k % b.quem!.length], galope: true }); } continue; }
       if (b.tipo === 'boi') { for (let i = 0; i < b.n; i++) this.bois.push({ x: b.x, z: b.z, r: b.r * (0.42 + 0.29 * i), h: -1, a: (i / b.n) * 6.283, w: i % 2 ? -1 : 1, f: g.rnd() * 6, n: (b.quem ?? ['boi_m', 'boi_n', 'boi_o'])[i % (b.quem?.length ?? 3)] }); continue; }
+      if (b.tipo === 'peixe') { for (let i = 0; i < b.n; i++) { const c = (i / 6) | 0, j = i % 6, w = c % 2 ? -1 : 1; this.peixes.push({ b, h: -1, a: c * 1.7 - w * j * 0.085, w, r: b.r * (0.42 + 0.16 * ((c * 3) % 4)) + (j % 3) * 0.55 - 0.5, y: -0.55 - 0.42 * ((c * 5) % 4) - 0.16 * (j % 4), f: g.rnd() * 6, s: 0.85 + g.rnd() * 0.5, dx: 0, dz: 0, n: (b.quem ?? ['peix_d'])[c % (b.quem?.length ?? 1)] }); } continue; }
       if (b.tipo === 'boto' || b.tipo === 'jacare') for (let i = 0; i < b.n; i++) { let x = b.x, z = b.z; for (let q = 0; q < 30; q++) { const a = g.rnd() * 6.283, d = Math.sqrt(g.rnd()) * b.r; x = b.x + Math.cos(a) * d; z = b.z + Math.sin(a) * d; if (b.tipo === 'boto' || g.ter.shore(x, z) < -5) break; } this.botos.push({ b, h: -1, x, z, yaw: g.rnd() * 6.283, v: b.tipo === 'boto' ? 1.6 + g.rnd() : 0.35 + g.rnd() * 0.4, s: 0.85 + g.rnd() * 0.3, t: 2 + g.rnd() * 9, salto: null, fase: g.rnd() * 6, fora: false }); }
       else this.voos.push({ b, h: [], a: g.rnd() * 6.283, w: g.rnd() < 0.5 ? 1 : -1, alt: AVES[b.tipo].alt * (0.85 + g.rnd() * 0.4), fase: Array.from({ length: b.n }, () => g.rnd() * 6.283), x: b.x, y: 0, z: b.z, yaw: 0, roll: 0 });
+    }
+  }
+  /** Fish of a clear spring: shoals of six that go round and dart aside when somebody swims into them. */
+  peixes: { b: Bando; h: number; a: number; w: number; r: number; y: number; f: number; s: number; dx: number; dz: number; n: string }[] = [];
+  private cardume(dt: number) {
+    const g = this.g, c = g.cam.pos, P = g.player; for (const q of this.peixes) {
+      const o = q.b; if (hypot(o.x - c.x, o.z - c.z) > 130) { if (q.h >= 0) { g.props.free(q.h); q.h = -1; } continue; } if (q.h < 0) q.h = g.props.alloc(q.n, 0xffffff, 0xffffff, 130); const susto = Math.min(1, hypot(q.dx, q.dz) / 1.2), v = 0.55 + 0.25 * Math.sin(q.f * 0.4 + q.r) + susto * 1.6, em = (a: number): [number, number] => { const r = q.r * (0.86 + 0.14 * Math.sin(a * 3 + o.x)); return [o.x + Math.cos(a) * r * 1.2, o.z + Math.sin(a) * r * 0.86]; };
+      q.f += dt * (2 + v * 5); const [x0, z0] = em(q.a), e = 0.03 * q.w, [x1, z1] = em(q.a + e); q.a += ((v * dt) / (hypot(x1 - x0, z1 - z0) || 1)) * e; let x = x0 + q.dx, z = z0 + q.dz; const ex = x - P.x, ez = z - P.z, d = hypot(ex, ez); if (d < 2.4 && P.y < 0.5) { const k = ((2.4 - d) * 3.4 * dt) / (d || 1); q.dx += ex * k; q.dz += ez * k; } else { const k = Math.exp(-dt * 0.7); q.dx *= k; q.dz *= k; } x = x0 + q.dx; z = z0 + q.dz;
+      const y = Math.max(g.ter.y(x, z) + 0.3, q.y + 0.12 * Math.sin(q.f * 0.21)); if (y > -0.22) { g.props.hide(q.h); continue; } M.compose(P0.set(x, y, z), Q.setFromEuler(E.set(0, Math.atan2(x1 - x0, z1 - z0) + 0.2 * Math.sin(q.f), 0.05 * Math.sin(q.f * 0.5), 'YXZ')), S.set(q.s, q.s, q.s)); g.props.put(q.h, M);
     }
   }
   /** Ripe mangoes: they fall on heads, on roofs of cars and on the pavement, and whoever walks over one eats it. */
@@ -78,7 +88,7 @@ export class Bichos {
     const g = this.g, P = g.player, a = CIDADE.pesca!.r, bom = g.time - this.sinal < 3.2; this.jogou = g.time; P.me.yaw = a; P.walker.yaw = a; P.me.an.act = P.me.an.act || 'lanca'; this.lanca(P.x, P.y + 1.35, P.z, a);
     g.combat.after(1.5, () => { const n = bom ? 6 + ((g.rnd() * 15) | 0) : g.rnd() < 0.22 ? 1 : 0; if (n) { P.money += n * 6; g.audio?.ui('ganhou'); g.hud?.toast(bom ? ['O boto deu o sinal!', 'The dolphin gave the sign!', '¡El delfín dio la señal!'] : ['Só uma, perdida', 'Just one, lost', 'Solo una, perdida'], fmt(['{n} tainhas na rede · {v}', '{n} mullets in the net · {v}', '{n} lisas en la red · {v}'], { n: String(n), v: money(n * 6) }), 'lugar'); } else g.hud?.toast(['Rede vazia', 'Empty net', 'Red vacía'], ['Espere o boto saltar e jogue logo em seguida.', 'Wait for the dolphin to leap, then cast right away.', 'Espera a que el delfín salte y lanza enseguida.'], 'lugar'); });
   }
-  update(dt: number) { this.nada(dt); if (CIDADE.pesca) this.fila(); if (this.redes.length) this.lancadas(dt); if (CIDADE.nevoa) this.neblina(dt); if (CIDADE.quatis) this.quatis(dt); if (CIDADE.mangas) this.mangas(dt, CIDADE.mangas); for (const q of this.voos) this.voa(q, dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
+  update(dt: number) { this.nada(dt); if (CIDADE.pesca) this.fila(); if (this.redes.length) this.lancadas(dt); if (CIDADE.nevoa) this.neblina(dt); if (CIDADE.quatis) this.quatis(dt); if (CIDADE.mangas) this.mangas(dt, CIDADE.mangas); for (const q of this.voos) this.voa(q, dt); if (this.peixes.length) this.cardume(dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
   /** Under the skirt somebody runs, stops, bows and spins with the drums. */
   private danca(dt: number) {
     const g = this.g, c = g.cam.pos, t = g.time; for (const q of this.bois) {

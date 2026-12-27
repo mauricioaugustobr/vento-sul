@@ -26,12 +26,12 @@ const RUAS: RoadDef[] = [
 const LAGO: V2[] = Array.from({ length: 26 }, (_, i): V2 => { const a = (i / 26) * TAU, k = 1 + 0.13 * Math.sin(a * 2 + 0.7) + 0.08 * Math.sin(a * 3 + 2); return [-728 + Math.cos(a) * 104 * k, 288 + Math.sin(a) * 82 * k]; });
 const VOLTA: V2[] = LAGO.map((p): V2 => [-728 + (p[0] + 728) * 1.095, 288 + (p[1] - 288) * 1.115]);
 /** Pool below the fall, and the river that has cut the canyon. */
-const POCO: V2[] = [[566, 704], [574, 686], [604, 676], [648, 672], [690, 678], [716, 696], [716, 724], [713, 752], [701, 763], [684, 775], [650, 782], [616, 775], [599, 763], [586, 752], [574, 728]], CANION: V2[] = [[600, 700], [520, 690], [440, 668], [360, 676], [280, 716], [214, 790], [176, 890], [184, 1000], [160, 1120], [128, 1240], [120, 1460], [90, 1700]];
-const QUEDA = { x: 650, z: 758 }, BORDA = 72.2;
+export const POCO: V2[] = [[566, 704], [574, 686], [604, 676], [648, 672], [690, 678], [716, 696], [716, 724], [713, 752], [701, 763], [684, 775], [650, 782], [616, 775], [599, 763], [586, 752], [574, 728]], CANION: V2[] = [[600, 700], [520, 690], [440, 668], [360, 676], [280, 716], [214, 790], [176, 890], [184, 1000], [160, 1120], [128, 1240], [120, 1460], [90, 1700]];
+export const QUEDA = { x: 650, z: 758 }, BORDA = 72.2;
 const corre = (P: V2[], u: number, k: 0 | 1): number => { let i = 0; while (i + 2 < P.length && P[i + 1][k] < u) i++; const a = P[i], b = P[i + 1]; return lerp(a[1 - k], b[1 - k], Math.max(0, Math.min(1, (u - a[k]) / (b[k] - a[k])))); };
 /** How far a place lies on the high side of the canyon: its line from west to east, and from north to south. */
 const LESTE: V2[] = [[360, 676], [440, 668], [520, 690], [600, 700], [650, 726], [716, 716], [900, 700], [1300, 700]], SUL: V2[] = [[360, 676], [280, 716], [214, 790], [176, 890], [184, 1000], [160, 1120], [128, 1240], [120, 1460], [90, 1700]];
-const acima = (x: number, z: number): number => (x > 360 ? z - corre(LESTE, x, 0) : z < 676 ? -99 : (x - corre(SUL, z, 1)) * 0.8);
+export const acima = (x: number, z: number): number => (x > 360 ? z - corre(LESTE, x, 0) : z < 676 ? -99 : (x - corre(SUL, z, 1)) * 0.8);
 /** Height of the country: town on its plateau, lake below it, high fields to the south that the canyon cuts in two. */
 const relevo = (x: number, z: number): number => {
   const n = fbm2(x / 260 + 5, z / 260 + 9, 4), lago = smooth(120, 460, hypot(x + 728, (z - 288) * 1.1)), sul = smooth(300, 640, z + 0.12 * x), a = acima(x, z), aberto = smooth(700, 840, x), alto = lerp(smooth(-8, 20, a), smooth(-70, 130, a), aberto);

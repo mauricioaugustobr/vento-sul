@@ -35,7 +35,7 @@ export interface Cidade {
   /** paved grounds by the water: x0, z0, x1, z1, height (or 0: laid over the ground as it is), kind */ lajes?: [number, number, number, number, number, 'patio' | 'calcada'][];
   /** where people stroll away from the pavements of the streets: covered streets, squares, the shore of a lake */ passeios?: V2[][];
   /** animals that move about */ bichos?: import('../game/bichos.ts').Bando[];
-  /** wind turbines (eolica_t) whose rotors turn */ helices?: number;
+  /** wind turbines (eolica_t) whose rotors turn */ helices?: number; /** a football pitch of the full size, with keepers and a crowd */ estadio?: import('../game/gol.ts').Estadio;
   /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha; /** and other rides on lines of their own */ trens?: import('../game/trem.ts').Linha[];
   /** Fills the map: called by Layout in place of the steps of São Telmo. */ monta?: (L: import('./layout.ts').Layout) => void;
 }

@@ -263,11 +263,11 @@ def cine_p(L):
 MARM_ = Mat('e6dfd2', .28); PRETO_ = Mat('1b1c1e', .7)
 
 
-def cascata(L):
+def cascata(L, tons=None):
     """Waterfall: an amphitheatre of basalt flows, one step above the other, cut by joints; ferns on the ledges, the river that leaps from the edge, spray at its foot."""
     W, H = 92., 72.; P = Prefab(122, 60, H + 4, seed=11); b, rg = P.b, P.rg; C = Cards(11); nu, nr = [(168, 5), (52, 2), (16, 1)][L]
     h2 = lambda a, c: math.modf(abs(math.sin(a * 127.1 + c * 311.7) * 43758.5453))[0]
-    zb = [-3., 7., 13.5, 24., 31., 43., 52., 62.5, 72.]; rec = [2.2, 5.2, 4.2, 1.4, .4, -.6, .5, -.3]; TOM = ['4c4642', '6d5a4c', '574d47', '7a6656', '5d534b', '86705c', '655a50', '776a5c']; de = np.array(catmull([(-60, 24, 0), (-58, 14, 0), (-55, -1, 0), (-47, -11.5, 0), (-38, -6, 0), (-24, 3.4, 0), (-10, 8.2, 0), (0, 9, 0), (10, 8.2, 0), (24, 3.4, 0), (38, -6, 0), (47, -11.5, 0), (55, -1, 0), (58, 14, 0), (60, 24, 0)], 10))[:, :2]; de = np.array([q for k, q in enumerate(de) if k == 0 or np.hypot(*(q - de[k - 1])) > 1e-6]); ds = np.r_[0, np.cumsum(np.hypot(*np.diff(de, axis=0).T))]; ds -= ds[-1] / 2; tg = np.gradient(de, ds, axis=0); tg /= np.linalg.norm(tg, axis=1)[:, None]; ln = ds[-1]
+    zb = [-3., 7., 13.5, 24., 31., 43., 52., 62.5, 72.]; rec = [2.2, 5.2, 4.2, 1.4, .4, -.6, .5, -.3]; TOM = tons or ['4c4642', '6d5a4c', '574d47', '7a6656', '5d534b', '86705c', '655a50', '776a5c']; de = np.array(catmull([(-60, 24, 0), (-58, 14, 0), (-55, -1, 0), (-47, -11.5, 0), (-38, -6, 0), (-24, 3.4, 0), (-10, 8.2, 0), (0, 9, 0), (10, 8.2, 0), (24, 3.4, 0), (38, -6, 0), (47, -11.5, 0), (55, -1, 0), (58, 14, 0), (60, 24, 0)], 10))[:, :2]; de = np.array([q for k, q in enumerate(de) if k == 0 or np.hypot(*(q - de[k - 1])) > 1e-6]); ds = np.r_[0, np.cumsum(np.hypot(*np.diff(de, axis=0).T))]; ds -= ds[-1] / 2; tg = np.gradient(de, ds, axis=0); tg /= np.linalg.norm(tg, axis=1)[:, None]; ln = ds[-1]
     pe = lambda s: (np.interp(s, ds, de[:, 0]), np.interp(s, ds, de[:, 1]), -np.interp(s, ds, tg[:, 1]), np.interp(s, ds, tg[:, 0])) # place on the outline and the way into the hill
     def pt(x, i, t): # x: metres along the outline; layer i, t up its face
         w = 1 - math.exp(-(x / 9) ** 2); zz = lambda k: zb[k] + (0 if k in (0, 8) else 1.1 * math.sin(x * .085 + k * 1.7) + .5 * math.sin(x * .27 + k * 2.3)) + (1.3 * math.sin(x * .16 + 1) * w if k == 8 else 0)
