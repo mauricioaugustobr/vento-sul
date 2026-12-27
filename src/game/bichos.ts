@@ -11,7 +11,7 @@ interface Boto { b: Bando; h: number; x: number; z: number; yaw: number; v: numb
 interface Voo { b: Bando; h: number[][]; a: number; w: number; alt: number; fase: number[]; x: number; y: number; z: number; yaw: number; roll: number }
 /** Body, wing span, metres per second, beats per second, share of the time it glides, colours of the wings, height it likes. */
 const AVES = { garca: { n: 'garca_v', s: 0.95, asa: 0.78, v: 9, bate: 2.3, plana: 0.12, c1: 0xf6f5ef, c2: 0xeeece4, alt: 15, vao: 2.3 }, tuiuiu: { n: 'tuiuiu_v', s: 1.15, asa: 1.32, v: 8, bate: 1.4, plana: 0.62, c1: 0xf2f0e9, c2: 0xefece4, alt: 34, vao: 6.5 }, arara: { n: 'arara_v', s: 0.72, asa: 0.6, v: 11, bate: 3.4, plana: 0.05, c1: 0x2347b8, c2: 0x16307f, alt: 11, vao: 1.5 }, guara: { n: 'guara_v', s: 0.86, asa: 0.66, v: 9.5, bate: 2.7, plana: 0.18, c1: 0xd9301c, c2: 0xb02014, alt: 13, vao: 1.9, asas: ['asa_ge', 'asa_gd'] } } as const;
-const M = new Matrix4(), A = new Matrix4(), B = new Matrix4(), P = new Vector3(), Q = new Quaternion(), E = new Euler(), S = new Vector3(), VE = 520, VA = 420;
+const M = new Matrix4(), A = new Matrix4(), B = new Matrix4(), P0 = new Vector3(), P = new Vector3(), Q = new Quaternion(), E = new Euler(), S = new Vector3(), VE = 520, VA = 420;
 
 export class Bichos {
   g: Game; botos: Boto[] = []; voos: Voo[] = []; /** oxen of the June feast, and the rotors of the wind turbines */ bois: { x: number; z: number; r: number; h: number; a: number; w: number; f: number; n: string }[] = []; helices: { x: number; y: number; z: number; r: number; h: number; a: number; w: number }[] = [];
@@ -23,7 +23,18 @@ export class Bichos {
       else this.voos.push({ b, h: [], a: g.rnd() * 6.283, w: g.rnd() < 0.5 ? 1 : -1, alt: AVES[b.tipo].alt * (0.85 + g.rnd() * 0.4), fase: Array.from({ length: b.n }, () => g.rnd() * 6.283), x: b.x, y: 0, z: b.z, yaw: 0, roll: 0 });
     }
   }
-  update(dt: number) { this.nada(dt); for (const q of this.voos) this.voa(q, dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
+  /** Ripe mangoes: they fall on heads, on roofs of cars and on the pavement, and whoever walks over one eats it. */
+  private pes: { x: number; y: number; z: number; s: number }[] | null = null; private frutas: { h: number; x: number; y: number; z: number; v: number; chao: number; t: number }[] = []; private proxima = 4;
+  private mangas(dt: number, [pe, fruta]: [string, string]) {
+    const g = this.g, P = g.player; this.pes ??= [...g.lay.plants, ...g.lay.inst].filter((i) => i.n === pe).map((i) => ({ x: i.x, y: i.y, z: i.z, s: i.s }));
+    if ((this.proxima -= dt) < 0) { this.proxima = 3 + g.rnd() * 7; const L = this.pes.filter((q) => hypot(q.x - P.x, q.z - P.z) < 16); if (L.length && !g.dir?.quiet) { const q = L[(g.rnd() * L.length) | 0], perto = g.rnd() < 0.3 && hypot(q.x - P.x, q.z - P.z) < 4.4 * q.s, a = g.rnd() * 6.283, d = (1 + g.rnd() * 3) * q.s, x = perto ? P.x : q.x + Math.sin(a) * d, z = perto ? P.z : q.z + Math.cos(a) * d, y = q.y + 4.7 * q.s; this.frutas.push({ h: g.props.alloc(fruta, 0xffffff, 0xffffff, 60), x, y, z, v: 0, chao: g.phys.floor(x, z, y - 0.3), t: 0 }); } }
+    this.frutas = this.frutas.filter((f) => {
+      if (f.y > f.chao) { const y0 = f.y; f.v += 9.8 * dt; f.y = Math.max(f.chao, f.y - f.v * dt); for (const p of g.people) if (!p.auto && !p.down && y0 > p.p.y + 1.55 && f.y <= p.p.y + 1.7 && hypot(p.p.x - f.x, p.p.z - f.z) < 0.34) { f.chao = Math.min(f.chao, g.lay.ground(f.x, f.z)); f.x += 0.5; f.v = 0.6; g.audio?.at('soco', f.x, f.y, f.z, 0.5, 1.5); if (p === P.me) g.hud?.toast(['Caiu manga na cabeça!', 'A mango on the head!', '¡Mango en la cabeza!'], ['Aqui se olha para cima antes de parar', 'Around here you look up before you stop', 'Aquí se mira arriba antes de parar'], 'lugar'); else p.an.act = p.an.act || 'dano'; } if (f.y <= f.chao) g.audio?.at(f.chao > g.lay.ground(f.x, f.z) + 0.6 ? 'lata' : 'encosta', f.x, f.y, f.z, 0.5, 1.2); }
+      else if (!P.auto && P.walker.mode === 'chao' && hypot(P.x - f.x, P.z - f.z) < 0.6 && Math.abs(P.y - f.y) < 0.8 && f.t > 0.4) { P.me.hp = Math.min(P.me.max, P.me.hp + 8); g.audio?.ui('pipa'); g.props.free(f.h); return false; }
+      f.t += dt; if (f.t > 45 || hypot(P.x - f.x, P.z - f.z) > 60) { g.props.free(f.h); return false; } M.compose(P0.set(f.x, f.y, f.z), Q.setFromEuler(E.set(f.y > f.chao ? f.t * 5 : 1.4, f.x * 7, 0, 'YXZ')), S.set(1, 1, 1)); if (f.h >= 0) g.props.put(f.h, M); return true;
+    });
+  }
+  update(dt: number) { this.nada(dt); if (CIDADE.mangas) this.mangas(dt, CIDADE.mangas); for (const q of this.voos) this.voa(q, dt); if (this.bois.length) this.danca(dt); if (this.helices.length) this.gira(dt); }
   /** Under the skirt somebody runs, stops, bows and spins with the drums. */
   private danca(dt: number) {
     const g = this.g, c = g.cam.pos, t = g.time; for (const q of this.bois) {

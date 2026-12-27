@@ -80,8 +80,15 @@ export class Director {
   news() { for (const m of [...this.offers, ...this.longe]) { if (this.save.mail.some((q) => q.key === m.id)) continue; this.save.mail.push({ from: m.who, key: m.id, seen: false }); this.g.hud?.toast(CAST[m.who].name, m.brief, 'mensagem'); this.g.audio?.ui('mensagem'); } }
 
   // ---- everyday
+  /** The sky changes by itself while nobody is on a mission: every few hours of the game, as often as the city has each weather. Where it rains every afternoon, it does. */
+  private tempo = 0; private chove = false;
+  private ceu() {
+    const g = this.g, E = g.env; if (this.run || this.ending || E.frozen) return; const h = E.day * 24 + E.time, c = CIDADE.chuvaDaTarde; if (!this.tempo) this.tempo = h + 2 + g.rnd() * 3;
+    if (c) { const d = E.time > c[0] && E.time < c[1]; if (d !== this.chove) { this.chove = d; E.set(d ? 'chuva' : 'limpo'); this.tempo = h + 2 + g.rnd() * 3; } if (d) return; }
+    if (h > this.tempo || h < this.tempo - 30) { this.tempo = h + 2 + g.rnd() * 3.5; E.random(g.rnd()); }
+  }
   update(dt: number) {
-    const g = this.g, P = g.player; this.t += dt; this.save.played += dt; this.tidy(dt); this.taxi.update(dt); this.pipas.update(dt); this.sabores.update(dt); this.ambulantes.update(dt); if (P.me.dead && !this.ending) { this.deadT += dt; if (this.deadT === dt) { g.audio?.ui('morte'); } g.speed = 0.45; if (this.deadT > 1.5) { g.speed = 1; this.deadT = 0; if (this.run) this.lose(this.run.failed ?? this.g.player.me.id === 'nando' ? ['Nando foi parar no hospital.', 'Nando ended up in hospital.', 'Nando acabó en el hospital.'] : ['Téo foi parar no hospital.', 'Téo ended up in hospital.', 'Téo acabó en el hospital.']); else this.hospital(); } return; }
+    const g = this.g, P = g.player; this.t += dt; this.save.played += dt; this.tidy(dt); this.taxi.update(dt); this.ceu(); this.pipas.update(dt); this.sabores.update(dt); this.ambulantes.update(dt); if (P.me.dead && !this.ending) { this.deadT += dt; if (this.deadT === dt) { g.audio?.ui('morte'); } g.speed = 0.45; if (this.deadT > 1.5) { g.speed = 1; this.deadT = 0; if (this.run) this.lose(this.run.failed ?? this.g.player.me.id === 'nando' ? ['Nando foi parar no hospital.', 'Nando ended up in hospital.', 'Nando acabó en el hospital.'] : ['Téo foi parar no hospital.', 'Téo ended up in hospital.', 'Téo acabó en el hospital.']); else this.hospital(); } return; }
     if (this.ending) return; const r = this.run; if (r) { r.tick(dt); if (r.failed) this.lose(r.failed); else if (r.passed) this.finish(); else if (!r.film) this.ladder(); return; } if (this.quiet) return; this.roam(); if ((this.savedT += dt) > 45 && !g.police?.level && !P.me.down) { this.savedT = 0; this.store(); }
   }
   private lose(why: Txt) { const g = this.g, r = this.run!; if (this.ending) return; this.ending = 'falhou'; visitas.anota('missao_falha', { missao: r.def.id, nome: r.def.title[0], etapa: r.stage + 1, motivo: why[0] }); r.calar(); r.failed = why; g.player.control = false; g.hud?.cinema(false); g.hud?.line(null); g.hud?.prompt(null); g.audio?.ui('falhou'); g.hud?.fail({ title: tr(r.def.title), why: tr(why), retry: () => this.retry(), quit: () => this.quit(), skip: r.stageFails >= 2 && !r.def.side ? () => this.skipStage() : null }); }
