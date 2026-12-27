@@ -250,7 +250,8 @@ def bandeir(L):
         for i in range(8):
             A, B_, C_, D_ = (np.array(q) for q in (R[j][i], R[j][(i + 1) % 8], R[j + 1][(i + 1) % 8], R[j + 1][i])); n = lados[i] if L == 0 else 1
             for q in range(n): u, v = q / n, (q + 1) / n; V = [A + (B_ - A) * u, A + (B_ - A) * v, D_ + (C_ - D_) * v, D_ + (C_ - D_) * u]; b.add([tuple(p) for p in V], [(0, 1, 2), (0, 2, 3)], GR[int(rg.integers(5))])  # flat triangles: a slab that is a little twisted shades itself in the bake
-    T = R[-1]; m = 12 if L == 0 else 4; ys = np.linspace(T[0][1], T[4][1], m + 1); larg = lambda y: float(np.interp(y, [T[0][1], T[2][1], T[3][1], T[4][1]], [T[1][0], T[2][0], T[3][0], T[4][0]])); [b.add([(-larg(y0), y0, topo(y0)), (larg(y0), y0, topo(y0)), (larg(y1), y1, topo(y1)), (-larg(y1), y1, topo(y1))], [(0, 1, 2, 3)], GR[int(rg.integers(5))]) for y0, y1 in zip(ys[:-1], ys[1:])]
+    T = R[-1]; m = 12 if L == 0 else 4; ys = np.unique(np.r_[np.linspace(T[0][1], T[4][1], m + 1), T[2][1], T[3][1]])  # the corners of the ring too, or a slit stays open
+    larg = lambda y: float(np.interp(y, [T[0][1], T[2][1], T[3][1], T[4][1]], [T[1][0], T[2][0], T[3][0], T[4][0]])); [b.add([(-larg(y0), y0, topo(y0)), (larg(y0), y0, topo(y0)), (larg(y1), y1, topo(y1)), (-larg(y1), y1, topo(y1))], [(0, 1, 2, 3)], GR[int(rg.integers(5))]) for y0, y1 in zip(ys[:-1], ys[1:])]
     # the canoe: planks from bow to stern, open above, ropes coiled in the bow
     n, k_ = ((16, 14), (9, 8), (4, 4))[L]; ya, yb = 7.6, 18.6; CA = Mat('b0a48c', .84)
     def casca(t, a, e=0.): w = (1.72 - e) * max(.02, 1 - abs(2 * t - 1) ** 3.4) ** .55; h = 2.55 + .55 * (2 * t - 1) ** 2 + (.5 * (1 - t) ** 6); s_ = math.sin(a); return (w * math.cos(a) * (.62 + .38 * (1 - s_) ** .5 if abs(math.cos(a)) > 1e-6 else 0), ya + e + (yb - ya - 2 * e) * t, topo(ya + (yb - ya) * t) - .05 + e * .8 + (h - e * .8) * (1 - s_ ** .72))
