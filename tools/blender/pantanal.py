@@ -34,6 +34,7 @@ def pernalta(L, k='tuiuiu', come=False):
     if not T and not come: ps = [(0, .60, .10), (0, .67, .19), (0, .77, .11), (0, .86, .085), (0, .925, .125)]
     cab, bico = ((0, .925, .145), [(0, .92, .175), (0, .90, .28), (0, .892, .375)]) if not come else ((0, .285, .375), [(0, .265, .39), (0, .16, .43), (0, .06, .47)])
     if not T and not come: cab, bico = (0, .945, .15), [(0, .943, .18), (0, .935, .25), (0, .925, .315)]
+    if k == 'guara': bico = [(0, .943, .18), (0, .915, .275), (0, .835, .345)] if not come else [(0, .268, .39), (0, .175, .455), (0, .075, .455)]
     def f(p):
         ax = np.c_[np.abs(p[:, 0]), p[:, 1:]]; q = S.rot(p, (0, .58, -.03), 'x', -14); aq = np.c_[np.abs(q[:, 0]), q[:, 1:]]
         corpo = S.union([S.ell(q, (0, .585, -.02), (.080 * g ** .5, .098 * g ** .5, .165)), S.ell(aq, (.062 * g ** .5, .60, -.05), (.036, .078 * g ** .5, .165)), S.cone(q, (0, .60, -.17), (0, .605, -.265), .040, .016)], .03)
@@ -46,6 +47,7 @@ def pernalta(L, k='tuiuiu', come=False):
         L_ = np.min([np.linalg.norm(p - (np.array(ps[i]) + (np.array(ps[i + 1]) - ps[i]) * t), axis=1) for i in range(len(ps) - 1) for t in (0, .33, .66, 1)], axis=0); alto = np.maximum(Fe.step(.075, .05, L_), Fe.step(1.7, 1.2, D(cab, (.04, .04, .055)))); b_ = np.min([np.linalg.norm(p - (np.array(bico[i]) + (np.array(bico[i + 1]) - bico[i]) * t), axis=1) for i in (0, 1) for t in np.linspace(0, 1, 7)], axis=0); bc = Fe.step(.034, .026, b_) * Fe.step(.0, .012, (p - np.array(bico[0])) @ (np.array(bico[1]) - bico[0]) / np.linalg.norm(np.array(bico[1]) - bico[0])); olho = np.exp(-(((np.linalg.norm(p[:, 1:] - (np.array(cab)[1:] + (.006, .012)), axis=1)) / .0065) ** 2)) * Fe.step(.016, .022, np.abs(p[:, 0]))
         if T: base = np.linalg.norm(p - (np.array(ps[0]) * .45 + np.array(ps[1]) * .55), axis=1); return Fe.tint('f3f1ea', (.5 + .5 * s, 'e6e3d9'), (Fe.step(-.3, -.9, n[:, 1]) * .5, 'cfcabd'), (alto, '1f1e20'), (alto * Fe.step(.075, .05, base), 'b0261c'), (bc, '141416'), (perna, '1d1c1c'), (olho, '3a2a20')), np.clip(.85 - .45 * bc, 0, 1)
         if C_: return Fe.tint('f09ab0', (.5 + .5 * s, 'e87f9c'), (Fe.step(.60, .56, y) * Fe.step(-.02, -.10, z), 'd9486a'), (alto * .8, 'f7e6e2'), (bc, 'b9b39a'), (perna, 'b8475a'), (olho, '7a1414')), np.full(len(p), .85)
+        if k == 'guara': return Fe.tint('d9301c', (.5 + .5 * s, 'c42414'), (Fe.step(-.3, -.9, n[:, 1]) * .5, '9a1a10'), (bc, '4a3a34'), (perna, 'c9604a'), (olho, '1a1210')), np.full(len(p), .85)
         return Fe.tint('f7f6f1', (.5 + .5 * s, 'eceae2'), (bc, 'e8a52c'), (perna, '232222'), (olho, '2a2410')), np.full(len(p), .85)
     Fe.fur(P, f, (-.16, -.004, -.34), (.16, 1.0, .52), L, look, (4600, 1300, 260)); escala(P, h); return P
 
@@ -55,11 +57,12 @@ def voando(L, k='tuiuiu'):
     import sdf as S; T = k == 'tuiuiu'; A = k == 'arara'; P = Prefab(.4, 1.4, .3, seed=1)
     def f(p):
         if A: return S.union([S.ell(p, (0, 0, .02), (.075, .070, .17)), S.ell(p, (0, .015, .22), (.052, .054, .062)), S.cone(p, (0, .012, .27), (0, -.045, .285), .026, .008), S.chain(p, [(0, 0, -.10), (0, .0, -.30), (0, -.01, -.62)], [.05, .026, .006], .02)], .035)
-        c = S.union([S.ell(p, (0, 0, 0), (.105, .095, .25)), S.cone(p, (0, .0, -.2), (0, .01, -.36), .06, .02), S.chain(p, [(0, .01, .18), (0, .02, .40), (0, .04, .60)] if T else [(0, .0, .18), (0, -.05, .27), (0, .02, .33)], [.06, .043, .038] if T else [.05, .036, .03], .03), S.ell(p, (0, .045, .65) if T else (0, .03, .36), (.038, .036, .055) if T else (.027, .027, .04)), S.chain(p, [(0, .04, .69), (0, .02, .82), (0, .02, .95)] if T else [(0, .03, .39), (0, .02, .50)], [.024, .017, .004] if T else [.012, .003], .01)], .03); ax = np.c_[np.abs(p[:, 0]), p[:, 1:]]; return S.union([c, S.chain(ax, [(.04, -.01, -.18), (.035, .0, -.50), (.035, .0, -.82)], [.016, .011, .009], .01)], .02)
+        c = S.union([S.ell(p, (0, 0, 0), (.105, .095, .25)), S.cone(p, (0, .0, -.2), (0, .01, -.36), .06, .02), S.chain(p, [(0, .01, .18), (0, .02, .40), (0, .04, .60)] if T else [(0, .0, .18), (0, -.05, .27), (0, .02, .33)], [.06, .043, .038] if T else [.05, .036, .03], .03), S.ell(p, (0, .045, .65) if T else (0, .03, .36), (.038, .036, .055) if T else (.027, .027, .04)), S.chain(p, [(0, .04, .69), (0, .02, .82), (0, .02, .95)] if T else [(0, .03, .39), (0, .005, .46), (0, -.055, .52)] if k == 'guara' else [(0, .03, .39), (0, .02, .50)], [.024, .017, .004] if T else [.012, .009, .003] if k == 'guara' else [.012, .003], .01)], .03); ax = np.c_[np.abs(p[:, 0]), p[:, 1:]]; return S.union([c, S.chain(ax, [(.04, -.01, -.18), (.035, .0, -.50), (.035, .0, -.82)], [.016, .011, .009], .01)], .02)
     def look(p, n):
         z = p[:, 2]; 
         if A: olho = np.exp(-(((p[:, 1] - .032) / .014) ** 2 + ((z - .235) / .014) ** 2)); return Fe.tint('2347b8', (Fe.step(-.2, -.8, n[:, 1]) * .6, '16307f'), (Fe.step(.262, .272, z), '1a1a1c'), (olho, 'f2c81e')), np.full(len(p), .7)
         if T: return Fe.tint('f3f1ea', (Fe.step(-.2, -.8, n[:, 1]) * .5, 'cfcabd'), (Fe.step(.26, .32, z), 'b0261c'), (Fe.step(.36, .42, z), '1f1e20'), (Fe.step(-.36, -.40, z), '1d1c1c')), np.full(len(p), .85)
+        if k == 'guara': return Fe.tint('d9301c', (Fe.step(-.2, -.8, n[:, 1]) * .5, 'a81c10'), (Fe.step(.385, .395, z), '4a3a34'), (Fe.step(-.36, -.40, z), 'c9604a')), np.full(len(p), .85)
         return Fe.tint('f7f6f1', (Fe.step(-.2, -.8, n[:, 1]) * .4, 'd9d6cc'), (Fe.step(.385, .395, z), 'e8a52c'), (Fe.step(-.36, -.40, z), '232222')), np.full(len(p), .85)
     Fe.fur(P, f, (-.14, -.13, -.86), (.14, .13, .98), L, look, (1500, 420, 110), -9.); P.x['air'] = 1; return P
 
@@ -612,5 +615,5 @@ REG = dict(tuiuiu=pernalta, tuiuiu_b=lambda L: pernalta(L, 'tuiuiu', True), garc
     jacare=jacare, jacare_b=lambda L: jacare(L, True), onca=onca, nelore=gado, nelore_b=lambda L: gado(L, 'nelore', True), boi_p=lambda L: gado(L, 'boi'), boi_q=lambda L: gado(L, 'boi', True), cavalo_p=lambda L: gado(L, 'cavalo'), cavalo_q=lambda L: gado(L, 'cavalo', True),
     ipe_r=lambda L: tree(L, 3.3, .20, 1.9, 2, 1.45, 13, .82, 'c4579c', 'e99bca', .5, 21, .7, .3, .75, CLARA), ipe_a=lambda L: tree(L, 2.7, .19, 1.8, 2, 1.35, 13, .8, 'e3ac16', 'f7d640', .5, 27, .8, .2, .7, CLARA), aguape=aguape, casp_a=lambda L: casp(L, 1, 10.5, 12.5, 2, 3, 'balaustre', 'cada'), casp_b=lambda L: casp(L, 2, 14., 13., 2, 5, 'frontao', 'longa'), casp_c=lambda L: casp(L, 3, 12., 13., 3, 4, 'curvo', 'cada'), casp_d=lambda L: casp(L, 4, 9., 12., 1, 3, 'frontao'), casp_e=lambda L: casp(L, 5, 11.5, 12.5, 1, 4, 'cheio'), casp_f=lambda L: casp(L, 6, 8.6, 12., 2, 2, 'curvo', 'longa'),
     casa_pan=casa_pan, est_p=est_p, ponte_f=ponte_f, pilar_f=pilar_f, diesel_p=diesel_p, vagao_p=vagao_p, barco_h=barco_h, chalana=chalana, guincho_p=guincho, pousada_p=pousada_p, chale_p=chale_p, chale_q=lambda L: chale_p(L, 2), torre_p=torre_p, sede_f=sede_f, galpao_c=galpao_c, cerca_b=cerca_b, porteira=porteira, carro_b=carro_b, cocho=cocho, mon_t=mon_t, ninho=ninho, banca_te=banca_te,
-    matriz_t=lambda L: barroca(L, Mat('f0cf8c', .85), 14., 34., 11.5, 8, 'bulbo', False, Mat('f6f1e4', .85)), caranda=PLANTAS['caranda'], regia=PLANTAS['regia'])
+    matriz_t=lambda L: barroca(L, Mat('f0cf8c', .85), 14., 34., 11.5, 8, 'bulbo', False, Mat('f6f1e4', .85)), caranda=PLANTAS['caranda'], regia_p=PLANTAS['regia'])
 if __name__ == '__main__': run(REG)
