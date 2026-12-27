@@ -5,8 +5,9 @@ import { make } from './materials.ts';
 
 const VERT = /* glsl */ `
 ${COMMON}
-attribute vec4 iA; attribute vec4 iB; varying vec3 vU; void main(){ vec3 a=iA.xyz, b=iB.xyz, t=b-a, m=mix(a,b,position.y*.5+.5); vec3 q=uCam-m; float d=length(q), core=max(iA.w,d*.0011), w=core*13.; vec3 s=normalize(cross(t,q)+vec3(1e-5)); m+=normalize(t)*position.y*core*.4+s*position.x*w; vU=vec3(position.x,iB.w*exp(-d*uAtm.x*.45),core/w); gl_Position=projectionMatrix*viewMatrix*vec4(m,1.); if(iB.w<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
-const FRAG = /* glsl */ `precision highp float; varying vec3 vU; void main(){ float x=abs(vU.x), c=smoothstep(vU.z*1.5,vU.z*.4,x), g=1.-x; gl_FragColor=vec4((vec3(.93,.95,1.)*c*15.+vec3(.40,.50,1.)*(g*g*g*.7+pow(g,9.)*1.9))*vU.y,0.); }`;
+attribute vec4 iA; attribute vec4 iB; varying vec4 vU; void main(){ vec3 a=iA.xyz, b=iB.xyz, t=b-a, m=mix(a,b,position.y*.5+.5); float l=max(length(t),1e-4); t/=l; vec3 q=uCam-m; float d=length(q), w=max(iA.w,d*.0011)*13.; vec3 s=normalize(cross(t,q)+vec3(1e-5)); m+=(t*position.y+s*position.x)*w; vU=vec4(position.x,position.y>0.?l/w+1.:-1.,l/w,iB.w*exp(-d*uAtm.x*.45)); gl_Position=projectionMatrix*viewMatrix*vec4(m,1.); if(iB.w<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
+/** Thread and glow are what a glowing line gives off, added up along the stretch: where two stretches meet, one takes over from the other, and no elbow shows. Lengths in widths of the glow. */
+const FRAG = /* glsl */ `precision highp float; varying vec4 vU; void main(){ float x=abs(vU.x), y=vU.y, e=vU.z-y, r=length(vec2(x,y-clamp(y,0.,vU.z))), q=x*x+.0144, v=max(0.,1.-r*r), G=.5*(e/sqrt(e*e+q)+y/sqrt(y*y+q)), c=smoothstep(.115,.031,x)*max(0.,.5*(e/sqrt(e*e+.0015)+y/sqrt(y*y+.0015))); gl_FragColor=vec4((vec3(.93,.95,1.)*c*15.+vec3(.40,.50,1.)*(.0374/q*G*v*v))*vU.w,0.); }`;
 interface Trecho { a: [number, number, number]; b: [number, number, number]; /** half the width of the thread, light, how far along the way down (0 at the cloud) */ w: number; k: number; u: number }
 interface Raio { S: Trecho[]; t: number; /** when each stroke comes and how strong it is */ golpes: [number, number][]; fim: number }
 const CAP = 720, LIDER = 0.085, rnd = Math.random, spread = (s: number) => (rnd() - 0.5) * 2 * s;

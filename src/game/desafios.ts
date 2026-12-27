@@ -2,10 +2,13 @@
 import { hypot, smooth } from '../core/math.ts';
 import { fmt, money, tr, type Txt } from '../core/i18n.ts';
 import { LAYER, mask, type Vec } from '../physics/world.ts';
-import type { Rig } from '../actors/rig.ts';
+import { B, type Rig } from '../actors/rig.ts';
+import type { Person } from '../actors/person.ts';
 import type { Def, Flow, Line, Run } from '../story/run.ts';
 import { CAOS, COMERCIAL, FESTA, RELAMPAGO } from './locutor.ts';
+import { reach as alcanca } from './convivas.ts';
 import { cabe, caixa, type Banca } from './mercado.ts';
+import { PREFABS } from '../world/layout.ts';
 
 const { PI, sin, cos, abs, atan2 } = Math, resta = (m: Run) => (m.clock as { left: number } | null)?.left ?? 0;
 type Dia = 'beleza' | 'aniversario';
@@ -69,12 +72,13 @@ function* relampago(m: Run): Flow {
 /** One pack, two people. Whoever pulls harder. */
 function* disputa(m: Run, b: Banca): Flow {
   const g = m.g, P = g.player, M = g.mercado!, L = M.L, q = b.dono!, p = q.p, car = P.carrinho, me = P.me; let dx = P.x - p.p.x, dz = P.z - p.p.z; const l = hypot(dx, dz) || 1; dx /= l; dz /= l; P.control = false; P.aiming = false; P.carrinho = '';
-  for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, PI]) { const c = cos(a), s = sin(a), ex = dx * c + dz * s, ez = dz * c - dx * s, x = p.p.x + ex * 1.12, z = p.p.z + ez * 1.12, [u, v] = M.local(x, z); if (!cabe(u, v) || !P.walker.fits(x, L.y + 0.03, z)) continue; dx = ex; dz = ez; P.warp(x, L.y + 0.03, z, atan2(-ex, -ez)); break; }
-  q.yaw = p.yaw = atan2(dx, dz); { /* seen from the side, where there is more room */ const X = (P.x + p.p.x) / 2, Z = (P.z + p.p.z) / 2, y = L.y + 1.3, W = mask(0xffff, LAYER.world), livre = (k: number) => Math.min(3, (g.phys.ray(X, y, Z, dz * k, 0, -dx * k, 3.3, W)?.t ?? 3.3) - 0.3), k = livre(1) >= livre(-1) ? 1 : -1, d = livre(k), em = (a: number, b: number, h: number): Vec => ({ x: X + dz * k * a + dx * b, y: L.y + h, z: Z - dx * k * a + dz * b }); g.cam.play({ from: em(d, 0.5, 1.62), to: em(0, 0, 1.12), from2: em(d * 0.9, -0.3, 1.5), fov: d < 2 ? 62 : 46, dur: 9 }); }
-  p.an.hold = ''; p.item = ''; const h = m.thing(b.g ?? 'g_arroz', p.p.x, L.y + 1.1, p.p.z), forca = { historia: 0.17, normal: 0.25, dificil: 0.32 }[g.set.level] ?? 0.25; let f = 0.5, t = 0, puxao = 0;
-  const maos = (quem: () => number) => (r: Rig) => { const k = quem(); for (const i of [0, 1]) { r.arm(i, 1.18 - 0.1 * k, 0.06, 0.2); r.elbow(i, 0.42 + 0.55 * k); r.grip(i, 0.6); } return false; }; me.an.conviva = maos(() => f + 0.12 * puxao); p.an.conviva = maos(() => 1 - f);
+  for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, PI]) { const c = cos(a), s = sin(a), ex = dx * c + dz * s, ez = dz * c - dx * s, x = p.p.x + ex * 1.18, z = p.p.z + ez * 1.18, [u, v] = M.local(x, z); if (!cabe(u, v) || !P.walker.fits(x, L.y + 0.03, z)) continue; dx = ex; dz = ez; P.warp(x, L.y + 0.03, z, atan2(-ex, -ez)); break; }
+  q.yaw = p.yaw = atan2(dx, dz); { /* seen from the side, where there is more room */ const X = (P.x + p.p.x) / 2, Z = (P.z + p.p.z) / 2, y = L.y + 1.3, W = mask(0xffff, LAYER.world), livre = (k: number) => Math.min(3, ...[y, L.y + 0.7 /* not from behind a counter */].map((h) => (g.phys.ray(X, h, Z, dz * k, 0, -dx * k, 3.3, W)?.t ?? 3.3) - 0.3)), k = livre(1) >= livre(-1) ? 1 : -1, d = livre(k), em = (a: number, b: number, h: number): Vec => ({ x: X + dz * k * a + dx * b, y: L.y + h, z: Z - dx * k * a + dz * b }); g.cam.play({ from: em(d, 0.5, 1.62), to: em(0, 0, 1.12), from2: em(d * 0.9, -0.3, 1.5), fov: d < 2 ? 62 : 46, dur: 9 }); }
+  p.an.hold = ''; p.item = ''; const n = b.g ?? 'g_arroz', h = m.thing(n, p.p.x, L.y + 1.1, p.p.z), forca = { historia: 0.17, normal: 0.25, dificil: 0.32 }[g.set.level] ?? 0.25; let f = 0.5, t = 0, puxao = 0;
+  /* four hands on one pack, however tall the two are; who is winning leans back */ const W = PREFABS[n], pega = Math.max(W.d / 2, 0.1) + 0.07, aba = W.w / 2 + 0.03, pac: Vec = { x: (P.x + p.p.x) / 2, y: L.y + 1.27, z: (P.z + p.p.z) / 2 };
+  const maos = (e: Person, quem: () => number) => (r: Rig) => { const c = sin(e.yaw), d = cos(e.yaw), X = pac.x - e.p.x, Z = pac.z - e.p.z, lado = X * d - Z * c, k = quem(); r.add(B.spine, 0.24 - 0.5 * k); r.add(B.chest, 0.08 - 0.16 * k); r.add(B.head, 0.24 * k - 0.1); for (const i of [0, 1]) { alcanca(r, i, aba + (i ? -lado : lado), pac.y - e.p.y, X * c + Z * d - pega, 0.08, true); r.grip(i, 0.32); } return false; }; me.an.conviva = maos(me, () => f + 0.12 * puxao); p.an.conviva = maos(p, () => 1 - f);
   m.bar(['Último pacote! Puxe!', 'Last pack! Pull!', '¡Último paquete! ¡Tira!'], () => f); g.hud?.prompt(PUXA); M.grita(q); g.audio?.at('empurrao', p.p.x, L.y + 1, p.p.z, 0.8, 1, 24);
-  const passo = (dt: number) => { t += dt; puxao = Math.max(0, puxao - dt * 5); if (g.input.hits('interagir') || g.input.hits('atacar')) { f += 0.078; puxao = 1; g.cam.shake(0.05); } else if (g.input.held('interagir')) f += dt * 0.38; f -= dt * forca * (1 + 0.35 * sin(t * 4.1)); const k = 0.5 + (0.5 - f) * 0.42, a = me.p, c = p.p; g.props.set(h, a.x + (c.x - a.x) * k, L.y + 1.02 + 0.03 * sin(t * 11), a.z + (c.z - a.z) * k, atan2(c.x - a.x, c.z - a.z) + 0.16 * sin(t * 9), 1); q.yaw = atan2(a.x - c.x, a.z - c.z); p.watch(me.headPos()); };
+  const passo = (dt: number) => { t += dt; puxao = Math.max(0, puxao - dt * 5); if (g.input.hits('interagir') || g.input.hits('atacar')) { f += 0.078; puxao = 1; g.cam.shake(0.05); } else if (g.input.held('interagir')) f += dt * 0.38; f -= dt * forca * (1 + 0.35 * sin(t * 4.1)); const k = 0.5 + (0.5 - f) * 0.3, a = me.p, c = p.p; pac.x = a.x + (c.x - a.x) * k; pac.y = L.y + 1.27 + 0.02 * sin(t * 11); pac.z = a.z + (c.z - a.z) * k; g.props.set(h, pac.x, pac.y - W.h / 2, pac.z, atan2(c.x - a.x, c.z - a.z) + 0.05 * sin(t * 9), 1); q.yaw = atan2(a.x - c.x, a.z - c.z); p.watch(me.headPos()); };
   let on = true; m.each((dt) => { if (on && f > 0 && f < 1) passo(dt); }); yield () => f <= 0 || f >= 1 || t > 14; on = false; m.bars.length = 0; g.hud?.prompt(null); m.drop(h); me.an.conviva = undefined; p.an.conviva = undefined; m.bag.puxou = f >= 0.5 ? 1 : 0; g.cam.play(null); g.cam.snap(me.yaw); M.solta1(b, f >= 0.5); if (f < 0.5) me.an.play('dano'); P.control = true; P.carrinho = car;
 }
 const PUXA: Txt = ['Puxar! Aperte sem parar', 'Pull! Keep pressing', '¡Tirar! Pulsa sin parar'];

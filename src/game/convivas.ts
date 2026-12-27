@@ -21,7 +21,7 @@ function gesture(r: Rig, id: string, t: number, w: number) {
 // Keep precise contacts (applause, bicycle grips and massage table) on rigs of different sizes.
 // Anim still has to blend the pose and turn the head, so bring the IK solution back to joint space.
 const inverse = [0, 0, 0, 1];
-function reach(r: Rig, side: number, x: number, y: number, z: number, pitch: number, clap = false) {
+export function reach(r: Rig, side: number, x: number, y: number, z: number, pitch: number, clap = false) {
   const arm = side ? B.armR : B.armL, s = side ? -1 : 1;
   if (!side) { r.bone(B.hips); r.bone(B.spine); r.bone(B.chest); }
   r.bone(arm - 1); r.bone(arm);

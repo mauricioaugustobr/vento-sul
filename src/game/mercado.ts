@@ -27,7 +27,7 @@ export const caixa = (k: number): [number, number] => [-8.6 + 3.3 * k - 1.05, -8
 type Papel = 'caixa' | 'acougue' | 'padeiro' | 'locutor';
 interface Posto { q: Papel; u: number; v: number; h: number; a: number; id: string; k: number }
 /** Seven tills, four of them open. */
-const ABERTOS = [0, 2, 3, 5], POSTOS: Posto[] = [...ABERTOS.map((k, i): Posto => ({ q: 'caixa', u: -8.6 + 3.3 * k + 0.76, v: -8.7, h: 0.04, a: -PI / 2, id: ['p_blouse', 'p_tee', 'p_lady', 'p_shirt'][i], k })), { q: 'acougue', u: -5.7, v: 13.9, h: 0, a: 0, id: 'p_worker', k: 0 }, { q: 'padeiro', u: 8.4, v: 14.1, h: 0, a: 0, id: 'p_office', k: 0 }, { q: 'locutor', u: -13.6, v: -12.1, h: 0.32, a: PI, id: 'p_florida', k: 0 }];
+const ABERTOS = [0, 2, 3, 5], POSTOS: Posto[] = [...ABERTOS.map((k, i): Posto => ({ q: 'caixa', u: -8.6 + 3.3 * k + 0.76, v: -8.7, h: 0.04, a: -PI / 2, id: ['p_blouse', 'p_tee', 'p_lady', 'p_shirt'][i], k })), { q: 'acougue', u: -5.7, v: 13.9, h: 0, a: 0, id: 'p_tee' /* all in white: the worker comes with a hard hat */, k: 0 }, { q: 'padeiro', u: 8.4, v: 14.1, h: 0, a: 0, id: 'p_office', k: 0 }, { q: 'locutor', u: -13.6, v: -12.1, h: 0.32, a: PI, id: 'p_florida', k: 0 }];
 const AMARELA: Outfit = { 12: 0xffe100, 13: 0x14305c, 14: 0x1c1c20 }, BRANCA: Outfit = { 12: 0xf6f6f2, 13: 0xf6f6f2, 14: 0xe8e8e4 };
 /** Everything in and before the hall that stands in the way: middle, half its width, half its depth. */
 const MOVEIS: [number, number, number, number][] = [
