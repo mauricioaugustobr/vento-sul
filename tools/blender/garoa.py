@@ -238,5 +238,41 @@ def mar_p(L, seed=1, n=15, S=118.):
     P.x['air'] = 1; return P
 
 
-REG = dict(museu_v=museu_v, onda_s=onda_s, torre_b=torre_b, mercado_m=mercado_m, gotica_s=lambda L: gotica(L, M=Mat('cdc6b8', .85), M2=Mat('a59d8e', .88)), torii_g=torii_g, lumin_j=lumin_j, aud_f=aud_f, obelisco=obelisco, mastro_v=mastro_a, mastro_z=lambda L: mastro_a(L, True), muro_g=muro_g, mar_a=lambda L: mar_p(L, 1), mar_b=lambda L: mar_p(L, 2), mar_c=lambda L: mar_p(L, 5))
+def bandeir(L):
+    """The Monument to the Flags, by Victor Brecheret, at the edge of the park: two riders, the crowd behind them and the canoe they drag, all of granite, on a long mound of slabs. The head of the march looks to -y."""
+    import esculturas as Es; P = Prefab(17, 51, 15.4, seed=31); b = P.b; GR = [Mat(c, .86) for c in ('b3a893', 'ada28c', 'b8ae9a', 'a89d87', 'b1a68f')]; JU = Mat('7d7362', .9); topo = lambda y: 3.25 - .045 * (y + 18) if y < 24 else 1.36
+    # the mound: an eight-sided ring at the ground, one at the top, slabs in rows between them
+    def anel(k):
+        """k = 0 at the ground … 1 on top"""
+        w = 8.2 - 3.9 * k; y0, y1 = -25 + 7.0 * k, 25.5 - 1.6 * k; c = 3.4 - 1.2 * k; Q = [(-w + c, y0), (w - c, y0), (w, y0 + c * 1.3), (w, y1 - c), (w - c, y1), (-w + c, y1), (-w, y1 - c), (-w, y0 + c * 1.3)]; return [(x, y, topo(y) * k ** .92 if k else -.4) for x, y in Q]
+    R = [anel(k) for k in ((0, .02, .34, .67, 1) if L < 2 else (0, 1))]; rg = np.random.default_rng(3); lados = (5, 2, 12, 2, 5, 2, 12, 2)
+    for j in range(len(R) - 1):
+        for i in range(8):
+            A, B_, C_, D_ = (np.array(q) for q in (R[j][i], R[j][(i + 1) % 8], R[j + 1][(i + 1) % 8], R[j + 1][i])); n = lados[i] if L == 0 else 1
+            for q in range(n): u, v = q / n, (q + 1) / n; V = [A + (B_ - A) * u, A + (B_ - A) * v, D_ + (C_ - D_) * v, D_ + (C_ - D_) * u]; b.add([tuple(p) for p in V], [(0, 1, 2), (0, 2, 3)], GR[int(rg.integers(5))])  # flat triangles: a slab that is a little twisted shades itself in the bake
+    T = R[-1]; m = 12 if L == 0 else 4; ys = np.linspace(T[0][1], T[4][1], m + 1); larg = lambda y: float(np.interp(y, [T[0][1], T[2][1], T[3][1], T[4][1]], [T[1][0], T[2][0], T[3][0], T[4][0]])); [b.add([(-larg(y0), y0, topo(y0)), (larg(y0), y0, topo(y0)), (larg(y1), y1, topo(y1)), (-larg(y1), y1, topo(y1))], [(0, 1, 2, 3)], GR[int(rg.integers(5))]) for y0, y1 in zip(ys[:-1], ys[1:])]
+    # the canoe: planks from bow to stern, open above, ropes coiled in the bow
+    n, k_ = ((16, 14), (9, 8), (4, 4))[L]; ya, yb = 7.6, 18.6; CA = Mat('b0a48c', .84)
+    def casca(t, a, e=0.): w = (1.72 - e) * max(.02, 1 - abs(2 * t - 1) ** 3.4) ** .55; h = 2.55 + .55 * (2 * t - 1) ** 2 + (.5 * (1 - t) ** 6); s_ = math.sin(a); return (w * math.cos(a) * (.62 + .38 * (1 - s_) ** .5 if abs(math.cos(a)) > 1e-6 else 0), ya + e + (yb - ya - 2 * e) * t, topo(ya + (yb - ya) * t) - .05 + e * .8 + (h - e * .8) * (1 - s_ ** .72))
+    G = lambda e: [[casca(i / n, math.pi * j / k_, e) for j in range(k_ + 1)] for i in range(n + 1)]; O, I_ = G(0.), G(.20); 
+    def pele(G, m, fora):
+        """A skin of flat triangles, looking away from the middle of the canoe or towards it."""
+        G = np.asarray(G, float); eixo = lambda q: np.array((0, q[1], topo(q[1]) + 2.6))
+        for i in range(G.shape[0] - 1):
+            for j in range(G.shape[1] - 1):
+                for Q in ((G[i, j], G[i + 1, j], G[i + 1, j + 1]), (G[i, j], G[i + 1, j + 1], G[i, j + 1])):
+                    c = sum(Q) / 3; nn = np.cross(Q[1] - Q[0], Q[2] - Q[0]); ok = (nn @ (c - eixo(c)) > 0) == fora; b.add([tuple(q) for q in (Q if ok else Q[::-1])], [(0, 1, 2)], m)
+    pele(O, CA, True); L < 2 and (pele(I_, Mat('9c917b', .88), False), [b.add([O[i][j], O[i + 1][j], I_[i + 1][j], I_[i][j]], [(0, 1, 2, 3), (3, 2, 1, 0)], CA) for i in range(n) for j in (0, k_)])
+    zc = topo(13) + 1.75; L < 2 and b.box((0, 13.2, zc), (2.7, 7.6, .16), Mat('9c917b', .9)); CO = Mat('a3977f', .88)
+    if L == 0:
+        for q in range(4): r = .92 - .13 * q; b.tube([(r * math.cos(a), 9.7 + r * math.sin(a) * .9, zc + .22 + .20 * q) for a in np.arange(17) * 2 * math.pi / 16], .11, CO, 7, caps=False)
+        [b.box((x, y, zc + h / 2), (w, d, h), CA, .06, 1) for x, y, w, d, h in ((-.55, 13.0, 1.3, 1.5, .8), (.65, 14.6, 1.1, 1.4, .6), (-.3, 16.3, 1.5, .9, .7))]; [b.tube([casca(t, math.pi * j / 24, -.03) for j in range(1, 24)], .035, Mat('8f846e', .9), 4, caps=False) for t in np.linspace(.08, .92, 13)]
+    # the straps they pull at
+    L < 2 and [b.tube([(x * .30, 8.1, topo(8) + 2.75), (x * .7, 5.6, topo(6) + 3.7), (x, 2.0, topo(2) + 4.0), (x, -4.0, topo(-4) + 4.35)], .062, CO, 6 if L == 0 else 4) for x in (-2.15, -.45, 1.25, 2.95)]
+    E = Es.bandeiras(L); E.pos = E.pos.copy(); E.pos[:, 2] += np.array([topo(y) for y in E.pos[:, 1]], E.pos.dtype); P.cards = E
+    from props import text; from carkit import M4; L < 2 and text(b, 'BANDEIRAS', .62, Mat('6b614f', .8), M4(np.c_[[1, 0, 0], [0, .72, .69], [0, -.69, .72]], (0, -22.35, 1.18)))
+    P.solid(0, 0, -.5, 9.5, 46, 2.2); P.solid(0, -1, 0, 8.4, 40, 3.0); P.solid(0, -9.8, 3, 7.4, 10.5, 9); P.solid(0, 1.5, 2.2, 7.0, 11.5, 6.0); P.solid(0, 13, 1.5, 3.5, 11, 3.2); P.solid(.2, 20, 1.4, 3.2, 3, 5); [P.light((x, y, .5), 'fff2d8', 9) for x, y in ((-9.5, -20), (9.5, -20), (-10, -4), (10, -4), (-10, 12), (10, 12))]; return P
+
+
+REG = dict(bandeir=bandeir, museu_v=museu_v, onda_s=onda_s, torre_b=torre_b, mercado_m=mercado_m, gotica_s=lambda L: gotica(L, M=Mat('cdc6b8', .85), M2=Mat('a59d8e', .88)), torii_g=torii_g, lumin_j=lumin_j, aud_f=aud_f, obelisco=obelisco, mastro_v=mastro_a, mastro_z=lambda L: mastro_a(L, True), muro_g=muro_g, mar_a=lambda L: mar_p(L, 1), mar_b=lambda L: mar_p(L, 2), mar_c=lambda L: mar_p(L, 5))
 if __name__ == '__main__': run(REG)
