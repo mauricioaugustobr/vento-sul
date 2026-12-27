@@ -14,6 +14,7 @@ import { PREDIOS } from '../world/predios.ts';
 import type { RoadNet } from '../world/roads.ts';
 import type { Offer } from './escada.ts';
 import type { Game } from './game.ts';
+import type { Pedido } from './compras.ts';
 
 export type Loja = 'liso' | 'xepee';
 export const LOJAS: Record<Loja, { c: [number, number]; farda: Outfit; enc: string[] }> = {
@@ -77,7 +78,7 @@ type Passo = 'bordo' | 'desce' | 'corre' | 'toca' | 'espera' | 'joga' | 'foto' |
 /** One truck on its round. */
 class Caminhao {
   a: Auto; loja: Loja; p: Person; m: Person; D: Driver; st: 'roda' | 'para' | 'sai' | 'fim' = 'roda'; porta: Porta | null = null; faltam = 3; passo: Passo = 'bordo'; t = 0; idade = 0; visto = 0; legs: Legs | null = null; private k = 0; private n = 0; private hop: { a: Vec; b: Vec; up: number; T: number } | null = null; private cool = 3; private raiva = 9; private solto = false; private feitas = new Set<string>();
-  g: Game; E: Entregas;
+  g: Game; E: Entregas; /** something the couple bought: it goes to them, not to a door */ pedido: Pedido | null = null; private jogou = false;
   constructor(E: Entregas, loja: Loja, a: Auto, D: Driver, m: Person, p: Person) { this.E = E; this.g = E.g; this.loja = loja; this.a = a; this.D = D; this.m = m; this.p = p; }
   private dizer(l: Line[], perto = 34): boolean { const g = this.g; if (this.p.down || this.p.dead || between(this.p.p, g.player.pos) > perto || g.papo.talking || g.dir?.run) return false; g.papo.say([l[(g.rnd() * l.length) | 0]], { [this.loja]: this.p }); return true; }
   private pega() { const p = this.p, L = LOJAS[this.loja].enc; p.item = L[(this.g.rnd() * L.length) | 0]; p.itemTint = TINT[this.loja]; p.an.hold = 'caixa'; }
@@ -92,10 +93,10 @@ class Caminhao {
   }
   /** Lets a parcel fly from the hands to a place on the ground. */
   arremessa(to: Vec, T: number, vx = 0, vz = 0) {
-    const g = this.g, p = this.p, h = p.chest(A), s = Math.sin(p.auto ? this.lado : p.yaw), c = Math.cos(p.auto ? this.lado : p.yaw), x = h.x + s * 0.55, y = h.y + 0.22, z = h.z + c * 0.55, n = p.item || LOJAS[this.loja].enc[0]; this.livre(); const d = 0.35 + g.rnd() * 0.3, q = g.debris.spawn(n, x, y, z, { x: (to.x - x) / T + (g.rnd() - 0.5) * d, y: (to.y + 0.15 - y) / T + 0.5 * G * T, z: (to.z - z) / T + (g.rnd() - 0.5) * d }, g.rnd() * 6, TINT[this.loja]); q.b.b.setAngvel({ x: (g.rnd() - 0.5) * 9, y: (g.rnd() - 0.5) * 5, z: (g.rnd() - 0.5) * 9 }, true); g.audio?.at('arremesso', x, y, z, 0.5, 0.9 + g.rnd() * 0.2, 24); this.E.voou(this); void vx; void vz;
+    const g = this.g, p = this.p, h = p.chest(A), s = Math.sin(p.auto ? this.lado : p.yaw), c = Math.cos(p.auto ? this.lado : p.yaw), x = h.x + s * 0.55, y = h.y + 0.22, z = h.z + c * 0.55, n = p.item || LOJAS[this.loja].enc[0]; this.livre(); const d = 0.35 + g.rnd() * 0.3, q = g.debris.spawn(n, x, y, z, { x: (to.x - x) / T + (g.rnd() - 0.5) * d, y: (to.y + 0.15 - y) / T + 0.5 * G * T, z: (to.z - z) / T + (g.rnd() - 0.5) * d }, g.rnd() * 6, TINT[this.loja]); q.b.b.setAngvel({ x: (g.rnd() - 0.5) * 9, y: (g.rnd() - 0.5) * 5, z: (g.rnd() - 0.5) * 9 }, true); g.audio?.at('arremesso', x, y, z, 0.5, 0.9 + g.rnd() * 0.2, 24); if (this.pedido && !this.jogou) { this.jogou = true; g.dir?.compras.voou(this.pedido, q); } this.E.voou(this); void vx; void vz;
   }
   /** Where the parcel is meant to land. */
-  private alvo(P: Porta, o: Vec): number { const s = Math.sin(P.r), c = Math.cos(P.r), d = P.muro ? -2.6 : 0.55; o.x = P.x + s * d; o.y = P.y; o.z = P.z + c * d; return P.muro ? 1.15 : 0.62; }
+  private alvo(P: Porta, o: Vec): number { if (this.pedido) { /* before the feet of whoever ordered, or as far as the arm goes */ const c = this.g.player.pos, q = this.p.p, dx = c.x - q.x, dz = c.z - q.z, l = Math.hypot(dx, dz) || 1, d = Math.min(Math.max(1.3, l - 0.75), 7); o.x = q.x + (dx / l) * d; o.z = q.z + (dz / l) * d; o.y = this.g.phys.floor(o.x, o.z, Math.max(c.y, q.y) + 1.2); return 0.4 + d * 0.035; } const s = Math.sin(P.r), c = Math.cos(P.r), d = P.muro ? -2.6 : 0.55; o.x = P.x + s * d; o.y = P.y; o.z = P.z + c * d; return P.muro ? 1.15 : 0.62; }
 
   tick(dt: number) {
     const g = this.g, a = this.a, p = this.p, D = this.D, P = g.player, d = Math.hypot(a.v.b.p.x - P.pos.x, a.v.b.p.z - P.pos.z); this.idade += dt; this.t += this.hop ? 0 : dt; this.cool -= dt; this.raiva -= dt; if (p.gone || a.gone) this.st = 'fim'; if (this.st === 'fim') return;
@@ -108,7 +109,7 @@ class Caminhao {
   }
   /** On the move: whatever front door comes by on the right gets its parcel without the truck stopping. */
   private passa(dt: number) {
-    const g = this.g, a = this.a, p = this.p, sp = a.v.speed; void dt; if (p.auto !== a) return; if (this.passo === 'joga') { if (this.t > 0.4 && !this.solto) { this.solto = true; const P = this.porta!; const T = this.alvo(P, B) + 0.12; this.arremessa(B, T); } if (this.t > 0.8) { this.passo = 'bordo'; this.porta = this.proxima; } return; }
+    const g = this.g, a = this.a, p = this.p, sp = a.v.speed; void dt; if (p.auto !== a || this.pedido /* that one is spoken for */) return; if (this.passo === 'joga') { if (this.t > 0.4 && !this.solto) { this.solto = true; const P = this.porta!; const T = this.alvo(P, B) + 0.12; this.arremessa(B, T); } if (this.t > 0.8) { this.passo = 'bordo'; this.porta = this.proxima; } return; }
     if (this.cool > 0 || sp < 2.5 || sp > 11 || g.dir?.run) return; if (p.an.hold !== 'caixa') { this.pega(); this.cool = 0.9; return; } const L = this.D.lane, s = this.D.s + sp * 0.45, q = this.E.portas(a.v.b.p.x, a.v.b.p.z, 26).find((P) => P.lane === L && Math.abs(P.s - s) < 1.6 && !this.feitas.has(P.x + ',' + P.z) && P !== this.porta); if (!q) return; this.feitas.add(q.x + ',' + q.z); this.cool = 1.6 + g.rnd() * 2.4; if (g.rnd() < 0.2) return;
     this.proxima = this.porta; this.porta = q; this.passo = 'joga'; this.t = 0; this.solto = false; p.an.play('lanca'); if (g.rnd() < 0.55) this.dizer(CANSOU[this.loja], 28);
   }
@@ -117,15 +118,16 @@ class Caminhao {
   chegou() { this.st = 'para'; this.a.ind = 2; this.passo = 'bordo'; this.t = 0; this.n = 0; this.D.hornT = 0.35; }
   private entrega(dt: number) {
     const g = this.g, a = this.a, p = this.p, P = this.porta!, L = (this.legs ??= new Legs(g, p)), s = Math.sin(P.r), c = Math.cos(P.r);
+    const C = this.pedido ? g.player.pos : null, olha = C ? Math.atan2(C.x - p.p.x, C.z - p.p.z) : P.r + Math.PI;
     switch (this.passo) {
       case 'bordo': if (this.t < 0.35 || a.v.speedAbs > 0.4) return; if (p.an.hold !== 'caixa') this.pega(); a.empty(p); this.vao(-0.25, A); p.place(A.x, A.y, A.z, this.lado); this.vao(0.85, B, 0); B.y = g.phys.floor(B.x, B.z, A.y); this.salta(B, 0.46, 0.18); this.passo = 'desce'; return;
       case 'desce': if (!this.voa(dt)) return; p.an.impact(2.2); this.passo = 'corre'; this.t = 0; this.k = 0; this.dizer(CHEGA[this.loja]); return;
-      case 'corre': { const r = L.toward(P.x + s * 0.8, P.z + c * 0.8, 4.4, dt, 0.35); L.step(dt); if (r < 0.5 || (this.t > 7 && r < 3)) { L.stop(); this.passo = 'toca'; this.t = 0; this.k = 0; this.n = 5 + ((g.rnd() * 5) | 0); } else if (this.t > 9 || L.stuck > 2.5) { this.passo = 'joga'; this.t = 0; this.solto = false; p.an.play('lanca'); } return; }
+      case 'corre': { if (C) { const r = L.toward(C.x, C.z, 4.8, dt, 2.3); L.step(dt); if (r < 2.7 || this.t > 11 || L.stuck > 2) { L.stop(); this.passo = 'espera'; this.t = 0; } return; } const r = L.toward(P.x + s * 0.8, P.z + c * 0.8, 4.4, dt, 0.35); L.step(dt); if (r < 0.5 || (this.t > 7 && r < 3)) { L.stop(); this.passo = 'toca'; this.t = 0; this.k = 0; this.n = 5 + ((g.rnd() * 5) | 0); } else if (this.t > 9 || L.stuck > 2.5) { this.passo = 'joga'; this.t = 0; this.solto = false; p.an.play('lanca'); } return; }
       case 'toca': { // the bell, far too often, and then the foot
         L.stop(); L.step(dt); p.face(P.r + Math.PI, dt, 9); if (this.t > this.k * 0.24 + 0.15 && this.k < this.n) { this.k++; g.audio?.at('campainha_casa', P.x, P.y + 1.3, P.z, 0.6, 1.08 + g.rnd() * 0.05, 40); if (this.k === 1) p.an.play('empurra'); } if (this.k === this.n && this.t > this.n * 0.24 + 0.35) { this.k++; p.an.play('chute'); g.combat.after(0.28, () => g.audio?.at('bate_porta', P.x, P.y + 0.6, P.z, 0.9, 0.95 + g.rnd() * 0.1, 45)); } if (this.t > this.n * 0.24 + 1.3) { this.passo = 'espera'; this.t = 0; } return; }
-      case 'espera': L.stop(); L.step(dt); p.face(P.r + Math.PI, dt, 6); p.mood(-1, dt); if (this.t > 0.2 && this.t < 0.3) p.an.play('nao'); if (this.t < 2.1) return; if (P.muro || g.rnd() < 0.5) { p.v.x = s; p.v.z = c; } this.dizer(CANSOU[this.loja]); this.passo = 'joga'; this.t = 0; this.solto = false; p.an.play('lanca'); return;
-      case 'joga': p.face(P.r + Math.PI, dt, 9); if (this.t > 0.42 && !this.solto) { this.solto = true; const T = this.alvo(P, B); this.arremessa(B, T); } if (this.t > 0.95) { this.passo = 'foto'; this.t = 0; p.an.hold = 'filmar'; this.solto = false; } return;
-      case 'foto': p.face(P.r + Math.PI, dt, 9); if (this.t > 0.55 && !this.solto) { this.solto = true; g.audio?.at('foto_clique', p.p.x, p.p.y + 1.5, p.p.z, 0.8, 1, 20); g.fx.light(p.p.x - s * 0.6, p.p.y + 1.5, p.p.z - c * 0.6, 9, 6, 6, 6.6); if (g.rnd() < 0.6) this.dizer(FOTO[this.loja]); } if (this.t > 1.15) { p.an.hold = ''; this.passo = 'volta'; this.t = 0; this.E.comenta(this); } return;
+      case 'espera': L.stop(); L.step(dt); p.face(olha, dt, 6); p.mood(-1, dt); if (!C && this.t > 0.2 && this.t < 0.3) p.an.play('nao'); if (this.t < (C ? 0.9 : 2.1)) return; if (P.muro || g.rnd() < 0.5) { p.v.x = s; p.v.z = c; } this.dizer(CANSOU[this.loja]); this.passo = 'joga'; this.t = 0; this.solto = false; p.an.play('lanca'); return;
+      case 'joga': p.face(olha, dt, 9); if (this.t > 0.42 && !this.solto) { this.solto = true; const T = this.alvo(P, B); this.arremessa(B, T); } if (this.t > 0.95) { this.passo = 'foto'; this.t = 0; p.an.hold = 'filmar'; this.solto = false; } return;
+      case 'foto': p.face(olha, dt, 9); if (this.t > 0.55 && !this.solto) { this.solto = true; g.audio?.at('foto_clique', p.p.x, p.p.y + 1.5, p.p.z, 0.8, 1, 20); g.fx.light(p.p.x + Math.sin(olha) * 0.6, p.p.y + 1.5, p.p.z + Math.cos(olha) * 0.6, 9, 6, 6, 6.6); if (g.rnd() < 0.6) this.dizer(FOTO[this.loja]); } if (this.t > 1.15) { p.an.hold = ''; this.passo = 'volta'; this.t = 0; this.E.comenta(this); } return;
       case 'volta': { this.vao(0.75, B, 0); const r = L.toward(B.x, B.z, 4.8, dt, 0.3); L.step(dt); if (r < 0.45 || (this.t > 8 && r < 2.5)) { L.stop(); this.vao(-0.3, B); this.salta(B, 0.5, 0.42); this.passo = 'sobe'; } else if (this.t > 14) { p.place(B.x, B.y, B.z); } return; }
       case 'sobe': if (!this.voa(dt)) return; a.board(p, 2); p.an.ease(0.2); this.passo = 'bordo'; this.cool = 2.5; this.segue(); return;
     }
@@ -145,7 +147,7 @@ class Caminhao {
   /** Knocked over: gets up, and is not in a better mood. */
   private caido(dt: number) { const p = this.p; this.hop = null; if (p.dead) { this.a.ind = 0; if (this.st !== 'sai' && !this.a.gone && this.a.driver === this.m) { this.st = 'sai'; this.D.set('fugir'); this.D.scareT = 20; } return; } if (p.rag && ((p.rag.still > 0.5 && p.downT > 1.5) || p.downT > 7)) p.rise(); else if (p.frozen && (p.downT += dt) > 3) p.rise(); this.passo = this.passo === 'largado' ? 'largado' : 'volta'; this.t = 0; this.livre(); }
   /** May the player talk to him now? */
-  get papeia() { return !this.p.down && !this.p.dead && (this.passo !== 'bordo' || this.a.v.speedAbs < 0.6) && this.passo !== 'joga' && this.passo !== 'desce' && this.passo !== 'sobe' && between(this.p.p, this.g.player.pos) < (this.p.auto ? 3 : 2.3); }
+  get papeia() { return !this.pedido && !this.p.down && !this.p.dead && (this.passo !== 'bordo' || this.a.v.speedAbs < 0.6) && this.passo !== 'joga' && this.passo !== 'desce' && this.passo !== 'sobe' && between(this.p.p, this.g.player.pos) < (this.p.auto ? 3 : 2.3); }
   /** “Anything for me?” */
   pergunta() { const g = this.g, L = PRA_MIM[this.loja], i = (g.rnd() * 3) | 0; g.papo.hush(); g.papo.say([L[i]], { [this.loja]: this.p }); if (i !== 2) { this.p.an.play('nao'); return; } g.combat.after(0.5, () => { if (this.p.gone || this.p.down) return; if (!this.p.item) this.pega(); this.p.an.play('lanca'); g.combat.after(0.4, () => { if (this.p.gone || this.p.down) return; const q = g.player.pos; B.x = q.x; B.y = q.y; B.z = q.z; this.arremessa(B, 0.55); }); }); }
   fim() { const g = this.g, a = this.a; this.livre(); this.p.boarding = null; if (a !== g.player.auto && !a.gone && (a.driver === this.m || a.v.dead || !a.driver)) { g.traffic?.J.free(a.n); g.scrap(a); } else if (!a.gone) { a.keep = false; a.tag = ''; } g.dismiss(this.p); if (this.m.auto !== a || a.gone) g.dismiss(this.m); }
@@ -169,9 +171,19 @@ export class Entregas {
   comenta(c: Caminhao) { const g = this.g, l = TALK[this.dito]; if (!l || !g.par || g.par.away || between(g.par.p.p, g.player.pos) > 9 || between(c.p.p, g.player.pos) > 26 || g.papo.talking) return; this.dito++; g.papo.say(l); }
   /** Finds a door near the player and a street, out of sight, from which a truck gets there soon. */
   entra(loja: Loja = this.ultima === 'liso' ? 'xepee' : 'liso', longe = true): boolean {
-    const g = this.g, P = g.player.pos, n = g.net, T = g.traffic; if (!T || g.crowd.left < 5 || P.y - Math.max(0, g.ter.y(P.x, P.z)) > 20 || (g.player.auto?.v.speedAbs ?? 0) > 22) return false; const L = this.portas(P.x, P.z, 62).filter((q) => Math.hypot(q.x - P.x, q.z - P.z) > 13 && !this.frota.some((c) => c.porta === q)); if (!L.length) return false; const q = L[(g.rnd() * L.length) | 0], o = [0, 0, 0, 0, 0], C: { lane: number; s: number }[] = [];
+    const g = this.g, P = g.player.pos; if (!this.cabe) return false; const L = this.portas(P.x, P.z, 62).filter((q) => Math.hypot(q.x - P.x, q.z - P.z) > 13 && !this.frota.some((c) => c.porta === q)); return !!L.length && !!this.vem(loja, L[(g.rnd() * L.length) | 0], longe);
+  }
+  /** Room for one more, and somebody on the ground to bring things to. */
+  private get cabe() { const g = this.g, P = g.player.pos; return !!g.traffic && g.crowd.left >= 5 && P.y - Math.max(0, g.ter.y(P.x, P.z)) <= 20 && (g.player.auto?.v.speedAbs ?? 0) <= 22; }
+  /** Something the couple paid for: a lorry of that shop comes to the street next to them. False when there is none, or no time. */
+  leva(p: Pedido): boolean {
+    const g = this.g, P = g.player.pos, n = g.net; if (!this.calma || !this.cabe || (g.player.auto?.v.speedAbs ?? 0) > 6 || this.frota.length > 2) return false; const l = n.nearestLane(P.x, P.z, undefined, 46); if (!l) return false; const L = n.lanes[l.lane], cls = L.edge < 0 ? 'terra' : (n.edges[L.edge].cls as string); if (cls === 'terra' || cls === 'est' || L.len < 22) return false; const s = Math.min(L.len - 8, Math.max(8, l.s)), o = n.laneAt(l.lane, s);
+    const c = this.vem(p.loja, { x: P.x, y: P.y, z: P.z, r: Math.atan2(o[0] - P.x, o[2] - P.z), muro: false, lane: l.lane, s }, true) ?? this.vem(p.loja, { x: P.x, y: P.y, z: P.z, r: 0, muro: false, lane: l.lane, s }, false); if (!c) return false; c.pedido = p; c.faltam = 1; return true;
+  }
+  private vem(loja: Loja, q: Porta, longe: boolean): Caminhao | null {
+    const g = this.g, P = g.player.pos, n = g.net, T = g.traffic!, o = [0, 0, 0, 0, 0], C: { lane: number; s: number }[] = [];
     T.pts.near(P.x, P.z, 210, (k) => { if (k.cls === 'terra' || k.cls === 'est') return; const d = Math.hypot(k.x - P.x, k.z - P.z); if (d < (longe ? 58 : 20) || (d < 170 && longe && !g.unseen(k.x, k.y + 1.6, k.z, 5))) return; C.push({ lane: k.lane, s: k.s }); }); let best: { lane: number; s: number } | null = null, bl = 420;
-    for (let i = 0; i < 26 && C.length; i++) { const k = C.splice((g.rnd() * C.length) | 0, 1)[0], r = n.route(k.lane, q.lane); if (!r.length) continue; let l = n.lanes[k.lane].len - k.s; for (const e of r) l += n.lanes[e].len; if (l < bl && l > 55) { n.laneAt(k.lane, k.s, o); if (g.autos.some((a) => !a.gone && Math.hypot(a.v.b.p.x - o[0], a.v.b.p.z - o[2]) < 11)) continue; bl = l; best = k; } } if (!best) return false; return !!this.poe(loja, best.lane, best.s, q);
+    for (let i = 0; i < 26 && C.length; i++) { const k = C.splice((g.rnd() * C.length) | 0, 1)[0], r = n.route(k.lane, q.lane); if (!r.length) continue; let l = n.lanes[k.lane].len - k.s; for (const e of r) l += n.lanes[e].len; if (l < bl && l > 55) { n.laneAt(k.lane, k.s, o); if (g.autos.some((a) => !a.gone && Math.hypot(a.v.b.p.x - o[0], a.v.b.p.z - o[2]) < 11)) continue; bl = l; best = k; } } return best ? this.poe(loja, best.lane, best.s, q) : null;
   }
   /** Puts a truck on a lane, bound for a door. */
   poe(loja: Loja, lane: number, s: number, q: Porta): Caminhao | null {
@@ -181,7 +193,7 @@ export class Entregas {
   /** What the player can do here: open a parcel, or ask for one. */
   offer(): Offer | null {
     const g = this.g, P = g.player, w = P.walker; if (P.auto || P.enter || P.me.down || w.mode !== 'chao' || P.aiming) { this.noChao = null; return null; } if ((this.olho -= 1) <= 0) { this.olho = 8; this.quem = this.frota.find((c) => c.papeia) ?? null; let b = 1.35; this.noChao = null; for (const q of g.debris.pieces) { if (!q.n.startsWith('enc_') || q.age < 0.8) continue; const d = Math.hypot(q.b.p.x - P.x, q.b.p.z - P.z); if (d < b && Math.abs(q.b.p.y - P.y) < 1.2 && Math.hypot(q.b.v.x, q.b.v.y, q.b.v.z) < 0.6) { b = d; this.noChao = q; } } }
-    if (this.quem) { const c = this.quem; return { name: ['Tem pacote pra mim?', 'Anything for me?', '¿Hay algo para mí?'], use: () => { if (c.papeia) c.pergunta(); } }; } const q = this.noChao; return q && g.debris.pieces.includes(q) ? { name: ['Abrir o pacote', 'Open the parcel', 'Abrir el paquete'], use: () => this.abre(q) } : null;
+    if (this.quem) { const c = this.quem; return { name: ['Tem pacote pra mim?', 'Anything for me?', '¿Hay algo para mí?'], use: () => { if (c.papeia) c.pergunta(); } }; } const q = this.noChao, D = q && g.dir?.compras.dono(q); if (q && D && g.debris.pieces.includes(q)) return { name: ['Abrir a sua encomenda', 'Open your parcel', 'Abrir tu paquete'], use: () => { this.noChao = null; g.dir!.compras.abre(D, q); } }; return q && g.debris.pieces.includes(q) ? { name: ['Abrir o pacote', 'Open the parcel', 'Abrir el paquete'], use: () => this.abre(q) } : null;
   }
   private saco: number[] = [];
   private abre(q: Piece) { const g = this.g, i = g.debris.pieces.indexOf(q); if (i < 0) return; g.debris.heal(i); this.noChao = null; const S = g.player.stats; S.pacotes = (S.pacotes ?? 0) + 1; if (!this.saco.length) this.saco = DENTRO.map((_, k) => k).sort(() => g.rnd() - 0.5); const [t, v] = DENTRO[this.saco.pop()!]; g.player.me.an.play('pega'); g.audio?.at('pacote_abre', q.b.p.x, q.b.p.y, q.b.p.z, 0.8, 1, 20); if (v) { g.player.money += v; g.audio?.ui('caixa'); } const s = tr(t) + (v ? ` R$ ${v}` : ''); g.hud?.toast(['Pacote aberto', 'Parcel opened', 'Paquete abierto'], [s, s, s], 'caixa'); }
