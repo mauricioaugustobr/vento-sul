@@ -10,7 +10,7 @@ import { pay } from './shops.ts';
 
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
 /** Supports of the cable from the first station to the last, all in one line: x, height of the cable, z. Where one gets on and off at each end, and what the ends are called. */
-export interface Cabo { p: [number, number, number][]; sai: [string, string]; nomes: [Txt, Txt]; preco: number }
+export interface Cabo { p: [number, number, number][]; sai: [string, string]; nomes: [Txt, Txt]; preco: number; /** another model than the double chair (with its bench in the same place), how far apart they hang, what the button says, how fast they go */ modelo?: string; passo?: number; nome?: Txt; v?: number }
 const V = 2.7, R = 1.75, PASSO = 12.5, FLECHA = 0.017, M = new Matrix4(), P = new Vector3(), Q = new Quaternion(), E = new Euler(), S = new Vector3();
 /** The seat of a chair, by the model: cushion, back and safety bar; the feet hang `PE` metres below the cable, one passenger `LADO` metres to each side. */
 const PE = 2.747, LADO = 0.34, ASSENTO: Assento = { y: 0.447, z: -0.06, tras: 0.1, ar: true, barra: [0.697, 0.33] };
@@ -18,7 +18,7 @@ export class Teleferico {
   g: Game; readonly L: Cabo; private s: number[] = [0]; readonly len: number; readonly volta: number; readonly n: number; /** way the first chair has come */ u = 0; private d: [number, number]; private h: number[] = []; private fios: number[] = []; private gente: { p: Person; k: number; lado: number }[] = [];
   /** the player's chair, and at which station it left */ vou: { k: number; de: 0 | 1; t: number } | null = null; private t = 0; /** the story is in a hurry */ pressa = 1;
   constructor(g: Game, L: Cabo) {
-    this.g = g; this.L = L; const p = L.p, n = p.length, a = p[0], b = p[n - 1], l = hypot(b[0] - a[0], b[2] - a[2]); this.d = [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; for (let i = 1; i < n; i++) this.s.push(hypot(p[i][0] - a[0], p[i][2] - a[2])); this.len = l; this.volta = 2 * l + TAU * R; this.n = Math.round(this.volta / PASSO);
+    this.g = g; this.L = L; const p = L.p, n = p.length, a = p[0], b = p[n - 1], l = hypot(b[0] - a[0], b[2] - a[2]); this.d = [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; for (let i = 1; i < n; i++) this.s.push(hypot(p[i][0] - a[0], p[i][2] - a[2])); this.len = l; this.volta = 2 * l + TAU * R; this.n = Math.round(this.volta / (L.passo ?? PASSO));
   }
   /** Height of the cable `s` metres from the first station: it sags between its supports. */
   alt(s: number): number { const S = this.s, p = this.L.p; let i = 0; while (i < S.length - 2 && S[i + 1] < s) i++; const w = S[i + 1] - S[i], k = Math.max(0, Math.min(1, (s - S[i]) / w)); return p[i][1] + (p[i + 1][1] - p[i][1]) * k - 4 * k * (1 - k) * w * FLECHA; }
@@ -35,7 +35,7 @@ export class Teleferico {
   private banco(k: number, lado: number) { const { q, m } = this.matriz(k); P.set(lado * LADO, -PE, 0).applyMatrix4(m); return { x: P.x, y: P.y, z: P.z, yaw: q.yaw }; }
   offer(): { name: Txt | null; use: () => void; alt: null } | null {
     const g = this.g, P = g.player; if (this.vou) return this.vou.t > 3 ? { name: T('Chegar logo', 'Skip the ride', 'Llegar ya'), use: () => this.desce(), alt: null } : null;
-    if (P.auto || P.me.down || !P.control || P.locked || P.walker.mode !== 'chao' || g.dir?.run || g.police?.level) return null; for (const k of [0, 1] as const) { const s = g.lay.spots[this.L.sai[k]]; if (s && hypot(P.x - s.x, P.z - s.z) < 3.4 && Math.abs(P.y - s.y) < 2.5) return { name: fmt(T('Andar no teleférico · {n}', 'Ride the chairlift · {n}', 'Subir a la telesilla · {n}'), { n: money(this.L.preco) }), use: () => this.sobe(k), alt: null }; } return null;
+    if (P.auto || P.me.down || !P.control || P.locked || P.walker.mode !== 'chao' || g.dir?.run || g.police?.level) return null; for (const k of [0, 1] as const) { const s = g.lay.spots[this.L.sai[k]]; if (s && hypot(P.x - s.x, P.z - s.z) < 3.4 && Math.abs(P.y - s.y) < 2.5) return { name: fmt(this.L.nome ?? T('Andar no teleférico · {n}', 'Ride the chairlift · {n}', 'Subir a la telesilla · {n}'), { n: money(this.L.preco) }), use: () => this.sobe(k), alt: null }; } return null;
   }
   /** For the story: takes the couple along from one of the stations. */
   embarca(de: 0 | 1) { this.sobe(de, true); }
@@ -49,9 +49,9 @@ export class Teleferico {
     const g = this.g, P = g.player, w = this.vou; if (!w) return; const S = g.lay.spots[this.L.sai[w.de ? 0 : 1]]; this.vou = { ...w, t: -1e9 }; g.hud?.fade(1, 0.3); g.combat.after(0.4, () => { this.vou = null; this.pressa = 1; P.me.an.loop = ''; P.me.an.assento = null; P.locked = false; P.warp(S.x, g.phys.floor(S.x, S.z, S.y + 1.7) + 0.04, S.z, S.r); if (g.par) { g.par.stay = false; g.par.p.an.loop = ''; g.par.p.an.assento = null; g.par.join(); } g.hud?.fade(0, 0.6); });
   }
   update(dt: number) {
-    const g = this.g, c = g.cam.pos, [ax, , az] = this.L.p[0], [dx, dz] = this.d, s = Math.max(0, Math.min(this.len, (c.x - ax) * dx + (c.z - az) * dz)), longe = hypot(c.x - ax - dx * s, c.z - az - dz * s); this.u = (this.u + V * (this.vou ? this.pressa : 1) * dt) % this.volta; this.t += dt;
+    const g = this.g, c = g.cam.pos, [ax, , az] = this.L.p[0], [dx, dz] = this.d, s = Math.max(0, Math.min(this.len, (c.x - ax) * dx + (c.z - az) * dz)), longe = hypot(c.x - ax - dx * s, c.z - az - dz * s); this.u = (this.u + (this.L.v ?? V) * (this.vou ? this.pressa : 1) * dt) % this.volta; this.t += dt;
     if (longe > 900) { if (this.h.length) { for (const i of [...this.h, ...this.fios]) g.props.free(i); this.h.length = this.fios.length = 0; } } else {
-      if (!this.h.length) { for (let k = 0; k < this.n; k++) this.h.push(g.props.alloc('cad_t', 0xffffff, 0xffffff, 700)); this.estende(); }
+      if (!this.h.length) { for (let k = 0; k < this.n; k++) this.h.push(g.props.alloc(this.L.modelo ?? 'cad_t', 0xffffff, 0xffffff, 700)); this.estende(); }
       for (let k = 0; k < this.n; k++) if (this.h[k] >= 0) { g.props.put(this.h[k], this.matriz(k).m); }
     }
     this.passageiros(longe); const w = this.vou; if (w) { w.t += dt; if (g.player.me.down) { this.vou = null; g.player.locked = false; g.player.me.an.assento = null; return; } this.leva(); const u = (((this.u + w.k * (this.volta / this.n)) % this.volta) + this.volta) % this.volta, fim = w.de ? 2 * this.len + Math.PI * R : this.len; if (w.t > 3 && u > fim - 3.5 && u < fim + 20) this.desce(); }

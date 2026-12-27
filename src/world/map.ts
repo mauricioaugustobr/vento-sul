@@ -15,6 +15,7 @@ export interface Cidade {
   bairro: (x: number, z: number) => string; /** what kind of people and shops a district has (see ZONE in actors/looks.ts) */ povo?: Record<string, string>; zonas: Zona[];
   /** largest area that still counts as a block of houses */ quadraMax?: number; /** use of the block with this middle */ quadra?: (cx: number, cz: number) => import('./layout.ts').Zone; /** how a street looks: lanterns instead of lamps, wires on poles, its trees and how many */ rua?: (x: number, z: number) => { antiga: boolean; rede: boolean; arvores: string[]; quanto?: number };
   /** ground of the pavement and of the yard in a zone, by the names in T of ground.ts */ pisos?: Partial<Record<import('./layout.ts').Zone, [string, string]>>;
+  /** where bare rock comes down to a beach: it is not flattened to sand */ rocha?: (x: number, z: number) => boolean;
   /** height over the water up to which the bank of a lake or a river is bare earth (1.5) */ margem?: number;
   /** how much sand and how much bare earth lies at a place, where a city knows better than the usual rule: the bed of a dry river */ chao?: (x: number, z: number, h: number) => [number, number] | null;
   /** share of the blocks with a sports court in the yard (0.6) */ quadras?: number;
@@ -103,6 +104,7 @@ export function baseHeight(x: number, z: number, d: number, kind: number): numbe
 const morro = (c: Hill, x: number, z: number, wild: number): number => { const dx = (x - c.x) / (c.ax ?? 1), dz = (z - c.z) / (c.az ?? 1), q = (dx * dx + dz * dz) / (c.r * c.r); if (q >= 1) return 0; const k = 1 - q; return c.h * k * k * (0.86 + 0.28 * fbm2(x / 90 + c.x, z / 90, 3) * wild + 0.0); };
 /** The land comes down to its shore, and the flat areas are laid out. */
 function margem(x: number, z: number, h: number, d: number, kind: number): number {
+  if (kind === 0 && CIDADE.rocha?.(x, z)) kind = 1;
   if (kind === 0) h = lerp(Math.min(h, 0.05 * d + 0.0004 * d * d), h, smooth(50, 80, d)); else if (kind === 1) h *= 0.25 + 0.75 * smooth(0, 26, d); else if (kind === 3) h = lerp(Math.min(h, 0.25 + d * 0.06), h, smooth(25, 120, d)); else if (kind === 6) h = lerp(Math.min(h, 0.09 * d + 0.006 * d * d), h, smooth(4, 24, d)); else if (kind === 4) h = Math.min(4 + 12 * smooth(20, 100, d), 0.05 + d * 0.16);
   if (kind === 2) h = Math.max(h, 3.4); if (kind === 5) h *= smooth(0, 90, d);
   for (const f of FLATS) { const ox = Math.max(f[0] - x, 0, x - f[2]), oz = Math.max(f[1] - z, 0, z - f[3]), o = hypot(ox, oz); if (o < f[5]) h = lerp(f[4], h, smooth(0, 1, o / f[5])); }
