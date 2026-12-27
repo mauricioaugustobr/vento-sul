@@ -4,6 +4,7 @@ import { clamp, lerp } from '../core/math.ts';
 import { COMMON, WAVES } from './glsl.ts';
 import { MAXPL, MAXSL, Q, U, make, mats } from './materials.ts';
 import type { Pipeline } from './pipeline.ts';
+import { Raios } from './raios.ts';
 
 const quad = () => { const g = new InstancedBufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 const rnd = Math.random, spread = (s: number) => (rnd() - 0.5) * 2 * s;
@@ -85,11 +86,11 @@ varying float vA; varying vec2 vU; void main(){ float a=vA*(1.-abs(vU.x))*(1.-vU
 interface PL { x: number; y: number; z: number; range: number; r: number; g: number; b: number; w: number }
 interface SL extends PL { dx: number; dy: number; dz: number; cos: number }
 export class Fx {
-  smoke: Pool; spark: Pool; marks: Marks; wakes = new Wakes(); private halo: { g: InstancedBufferGeometry; p: InstancedBufferAttribute; c: InstancedBufferAttribute; n: number; cap: number; m: Mesh }; private rainM: Mesh; private uRain = { value: { x: 0, y: 0, z: 0, w: 0 } as unknown as Vector4 }; private uRainV = { value: { x: 0, y: 0, z: 0 } }; private pl: PL[] = []; private sl: SL[] = []; private flashes: (PL & { t: number; life: number })[] = []; cam = { x: 0, y: 0, z: 0 }; detail = 1; private rainN: number; roof = 0;
+  smoke: Pool; spark: Pool; marks: Marks; wakes = new Wakes(); raios = new Raios(PREMUL); private halo: { g: InstancedBufferGeometry; p: InstancedBufferAttribute; c: InstancedBufferAttribute; n: number; cap: number; m: Mesh }; private rainM: Mesh; private uRain = { value: { x: 0, y: 0, z: 0, w: 0 } as unknown as Vector4 }; private uRainV = { value: { x: 0, y: 0, z: 0 } }; private pl: PL[] = []; private sl: SL[] = []; private flashes: (PL & { t: number; life: number })[] = []; cam = { x: 0, y: 0, z: 0 }; detail = 1; private rainN: number; roof = 0;
   constructor(p: Pipeline | null, scale = 1) {
     this.smoke = new Pool(Math.round(1100 * scale), mats.smoke()); this.spark = new Pool(Math.round(900 * scale), mats.spark()); this.marks = new Marks(2200); const cap = 220, g = quad(), A = () => { const a = new InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(DynamicDrawUsage); return a; }, P = A(), C = A(); g.setAttribute('iP', P); g.setAttribute('iC', C); g.instanceCount = 0; const hm = mats.halo(0, 1, 0.12), m = new Mesh(g, hm); m.frustumCulled = false; this.halo = { g, p: P, c: C, n: 0, cap, m };
     this.rainN = Math.round(3800 * scale); const rg = quad(), R = new Float32Array(this.rainN * 4); for (let i = 0; i < R.length; i++) R[i] = rnd(); rg.setAttribute('iR', new InstancedBufferAttribute(R, 4)); rg.instanceCount = this.rainN; this.rainM = new Mesh(rg, make(RAIN_VERT, RAIN_FRAG, [], { ...PREMUL, side: 2 }, { uRain: this.uRain, uRainV: this.uRainV } as never)); this.rainM.frustumCulled = false; this.rainM.visible = false;
-    if (p) { p.add(this.marks.mesh, {}, 1); p.add(this.wakes.mesh, {}, 2); p.add(this.smoke.mesh, {}, 4); p.add(this.spark.mesh, {}, 5); p.add(m, {}, 6); p.add(this.rainM, {}, 7); }
+    if (p) { p.add(this.marks.mesh, {}, 1); p.add(this.wakes.mesh, {}, 2); p.add(this.smoke.mesh, {}, 4); p.add(this.spark.mesh, {}, 5); p.add(m, {}, 6); p.add(this.rainM, {}, 7); p.add(this.raios.mesh, {}, 5); }
   }
   /** Call once per frame, before lights and halos are added. */
   begin() { this.pl.length = this.sl.length = 0; this.halo.n = 0; }
@@ -100,7 +101,7 @@ export class Fx {
   glow(x: number, y: number, z: number, size: number, r: number, g: number, b: number, a = 1) { const h = this.halo; if (h.n >= h.cap) return; const o = h.n++ * 4, P = h.p.array as Float32Array, C = h.c.array as Float32Array; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = size; C[o] = r; C[o + 1] = g; C[o + 2] = b; C[o + 3] = a; }
 
   update(dt: number, px: number, rain: number, camV: { x: number; y: number; z: number }) {
-    this.smoke.update(dt); this.spark.update(dt); this.marks.flush(); const h = this.halo; ((h.m.material as ShaderMaterial).uniforms.uHalo.value as Vector4).x = px; h.g.instanceCount = h.n; h.m.visible = h.n > 0; if (h.n) for (const a of [h.p, h.c]) { a.clearUpdateRanges(); a.addUpdateRange(0, h.n * 4); a.needsUpdate = true; }
+    this.smoke.update(dt); this.spark.update(dt); this.raios.update(dt); this.marks.flush(); const h = this.halo; ((h.m.material as ShaderMaterial).uniforms.uHalo.value as Vector4).x = px; h.g.instanceCount = h.n; h.m.visible = h.n > 0; if (h.n) for (const a of [h.p, h.c]) { a.clearUpdateRanges(); a.addUpdateRange(0, h.n * 4); a.needsUpdate = true; }
     const w = rain * this.detail; this.rainM.visible = w > 0.02; const R = this.uRain.value; R.x = w; R.y = clamp(camV.x, -60, 60); R.z = clamp(camV.y, -60, 60); R.w = clamp(camV.z, -60, 60);
     for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t += dt; if (f.t >= f.life) { this.flashes.splice(i, 1); continue; } const k = (1 - f.t / f.life) ** 2; this.pl.push({ ...f, r: f.r * k, g: f.g * k, b: f.b * k }); }
     // the closest and strongest lights win the few slots the shaders have
@@ -123,6 +124,6 @@ export class Fx {
   /** Bullet trail from a to b. */
   tracer(ax: number, ay: number, az: number, bx: number, by: number, bz: number, c?: [number, number, number]) { const d = Math.hypot(bx - ax, by - ay, bz - az); if (d < 2) return; const v = Math.min(260, d / 0.03), k = v / d; this.spark.add({ x: ax, y: ay, z: az, vx: (bx - ax) * k, vy: (by - ay) * k, vz: (bz - az) * k, life: d / v, s0: c ? 0.03 : 0.014, s1: c ? 0.024 : 0.012, r: c ? c[0] : 3.4, g: c ? c[1] : 2.6, b: c ? c[2] : 1.4, a: 1, streak: c ? 0.026 : 0.012, fade: 0 }); }
   muzzle(x: number, y: number, z: number, dx: number, dy: number, dz: number, s = 1) { for (let i = 0; i < 4; i++) this.spark.add({ x: x + dx * 0.08 * i * s, y: y + dy * 0.08 * i * s, z: z + dz * 0.08 * i * s, vx: dx * 3, vy: dy * 3, vz: dz * 3, life: 0.045 + rnd() * 0.02, s0: 0.13 * s * (1 - i * 0.18), s1: 0.05, r: 8, g: 4.6, b: 1.5, a: 1, fade: 0 }); this.smoke.add({ x: x + dx * 0.2, y: y + dy * 0.2, z: z + dz * 0.2, vx: dx * 1.5, vy: 0.5, vz: dz * 1.5, life: 0.5, s0: 0.05, s1: 0.28, r: 0.7, g: 0.7, b: 0.72, a: 0.2, drag: 3 }); this.flash(x + dx * 0.3, y + dy * 0.3, z + dz * 0.3, 9, 14, 8, 3, 0.07); }
-  /** Forked bolt from the clouds. */
-  bolt(x: number, y: number, z: number) { let px = x + spread(90), py = 420, pz = z + spread(90); const n = 16; for (let i = 1; i <= n; i++) { const t = i / n, qx = lerp(px, x, 1 / (n - i + 1)) + spread(16 * (1 - t)), qy = lerp(420, y, t), qz = lerp(pz, z, 1 / (n - i + 1)) + spread(16 * (1 - t)); this.spark.add({ x: (px + qx) / 2, y: (py + qy) / 2, z: (pz + qz) / 2, vx: px - qx, vy: py - qy, vz: pz - qz, life: 0.28, s0: 1.1, s1: 0.5, r: 24, g: 28, b: 42, a: 1, streak: 0.52, fade: 0 }); px = qx; py = qy; pz = qz; } this.flash(x, y + 8, z, 90, 160, 190, 300, 0.3); }
+  /** Forked bolt from the clouds; everything round the place is lit for a moment. */
+  bolt(x: number, y: number, z: number, forca = 1) { this.raios.cai(x, y, z, undefined, forca); this.flash(x, y + 8, z, 90, 160 * forca, 190 * forca, 300 * forca, 0.42); }
 }

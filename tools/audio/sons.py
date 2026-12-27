@@ -68,6 +68,19 @@ def corrente():
     return even(h * 1.3 + tyre * 1.1 + r * .10, .5)
 
 
+@one('tempo')
+def raio():
+    """Lightning that falls close by: a short tearing hiss, a whip crack made of many snaps, then a boom that breaks up and rolls away."""
+    o = []
+    for v in range(3):
+        T = 4.4; x = np.zeros(sec(T + .5)); h = tt(.10); put(x, bp(white(.10), 5200, 1.1) * (h / .10) ** 2.2, 0, .30); a = .092
+        for i in range(int(rr(11, 17))): d = rr(.006, .022); put(x, hp(env(white(d), .0002, d * .22), 700), a + rr(0, 1) ** 1.8 * .20, rr(.35, 1.))
+        k = tt(.7); put(x, np.tanh(3.2 * env(bp(white(.7), 1500, .5), .0006, .060)) + .8 * env(lp(white(.7), 420), .002, .16), a, 1.1)
+        for i, (t, g) in enumerate(((.05, 1.), (.34, .55), (.62, .42), (1.05, .34), (1.6, .22), (2.2, .14))): d = rr(.9, 1.5); q = tt(d) / d; put(x, (lp(brown(d), 170) / .3 + .35 * bp(white(d), 95, .9)) * np.interp(q, [0, .05, .25, 1], [0, 1, .6, 0]), a + t * rr(.9, 1.12), g * 1.0)
+        o.append(fin(wet(x, room(1.6, .04, 3200), .20)[:sec(5.4)], .95, 1.4, 1.6, 24))
+    return o
+
+
 # ------------------------------------------------------------------ big jets and the airport
 @lap('ar', 96)
 def turbofan():

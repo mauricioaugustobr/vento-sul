@@ -20,15 +20,15 @@ const KEY: [number, number[], number[], number[], number[], number[], number[], 
 export class Env {
   /** Hours, 0..24. */
   time = 16.4; day = 0; weather: Weather = 'limpo'; exposure = 1; night = 0; rain = 0; wind = 0.8; flash = 0; wet = 0; frozen = false; /** Fog multiplier used by missions and photo mode. */ fogMul = 1;
-  private w = WX.limpo.slice(); private out = new Array(23).fill(0); private bolt = 4; onThunder: ((delay: number) => void) | null = null; private tick = 0; sea: Sea; sunY = 1; secondsPerHour = 75;
+  private w = WX.limpo.slice(); private out = new Array(23).fill(0); private tick = 0; sea: Sea; sunY = 1; secondsPerHour = 75;
   constructor(sea: Sea) { this.sea = sea; }
   set(w: Weather, now = false) { this.weather = w; if (now) { this.w = WX[w].slice(); this.rain = this.w[3]; this.wet = this.rain > 0 ? 1 : 0; } }
   setTime(h: number) { this.time = ((h % 24) + 24) % 24; }
   /** Natural weather changes: mostly good, with the occasional storm. */
   random(r: number) { const order: [Weather, number][] = CIDADE.clima ? (Object.entries(CIDADE.clima) as [Weather, number][]) : [['limpo', 0.56], ['nublado', 0.18], ['neblina', 0.07], ['chuva', 0.12], ['temporal', 0.07]]; for (const [w, p] of order) { r -= p; if (r <= 0) { this.set(w); return; } } }
-  update(dt: number, gameTime: number, rnd: () => number) {
+  update(dt: number, gameTime: number) {
     if (!this.frozen) { this.time += dt / this.secondsPerHour; if (this.time >= 24) { this.time -= 24; this.day++; } } const T = WX[this.weather], k = damp(0.12, dt); for (let i = 0; i < 7; i++) this.w[i] = lerp(this.w[i], T[i], k); this.rain = approach(this.rain, T[3], dt * 0.08); this.wet = approach(this.wet, this.rain > 0.05 ? 1 : 0, dt * (this.rain > 0.05 ? 0.09 : 0.016)); const w = this.w;
-    this.flash = Math.max(0, this.flash - dt * 5); if (this.weather === 'temporal' && this.w[0] > 0.95) { this.bolt -= dt; if (this.bolt < 0) { this.bolt = 3 + rnd() * 11; this.flash = 0.7 + rnd() * 0.5; this.onThunder?.(0.6 + rnd() * 3); } }
+    this.flash = Math.max(0, this.flash - dt * 5);
     this.wind = w[4]; this.sea.amp = w[5] * (CIDADE.costa.length ? 1 : 0.3); this.sea.time = gameTime;
     // sun path: rises in the east (+x) and leans to the north (-z), as in the southern hemisphere
     const a = ((this.time - 6) / 12) * Math.PI, tilt = 0.46; let sx = Math.cos(a), sy = Math.sin(a) * Math.cos(tilt), sz = -Math.sin(a) * Math.sin(tilt) - 0.12; const l = Math.hypot(sx, sy, sz); sx /= l; sy /= l; sz /= l; const el = (Math.asin(sy) * 180) / Math.PI; this.sunY = sy;

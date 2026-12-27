@@ -191,6 +191,9 @@ export class Apagao {
   private piscadas(dt: number) { if (!this.pisca.length) return; this.pisca[0] -= dt; if (this.pisca[0] <= 0) { this.pisca.shift(); this.liga(this.pisca.length % 2 === (this.fase === 'normal' ? 0 : 1)); } }
   private avisa(i: number) { const p = this.protocolos[this.protocolos.length - 1]; if (!p) return; p.sit = SMS[i]; this.g.hud?.toast('ELEN', tr(SMS[i], { n: p.n.slice(-6) }), 'raio'); this.g.audio?.ui('mensagem'); }
 
+  /** Lightning now and then picks the transformer of the street; not twice on one day, never in the middle of a mission. */
+  paraRaio(): Trafo | null { const g = this.g, P = g.player; if (this.fase !== 'normal' || !this.calma || this.raioDia === g.env.day || g.rnd() > 0.05) return null; const L = g.lay.trafos.filter((t) => { const d = Math.hypot(t.x - P.x, t.z - P.z); return d > 38 && d < 170 && !!zonaDe(t.x, t.z); }); if (!L.length) return null; this.raioDia = g.env.day; return L[(g.rnd() * L.length) | 0]; }
+  private raioDia = -1;
   /** Bang, and it is dark. */
   comeca(z: Zona | null = zonaDe(this.g.player.x, this.g.player.z), alvo: Trafo | null = null): boolean {
     const g = this.g, P = g.player; if (!z || this.fase !== 'normal') return false; const L = g.lay.trafos.filter((t) => Math.abs(t.x - z.x) < z.hx && Math.abs(t.z - z.z) < z.hz).sort((a, b) => Math.abs(Math.hypot(a.x - P.x, a.z - P.z) - 34) - Math.abs(Math.hypot(b.x - P.x, b.z - P.z) - 34)); if (!L.length) return false;
