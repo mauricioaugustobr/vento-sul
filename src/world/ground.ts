@@ -246,6 +246,7 @@ export class Ground {
       if (e.ponte === 'saltos') { this.saltos(e, st); for (const c of st) this.cable(c, 0.07); continue; }
       if (e.ponte === 'xis') { this.xis(e, st); for (const c of st) this.cable(c, 0.09, 0xffc21a); continue; }
       if (e.ponte === 'pensil') { this.pensil(e, st); for (const c of st) this.cable(c, 0.06, 0xc3c9cb); continue; }
+      if (e.ponte === 'vao') { this.vao(e); continue; }
       if (e.ponte === 'losango') { this.losango(e, st); for (const c of st) this.cable(c, 0.1, 0xf6f4ee); continue; }
       const py = [0.32, 0.68]; for (const f of py) { const s = f * e.len, p = this.net.at(h, s, 0), d = this.net.dir(h, s), yaw = Math.atan2(d[0], d[1]), top = p[2] + 44, bed = -14; for (const k of [-1, 1]) { const q = this.net.at(h, s, k * (W + 1.6)); this.box(q[0], (top + bed) / 2, q[1], 1.05, (top - bed) / 2, 1.7, yaw, T.concrete, { tint: 0xf4f1ea }); } this.box(p[0], p[2] - 3.4, p[1], W + 2.4, 1.1, 1.6, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], top - 4, p[1], W + 0.6, 1.2, 1.1, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], p[2] + 22, p[1], W + 0.6, 0.8, 0.9, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], -1.5, p[1], W + 6, 2.6, 5, yaw, T.concrete, {});
         for (let i = 1; i <= 9; i++) for (const g of [-1, 1]) for (const k of [-1, 1]) { const s2 = clamp(s + g * i * (e.len * 0.0195 + 1.4), 3, e.len - 3), a = this.net.at(h, s, k * (W + 1.6)), b = this.net.at(h, s2, k * (W + 0.2)); st.push([a[0], top - 3 - i * 1.5 + 1, a[1], b[0], b[2] + 0.9, b[1]]); } }
@@ -278,6 +279,15 @@ export class Ground {
     for (const f of [0.05, 0.16, 0.27, 0.73, 0.84, 0.95]) { const p = this.net.at(h, f * e.len, 0), v = this.net.dir(h, f * e.len), g = Math.min(this.ter.y(p[0], p[1]), 0) - 1, y1 = p[2] - 2.1; if (y1 - g > 2) this.box(p[0], (y1 + g) / 2, p[1], 3.4, (y1 - g) / 2, 1, Math.atan2(v[0], v[1]), T.concrete, {}); } this.lay.spots.ponte = (() => { const p = this.net.at(h, e.len * 0.4, 3); return { x: p[0], y: p[2], z: p[1], r: 0 }; })();
   }
   /** The old suspension bridge: two towers of riveted lattice on piers of stone, chains of iron bars from shore to shore, a truss that keeps the deck stiff and tall trestles on both sides. */
+  private vao(e: RoadNet['edges'][0]) {
+    const h = e.id * 2, W = e.hw, C = 0xe4e1d8, at = (s: number) => { const p = this.net.at(h, s, 0), d = this.net.dir(h, s); return { x: p[0], z: p[1], y: p[2], yaw: Math.atan2(d[0], d[1]) }; }, fundo = (x: number, z: number) => Math.max(-16, Math.min(this.ter.y(x, z), 0)) - 1;
+    for (const f of [0.37, 0.63]) { // the two great piers: twin blades, and the girder that thickens towards them
+      const s = f * e.len, c = at(s), y1 = c.y - 8.6, g = fundo(c.x, c.z); for (const k of [-3.4, 3.4]) { const q = at(s + k); this.box(q.x, (y1 + g) / 2, q.z, W * 0.62, (y1 - g) / 2, 0.95, q.yaw, T.concrete, { tint: C }); } this.box(c.x, -1.3, c.z, W + 5, 3.2, 9, c.yaw, T.concrete, { tint: 0xbdb9ae });
+      for (let i = -17; i <= 17; i++) { const q = at(s + i * 3), a = 6.6 * (1 - Math.abs(i) / 17.5) ** 1.7; if (a < 0.12) continue; this.box(q.x, q.y - 2 - a / 2, q.z, W * 0.64, a / 2, 1.56, q.yaw, T.concrete, { tint: C, solid: false }); }
+    }
+    for (let s = 0.045 * e.len; s < e.len * 0.96; s += e.len * 0.0775) { const f = s / e.len; if (f > 0.31 && f < 0.69) continue; const c = at(s), g = Math.min(this.ter.y(c.x, c.z), 0) - 1, y1 = c.y - 3.4; if (y1 - g < 2) continue; this.box(c.x, (y1 + g) / 2, c.z, W * 0.42, (y1 - g) / 2, 1.05, c.yaw, T.concrete, { tint: C }); this.box(c.x, y1 + 0.6, c.z, W * 0.74, 0.7, 1.5, c.yaw, T.concrete, { tint: C, solid: false }); if (this.ter.y(c.x, c.z) < 0) this.box(c.x, -1.2, c.z, W * 0.7, 2, 3.4, c.yaw, T.concrete, { tint: 0xbdb9ae }); }
+    const m = this.net.at(h, e.len / 2, W - 1.1); this.lay.spots.ponte = { x: m[0], y: this.net.at(h, e.len / 2, 0)[2] + 0.16, z: m[1], r: 0 };
+  }
   private pensil(e: RoadNet['edges'][0], st: number[][]) {
     const h = e.id * 2, W = e.hw + 0.9, L = e.len, A = 0xb4bbbe, P = (s: number, o: number, dy: number): number[] => { const q = this.net.at(h, s, o); return [q[0], this.net.at(h, s, 0)[2] + dy, q[1]]; }, yaw = (s: number) => { const d = this.net.dir(h, s); return Math.atan2(d[0], d[1]); }, mix = (a: number[], b: number[], t: number) => [0, 1, 2].map((i) => lerp(a[i], b[i], t));
     // the stiffening truss, half above and half below the deck

@@ -35,7 +35,7 @@ export interface Cidade {
   /** paved grounds by the water: x0, z0, x1, z1, height (or 0: laid over the ground as it is), kind */ lajes?: [number, number, number, number, number, 'patio' | 'calcada'][];
   /** where people stroll away from the pavements of the streets: covered streets, squares, the shore of a lake */ passeios?: V2[][];
   /** animals that move about */ bichos?: import('../game/bichos.ts').Bando[];
-  /** wind turbines (eolica_t) whose rotors turn */ helices?: number; /** a football pitch of the full size, with keepers and a crowd */ estadio?: import('../game/gol.ts').Estadio;
+  /** wind turbines (eolica_t) whose rotors turn */ helices?: number; /** a football pitch of the full size, with keepers and a crowd */ estadio?: import('../game/gol.ts').Estadio; /** floors where the couple can dance */ bailes?: import('../game/danca.ts').Baile[];
   /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha; /** and other rides on lines of their own */ trens?: import('../game/trem.ts').Linha[];
   /** Fills the map: called by Layout in place of the steps of São Telmo. */ monta?: (L: import('./layout.ts').Layout) => void;
 }
@@ -121,7 +121,7 @@ export const CLS: Record<string, RoadClass> = {
   terra: { w: 6, lanes: 2, walk: 0, speed: 9, grade: 0.14, lane: 2.7, city: false },
   /** steep and narrow, paved with stones */ pedra: { w: 7.4, lanes: 2, walk: 1.7, speed: 7, grade: 0.17, lane: 2.5, city: true },
 };
-export interface RoadDef { n: string; c: keyof typeof CLS; p: V2[]; curve?: boolean; /** cable-stayed, a low one of stone arches or of planks, hung from three leaping arches, from one mast like an X or from one like a diamond, or carried by iron trusses */ bridge?: boolean | 'arco' | 'madeira' | 'saltos' | 'xis' | 'losango' | 'ferro' | 'pensil'; walk?: [number, number] }
+export interface RoadDef { n: string; c: keyof typeof CLS; p: V2[]; curve?: boolean; /** cable-stayed, a low one of stone arches or of planks, hung from three leaping arches, from one mast like an X or from one like a diamond, or carried by iron trusses, or a long hump of concrete high enough for ships */ bridge?: boolean | 'arco' | 'madeira' | 'saltos' | 'xis' | 'losango' | 'ferro' | 'pensil' | 'vao'; walk?: [number, number] }
 /** Gentle bend applied to the street grid so that avenues curve like a real city. */
 export const warp = (p: V2): V2 => (CIDADE.dobra ? CIDADE.dobra(p) : p);
 function dobra(p: V2): V2 { const [x, z] = p, m = smooth(-640, -540, z) * smooth(500, 420, z) * smooth(-150, 20, x) * (1 - 0.55 * smooth(640, 800, x)); return [x + m * 27 * Math.sin((z + 90) / 175), z + m * 20 * Math.sin((x - 250) / 165)]; }
