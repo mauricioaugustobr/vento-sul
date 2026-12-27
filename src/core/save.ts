@@ -20,7 +20,8 @@ interface Antigo { looks?: Record<Quem, number>; outfit?: number; outfits?: numb
 const whole = (t: Save & Antigo): Save => {
   const { looks, outfit, outfits, ...s } = t, roupa = (q: Quem): Look => inteiro(s.veste?.[q] ?? conjunto(looks?.[q] ?? (q === 'teo' ? outfit ?? 0 : 0), q), q), veste = { teo: roupa('teo'), nando: roupa('nando') }, tem = [...DE_CASA, ...(s.armario ?? (outfits ?? []).flatMap(doConjunto)), ...Object.values(veste).flatMap((l) => [l.blusa, l.calca, l.pe])].filter((id) => { const m = MODELOS[partes(id)[0]]; return !!m && existe(id, m.camada, m.quem ?? 'teo'); });
   const imoveis = Object.fromEntries(Object.entries(s.imoveis ?? {}).filter(([, q]) => q === 'teo' || q === 'nando'));
-  return { ...fresh(), ...s, imoveis, armario: [...new Set(tem)], veste, ...(s.coletes || !s.armor ? {} : { coletes: { tatico: s.armor }, colete: 'tatico' as const }) };
+  const postais = [...new Set((s.postais ?? []).map((k) => (k === 'guanabela.gari' ? 'guanabela.cristo' : k)))]; /* the statue on the peak of Guanabela became Christ the Redeemer */
+  return { ...fresh(), ...s, postais, imoveis, armario: [...new Set(tem)], veste, ...(s.coletes || !s.armor ? {} : { coletes: { tatico: s.armor }, colete: 'tatico' as const }) };
 };
 export function loadGame(): Save | null { try { const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return ok(s) ? whole(s) : null; } catch { return null; } }
 export function storeGame(s: Save): boolean { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }

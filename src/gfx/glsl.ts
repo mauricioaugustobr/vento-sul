@@ -360,6 +360,9 @@ float seam(vec2 f,vec2 w,float j){ vec2 d=.5-abs(f-.5), k=smoothstep(vec2(j)-w,v
 /** Floors, walls and ceilings of rooms; the pattern number is in vB.w. */
 /** Glazed tiles of the old ports: four of them make a star, a flower, a lattice or a diamond point (number in vB.w). c1 is the pigment on milk white, ochre comes with it; from afar the pattern turns into its mean colour. */
 float az(float d,float w){ return clamp(.5-d/w,0.,1.); }
+/* a monument clad in little triangles of soapstone, lit at night from its feet: two lamps in front, one behind */
+void holofote(inout Surf s,vec3 ln,float dist){ vec3 T,B; vec4 q=cube(vLp,ln,T,B); float m=det(q.xy*.16,6.).b*.6+det(q.xy*.05,15.).b*.4, pt=smoothstep(60.,14.,dist); s.a*=.74+.44*m; if(pt>0.){ vec2 g=vec2(q.x*2.6-q.y*1.5,q.y*3.), c=floor(g), f=fract(g); float a=step(1.,f.x+f.y), h=h21(c*1.7+a*13.3), e=min(min(min(f.x,f.y),min(1.-f.x,1.-f.y)),abs(f.x+f.y-1.)*.7), w=fwidth(g.x)+.02; s.a*=mix(1.,(.88+.22*h)*mix(.80,1.,smoothstep(0.,w*1.5,e)),pt); s.r=clamp(s.r+(h-.5)*.16*pt,.3,1.); }
+  float nt=uAtm.w*luz(vP.xz); if(nt<.01) return; vec3 d=vec3(-12.,1.,14.)-vLp; float l=length(d), k=max(0.,dot(ln,d)/l*.86+.14)*smoothstep(66.,6.,l); d=vec3(12.,1.,14.)-vLp; l=length(d); k+=max(0.,dot(ln,d)/l*.86+.14)*smoothstep(66.,6.,l); d=vec3(0.,1.,-15.)-vLp; l=length(d); k+=.8*max(0.,dot(ln,d)/l*.86+.14)*smoothstep(66.,6.,l); s.e+=s.a*vec3(.95,.98,1.)*(.35+.65*s.ao)*k*nt*.95; }
 void azulejo(inout Surf s,vec3 ln,float dist){
   const float L=.32; vec3 T,B; vec2 p=cube(vLp,ln,T,B).xy, uv=p/L, fw=max(fwidth(uv),vec2(1e-5)); float w=max(fw.x,fw.y), k=floor(vB.w*255.+.5), perto=smoothstep(.55,.16,w); vec2 f=fract(uv)-.5, a=abs(f), m=floor(uv*2.), e=.5-abs(fract(uv*2.)-.5); float r=length(f), c=length(a-.5), pg, oc=0., md, h=h21(m+k*7.+vS*31.), bx=0., by=0.;
   if(k<.5){ float q=min(max(a.x,a.y)-.205,(a.x+a.y)*.7071-.205); pg=max(max(az(abs(q)-.030,w),az(r-.060,w)),max(az(abs(c-.20)-.024,w),az(c-.090,w))); pg=max(pg,az(min(a.x,a.y)-.012,w)*step(.27,r)*step(r,.40)); oc=az(abs(r-.118)-.020,w); md=.36; }
@@ -412,7 +415,7 @@ void main(){
   if(hole(vP)) discard;
 #endif
   if(vK>32.5&&vK<33.5){ /* falling water: veils that run down over each other, torn at their edges */ float h=vLp.x*.9+vLp.z*.55, y=vLp.y, w0=vB.w, f=det(vec2(h*.10,y*.020+uTime*.13),6.).b*.5+det(vec2(h*.31+.3,y*.042+uTime*.24),5.).b*.34+det(vec2(h*.9,y*.085+uTime*.40),2.).b*.24; if(f<w0) discard; float w=smoothstep(w0,w0+.24,f); s.a=mix(vec3(.27,.39,.44),vec3(.88,.92,.94),w); s.r=.4; s.m=0.; s.trans=.4; s.ao=1.; }
-  else if(vK>35.5) azulejo(s,ln,dist); else if(vK>34.5) cantaria(s,ln,dist); else if(vK>33.5) rocha(s,vP); else if(vK>30.5) casa(s,ln,dist); else
+  else if(vK>36.5) holofote(s,ln,dist); else if(vK>35.5) azulejo(s,ln,dist); else if(vK>34.5) cantaria(s,ln,dist); else if(vK>33.5) rocha(s,vP); else if(vK>30.5) casa(s,ln,dist); else
   if(vK>19.5&&vK<20.5){
     glass(s,N,V,ln);
   } else if(vK<.5&&vB.w>.27&&vB.w<.33) stone(s,vP,max(vLp.y,0.));
