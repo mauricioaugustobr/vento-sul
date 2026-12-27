@@ -33,6 +33,9 @@ describe('supermercado', () => {
     const furadas = RELAMPAGO.filter((o) => o.furada).map((o) => 'Oferta-relâmpago: ' + o.nome[0]), etapas = new Set<number>(); let pegadinha = 0; joga(g, 230, () => { if (D.run) etapas.add(D.run.stage); }, (t) => { const f = furadas.some((o) => t.startsWith(o)); if (f) pegadinha++; return f; });
     expect(D.run).toBeNull(); expect([...etapas]).toEqual([0, 1, 2]); expect(pegadinha).toBeGreaterThan(5); expect(M.sofa).toBe(false); expect(P.locked).toBe(false); expect(D.save.races.beleza).toBeGreaterThan(0); expect(D.save.flags.brinde_beleza).toBe(1); expect(P.carrinho).toBe('');
   }, 160000);
+  it('starts the challenge that was chosen in the list of the cities, and by itself after a while', async () => {
+    const g = await loja(-19, -24), D = g.dir!, f = D.save.flags; f.desafio = 2; run(g, 0.5); expect(D.run?.def).toBe(ANIVERSARIO); expect(f.desafio).toBeUndefined(); expect(g.mercado!.direto).toBe(false); D.quit(); run(g, 0.5); delete f.tv_aniversario; run(g, 60); expect(D.run).toBeNull(); run(g, 25); expect(D.run?.def).toBe(BELEZA); expect(f.tv_beleza).toBe(1);
+  }, 120000);
   it('lets go of everything when a challenge is given up', async () => {
     const g = await loja(-19, -20.4), P = g.player, M = g.mercado!, D = g.dir!; D.couple('teo'); run(g, 0.4); D.start(BELEZA); run(g, 2); expect(M.sofa).toBe(true); expect(P.locked).toBe(true); D.quit(); run(g, 0.4); expect(M.sofa).toBe(false); expect(P.locked).toBe(false); expect(P.walker.enabled).toBe(true); expect(P.me.an.assento).toBeNull(); expect(g.par!.stay).toBe(false);
     M.direto = true; D.start(ANIVERSARIO); run(g, 3); D.quit(); run(g, 0.5); expect(M.festa).toBeNull(); expect(g.peds!.paused).toBe(false); expect(P.carrinho).toBe(''); expect(g.debris.pieces.filter((q) => q.n.startsWith('g_')).length).toBe(0);
