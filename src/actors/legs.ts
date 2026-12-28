@@ -8,7 +8,7 @@ const SOLID = mask(0xffff, LAYER.world | LAYER.car | LAYER.prop | LAYER.loose), 
 /** Poses that rest on a piece of furniture. */
 const ASSENTO = new Set(['sentado', 'toca', 'deitado']);
 export class Legs {
-  g: Game; p: Person; wx = 0; wz = 0; private side = 0; private sideT = 0; private feelT = 0; private head = 0; stuck = 0; private fy = 0; private floorT = 0; swim = false; /** turning speed */ turn = 6; private vy = 0; private ly = NaN; free = true;
+  g: Game; p: Person; wx = 0; wz = 0; private side = 0; private sideT = 0; private feelT = 0; private head = 0; stuck = 0; private fy = 0; private floorT = 0; swim = false; /** turning speed */ turn = 6; private vy = 0; private ly = NaN; free = true; /** the side on which something narrow is being passed */ private rodeio = 1;
   constructor(g: Game, p: Person) { this.g = g; this.p = p; this.floorT = g.rnd() * 0.2; this.fy = p.p.y; }
   stop() { this.wx = this.wz = 0; }
   /** Straight-line wish, metres per second. */
@@ -30,15 +30,17 @@ export class Legs {
     }
     if (d < gap) { this.stop(); return d; } this.toward(q.p.x, q.p.z, this.corre ? clamp(vl * 0.96 + (d - gap) * 0.7, 2.9, 7.3) : clamp(vl * 0.95 + (d - gap) * 0.6, 1.1, 2.1), dt, gap * 0.75); return d;
   }
+  /** Dead against something: on which side of it is the way open? 0 when it is wide. */
+  private abertura(dx: number, dz: number): number { const p = this.p.p; for (const s of [this.rodeio, -this.rodeio]) if (!this.g.phys.ray(p.x + dz * s * 0.5, p.y + 0.5, p.z - dx * s * 0.5, dx, 0, dz, 0.95, SOLID)) return s; return 0; }
   /** Runs away from a point. */
   flee(x: number, z: number, speed: number, dt: number) { const p = this.p.p, a = Math.atan2(p.x - x, p.z - z); this.toward(p.x + Math.sin(a) * 9, p.z + Math.cos(a) * 9, speed, dt, 0); }
   step(dt: number) {
     const q = this.p, p = q.p, v = q.v, g = this.g; if (q.down || q.auto || q.riseT > 0.25) { v.x = v.z = 0; this.stuck = 0; this.ly = NaN; return; } if (q.andar !== null && ASSENTO.has(q.an.loop)) { /* the chair is under them, not the seat of it */ v.x = v.z = 0; this.vy = 0; this.fy = this.ly = p.y = q.andar; return; } if (!(Math.abs(p.y - this.ly) < 0.6)) { /* put somewhere else in the meantime: the old idea of where the ground is no longer counts */ this.fy = q.andar ?? g.phys.floor(p.x, p.z, Math.max(p.y + 1.2, g.ter.y(p.x, p.z) + 0.4)); this.vy = 0; if (p.y < this.fy - 1.5) p.y = this.fy; } const a = Math.min(1, dt * 7); v.x += (this.wx - v.x) * a; v.z += (this.wz - v.z) * a; const sp = Math.hypot(v.x, v.z), near = q.dist < 45; if (sp < 0.02) { v.x = v.z = 0; }
     if (sp > 0.25 && this.free) q.face(Math.atan2(v.x, v.z), dt, this.turn);
     if (sp > 0.05) {
-      let mx = v.x * dt, mz = v.z * dt; const l = Math.hypot(mx, mz); if (near || sp > 2.5) { const r = g.phys.ray(p.x, p.y + 0.5, p.z, mx / l, 0, mz / l, l + 0.3, SOLID); if (r && Math.abs(r.ny) < 0.65) { const n = Math.hypot(r.nx, r.nz) || 1, nx = r.nx / n, nz = r.nz / n, k = mx * nx + mz * nz, gap = 0.3 - r.t; if (k < 0) { mx -= nx * k; mz -= nz * k; } if (gap > 0) { mx += nx * Math.min(gap, dt * 3); mz += nz * Math.min(gap, dt * 3); } } }
-      const nx = p.x + mx, nz = p.z + mz; let ok = true; if (near) { const f = g.phys.floor(nx, nz, p.y + 1.15); if (f > p.y + 0.62 || (f < p.y - 1.6 && !this.swim)) ok = false; else this.fy = f; } if (ok) { p.x = nx; p.z = nz; this.stuck = Math.max(0, this.stuck - dt); } else { this.stuck += dt; v.x *= 0.2; v.z *= 0.2; this.head = -this.head || 1.2; this.feelT = 0; }
-      if (sp > 0.6 && Math.hypot(mx, mz) < l * 0.25) this.stuck += dt;
+      let mx = v.x * dt, mz = v.z * dt, preso = false; const l = Math.hypot(mx, mz); if (near || sp > 2.5) { const r = g.phys.ray(p.x, p.y + 0.5, p.z, mx / l, 0, mz / l, l + 0.3, SOLID); if (r && Math.abs(r.ny) < 0.65) { const n = Math.hypot(r.nx, r.nz) || 1, nx = r.nx / n, nz = r.nz / n, k = mx * nx + mz * nz, gap = 0.3 - r.t; if (k < 0) { const dx = mx / l, dz = mz / l; mx -= nx * k; mz -= nz * k; /* a post, a tree, a person with a cart: one steps aside instead of walking on the spot */ if (sp > 0.4 && Math.hypot(mx, mz) < l * 0.5) { const s = this.abertura(dx, dz); if (s) { this.rodeio = s; mx = dz * s * l * 0.85; mz = -dx * s * l * 0.85; } } } if (gap > 0) { mx += nx * Math.min(gap, dt * 3); mz += nz * Math.min(gap, dt * 3); } } }
+      const nx = p.x + mx, nz = p.z + mz; let ok = true; if (near) { const f = g.phys.floor(nx, nz, p.y + 1.15); if (f > p.y + 0.62 || (f < p.y - 1.6 && !this.swim)) ok = false; else this.fy = f; } preso = sp > 0.6 && Math.hypot(mx, mz) < l * 0.25; if (ok) { p.x = nx; p.z = nz; if (!preso) this.stuck = Math.max(0, this.stuck - dt); } else { this.stuck += dt; v.x *= 0.2; v.z *= 0.2; this.head = -this.head || 1.2; this.feelT = 0; }
+      if (preso) this.stuck += dt;
     }
     this.floorT -= dt; if (this.floorT <= 0 && (sp > 0.05 || near)) { this.floorT = near ? 0.05 : 0.25; if (!near) this.fy = q.andar ?? g.lay.ground(p.x, p.z); else if (sp <= 0.05) { const f = g.phys.floor(p.x, p.z, p.y + 0.9); if (f < p.y + 0.5) this.fy = f; } }
     // water: swim at the surface

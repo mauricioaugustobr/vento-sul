@@ -11,7 +11,7 @@ export interface Node { id: number; x: number; z: number; y: number; out: { he: 
 export interface Corner { nx: number; s1: number; s2: number; arc: V2[]; node: number }
 export interface Face { loop: number[]; poly: V2[]; walk: number[]; he: number[]; inner: V2[]; area: number; block: boolean }
 export interface Lane { id: number; p: Float32Array; s: Float32Array; len: number; speed: number; next: number[]; edge: number; he: number; node: number; idx: number; turn: number; from: number }
-export interface WalkEdge { a: number; b: number; p: V2[]; len: number; cross: number; he: number }
+export interface WalkEdge { a: number; b: number; p: V2[]; len: number; cross: number; he: number; /** room to the left and to the right of each point, where something stands close by (src/world/calcadas.ts) */ f?: [number, number][]; /** crossings: which point is the last one before the road */ beira: number }
 
 export class RoadNet {
   nodes: Node[] = []; edges: Edge[] = []; corners: Corner[] = []; faces: Face[] = []; lanes: Lane[] = [];
@@ -161,7 +161,7 @@ export class RoadNet {
   // ---- footpaths
   private buildWalks() {
     const id = new Map<number, number>(), add = (x: number, z: number) => { this.walkPts.push([x, z]); this.walkAdj.push([]); return this.walkPts.length - 1; };
-    const link = (a: number, b: number, p: V2[], cross: number, he: number) => { let len = 0; for (let i = 1; i < p.length; i++) len += hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); const w: WalkEdge = { a, b, p, len, cross, he }; this.walks.push(w); this.walkAdj[a].push(this.walks.length - 1); this.walkAdj[b].push(this.walks.length - 1); };
+    const link = (a: number, b: number, p: V2[], cross: number, he: number) => { let len = 0; for (let i = 1; i < p.length; i++) len += hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); const w: WalkEdge = { a, b, p, len, cross, he, beira: 1 }; this.walks.push(w); this.walkAdj[a].push(this.walks.length - 1); this.walkAdj[b].push(this.walks.length - 1); };
     // a path point at each curb corner whose two sides have pavements
     this.corners.forEach((c, h) => { const e = this.edges[h >> 1], f = this.edges[c.nx >> 1]; const we = Math.min(5, e.walk[h & 1]), wf = Math.min(5, f.walk[c.nx & 1]); if (!we && !wf) return; const w = 0.5 * (we || wf), A = this.at(h, e.len - c.s1, e.hw + w), B = this.at(c.nx, c.s2, f.hw + w); id.set(h, add((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)); });
     const prev = new Map<number, number>(); this.corners.forEach((c, h) => prev.set(c.nx, h));
