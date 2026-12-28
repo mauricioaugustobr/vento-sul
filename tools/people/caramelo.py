@@ -108,7 +108,7 @@ def nivel(L):
         else: poe(P, n, np.array(hexc('d8707a')), *um(P, 6), F, (.32, 0, PELE / 255, 0))
     for s, ol, pa in ((1, 31, 38), (-1, 32, 40)):
         c0 = (s * .0300, .6865 + DC[1], .3580 + DC[2]); nu, nv = ((20, 12), (10, 6), (6, 4))[L]; P, n, F = esfera(c0, .0118, nu, nv); eixo = v(s * .52, .06, .85); eixo /= np.linalg.norm(eixo); a = n @ eixo; c = np.where((a > .90)[:, None], hexc('0b0705'), np.where((a > .55)[:, None], hexc('4a2a12'), hexc('d8cfc0'))); poe(P, n, c, *um(P, ol), F, (.10, 0, OLHO / 255, 0))
-        if L < 2: P, n, F = esfera((0, 0, 0), .0126, nu, max(4, nv // 2), 1.45); r = np.array(((1, 0, 0), (0, math.cos(-.55), -math.sin(-.55)), (0, math.sin(-.55), math.cos(-.55)))); P, n = P @ r.T + v(*c0), n @ r.T; poe(P, n, np.array(hexc('64421f')), *um(P, pa), F, (.92, 0, PELO / 255, 0))
+        if L < 2: P, n, F = esfera((0, 0, 0), .0127, nu, max(5, nv // 2 + 1), 1.78); r = np.array(((1, 0, 0), (0, math.cos(-.88), -math.sin(-.88)), (0, math.sin(-.88), math.cos(-.88)))); P, n = P @ r.T + v(*c0), n @ r.T; c = np.tile(hexc('8f6435'), (len(P), 1)); c[-2 * nu:-nu] = hexc('1d120a'); poe(P, n, c, *um(P, pa), F, (.92, 0, PELO / 255, 0))   # the line of shut eyes, which slips under the brow when they open
     # the collar of a dog that has found somebody: until then it is kept inside of the chest
     nu, nv = ((40, 8), (18, 5), (9, 4))[L]; d = v(0, .5150, .8572); e = v(1, 0, 0); g = np.cross(d, e); c0 = v(0, .5560, .2020); P, n = [], []
     for i in range(nu):
