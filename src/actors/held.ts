@@ -8,6 +8,9 @@ const D = [-0.545, -0.839, 0], T = [0, 0, 1], N = [0.839, -0.545, 0], q = [0, 0,
 const rot = (o: number[], v: number[]) => { const [x, y, z] = v, tx = 2 * (q[1] * z - q[2] * y), ty = 2 * (q[2] * x - q[0] * z), tz = 2 * (q[0] * y - q[1] * x); o[0] = x + q[3] * tx + q[1] * tz - q[2] * ty; o[1] = y + q[3] * ty + q[2] * tx - q[0] * tz; o[2] = z + q[3] * tz + q[0] * ty - q[1] * tx; return o; };
 export const ITEM: Record<string, string> = { pistola: 'w_pistola', fuzil: 'w_fuzil', taco: 'w_taco', sinal: 'w_sinal', celular: 'celular', ligar: 'celular', filmar: 'celular', sacola: 'sacola', carrinho: 'carr_gb', caixa: 'pacote', lanterna: 'lanterna_m', joga: 'w_granada', pipa: 'carretilha', sombrinha: 'sombr_p' };
 
+/** World matrix of something worn on the head: upright and facing forward as the skull does. */
+export function headMatrix(r: Rig, m: Matrix4, alto = 0.115): Matrix4 { r.rot(B.head, q); rot(a, [1, 0, 0]); rot(b, [0, 1, 0]); rot(c, [0, 0, 1]); r.point(B.head, 0, alto, 0.012, p); return m.set(a[0], b[0], c[0], p[0], a[1], b[1], c[1], p[1], a[2], b[2], c[2], p[2], 0, 0, 0, 1); }
+
 /** World matrix of the held item. `kind` is the holding pose of the animation. */
 export function heldMatrix(r: Rig, kind: string, m: Matrix4, swing = false, copo: Copo | null = null): Matrix4 {
   if (kind === 'carrinho') { const o = r.root, q0 = r.rq, s = 2 * q0[1] * q0[3], c = q0[3] * q0[3] - q0[1] * q0[1]; return m.set(c, 0, s, o.x + s * 1.0, 0, 1, 0, o.y, -s, 0, c, o.z + c * 1.0, 0, 0, 0, 1); }

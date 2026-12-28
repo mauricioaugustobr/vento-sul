@@ -11,7 +11,7 @@ import type { Bike } from '../physics/bike.ts';
 import { TETO } from '../physics/specs.ts';
 import type { Auto } from './auto.ts';
 import type { Boarding } from './embarque.ts';
-import { ITEM, heldMatrix } from './held.ts';
+import { ITEM, headMatrix, heldMatrix } from './held.ts';
 import { GUNS, doProp, type Gun } from '../game/weapons.ts';
 import { REF, clip } from './clips.ts';
 import { Anim, actTime, type Hold } from './motion.ts';
@@ -70,10 +70,13 @@ export class Person {
   private climbIn(h: number) { const b = this.boarding!, a = b.a, m = a.v.model, an = this.an, R = an.ride, s = a.seats[b.seat]; an.body = 'entra'; an.into = b.into; R.seat = s.p; R.steer = b.seat === 0 ? m.steer : undefined; R.bars = m.bars; R.pegs = m.pegs; R.crank = undefined; R.floor = m.floor; R.teto = TETO[a.id]; R.encosto = b.seat < 2 ? m.encosto : undefined; R.helm = m.helm; R.hands = undefined; R.turn = R.lean = R.tilt = 0; an.update(h, 0, 0, 0); this.lx = this.p.x; this.lz = this.p.z; }
   private sit(h: number) { const a = this.auto!, m = a.v.model, an = this.an, R = an.ride, s = a.seats[this.seat]; an.body = s.body; R.seat = s.p; R.steer = this.seat === 0 ? m.steer ?? m.wheelpos ?? s.wheel : undefined; R.bars = m.bars; if (m.crank && this.seat === 0) { const k = a.v as Bike; R.pegs = k.pedals(this.feet); R.crank = k.crank; R.push = k.ctl.pitch > 0.2 && k.effort > 0.1 ? 1 : 0; R.foot = k.speedAbs < 0.6 && k.effort < 0.05 ? 1 : 0; } else { R.pegs = m.pegs; R.crank = undefined; } R.floor = m.floor; R.teto = TETO[a.id]; R.encosto = this.seat < 2 ? m.encosto : undefined; R.helm = m.helm; R.hands = m.hands; R.grip = m.grip; R.turn = a.steer; R.lean = a.leanG; R.tilt = a.tiltG; an.update(h, 0, 0, 0); }
 
+  /** What they wear on the head, a model of its own: the hats of the Guerreiro. */
+  chapeu = ''; private hat = -1; private hatId = '';
   /** Draws whatever is in the hand. */
   private held() {
     const an = this.an, want = this.hidden || (this.rag && !this.dead) || this.gone ? '' : an.hold === 'copo' ? an.copo?.n ?? '' : this.item || (an.hold ? ITEM[an.hold] ?? '' : ''), P = this.g.props; if (want !== this.propId) { if (this.prop >= 0) P.free(this.prop); this.prop = -1; this.propId = want; if (want) { const k = doProp(want), G = k && GUNS[k], c = this.pinta; this.prop = P.alloc(want, G ? (c && c.c1 >= 0 ? c.c1 : G.c1) : this.itemTint, G ? (c && c.c2 >= 0 ? c.c2 : G.c2) : 0x333333, an.hold === 'copo' ? 45 : 90); if (G) { an.apoio = G.apoio; an.alto = G.alto; an.coronha = G.coronha; } } }
     if (this.prop >= 0 && !this.down) P.put(this.prop, heldMatrix(an.r, an.hold || 'pistola', HM, an.act === 'taco' || an.act === 'golpe' || an.act === 'chinelada', an.copo)); else if (this.prop >= 0) P.hide(this.prop);
+    const hat = this.hidden || this.rag || this.gone ? '' : this.chapeu; if (hat !== this.hatId) { if (this.hat >= 0) P.free(this.hat); this.hat = hat ? P.alloc(hat, 0xffffff, 0xffffff, 120) : -1; this.hatId = hat; } if (this.hat >= 0) P.put(this.hat, headMatrix(an.r, HM));
   }
   /** Draws the thing in the hand anew, for example after a paint job. */
   repinta() { this.propId = ''; if (this.prop >= 0) this.g.props.free(this.prop); this.prop = -1; }
@@ -112,5 +115,5 @@ export class Person {
   /** Aims the weapon at a world point. */
   aimAt(t: Vec) { const c = this.p, h = this.def.h, dx = t.x - c.x, dy = t.y - (c.y + 1.42 * h), dz = t.z - c.z, s = Math.sin(this.yaw), k = Math.cos(this.yaw), l = Math.hypot(dx, dy, dz) || 1, A = this.an.aim; A[0] = (dx * k - dz * s) / l; A[1] = dy / l; A[2] = (dx * s + dz * k) / l; }
   mood(m: number, dt: number) { this.an.mood = approach(this.an.mood, m, dt * 2); }
-  remove() { if (this.gone) return; this.gone = true; if (this.auto) this.auto.empty(this); if (this.rag) { this.rag.remove(); this.rag = null; } if (this.prop >= 0) this.g.props.free(this.prop); this.prop = -1; this.g.crowd.release(this.slot); this.slot = -1; }
+  remove() { if (this.gone) return; this.gone = true; if (this.auto) this.auto.empty(this); if (this.rag) { this.rag.remove(); this.rag = null; } if (this.prop >= 0) this.g.props.free(this.prop); this.prop = -1; if (this.hat >= 0) this.g.props.free(this.hat); this.hat = -1; this.g.crowd.release(this.slot); this.slot = -1; }
 }

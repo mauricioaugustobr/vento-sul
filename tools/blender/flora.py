@@ -32,7 +32,7 @@ class Cards:
 
 
 def palm(L, h=8.5, lean=1.6, seed=1, n=21, fl=4.1, fat=.17, col=('5f8a3a', '86a048'), imperial=False, coco=True, droop=1., trilho=None):
-    P = Prefab(2 * fl, 2 * fl, h + 1.5, seed=seed); b, rg = P.b, P.rg; C = Cards(seed); k = [15, 6, 3][L]; t = np.linspace(0, 1, k); a0 = rg.random() * 6
+    P = Prefab(2 * fl, 2 * fl, h + 1.5, seed=seed); b, rg = P.b, P.rg; C = Cards(seed); k = ([15, 6, 3] if trilho is None else [16, 10, 7])[L]; t = np.linspace(0, 1, k); a0 = rg.random() * 6
     px, py = lean * t ** 1.7 * math.cos(a0), lean * t ** 1.7 * math.sin(a0); path = np.c_[px, py, -.4 + (h + .4) * t] if trilho is None else np.array(trilho(k), float); rad = fat * (1.0 - .38 * t + .9 * np.exp(-t * 14)); 
     if imperial: rad = fat * (1.25 + .35 * np.sin(np.clip(t * 1.6, 0, 1) * math.pi) - .55 * t)
     if L == 0: rad = rad * (1 + .07 * (np.arange(k) % 2))
