@@ -160,6 +160,12 @@ Cada personagem tem uma receita de rosto em `LOOK`, dentro de `tools/people/cast
 
 O cabelo guarda na textura a direção de cada mecha, e o brilho corre por ela (`gT` em `src/gfx/glsl.ts`).
 
+## A UPA 24h
+
+O prédio inteiro, por fora e por dentro, sai de `tools/blender/upa.py` (grupo `upa`), conferido com fotos livres de UPAs do Gama (DF), de Campos Belos (GO), de Olinda (PE) e de Caetité (BA): pórtico azul-celeste, rodapé de azulejo, letreiro pintado com UPA em verde e 24h em azul. Dentro há salão com 52 cadeiras de plástico viradas para o painel, recepção com vidro, triagem, corredor com linhas coloridas no chão, dois consultórios (um fechado), observação com cinco macas, farmácia e a sala do raio X, com a máquina quebrada. As fotos serviram só de referência; nenhuma entra no jogo.
+
+As placas, os cartazes, a tabela de cores e o aviso do raio X são desenhados em `src/gfx/prints.ts` (`upa`) numa folha própria de 1024 x 768 (`folhaUpa`, em `src/gfx/signs.ts`), porque a folha das placas da cidade está cheia. O painel de senhas é uma `Placas` pequena que se redesenha a cada número. `P.x['sombra']` diz até onde a sombra dos cantos alcança: em salas de três metros, 1,1 m, senão a parede branca sai cinza.
+
 ## O vira-lata caramelo
 
 O corpo é uma escultura por fórmulas (`tools/people/caramelo.py`), conferida com fotos livres de cães de rua: lombo, peito fundo, pernas finas, orelha que dobra na ponta, rabo de três juntas, pelo caramelo com barriga, meias e ponta do rabo claras. Sai em três níveis de detalhe e usa os mesmos 45 ossos das pessoas, cada um no lugar de um osso de cachorro (a lista está no alto do arquivo), por isso é desenhado junto com a multidão.

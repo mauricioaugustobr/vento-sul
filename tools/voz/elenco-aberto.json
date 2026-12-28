@@ -85,6 +85,26 @@
    "voz": "Homem brasileiro de 38 anos, morador do subúrbio do Rio de Janeiro, voz aguda, afobada e engraçada, fala rápida e gritada, sotaque carioca, gravação limpa de estúdio, sem ruído",
    "frase": "Calma, minha gente, calma! Tem pra todo mundo! Opa, esse aí é meu, eu já tava com a mão nele!",
    "ref": "ref/fregues.mp3"
+  },
+  "painel": {
+   "voz": "Mulher brasileira de 35 anos, voz gravada de painel de chamada de posto de saúde, clara, neutra e educada, fala pausada, gravação limpa de estúdio, sem ruído",
+   "frase": "Senha A doze, guichê três. Senha B quarenta, sala de vacina. Por favor, aguarde a sua vez na cadeira.",
+   "ref": "ref/painel.mp3"
+  },
+  "atendente": {
+   "voz": "Mulher brasileira de 54 anos, recepcionista de posto de saúde, voz materna, cansada e bem-humorada, fala arrastada e carinhosa, gravação limpa de estúdio, sem ruído",
+   "frase": "Bom dia, meu bem. Hoje está cheio, mas ontem estava pior. Senta ali que uma hora chamam.",
+   "ref": "ref/atendente.mp3"
+  },
+  "enfermeiro": {
+   "voz": "Homem brasileiro de 33 anos, enfermeiro de pronto atendimento, voz jovem, gentil, rápida e bem-humorada, de quem está no fim do plantão, gravação limpa de estúdio, sem ruído",
+   "frase": "Oi, tudo bem? Me dá o braço aqui. Isso. Faz quanto tempo que está doendo desse jeito?",
+   "ref": "ref/enfermeiro.mp3"
+  },
+  "medica": {
+   "voz": "Mulher brasileira de 42 anos, médica de pronto-socorro, voz grave, firme e calma, com ironia seca, gravação limpa de estúdio, sem ruído",
+   "frase": "Boa tarde. Pode entrar, fecha a porta, por favor. Eu estou aqui desde ontem, então fala devagar.",
+   "ref": "ref/medica.mp3"
   }
  },
  "tom": {
@@ -121,6 +141,7 @@
   "Cuidado com o ovo! Olha o ovo!": "gritando, desesperado e engraçado",
   "Segura aqui que eu vou na picanha!": "gritando, afobado",
   "Perdi meu marido! Deixa, depois eu acho!": "gritando, afobada e engraçada",
-  "Não empurra, que eu sou de idade!": "gritando, indignado"
+  "Não empurra, que eu sou de idade!": "gritando, indignado",
+  "Tira a senha ali no totem, minha flor, e pode sentar.": "carinhosa e cansada, falando devagar"
  }
 }

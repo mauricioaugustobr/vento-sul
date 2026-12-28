@@ -8,7 +8,7 @@ import { INTEIROS } from '../src/gfx/inteiros.ts';
 type Pf = { w: number; d: number; h: number };
 /** Buildings open to visitors, landmarks with sloping or round sides, and the common ones, by city. */
 const LUGARES: Record<string, string[]> = {
-  saotelmo: ['han_a', 'farol', 'silo', 'terminal', 'hospital', 'hot_a', 'pre_c', 'mor_c', 'mor_e', 'cas_a', 'cas_b', 'cas_c', 'cas_d'], ouroalto: ['mina', 'igr_b', 'camara'], candangopolis: ['teatro_p', 'museu_c', 'congresso', 'catedral', 'palacio'],
+  saotelmo: ['han_a', 'farol', 'silo', 'terminal', 'upa', 'hot_a', 'pre_c', 'mor_c', 'mor_e', 'cas_a', 'cas_b', 'cas_c', 'cas_d'], ouroalto: ['mina', 'igr_b', 'camara'], candangopolis: ['teatro_p', 'museu_c', 'congresso', 'catedral', 'palacio'],
   saogaroa: ['aud_f', 'gotica_s', 'onda_s', 'mercado_m', 'museu_v'], santaladeira: ['farol_b', 'forte_r', 'mercado_b', 'igr_o', 'hot_c'], barradoboto: ['maloca', 'mercado_fe', 'teatro_o', 'tor_d', 'tor_e'], novaneblina: ['cat_p', 'cantina', 'telef_e', 'enx_a', 'cine_p'], juadosertao: ['milagres', 'matriz_j', 'palhoca', 'galp_j'],
   portotuiuiu: ['casa_pan', 'sede_f', 'pousada_p', 'galpao_c', 'matriz_t', 'barco_h'],
   pontadosventos: ['casa_f', 'mercado_t', 'rest_l', 'clube_r', 'ruina_a', 'fonte_r'],

@@ -2,17 +2,18 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, NoColorSpace } from 'three';
 import type { Estilo, Placa } from '../world/obra.ts';
 
-const S = 1024, PX = 230;
+const PX = 230;
 /** background, ink, font, weight, height of the letters, glow */
 const E: Record<Estilo, [string, string, string, number, number, number]> = {
   ouro: ['', '#d9b25a', 'Righteous', 400, 0.8, 0.12], preto: ['#17191c', '#f4f1ea', 'Barlow Condensed', 700, 0.66, 0.1], papel: ['#f6f2e4', '#b7261c', 'Barlow Condensed', 700, 0.4, 0], aviso: ['#f2c230', '#1d1f22', 'Barlow Condensed', 700, 0.4, 0.05],
   azul: ['#1c4e80', '#ffffff', 'Archivo Black', 400, 0.6, 0.12], numero: ['', '#d8d2c4', 'Alfa Slab One', 400, 0.94, 0], aco: ['', '#c9ced2', 'Archivo Black', 400, 0.72, 0.08], neon: ['#0b0c0e', '#ffb04a', 'Barlow Condensed', 700, 0.94, 1.6], verde: ['#0f7a43', '#ffffff', 'Archivo Black', 400, 0.6, 0.5],
 };
 export class Placas {
-  cv: HTMLCanvasElement; tex: CanvasTexture;
-  constructor() { const c = (this.cv = document.createElement('canvas')); c.width = c.height = S; const t = (this.tex = new CanvasTexture(c)); t.flipY = false; t.colorSpace = NoColorSpace; t.wrapS = t.wrapT = ClampToEdgeWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.premultiplyAlpha = false; for (const [, , f, w] of Object.values(E)) void document.fonts.load(`${w} 40px "${f}"`).catch(() => null); }
+  cv: HTMLCanvasElement; tex: CanvasTexture; private S: number;
+  /** The canvas is a square with this many dots to a side. */
+  constructor(S = 1024) { this.S = S; const c = (this.cv = document.createElement('canvas')); c.width = c.height = S; const t = (this.tex = new CanvasTexture(c)); t.flipY = false; t.colorSpace = NoColorSpace; t.wrapS = t.wrapT = ClampToEdgeWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.premultiplyAlpha = false; for (const [, , f, w] of Object.values(E)) void document.fonts.load(`${w} 40px "${f}"`).catch(() => null); }
   malha(L: Placa[]): BufferGeometry {
-    const g = this.cv.getContext('2d')!; g.clearRect(0, 0, S, S); g.textAlign = 'center'; g.textBaseline = 'middle'; const pos: number[] = [], nor: number[] = [], uv: number[] = [], e: number[] = [], ix: number[] = [], cells = new Map<string, number[]>(); let cx = 0, cy = 0, row = 0;
+    const S = this.S, g = this.cv.getContext('2d')!; g.clearRect(0, 0, S, S); g.textAlign = 'center'; g.textBaseline = 'middle'; const pos: number[] = [], nor: number[] = [], uv: number[] = [], e: number[] = [], ix: number[] = [], cells = new Map<string, number[]>(); let cx = 0, cy = 0, row = 0;
     for (const p of [...L].sort((a, b) => b.h - a.h)) {
       const st = E[p.e], key = `${p.e}|${p.t}|${p.w}|${p.h}`; let c = cells.get(key);
       if (!c) {

@@ -13,10 +13,10 @@ def lap(pack, br=80): return lambda f: LOOP.__setitem__(f.__name__, (f, pack, br
 
 
 # ------------------------------------------------------------------ the caramel mongrel
-def _cao(n):
+def _cao(n, pasta='cao'):
     """A recording given to everybody (CC0, freesound.org/s/<n>), resampled to our rate."""
     from scipy.io import wavfile
-    f = os.path.join(ROOT, 'assets-src/fontes/cao', f'{n}.wav')
+    f = os.path.join(ROOT, 'assets-src/fontes', pasta, f'{n}.wav')
     if not os.path.exists(f): raise SystemExit(f'Falta {f}: baixe em https://freesound.org/s/{n}/ (CC0)')
     r, x = wavfile.read(f); x = x.astype(float) / 32768; x = x.mean(1) if x.ndim > 1 else x
     from scipy.signal import resample_poly; from math import gcd; g = gcd(SR, r); return resample_poly(x, SR // g, r // g)
@@ -181,6 +181,47 @@ def jingle():
     for i in range(48): put(x, env(hp(white(.12), 6500), .001, .05 if i % 4 == 2 else .016), i * B / 2, .20 if i % 2 else .11)
     for i in range(24): put(x, env(np.sin(2 * np.pi * np.cumsum(np.interp(tt(.2), [0, .05, .2], [150, 62, 48])) / SR), .001, .07) if i % 2 == 0 else env(bp(white(.2), 1900, .6), .001, .05), i * B, .5 if i % 2 == 0 else .3)
     put(x, env(hp(white(1.4), 4200), .002, .4), 22 * B, .3); return [fin(wet(x, room(.5, .015, 8000), .14), .86, 1.1, .3, 40)]
+
+
+# ------------------------------------------------------------------ the emergency clinic
+def _tosses(L, v=.8):
+    """Coughs and sneezes of people who gave them away: cut out, freed of the hum of their rooms, put into a hall with a stone floor."""
+    o = []
+    for n, a, b, up in L:
+        y = _cao(n, 'upa')[sec(max(0, a - .03)):sec(b + .12)]; k = np.arange(int(len(y) / up)) * up; y = np.interp(k, np.arange(len(y)), y); y = lp(hp(y, 110), 9000); e = np.sqrt(np.convolve(y * y, np.ones(480) / 480, 'same')); y *= np.clip(e / (e.max() * .05), 0, 1) ** .6; o.append(fin(wet(y / np.abs(y).max(), room(.7, .02, 4200), .16), v, 0, .05, 160))
+    return o
+
+
+@one('upa')
+def tosse(): return _tosses(((325569, 1.06, 2.02, 1.), (325569, 2.82, 3.14, .97), (399627, .94, 1.86, 1.)))
+
+
+@one('upa')
+def tossinha(): return _tosses(((426271, 1.02, 1.62, 1.), (426271, 1.42, 2.24, 1.04)))
+
+
+@one('upa')
+def espirro(): return _tosses(((156844, 1.34, 1.80, 1.), (156844, 3.32, 3.80, .94), (156844, 5.82, 6.30, 1.03)))
+
+
+@one('upa')
+def senha():
+    """The board calls a number: two electronic notes from a small loudspeaker under the ceiling."""
+    x = np.zeros(sec(1.25))
+    for f, a, T in ((987.8, 0., .30), (784., .30, .62)):
+        d = tt(T); y = np.sin(2 * np.pi * f * d) + .32 * np.sin(2 * np.pi * f * 3 * d) + .12 * np.sin(2 * np.pi * f * 5 * d); put(x, y * np.minimum(1, d / .006) * np.minimum(1, (T - d) / .05) * np.exp(-d * 1.6), a, .5)
+    return [fin(wet(bp(x, 1300, .5), room(.9, .03, 3000), .24)[:sec(1.6)], .62, 0, .1, 60)]
+
+
+@one('upa')
+def impressora():
+    """The ticket machine: a thermal printer moves its paper in small steps, then the blade."""
+    o = []
+    for v in range(2):
+        x = np.zeros(sec(.8)); n = 13
+        for i in range(n): t = tt(.022); put(x, bp(white(.022), 2100 + 90 * v, 2.2) * np.sin(2 * np.pi * 410 * t) * np.exp(-t * 90), .02 + i * .026, .8)
+        t = tt(.36); put(x, bp(white(.36), 3400, 1.4) * (.5 + .5 * np.sin(2 * np.pi * 38.5 * t)) * np.sin(np.pi * t / .36) ** .4, .015, .22); put(x, env(bp(white(.09), 1500, 1.1), .002, .05), .44, 1.1); put(x, env(hp(white(.05), 4000), .001, .03), .455, .7); o.append(fin(wet(x, room(.6, .02, 5000), .14), .55, 0, .05, 90))
+    return o
 
 
 @one('rua')

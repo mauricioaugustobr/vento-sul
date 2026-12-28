@@ -222,7 +222,7 @@ def bake_prefab(REG, nm, L, rays=20):
     if P.b.F:
         ob = P.b.to_obj(f'{nm}{L}', orient=True, olhos=[*P.olhos, *(P.olho if isinstance(P.olho, (list, tuple)) else ())])       # given with P.olho(…) or as a list, P.olho = […]
         if L == 0: soften(ob, **(dict(wmax=.014) if small else dict(ratio=.1, wmin=.004, wmax=.035, small=.35, most=220, keep=lambda lo, hi: lo[2] < 11 and hi[2] - lo[2] < 26)))
-        b = bake(ob, angle=52, rays=rays if L < 2 else 10, dist=4.5 if big else .9 if small else 3.2, ground=0. if nm not in SUNK and not P.x.get('air') else None, fan=True)
+        b = bake(ob, angle=52, rays=rays if L < 2 else 10, dist=P.x.get('sombra') or (4.5 if big else .9 if small else 3.2), ground=0. if nm not in SUNK and not P.x.get('air') else None, fan=True)
     else: b = None
     if b is not None: b.col[np.round(b.pbr[:, 2] * 255) == KIND['sign'], 3] = 1. # thin plates one on top of the other would shade each other's corners
     c = getattr(P, 'cards', None)
@@ -265,7 +265,7 @@ def run(REG, folhas=()):
             reset(); P, b = bake_prefab(REG, nm, L)
             if b is None: continue
             tr.append(b.tris)
-            ex = dict(w=round(P.w, 2), d=round(P.d, 2), h=round(P.h, 2), col=P.col, signs=P.signs, lights=P.lights, **(dict(hul=P.hul) if P.hul else {}), **{k: v for k, v in P.x.items() if k not in ('seed', 'air', 'tol')}) if L == 0 else None
+            ex = dict(w=round(P.w, 2), d=round(P.d, 2), h=round(P.h, 2), col=P.col, signs=P.signs, lights=P.lights, **(dict(hul=P.hul) if P.hul else {}), **{k: v for k, v in P.x.items() if k not in ('seed', 'air', 'tol', 'sombra')}) if L == 0 else None
             if nm in folhas:
                 b, f = reparte(b)
                 if f is not None: g.mesh(f'{nm}_f.{L}', f, extras=dict(w=round(P.w, 2), d=round(P.d, 2), h=round(P.h, 2), col=[], signs=[], lights=[]) if L == 0 else None)

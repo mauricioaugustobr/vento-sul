@@ -586,15 +586,6 @@ def delegacia(L):
     F = Fs[0]; F.box(w / 2 - 4, 3.35, w / 2 + 4, 3.85, 0, 3.0, BL); [b.box(F.p(x, 1.7, 2.7), (.35, .35, 3.4), OFFW) for x in (w / 2 - 3.6, w / 2 + 3.6)]; [P.pilar(*F.p(x, 0, 2.7)[:2], 0, .35, .35, 3.4) for x in (w / 2 - 3.6, w / 2 + 3.6)]; P.pilar(*F.p(w / 2, 0, 1.5)[:2], 3.35, 8, 3, .5); P.sign(F, w / 2 - 3.4, 3.90, w / 2 + 3.4, 4.86, 2.9, 'policia'); flat_roof(b, w, d, H, rg, L, 0, 1); b.box((6, 3, H + 7), (.18, .18, 9), METAL); P.solid(0, 1, 0, w, d, H + 1); P.light(F.p(w / 2, 3.2, 2), 'dfeaff', 10); P.h = H + 11; return P
 
 
-def hospital(L):
-    P = Prefab(40, 24, 0, seed=5); b, rg = P.b, P.rg; RD = Mat('1f8a70', .5); w, d = 40, 20; Fs = faces(b, w, d, 0, 2); H = 18.4
-    for i, F in enumerate(Fs):
-        n = round(F.L / 3.6); H1, g1 = rows(F, .4, F.L - .4, n, 4.4, 4, 3.5, 2.5, 1.7, .95, rg, L, nx=2, fm=ALU, ty='escritorio', far=None); ho = [(F.L * .5 - 4, .05, F.L * .5 + 4, 3.4, 0)] if i == 0 else []; F.wall(0, 0, F.L, H, ho + H1, WHITE, L, .15); g1(); [F.glaze(*h[:4], rg, L, .12, 6, 1, ALU, .06, ty='saguao') for h in ho]
-        [F.box(0, 4.3 + 3.5 * f, F.L, 4.5 + 3.5 * f, 0, .25, WALL) for f in range(5)] if L < 2 else None
-    F = Fs[0]; F.box(w / 2 - 6, 3.7, w / 2 + 6, 4.4, 0, 5, RD); [b.box(F.p(x, 1.85, 4.6), (.4, .4, 3.7), OFFW) for x in (w / 2 - 5.5, w / 2 + 5.5)]; [P.solid(s * 5.5, -12.6, 0, .4, .4, 3.7) for s in (-1, 1)]; P.solid(0, -10.5, 3.7, 12, 5, .7); q = F.p(w - 4, H - 3.2, .1); b.box(q, (3.0, .25, 1.0), RD); b.box(q, (1.0, .25, 3.0), RD); P.sign(F, w / 2 - 5, 3.78, w / 2 + 5, 4.34, 5.02, 'hospital')
-    flat_roof(b, w, d, H, rg, L, 0, 2, 1.0, WHITE); c = (-10, 2, H + .5); b.revolve([(0, .6), (6, .6), (6, 0)], CONCD, 20, 'z', c); b.revolve([(5.2, .62), (5.5, .62)], WHITE, 20, 'z', c); [b.box((c[0] + x, c[1], c[2] + .62), s, WHITE) for x, s in ((-1.3, (.6, 4, .02)), (1.3, (.6, 4, .02)), (0, (2, .6, .02)))]; P.solid(0, 2, 0, w, d, H + 1); P.light(F.p(w / 2, 3.4, 3), 'ffffff', 12); P.h = H + 4; return P
-
-
 def bar_zefa(L):
     """Dona Zefa's bar with the pirate radio mast on the roof."""
     P = sobrado(L, 9.6, 2, 9, 'flat', 'long', .5, True); b, rg = P.b, P.rg; F = Face(b, (-4.8, -5.75, 0), (1, 0, 0), 9.6); awning(F, .3, 9.3, 3.35, 1.75, .45, Mat('7a3b8f', .85, 0, 'cloth'), Mat('f3d9a0', .85, 0, 'cloth'), L); H = P.h
@@ -788,7 +779,7 @@ REG = dict(
     loj_a=lambda L: loja(L, 10, 12, 1, 1), loj_b=lambda L: loja(L, 14, 13, 2, 2, True), loj_c=lambda L: loja(L, 8, 11, 2, 3), loj_d=lambda L: loja(L, 20, 16, 1, 5), loj_e=lambda L: loja(L, 12, 12, 3, 4, True),
     cas_a=lambda L: casa(L, 1), cas_b=lambda L: casa(L, 2, 10, 9, 2), cas_c=lambda L: casa(L, 3, 12, 9, 1), cas_d=lambda L: casa(L, 5, 11, 10, 2),
     gal_a=lambda L: galpao(L, 28, 40, 1), gal_b=lambda L: galpao(L, 20, 30, 2), han_a=hangar,
-    posto=posto, igreja=igreja, farol=farol, delegacia=delegacia, hospital=hospital, bar=bar_zefa, oficina=oficina, pal_a=lambda L: palafita(L, 1), pal_b=lambda L: palafita(L, 2), pal_c=lambda L: palafita(L, 3), mansao=mansao, controle=torre_controle, terminal=terminal, sirene=torre_sirene, guindaste=guindaste, silo=silo, estacao=estacao, kiosk=kiosk)
+    posto=posto, igreja=igreja, farol=farol, delegacia=delegacia, bar=bar_zefa, oficina=oficina, pal_a=lambda L: palafita(L, 1), pal_b=lambda L: palafita(L, 2), pal_c=lambda L: palafita(L, 3), mansao=mansao, controle=torre_controle, terminal=terminal, sirene=torre_sirene, guindaste=guindaste, silo=silo, estacao=estacao, kiosk=kiosk)
 
 
 if __name__ == '__main__': run(REG)
