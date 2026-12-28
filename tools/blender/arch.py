@@ -220,7 +220,7 @@ def bake_prefab(REG, nm, L, rays=20):
     if L == 0: ROUND['tol'] = q.x.get('tol') or (.0011 if max(q.w, q.d, q.h) < 3.2 else .0024 if small or max(q.w, q.d) < 8 else .007); P = REG[nm](L); ROUND['tol'] = 0.
     else: P = q
     if P.b.F:
-        ob = P.b.to_obj(f'{nm}{L}', orient=True, olhos=P.olhos)
+        ob = P.b.to_obj(f'{nm}{L}', orient=True, olhos=[*P.olhos, *(P.olho if isinstance(P.olho, (list, tuple)) else ())])       # given with P.olho(…) or as a list, P.olho = […]
         if L == 0: soften(ob, **(dict(wmax=.014) if small else dict(ratio=.1, wmin=.004, wmax=.035, small=.35, most=220, keep=lambda lo, hi: lo[2] < 11 and hi[2] - lo[2] < 26)))
         b = bake(ob, angle=52, rays=rays if L < 2 else 10, dist=4.5 if big else .9 if small else 3.2, ground=0. if nm not in SUNK and not P.x.get('air') else None, fan=True)
     else: b = None

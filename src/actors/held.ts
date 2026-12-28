@@ -11,6 +11,9 @@ export const ITEM: Record<string, string> = { pistola: 'w_pistola', fuzil: 'w_fu
 /** World matrix of something worn on the head: upright and facing forward as the skull does. */
 export function headMatrix(r: Rig, m: Matrix4, alto = 0.115): Matrix4 { r.rot(B.head, q); rot(a, [1, 0, 0]); rot(b, [0, 1, 0]); rot(c, [0, 0, 1]); r.point(B.head, 0, alto, 0.012, p); return m.set(a[0], b[0], c[0], p[0], a[1], b[1], c[1], p[1], a[2], b[2], c[2], p[2], 0, 0, 0, 1); }
 
+/** World matrix of a dress worn over everything: it hangs from the neck, its hem stays over the ground, and it turns with whoever wears it. */
+export function vesteMatrix(r: Rig, m: Matrix4): Matrix4 { const o = r.root, q0 = r.rq, s = 2 * q0[1] * q0[3], c = q0[3] * q0[3] - q0[1] * q0[1]; r.point(B.hips, 0, 0, 0, p); const x = p[0], z = p[2]; r.point(B.neck, 0, 0.02, 0, a); const h = Math.max(0.6, a[1] - o.y) / 1.5, i = (a[0] - x) / 1.5, k = (a[2] - z) / 1.5; return m.set(c, i, s, x, 0, h, 0, o.y, -s, k, c, z, 0, 0, 0, 1); }
+
 /** World matrix of the held item. `kind` is the holding pose of the animation. */
 export function heldMatrix(r: Rig, kind: string, m: Matrix4, swing = false, copo: Copo | null = null): Matrix4 {
   if (kind === 'carrinho') { const o = r.root, q0 = r.rq, s = 2 * q0[1] * q0[3], c = q0[3] * q0[3] - q0[1] * q0[1]; return m.set(c, 0, s, o.x + s * 1.0, 0, 1, 0, o.y, -s, 0, c, o.z + c * 1.0, 0, 0, 0, 1); }
