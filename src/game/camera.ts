@@ -35,6 +35,7 @@ export class Cam {
   private vista(dt: number): Vista | null { const v = this.fixa; if (v !== 'cima' && (v !== 'mapa' || this.g.player.me.auto)) return v; const p = this.g.player.me.auto?.p ?? this.g.player.me.p, h = this.g.phys.ray(p.x, p.y + 2.1, p.z, 0, 1, 0.12, 17, SOLID); this.aberto = h ? 0 : this.aberto + dt; this.coberto = h ? this.coberto + dt : 0; /* a footbridge or a cable on the way is no roof */ const t = this.teto ? this.aberto < 0.5 : this.coberto > 0.4 || (h !== null && this.snapT > 0); if (t !== this.teto) { this.teto = t; if (this.snapT <= 0) this.glide(0.6); } return t ? 'longe' : v; }
   /** How far the car slides away from where it points, evened out: a bump against the kerb must not throw the picture about. */
   private desvio(d: number, dt: number) { this.lado += (clamp(d, -0.8, 0.8) - this.lado) * damp(5, dt); return this.lado; }
+  /** How much the mouse has been asking for a turn that a fixed camera does not give, in radians. */ teima = 0;
   private lado = 0; /** speed, evened out: how high the views from above climb */ private ritmo = 0;
   /** Follows a heading; `slow` = how reluctantly it swings round when somebody walks towards it. */
   private segue(want: number, pitch: number, rate: number, dt: number) { this.yaw = wrapPi(this.yaw + wrapPi(want - this.yaw) * damp(rate, dt)); this.pitch += (pitch - this.pitch) * damp(3.2, dt); this.idle = 9; }
@@ -61,7 +62,7 @@ export class Cam {
   private fino = Infinity; private finoT = 0; private finoR = 0;
 
   update(dt: number) {
-    const g = this.g, c = this.c, I = g.input, pl = g.player, me = pl.me, a = me.auto, fixa = this.free || this.shot ? null : this.vista(dt), mouse = I.look(dt), look = fixa ? PARADO : mouse; this.last.copy(this.pos); this.lente = fixa === 'mapa'; let fov = g.set.fov, roll = 0;
+    const g = this.g, c = this.c, I = g.input, pl = g.player, me = pl.me, a = me.auto, fixa = this.free || this.shot ? null : this.vista(dt), mouse = I.look(dt), look = fixa ? PARADO : mouse; this.teima = fixa ? this.teima + Math.abs(mouse.x) + Math.abs(mouse.y) : Math.min(0, this.teima); this.last.copy(this.pos); this.lente = fixa === 'mapa'; let fov = g.set.fov, roll = 0;
     if (me.slot >= 0 && !me.hidden) g.crowd.vis[me.slot] = 1;
     if (this.montado && !this.free && !this.shot) { const m = this.montado; this.idle = Math.abs(look.x) + Math.abs(look.y) > 0.0015 ? 0 : this.idle + dt; this.my = clamp(this.my - look.x, -2.7, 2.7); this.mp = clamp(this.mp - look.y, -0.9, 0.9); if (this.idle > 1.4) { const q = damp(2.6, dt); this.my -= this.my * q; this.mp -= this.mp * q; } const s = Math.sin(this.my) * Math.cos(this.mp), k = Math.cos(this.my) * Math.cos(this.mp); this.dir.copy(m.u).cross(m.d).multiplyScalar(s).addScaledVector(m.d, k).addScaledVector(m.u, Math.sin(this.mp)).normalize(); this.pos.copy(m.p); this.yaw = Math.atan2(this.dir.x, this.dir.z); this.pitch = Math.asin(clamp(this.dir.y, -1, 1)); this.apply(m.fov, 0, dt); return; }
     if (this.free) { const f = this.free; this.yaw = wrapPi(this.yaw - look.x); this.pitch = clamp(this.pitch - look.y, -1.5, 1.5); this.pos.copy(f.p); this.aimAt(this.yaw, this.pitch); this.apply(f.fov, f.roll, dt); return; }

@@ -17,7 +17,8 @@ export class Pages {
   private apply() { const g = this.hud.g, I = g.input, p = this.top, on = !!p; g.paused = on && !this.title && this.list.some((q) => !q.live); this.hud.ui.classList.toggle('paged', on); this.hud.ui.dataset.page = p?.id ?? ''; this.hud.visible(!on || (p!.id === 'loja')); I.wantLock = !on || !!p!.look; I.enabled = !on || !!p!.look; if (on && !p!.look) I.unlock(); else if (!I.locked) I.lock(); }
   pop(): boolean { const p = this.list.pop(); if (!p) return false; p.closed?.(); p.el.classList.add('out'); p.el.inert = true; setTimeout(() => p.el.remove(), 180); const t = this.top; if (t) { t.el.inert = false; const f = t.el.querySelector<HTMLElement>('.was') ?? t.el.querySelector<HTMLElement>('[data-first]') ?? t.el.querySelector<HTMLElement>(PICK); if (this.hud.g.input.device !== 'toque') f?.focus({ preventScroll: true }); } this.apply(); this.hud.g.input.clear(); return true; }
   shut(id: string) { while (this.list.some((p) => p.id === id)) { const t = this.top!.id; this.pop(); if (t === id) return; } }
-  clear() { while (this.open) this.pop(); }
+  /** Back to the game, which takes the mouse; also when no page was open, as at the end of a trip, where the title screen never showed. */
+  clear() { if (!this.open) this.apply(); while (this.open) this.pop(); }
   back() { const p = this.top; if (!p) return; if (p.back && p.back() === false) return; if (this.top === p) { this.hud.g.audio?.ui('volta'); this.pop(); } }
   /** Marks where the focus was, so that closing a page comes back to it. */
   remember() { const p = this.top; if (!p) return; p.el.querySelectorAll('.was').forEach((e) => e.classList.remove('was')); (document.activeElement as HTMLElement | null)?.classList.add('was'); }
