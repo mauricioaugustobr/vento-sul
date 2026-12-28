@@ -23,6 +23,7 @@ const LUGARES: Record<string, string[]> = {
   tresreis: ['fort_e'],
   pontadoseixo: ['hotel_tb', 'piram_pb'],
   cajuacu: ['ocea_se', 'barca_se'],
+  deltadaspedras: ['muse_pi', 'estai_pi'],
 };
 const OLHAR = Array.from({ length: 27 }, (_, r) => { if (r === 26) return [0.01, 1, 0.01]; const e = -0.15 + (r % 5) * 0.27, a = r * 2.399; return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]; });
 

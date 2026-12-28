@@ -3,7 +3,7 @@ import { clamp, clipAxis, hypot, inPoly, lerp, polyArea, type V2 } from '../core
 import { PITCH, type Block, type Inst, type Layout, type Zone } from './layout.ts';
 import { LARGURA_VAGA } from './imoveis.ts';
 import { CIDADE } from './map.ts';
-import { PENSIL, type Edge, type RoadNet } from './roads.ts';
+import { PENSIL, type Edge, type RoadNet, MIRANTE } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 
 export const KERB = 0.15;
@@ -248,6 +248,7 @@ export class Ground {
       if (e.ponte === 'xis') { this.xis(e, st); for (const c of st) this.cable(c, 0.09, 0xffc21a); continue; }
       if (e.ponte === 'pensil') { this.pensil(e, st); for (const c of st) this.cable(c, 0.06, 0xc3c9cb); continue; }
       if (e.ponte === 'vao') { this.vao(e); continue; }
+      if (e.ponte === 'mirante') { this.mirante(e, st); for (const c of st) this.cable(c, 0.075, 0xdfe4e6); continue; }
       if (e.ponte === 'losango') { this.losango(e, st); for (const c of st) this.cable(c, 0.1, 0xf6f4ee); continue; }
       const solto = e.ponte === 'mastros', py = solto ? [0.3, 0.7] : [0.32, 0.68]; for (const f of py) { const s = f * e.len, p = this.net.at(h, s, 0), d = this.net.dir(h, s), yaw = Math.atan2(d[0], d[1]), top = p[2] + 44, bed = -14; for (const k of [-1, 1]) { const q = this.net.at(h, s, k * (W + 1.6)); this.box(q[0], (top + bed) / 2, q[1], 1.05, (top - bed) / 2, 1.7, yaw, T.concrete, { tint: 0xf4f1ea }); } this.box(p[0], p[2] - 3.4, p[1], W + 2.4, 1.1, 1.6, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); if (!solto) { this.box(p[0], top - 4, p[1], W + 0.6, 1.2, 1.1, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); this.box(p[0], p[2] + 22, p[1], W + 0.6, 0.8, 0.9, yaw, T.concrete, { tint: 0xf4f1ea, solid: false }); } this.box(p[0], -1.5, p[1], W + 6, 2.6, 5, yaw, T.concrete, {});
         for (let i = 1; i <= 9; i++) for (const g of [-1, 1]) for (const k of [-1, 1]) { const s2 = clamp(s + g * i * (e.len * 0.0195 + 1.4), 3, e.len - 3), a = this.net.at(h, s, k * (W + 1.6)), b = this.net.at(h, s2, k * (W + 0.2)); st.push([a[0], top - 3 - i * 1.5 + 1, a[1], b[0], b[2] + 0.9, b[1]]); } }
@@ -278,6 +279,12 @@ export class Ground {
     for (const [y, a, w, t] of [[H - 16.5, 7, 1.75, 0xf6f4ee], [H - 5, 5.2, 1.35, 0xf6f4ee], [H + 2.4, 2.6, 0.3, 0xc8322b]]) this.box(c[0], y, c[1], w, a, w, yaw, T.concrete, { tint: t, solid: false }); void C; this.box(c[0], -1.4, c[1], 7.5, 3.4, 9, yaw, T.concrete, {}); this.box(c[0], y0 - 3.2, c[1], W + 6, 1, 1.8, yaw, T.concrete, { tint: 0xf6f4ee, solid: false });
     const n = 15; for (let i = 1; i <= n; i++) for (const g of [-1, 1]) for (const k of [-1, 1]) { const y = H - 21 + 19 * (i / n), z = this.net.at(h, clamp(s + g * (10 + (i * (e.len / 2 - 18)) / n), 3, e.len - 3), k * (W + 0.2)), p = P(k * 0.9, y); st.push([p[0], p[1], p[2], z[0], z[2] + 0.9, z[1]]); }
     for (const f of [0.05, 0.16, 0.27, 0.73, 0.84, 0.95]) { const p = this.net.at(h, f * e.len, 0), v = this.net.dir(h, f * e.len), g = Math.min(this.ter.y(p[0], p[1]), 0) - 1, y1 = p[2] - 2.1; if (y1 - g > 2) this.box(p[0], (y1 + g) / 2, p[1], 3.4, (y1 - g) / 2, 1, Math.atan2(v[0], v[1]), T.concrete, {}); } this.lay.spots.ponte = (() => { const p = this.net.at(h, e.len * 0.4, 3); return { x: p[0], y: p[2], z: p[1], r: 0 }; })();
+  }
+  /** One bare mast astride the deck, with a round lookout on its head. The mast is a model that the city puts there; here are its stays, the beam it carries the deck with, its foot and the other piers. */
+  private mirante(e: RoadNet['edges'][0], st: number[][]) {
+    const h = e.id * 2, W = e.hw, s = MIRANTE.f * e.len, c = this.net.at(h, s, 0), d = this.net.dir(h, s), yaw = Math.atan2(d[0], d[1]), n = MIRANTE.n; for (let i = 0; i < n; i++) for (const g of [-1, 1]) for (const k of [-1, 1]) { const longe = Math.min(g < 0 ? s - 5 : e.len - s - 5, 142), z = this.net.at(h, clamp(s + g * (12 + ((longe - 12) * (i + 0.6)) / n), 3, e.len - 3), k * (W + 0.2)); st.push([c[0] + d[0] * g * 2.6 - d[1] * k * 0.36, c[2] + MIRANTE.de + i * MIRANTE.passo, c[1] + d[1] * g * 2.6 + d[0] * k * 0.36, z[0], z[2] + 0.9, z[1]]); }
+    this.box(c[0], c[2] - 3.2, c[1], W + 2.4, 1, 2.2, yaw, T.concrete, { tint: 0xe9e5da, solid: false }); this.box(c[0], -1.6, c[1], W + 6.4, 3, 7, yaw, T.concrete, {}); for (const f of [0.05, 0.16, 0.72, 0.84, 0.95]) { const p = this.net.at(h, f * e.len, 0), v = this.net.dir(h, f * e.len), g = Math.min(this.ter.y(p[0], p[1]), 0) - 1, y1 = p[2] - 2.1; if (y1 - g > 2) this.box(p[0], (y1 + g) / 2, p[1], 3.4, (y1 - g) / 2, 1, Math.atan2(v[0], v[1]), T.concrete, {}); }
+    this.lay.spots.ponte = (() => { const p = this.net.at(h, e.len * 0.5, 3); return { x: p[0], y: p[2], z: p[1], r: 0 }; })();
   }
   /** The old suspension bridge: two towers of riveted lattice on piers of stone, chains of iron bars from shore to shore, a truss that keeps the deck stiff and tall trestles on both sides. */
   private vao(e: RoadNet['edges'][0]) {

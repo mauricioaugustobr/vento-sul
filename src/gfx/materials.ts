@@ -33,7 +33,7 @@ export const mats = {
   grass: (a2c: boolean) => make(G.GRASS_VERT, G.GRASS_FRAG, [], { side: DoubleSide, alphaToCoverage: a2c }),
   terrain: (...own: string[]) => make(G.TERRAIN_VERT, G.TERRAIN_FRAG, own), ground: () => make(G.GROUND_VERT, G.GROUND_FRAG),
   water: () => make(G.WATER_VERT, G.WATER_FRAG, [], { transparent: true, depthWrite: true, side: DoubleSide }),
-  sky: () => make(G.SKY_VERT, G.SKY_FRAG, [], { depthWrite: false }), sign: (extra: Record<string, IUniform> = {}) => make(G.SIGN_VERT, G.SIGN_FRAG, [], {}, extra),
+  sky: () => make(G.SKY_VERT, G.SKY_FRAG, [], { depthWrite: false }), sign: (extra: Record<string, IUniform> = {}) => make(G.SIGN_VERT, G.SIGN_FRAG, [], {}, extra), /** billboards and screens */ tela: (extra: Record<string, IUniform> = {}) => make(G.SIGN_VERT, G.TELA_FRAG, [], {}, extra),
   smoke: () => make(G.SPR_VERT, G.SPR_FRAG, [], premul, { uAdd: { value: 0 } }), spark: () => make(G.SPR_VERT, G.SPR_FRAG, [], premul, { uAdd: { value: 1 } }), halo: (night: number, gain: number, pull = 0.6) => make(G.HALO_VERT, G.HALO_FRAG, [], premul, { uHalo: { value: new Vector4(0.001, gain, night, pull) } }),
   depth: (...own: string[]) => make(G.DEPTH_VERT, G.DEPTH_FRAG, own, { side: own.includes('LEAF') || own.includes('SKIN') ? DoubleSide : FrontSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }),
 };

@@ -76,11 +76,11 @@ export function biomeMap(ter: Terrain, lay: Layout): Uint8Array {
 }
 export function rgba(a: Uint8Array, n: number): DataTexture { const t = new DataTexture(a, n, n, RGBAFormat); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t; }
 
-export interface Lamp { x: number; y: number; z: number; c: number; r: number; src: number }
+export interface Lamp { x: number; y: number; z: number; c: number; r: number; src: number; /** no halo */ nua?: boolean }
 /** Street lighting baked into a map: rgb = square root of the light, a = ground height. */
 export function lampMap(ter: Terrain, lay: Layout, R = 1024): { tex: DataTexture; lamps: Lamp[] } {
   const f = new Float32Array(R * R * 3), lamps: Lamp[] = [], px = SIZE / R;
-  lay.inst.forEach((i, src) => { const L = PREFABS[i.n].lights; if (!L) return; const c = Math.cos(i.r) * i.s, s = Math.sin(i.r) * i.s; for (const l of L) { const a = l[0] as number, b = l[2] as number; lamps.push({ x: i.x + a * c + b * s, y: i.y + (l[1] as number) * i.s, z: i.z - a * s + b * c, c: parseInt(l[3] as string, 16), r: (l[4] as number) * i.s, src }); } });
+  lay.inst.forEach((i, src) => { const L = PREFABS[i.n].lights; if (!L) return; const c = Math.cos(i.r) * i.s, s = Math.sin(i.r) * i.s; for (const l of L) { const a = l[0] as number, b = l[2] as number; lamps.push({ x: i.x + a * c + b * s, y: i.y + (l[1] as number) * i.s, z: i.z - a * s + b * c, c: parseInt(l[3] as string, 16), r: Math.abs(l[4] as number) * i.s, nua: (l[4] as number) < 0, src }); } });
   const lin = (v: number) => Math.pow(v / 255, 2.2);
   for (const l of lamps) { const rr = l.r * 1.5, h = Math.max(1.5, l.y - ter.y(l.x, l.z)), i0 = Math.max(0, Math.floor((l.x - rr - X0) / px)), i1 = Math.min(R - 1, Math.ceil((l.x + rr - X0) / px)), j0 = Math.max(0, Math.floor((l.z - rr - Z0) / px)), j1 = Math.min(R - 1, Math.ceil((l.z + rr - Z0) / px)), low = Math.min(1, 0.35 + h * 0.1), cr = low * lin((l.c >> 16) & 255), cg = low * lin((l.c >> 8) & 255), cb = low * lin(l.c & 255); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const dx = X0 + (i + 0.5) * px - l.x, dz = Z0 + (j + 0.5) * px - l.z, d2 = dx * dx + dz * dz; if (d2 > rr * rr) continue; const q = 1 - d2 / (rr * rr), e = (q * q * h * h) / (d2 * 0.55 + h * h), o = (j * R + i) * 3; f[o] += cr * e; f[o + 1] += cg * e; f[o + 2] += cb * e; } }
   const a = new Uint8Array(R * R * 4); for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const k = j * R + i, o = k * 4; for (let c = 0; c < 3; c++) a[o + c] = Math.min(255, Math.sqrt(f[k * 3 + c] / 2.2) * 255); a[o + 3] = clamp(ter.y(X0 + (i + 0.5) * px, Z0 + (j + 0.5) * px), 0, 255); }

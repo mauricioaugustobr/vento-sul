@@ -1,0 +1,17 @@
+{
+  "anuncios": [
+    {"id": "anuncie", "marca": "Vento Sul", "arte": "anuncie.webp", "retrato": "anuncie-em-pe.webp", "casa": true, "site": "https://x.com/mauriciouser", "peso": 2},
+    {"id": "navio", "marca": "Rainha do Atlântico", "arte": "navio.webp", "retrato": "navio-em-pe.webp", "casa": true},
+    {"id": "guaravila", "marca": "Guaravila", "arte": "guaravila.webp", "retrato": "guaravila-em-pe.webp", "casa": true},
+    {"id": "jesuino", "marca": "Guaraná Jesuíno", "arte": "jesuino.webp", "retrato": "jesuino-em-pe.webp", "casa": true},
+    {"id": "liso", "marca": "Mercado Liso", "arte": "liso.webp", "retrato": "liso-em-pe.webp", "casa": true},
+    {"id": "xepee", "marca": "Xepee", "arte": "xepee.webp", "retrato": "xepee-em-pe.webp", "casa": true},
+    {"id": "guanabelo", "marca": "Supermercados Guanabelo", "arte": "guanabelo.webp", "retrato": "guanabelo-em-pe.webp", "casa": true},
+    {"id": "elen", "marca": "ELEN", "arte": "elen.webp", "retrato": "elen-em-pe.webp", "casa": true},
+    {"id": "aeroclube", "marca": "Aeroclube São Telmo", "arte": "aeroclube.webp", "retrato": "aeroclube-em-pe.webp", "casa": true},
+    {"id": "aberto", "marca": "Vento Sul no GitHub", "arte": "aberto.webp", "retrato": "aberto-em-pe.webp", "casa": true, "site": "https://github.com/mauricioaugustobr/vento-sul"},
+    {"id": "marenova", "marca": "Maré Nova", "arte": "marenova.webp", "retrato": "marenova-em-pe.webp", "casa": true},
+    {"id": "valadares", "marca": "Valadares", "arte": "valadares.webp", "retrato": "valadares-em-pe.webp", "casa": true},
+    {"id": "radio", "marca": "Rádio Maresia", "arte": "radio.webp", "retrato": "radio-em-pe.webp", "casa": true}
+  ]
+}

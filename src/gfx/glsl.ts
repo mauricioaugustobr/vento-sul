@@ -926,6 +926,17 @@ uniform sampler2D uAtlas; varying vec3 vP,vN; varying vec2 vU; varying float vE;
 void main(){ vec4 t=texture(uAtlas,vU); if(t.a<.4) discard; Surf s; s.a=toLin(min(t.rgb/max(t.a,.5),1.)); s.n=normalize(vN); s.r=.45; s.m=0.; s.ao=1.; s.cc=0.; s.trans=0.; s.e=s.a*vE*1.7*mix(uAtm.w,uInA.g*1.4,inside(vP))*luz(vP.xz); gl_FragColor=vec4(applyFog(shade(s,vP),vP),1.); }`;
 
 
+/** Advertising: printed paper with its own lamps (vE below 2) or a screen of small lights (2 and above), whose dots show from close by. */
+export const TELA_FRAG = /* glsl */ `
+precision highp float;
+${COMMON}
+${LIGHT}
+uniform sampler2D uAtlas; varying vec3 vP,vN; varying vec2 vU; varying float vE;
+void main(){ float l=luz(vP.xz); Surf s; s.n=normalize(vN); s.m=0.; s.ao=1.; s.cc=0.; s.trans=0.;
+  if(vE<1.9){ vec3 c=toLin(texture(uAtlas,vU).rgb); s.a=c*.9; s.r=.6; s.e=c*vE*1.5*uAtm.w*l; }
+  else { vec2 t=vec2(textureSize(uAtlas,0)), q=vU*t, w=fwidth(q); float m=smoothstep(.5,.16,max(w.x,w.y)), d=smoothstep(.47,.24,length(fract(q)-.5))*2.5; vec3 c=toLin(mix(texture(uAtlas,vU).rgb,textureLod(uAtlas,(floor(q)+.5)/t,0.).rgb,m)); s.a=vec3(.018); s.r=.55; s.e=c*(vE-2.)*mix(1.,d,m)*mix(1.7,.9,uAtm.w)*l; }
+  gl_FragColor=vec4(applyFog(shade(s,vP),vP),1.); }`;
+
 /** Grass: cards on a jittered grid that follows the camera; height and biome come from textures. */
 export const GRASS_VERT = /* glsl */ `
 ${COMMON}

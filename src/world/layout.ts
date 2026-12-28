@@ -7,6 +7,7 @@ import type { Face, RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 import { CAIS } from './casco.ts';
 import { bebidas } from './ambulantes.ts';
+import { midia } from './midia.ts';
 import { apartamentos, type Imovel } from './imoveis.ts';
 import { PREDIOS } from './predios.ts';
 import { Calcadas } from './calcadas.ts';
@@ -46,19 +47,21 @@ export class Layout {
   constructor(net: RoadNet, ter: Terrain) {
     this.net = net; this.ter = ter;
     for (const e of net.edges) for (let i = 0; i + 1 < e.p.length; i++) { const a = e.p[i], b = e.p[i + 1], w = e.hw + Math.max(...e.walk) + 6; this.segs.addBox(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, [e.id, i]); }
-    if (CIDADE.monta) { this.zones(); CIDADE.monta(this); for (const [uf, at] of CIDADE.sabores ?? []) if (!this.sabor(SABORES.findIndex((s) => s.uf === uf), at)) this.apertos.push('barraca ' + uf); bebidas(this); this.passeios(); return; }
+    if (CIDADE.monta) { this.zones(); CIDADE.monta(this); for (const [uf, at] of CIDADE.sabores ?? []) if (!this.sabor(SABORES.findIndex((s) => s.uf === uf), at)) this.apertos.push('barraca ' + uf); bebidas(this); midia(this); this.passeios(); return; }
     this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre(); this.navio(); this.saidas();
     // Last so that adding the signs does not move the procedurally placed buildings.
     for (const p of this.cais) this.put('placa_obra', p.x + 4.8, p.z - 5.8, Math.PI, { s: 0.84 });
-    this.imoveis = apartamentos(this); bebidas(this); this.passeios();
+    this.imoveis = apartamentos(this); bebidas(this); midia(this); this.passeios();
   }
-  /** The way of the people on foot past everything that stands on the pavements. */ calcadas!: Calcadas; private bancas: { i: Inst; he: number; s: number }[] = [];
+  /** The way of the people on foot past everything that stands on the pavements. */ calcadas!: Calcadas; private bancas: { i: Inst; he: number; s: number }[] = []; /** This stands on a pavement and goes again if nobody gets past it. */ estreita(i: Inst, he: number, s: number) { this.bancas.push({ i, he, s }); } /** what carries advertising */ midia: Inst[] = [];
   /** A newsstand that leaves no room to get past goes, and nobody parks inside of a wall or a fence. */
-  private passeios() { const C = (this.calcadas = new Calcadas(this.net, this)), fora = new Set<Inst>(); for (const b of this.bancas) if (!C.passagem(b.he, b.s)) { fora.add(b.i); C.tira(b.i); } if (fora.size) this.inst = this.inst.filter((i) => !fora.has(i)); this.parked = this.parked.filter((p) => C.cabe(p.x, p.z, p.r, 0.88, 2.1)); }
+  private passeios() { /* a tree in the middle of an avenue is fine between the lanes, not in one */ this.plants = this.plants.filter((p) => this.roadDist(p.x, p.z, false) > 0 || (this.net.nearestLane(p.x, p.z, undefined, 9)?.d ?? 9) > 1.8); const C = (this.calcadas = new Calcadas(this.net, this)), fora = new Set<Inst>(); for (const b of this.bancas) if (!C.passagem(b.he, b.s)) { fora.add(b.i); C.tira(b.i); } if (fora.size) { this.inst = this.inst.filter((i) => !fora.has(i)); this.midia = this.midia.filter((i) => !fora.has(i)); } this.parked = this.parked.filter((p) => C.cabe(p.x, p.z, p.r, 0.88, 2.1)); }
 
   // ---- helpers
   /** Distance from a point to the outer edge of the nearest road or pavement (negative inside); 99 when far away. */
   roadDist(x: number, z: number, withWalk = true): number { let m = 99; for (const [id, i] of this.segs.at(x, z)) { const e = this.net.edges[id], a = e.p[i], b = e.p[i + 1], d = Math.sqrt(segDist2(x, z, a[0], a[1], b[0], b[1])), right = (x - a[0]) * -(b[1] - a[1]) + (z - a[1]) * (b[0] - a[0]) > 0; m = Math.min(m, d - e.hw - (withWalk ? e.walk[right ? 0 : 1] : 0)); } return m; }
+  /** Goes away from the road, a step at a time, until there are `d` metres to its edge. */
+  afasta(x: number, z: number, d: number): V2 { for (let n = 0; n < 60 && this.roadDist(x, z) < d; n++) { let b: V2 = [x, z], m = -1e9; for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU, q: V2 = [x + Math.cos(a) * 1.2, z + Math.sin(a) * 1.2], v = this.roadDist(q[0], q[1]); if (v > m) { m = v; b = q; } } [x, z] = b; } return [x, z]; }
   blockAt(x: number, z: number): Block | null { for (const b of this.blocks) { const m = (this.largo.get(b) ?? this.mede(b)); if (Math.abs(x - b.cx) < m && Math.abs(z - b.cz) < m && inPoly(b.poly, x, z)) return b; } return null; }
   private largo = new Map<Block, number>(); private mede(b: Block): number { let m = 0; for (const p of b.poly) m = Math.max(m, Math.abs(p[0] - b.cx), Math.abs(p[1] - b.cz)); this.largo.set(b, m); return m; }
   /** Walkable ground: terrain plus the raised city slabs. */
