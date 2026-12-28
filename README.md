@@ -49,6 +49,7 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **Falta de luz**: em dias que ninguém escolhe, um transformador estoura e o bairro inteiro apaga: postes, janelas, vitrines, letreiros, semáforos e o elevador com você dentro. Abra o celular, ligue para 0800 SEM LUZ, digite um, espere na fila ouvindo Beethoven, anote o protocolo e espere mais. Um dia o Seu Valdir e o Cleiton chegam de Hum Mil, encostam a escada no poste e a rua grita “Aêêê! Voltou!”.
 - **Paraquedas para tudo**: a Escola Cai-Cai leva você de avião a 1.200 m, de helicóptero sobre a praia ou direto ao topo de torres, guindaste e pedra. Dá cambalhota e parafuso, abre o macacão com asas, solta fumaça colorida e mira no alvo. O casal salta junto. Há velames com bandeira, calçadão, São João, onça e frevo, asa-delta na rampa do morro (siga os urubus), caixas que caem do céu e paraquedas até para o carro.
 - **O Juvenal**: de vez em quando passa um cavalo pedalando uma bicicleta. Ninguém sabe explicar.
+- **O vira-lata caramelo**: em toda cidade ele dorme encostado na parede, passeia pela calçada, espera o sinal, fareja, se coça e corre latindo atrás de moto. Fique por perto e ele vem abanando o rabo. Faça carinho, divida um pão de queijo e, quando menos esperar, foi ele quem adotou o casal: ganha coleira, anda ao lado, pula para o banco de trás do carro e viaja junto. Nada no jogo machuca o caramelo.
 - **O carrinho da firma com escada no teto**: pegue a escada extensível, estique, encoste num muro ou poste e suba nos telhados.
 - **Um arsenal com sotaque**: 26 armas inventadas e modeladas peça por peça, da pistola Garça à Sanfona de cento e vinte notas, do Rojão de São João ao chinelo da mãe, que voa e volta para a mão. Seis tipos de munição (a de borracha derruba sem matar), três coletes, granada, fumaça que esconde, bombinhas que distraem e pintura por conta da casa.
 - **Pipa no céu do morro**: 30 pipas de papel de seda escondidas pela cidade, cada uma com desenho e nome. Ache, suba numa laje do Morro da Candeia e solte: dê linha, recolha, faça pirueta e cruze com as pipas da vizinhança. Quem puxa melhor corta, sempre com linha limpa, sem cerol. Se a sua voar, corra atrás.
@@ -226,7 +227,6 @@ Correções, traduções, missões, veículos e ideias são bem-vindos. Comece p
 ### Para a próxima versão
 
 - Shopping de dois andares, com lojas de roupa, calçado e equipamento, praça de alimentação e escada rolante
-- Vira-lata caramelo que anda, abana o rabo e faz amizade
 - UPA 24 horas, com fila para o médico e o raio X quebrado
 - Abertura e diário que deixem a história mais clara
 - Mais leveza em computadores e celulares simples

@@ -12,6 +12,63 @@ def one(pack, br=80): return lambda f: ONE.__setitem__(f.__name__, (f, pack, br)
 def lap(pack, br=80): return lambda f: LOOP.__setitem__(f.__name__, (f, pack, br)) or f
 
 
+# ------------------------------------------------------------------ the caramel mongrel
+def _cao(n):
+    """A recording given to everybody (CC0, freesound.org/s/<n>), resampled to our rate."""
+    from scipy.io import wavfile
+    f = os.path.join(ROOT, 'assets-src/fontes/cao', f'{n}.wav')
+    if not os.path.exists(f): raise SystemExit(f'Falta {f}: baixe em https://freesound.org/s/{n}/ (CC0)')
+    r, x = wavfile.read(f); x = x.astype(float) / 32768; x = x.mean(1) if x.ndim > 1 else x
+    from scipy.signal import resample_poly; from math import gcd; g = gcd(SR, r); return resample_poly(x, SR // g, r // g)
+
+
+@one('bicho')
+def latido():
+    """Barks of one real dog of middle size, taken apart: five that differ enough to follow each other."""
+    x = _cao(274471); o = []
+    for at, up, T in ((1.56, 1., .42), (2.95, .97, .30), (3.3, 1.02, .42), (5.19, .98, .42), (16.92, 1., .42)):
+        y = x[sec(at - .03):sec(at + T)].copy(); e = np.sqrt(np.convolve(y * y, np.ones(240) / 240, 'same')); k = max(0, int(np.argmax(e > e.max() * .12)) - 200); y = y[k:]; n = np.arange(int(len(y) / up)) * up; y = np.interp(n, np.arange(len(y)), y)
+        t = np.arange(len(y)) / SR; y *= np.exp(-np.maximum(0, t - .19) * 13); y = lp(hp(y, 170), 9500) + .22 * bp(y, 1500, 1.2); o.append(fin(wet(y, room(.32, .012, 5200), .10), .92, 0, .05, 150))
+    return o
+
+
+@one('bicho')
+def ganido():
+    """A whine: pitch and strength of every partial are followed through a recorded one and sung again without the kennel around it."""
+    x = _cao(57596); o = []
+    for a, b, k in ((4.44, 4.72, .92), (5.0, 5.42, .88), (6.22, 6.66, .9)):
+        N, H = 2048, 240; y = np.r_[np.zeros(N // 2), x[sec(a):sec(b)], np.zeros(N)]; w = np.hanning(N); F = np.abs([np.fft.rfft(y[i:i + N] * w, 8192) for i in range(0, len(y) - N, H)]); fr = np.fft.rfftfreq(8192, 1 / SR); m = (fr > 520) & (fr < 1350); f0 = fr[m][F[:, m].argmax(1)]; f0 = np.convolve(np.r_[f0[:1], f0, f0[-1:]], np.ones(3) / 3, 'valid')
+        T = len(f0) * H / SR; t = tt(T); tk = np.arange(len(f0)) * H / SR; f = np.interp(t, tk, f0) * k; ph = 2 * np.pi * np.cumsum(f * (1 + .004 * drift(T, 30, -1, 1))) / SR; z = np.zeros(len(t))
+        for h in range(1, 8): am = np.array([F[i, np.abs(fr - f0[i] * h) < 60].max() if f0[i] * h < 12000 else 0. for i in range(len(f0))]); fl = np.percentile(F[:, (fr > 3000) & (fr < 6000)], 60); z += np.interp(t, tk, np.maximum(0, am - fl)) * np.sin(ph * h + h * .7)
+        z /= np.abs(z).max(); ar = bp(white(T), 2600, .8); z = z + .05 * ar / np.abs(ar).max() * np.abs(z); o.append(fin(wet(z, room(.3, .012, 6000), .12), .72, 0, .05, 260))
+    return o
+
+
+@one('bicho')
+def ofego():
+    """Panting: short breaths out and in, three a second, through an open mouth."""
+    o = []
+    for v in range(3):
+        x = np.zeros(sec(1.9)); at = .02
+        for i in range(10):
+            fora = i % 2 == 0; T = rr(.12, .15) if fora else rr(.10, .13); t = tt(T); u = t / T; g = white(T); g = bp(g, rr(820, 980) if fora else rr(1350, 1600), 1.1) + .5 * bp(g, rr(2300, 2700), 1.4) + .22 * bp(g, 5200, 1); g *= np.sin(np.pi * u ** .7) ** 1.4; put(x, g / np.abs(g).max(), at, (1. if fora else .55) * rr(.85, 1.) * min(1, .5 + i * .2) * min(1, (10 - i) * .4)); at += T + rr(.03, .05)
+        o.append(fin(x, .5, 0, .08, 200))
+    return o
+
+
+@one('bicho')
+def mastiga():
+    """A cheese bread in two bites: crust, a wet tongue, and it is gone."""
+    o = []
+    for v in range(2):
+        x = np.zeros(sec(1.5)); at = .03
+        for i in range(7):
+            T = .09; g = bp(white(T), rr(1700, 2600), .9) * env(np.ones(sec(T)), .002, rr(.012, .022)) * rr(.6, 1.); put(x, g / np.abs(g).max(), at, rr(.5, 1.)); [put(x, env(hp(white(.01), 3000), .0003, .0012), at + rr(0, .05), rr(.2, .5)) for _ in range(5)]
+            m = bp(white(.10), rr(520, 700), 2.2) * np.sin(np.pi * tt(.10) / .10) ** 2; put(x, m / np.abs(m).max(), at + .07, .45); at += rr(.15, .20)
+        o.append(fin(x, .62, 1.1, .08, 160))
+    return o
+
+
 # ------------------------------------------------------------------ Juvenal and his bicycle
 @one('bici')
 def campainha():

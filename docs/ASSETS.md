@@ -160,6 +160,17 @@ Cada personagem tem uma receita de rosto em `LOOK`, dentro de `tools/people/cast
 
 O cabelo guarda na textura a direção de cada mecha, e o brilho corre por ela (`gT` em `src/gfx/glsl.ts`).
 
+## O vira-lata caramelo
+
+O corpo é uma escultura por fórmulas (`tools/people/caramelo.py`), conferida com fotos livres de cães de rua: lombo, peito fundo, pernas finas, orelha que dobra na ponta, rabo de três juntas, pelo caramelo com barriga, meias e ponta do rabo claras. Sai em três níveis de detalhe e usa os mesmos 45 ossos das pessoas, cada um no lugar de um osso de cachorro (a lista está no alto do arquivo), por isso é desenhado junto com a multidão.
+
+```
+python tools/people/caramelo.py saida/p/caramelo.glb
+ASSETS=saida node tools/pack.mjs p
+```
+
+Nenhum movimento é gravado: `src/actors/cao.ts` põe as patas no chão na ordem em que um cachorro as põe (passo, trote e galope, com a passada crescendo conforme a velocidade) e o corpo, o pescoço e o rabo acompanham. As poses são listas de medidas na tabela `POSES`. O que ele resolve fazer está em `src/game/caramelo.ts`. O pelo é o material 40 (`pelagem` em `src/gfx/glsl.ts`); 41 é o que é molhado, como olho e focinho; 42, o resto.
+
 ## O Juvenal
 ### Roupas do casal
 

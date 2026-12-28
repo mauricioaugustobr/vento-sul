@@ -15,6 +15,7 @@ As cinco cantigas e as cinco peças para piano do *Rainha do Atlântico* usam [p
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) (decodificador incluído no three.js) | modelos compactos | MIT |
 | Righteous, Barlow, Barlow Condensed, Lobster, Alfa Slab One, Pacifico, Anton, Bungee, Archivo Black, Fira Sans, Fira Sans Condensed, Russo One | letras da interface e das placas | SIL Open Font License 1.1, via [Fontsource](https://fontsource.org) |
 | Malha base, proporções, algumas roupas, cabelos e texturas de pele do [MakeHuman](http://www.makehumancommunity.org) e do [MPFB2](https://github.com/makehumancommunity/mpfb2) | ponto de partida dos personagens | CC0 1.0 (domínio público) |
+| Latidos de [nick121087](https://freesound.org/s/274471/) e ganido de filhote de [cognito perceptu](https://freesound.org/s/57596/), no Freesound, achados na coleção [FSD50K](https://zenodo.org/records/4060432) | a voz do vira-lata caramelo: os latidos foram recortados e limpos; o ganido foi cantado de novo por cima da gravação | CC0 1.0 (domínio público) |
 | Movimentos dos personagens: [banco de captura de movimento da Carnegie Mellon University](http://mocap.cs.cmu.edu), em BVH por B. Hahne (cgspeed) | andar, correr, pular, cair, levantar, nadar, brigar, dançar, conversar e dezenas de outros gestos de pessoas reais | uso livre, inclusive comercial, sem restrição |
 
 ### Sobre o material do MakeHuman

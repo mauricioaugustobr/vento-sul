@@ -274,6 +274,20 @@ vec3 dicoCloth(float panel) {
 }
 vec3 nmap(vec3 N,vec3 P,vec2 uv,vec2 t){ vec3 a=dFdx(P),b=dFdy(P); vec2 c=dFdx(uv),d=dFdy(uv); vec3 e=cross(b,N),f=cross(N,a),T=e*c.x+f*d.x,B=e*c.y+f*d.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); return normalize(N+(T*t.x-B*t.y)*k); }
 #endif
+#ifdef SKIN
+/** A short coat, on the body as it was sculpted: hairs lie backwards along head and trunk and downwards on the legs. Seen from three sides and blended, because an animal has no seams. */
+void pelagem(inout Surf s,vec3 n,float dist){
+  float w=1.-smoothstep(3.5,11.,dist), perna=smoothstep(.41,.33,vLp.y), rabo=smoothstep(-.33,-.40,vLp.z); if(w<=0.) return;
+  vec3 a=pow(abs(n),vec3(5.)); a/=a.x+a.y+a.z; vec3 p=vLp+vec3(.004,.003,.004)*sin(vLp.zxy*23.); float al=mix(p.z,p.y,max(perna,rabo));
+  vec2 q0=vec2(mix(p.y,p.z,max(perna,rabo)),al), q1=vec2(p.x,p.z), q2=vec2(p.x,p.y);
+  #define FIO(q) (det(vec2((q).x*11.,(q).y*1.5),0.).b*.62+det(vec2((q).x*4.1+.37,(q).y*.8),2.).b*.5)
+  float f=0.; if(a.x>.02) f+=a.x*FIO(q0); if(a.y>.02) f+=a.y*FIO(q1); if(a.z>.02) f+=a.z*FIO(q2); f-=.52;
+  s.a*=1.+f*.58*w; s.ao*=1.+f*.25*w; s.trans=.25;
+  // which way a hair points now: the direction it has on the sculpture, carried over to the moving body
+  vec3 g=mix(mix(vec3(0.,-.18,-1.),vec3(0.,-1.,-.12),perna),vec3(0.,.8,-.6),rabo), l1=dFdx(vLp), l2=dFdy(vLp); float A=dot(l1,l1), B=dot(l1,l2), C=dot(l2,l2), D=A*C-B*B, r1=dot(g,l1), r2=dot(g,l2);
+  if(D>1e-20){ vec3 W=((C*r1-B*r2)*dFdx(vP)+(A*r2-B*r1)*dFdy(vP))/D; W-=s.n*dot(W,s.n); float l=length(W); if(l>1e-4){ gT=W/l; gS=clamp(.42+f*.7,.05,.9)*w; } }
+}
+#endif
 uniform vec4 uFlash; // rgb tint and amount (hit feedback, ghosts)
 float bit(float s,float b){ return mod(floor(s/b),2.); }
 bool is(float k){ return abs(vK-k)<.5; }
@@ -445,7 +459,11 @@ void main(){
 #endif
 #ifdef SKIN
   float al=1.; vec4 tc=texture(uTA,vec3(vU,vL)), tn=texture(uTB,vec3(vU,vL)); vec2 nt=tn.rg*2.-1.; s.ao*=tn.b; bool hair=vK>10.5&&vK<11.5, eye=vK>15.5&&vK<16.5;
-  if(vK<10.5){
+  bool bicho=vK>39.5; /* animals: 40 a short coat, 41 what is wet (eyes, nose), 42 anything else; their colour is in the corners */
+  if(bicho){
+    s.a=vec3(1.); s.ao=clamp(vC.a,0.,1.); nt=vec2(0.); if(vK<40.5) pelagem(s,ln,dist); else if(vK<41.5) s.cc=1.;
+  }
+  else if(vK<10.5){
     float beard=tn.a*(1.+.18*(1.-tn.a));
     s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,beard),tc.a);
     s.trans=1.-beard*.8;
@@ -536,7 +554,7 @@ void main(){
     s.ao=mix(.34,1.,s.ao)*.93;
   }
   else { if(vK>17.5&&vK<18.5&&vC2.x>1.5){ s.a=dicoCloth(floor(vC.b*3.984+.5)); } else if(vK>17.5&&vK<18.5){ float p=floor(vC.b*3.984+.5); vec2 q=vec2((mod(p,2.)+clamp(vC.r,.002,.998))*.5,(p<1.5?clamp(vC.g,.002,.998)*608.:608.+clamp(vC.g,.004,.996)*240.)/848.); vec3 k=texture(uTC,vec3(q,max(vC2.x,0.))).rgb; s.a=tc.rgb*2.*(vC2.x<-.5?vC1:toLin(k)); } else s.a=tc.rgb*mix(vec3(1.),2.*mix(vC1,vC2,tn.a),tc.a); vec4 q=cube(vLp,ln,T,B); float w=smoothstep(7.,1.5,dist)*step(s.m,.5)*step(.45,s.r); vec3 d=det(q.xy*21.,15.); s.a*=1.+.26*(d.b-.5)*w; nt+=(d.rg*2.-1.)*.16*w; }
-  if(vK<17.5||vK>18.5) s.a*=max(vC.rgb,0.); if(!eye) s.n=nmap(N,vP,vU,nt*(1.05-.25*length(nt)));
+  if(vK<17.5||vK>18.5) s.a*=max(vC.rgb,0.); if(!eye&&!bicho) s.n=nmap(N,vP,vU,nt*(1.05-.25*length(nt)));
 #else
   { if(is(1.)||is(21.)) s.a*=vC1; else if(is(2.)||is(22.)) s.a*=vC2; else if(is(25.)){ s.e=mix(vC.rgb*uAtm.w*11.,vC.rgb*uInA*5.,inside(vP))*luz(vP.xz)*(1.-vB.w); } else if(is(26.)){ s.e=mix(vC.rgb*uAtm.w*1.2,vC.rgb*uInA*1.7,inside(vP))*luz(vP.xz); } else if(is(28.)){ s.e=vC.rgb*(8.+4.*sin(uTime*23.+vLp.y*30.)); } else if(is(27.)){ s.a*=s.m>.5?vC2:vC1; s.m=0.; s.trans=.45; float w=smoothstep(9.,2.,dist); if(w>0.){ vec4 q=cube(vLp,ln,T,B); s.a*=1.+.34*(det(q.xy*9.,15.).b-.5)*w; } } else if(is(3.)){ s.a*=.2; s.r=.07; } else if(is(36.)){ s.a*=mix(vec3(.77,.75,.68),vC1,.42); s.r=.35; } else if(is(24.)&&vB.w>.2){ vec4 d=wood(vLp,vB.w); s.a*=.62+.72*d.z; s.r=clamp(s.r+.2*(.5-d.w),.2,1.); } else if(is(24.)||is(29.)||is(30.)){ vec4 q=cube(vLp,ln,T,B); vec3 d=det(q.xy*.7,vK>29.5?7.:vK>28.5?8.:9.); s.a*=.55+.75*d.b; }
 #ifdef PROP
@@ -643,7 +661,7 @@ precision highp float; varying vec2 vU; varying float vK; flat varying float vL;
 ${FOLHAS}
 void main(){
 #ifdef SKIN
-  if((abs(vK-11.)<.5||vK>30.5)&&texture(uTA,vec3(vU,vL)).a<.42) discard;
+  if((abs(vK-11.)<.5||(vK>30.5&&vK<39.5))&&texture(uTA,vec3(vU,vL)).a<.42) discard;
 #endif
 #ifdef LEAF
   if(eFolha(vK)&&texture(uLeaf,vU).a<.4) discard;

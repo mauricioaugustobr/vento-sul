@@ -13,6 +13,10 @@ describe('passos', () => {
     expect(passou).toBe(postes.length);
   });
   it('quem quer atravessar espera no meio-fio, diante da faixa', () => {
-    g.peds!.paused = false; g.player.warp(230, g.phys.floor(230, -200, 200) + 0.05, -200, 0); const M = (g.peds as unknown as { map: Map<{ p: { x: number; z: number } }, { st: string; e: { cross: number; beira: number; p: [number, number][] } }> }).map; let espera = 0, longe = 0; run(g, 70, () => { for (const [p, d] of M) if (d.st === 'espera') { espera++; const A = d.e.p[d.e.beira], B = d.e.p[d.e.beira + 1]; if (Math.min(Math.hypot(p.p.x - A[0], p.p.z - A[1]), Math.hypot(p.p.x - B[0], p.p.z - B[1])) > 1.4) longe++; } return false; }); expect(espera).toBeGreaterThan(30); expect(longe / espera).toBeLessThan(0.05);
-  });
+    g.peds!.paused = true; g.player.warp(230, g.phys.floor(230, -200, 200) + 0.05, -200, 0); run(g, 0.5); const n = g.net, C = g.lay.calcadas, faixas = n.walks.map((w, k) => ({ w, k, d: Math.hypot(w.p[0][0] - 230, w.p[0][1] + 200) })).filter((q) => q.w.cross >= 0 && q.d < 90).sort((a, b) => a.d - b.d).slice(0, 6); expect(faixas.length).toBeGreaterThan(3); let esperou = 0;
+    for (const { k } of faixas) { // somebody comes to the zebra when the light for people has just turned red
+      const e = C.caminho(k), fechado = (t = g.time) => !n.walkSignal(e.cross, t); if (!run(g, 60, () => fechado() && fechado(g.time + 7) && !fechado(g.time - 1.5))) continue; const [x, z] = e.p[0], p = g.person('p_tee', x, g.lay.ground(x, z), z, 0), d = g.peds!.add(p) as unknown as { st: string; e: typeof e; dir: number; seg: number; pace: number }; Object.assign(d, { st: 'anda', e, dir: 1, seg: Math.min(1, e.p.length - 1), pace: 1.4 }); const A = e.p[e.beira], B = e.p[e.beira + 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); let longe = 0;
+      run(g, 6.5, () => { if (d.st === 'espera') { esperou++; if (Math.hypot(p.p.x - A[0], p.p.z - A[1]) > 1.4) longe++; } const s = ((p.p.x - A[0]) * (B[0] - A[0]) + (p.p.z - A[1]) * (B[1] - A[1])) / L; expect(fechado() && d.e === e && s > 1.2, 'on the road at a red light').toBe(false); return false; }); expect(longe).toBe(0); g.dismiss(p);
+    } expect(esperou).toBeGreaterThan(60);
+  }, 120000);
 });
