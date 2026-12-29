@@ -129,7 +129,7 @@ A current browser (Chrome, Edge, Firefox or Safari) with WebGL 2. It downloads a
 
 The karaoke microphone is off by default. To see your voice level, select **Enable microphone** and grant access in your browser. The game uses the microphone only to measure volume on your device. It never records or sends your audio. Select **Turn off microphone** at any time. The microphone also switches off when you leave karaoke or hide the game tab.
 
-The game keeps your progress in your browser only. The official site may count visits with Google Analytics: people in Europe are counted only if they accept, and anybody can refuse on the title screen or in *Settings*. Besides visits it counts clicks in the menus, missions, trips, and which street adverts were seen or opened. Names and e-mail addresses are never sent.
+The game keeps your progress in your browser only. The official site uses Google Analytics cookies to count visits only if you agree. You can decline on the title screen or change your choice at any time in *Settings*. The game never sends your name, email address, clicks, errors, ad views or gameplay activity to Analytics.
 
 Copies of the game send nothing to that account. To count the visits of your own copy, change the id and the address in `src/core/visitas.ts`.
 

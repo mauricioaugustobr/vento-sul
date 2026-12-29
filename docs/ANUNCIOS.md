@@ -34,7 +34,7 @@ Os nomes das cidades são os mesmos dos arquivos em [`src/world/cidades`](../src
 
 - Todo anúncio pago leva a palavra **PUBLICIDADE** escrita na própria arte. O artigo 36 do Código de Defesa do Consumidor pede que a publicidade seja reconhecida na hora.
 - Quem paga entra primeiro. Cada visita mostra até seis anúncios; os da casa ocupam as vagas que sobrarem.
-- O jogo não envia dado nenhum do jogador ao anunciante. Ele conta quantos segundos cada anúncio ficou à vista e quantas vezes a página foi aberta. Se o site tiver Google Analytics, esses números chegam lá com o nome do anúncio e o da cidade, e mais nada.
+- O jogo não envia dados do jogador ao anunciante. O tempo de exibição e os cliques em cada anúncio são contados apenas no aparelho do jogador e não são enviados ao Google Analytics.
 - São Garoa não tem outdoor, porque São Paulo os proibiu na Lei Cidade Limpa. Lá os anúncios ficam nos telões e nos relógios.
 
 ## Antes de vender um espaço

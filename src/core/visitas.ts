@@ -1,46 +1,82 @@
-// Counts visits, clicks in the menus and the steps of the story with Google Analytics, and only on the official address: a copy of the game never reports to this account.
-// To count the visits of your own copy, put your own id ("G-...") and your own address here.
-import { guardaFonte, original } from './i18n.ts';
-
-export const CONTA = { id: '', host: 'mauricioaugustobr.github.io' };
-
+// The official game counts page visits only after an explicit yes, regardless of location.
+export const CONTA = { id: 'G-4ND0NBK4FL', host: 'mauricioaugustobr.github.io' };
+const PATH = '/vento-sul/', KEY = 'vento-sul.visitas', PREFIX = 'ventosul';
 export type Escolha = 'sim' | 'nao' | null;
-const KEY = 'vento-sul.visitas', EUROPA = /^(Europe|Arctic)\/|^Atlantic\/(Azores|Canary|Faeroe|Faroe|Madeira|Reykjavik)$|^Asia\/(Famagusta|Nicosia)$/;
-/** `agora` = the visit counts, `espera` = it counts after a yes (people in Europe are asked first), `nunca` = not on this address or not wanted. */
-export function quando(id: string, host: string, aqui: string, escolha: Escolha, fuso: string): 'agora' | 'espera' | 'nunca' {
-  if (!/^G-[A-Z0-9]{4,}$/.test(id) || aqui !== host || escolha === 'nao') return 'nunca'; return escolha === 'sim' || !EUROPA.test(fuso) ? 'agora' : 'espera';
+type Janela = Window & { dataLayer?: unknown[]; [key: `ga-disable-${string}`]: boolean };
+const janela = () => window as unknown as Janela;
+
+function oficial() {
+  if (typeof location === 'undefined' || !/^G-[A-Z0-9]{4,}$/.test(CONTA.id) || location.origin !== 'https://' + CONTA.host) return false;
+  const q = new URLSearchParams(location.search);
+  return (location.pathname === PATH || location.pathname === PATH + 'index.html') &&
+    !navigator.webdriver && !q.has('manual') && !q.has('norender') && !q.has('direto');
 }
 
-type Dados = Record<string, string | number | boolean>; type Janela = Record<string, unknown> & { dataLayer?: unknown[] };
-const escolha = (): Escolha => { try { const v = localStorage.getItem(KEY); return v === 'sim' || v === 'nao' ? v : null; } catch { return null; } };
-const agora = () => quando(CONTA.id, CONTA.host, location.hostname, escolha(), Intl.DateTimeFormat().resolvedOptions().timeZone ?? '');
-let L: unknown[] | null = null, ouve = false, antes: [string, Dados][] = []; function gtag(..._a: unknown[]) { L?.push(arguments); }
-
-/** What a click is called in the reports: the Portuguese text of the button in every language, without prices and counts, so that one button is one line. */
-export const rotulo = (s: string): string => original(s.replace(/\s+/g, ' ').trim()).replace(/R\$\s*[\d.,]+|\d[\d.,:]*/g, '#').replace(/\s+/g, ' ').trim().slice(0, 60);
-/** The first line of a button; what stands below it changes with the game. */
-const nome = (b: HTMLElement): string => b.dataset.clique ?? b.getAttribute('aria-label') ?? [...b.childNodes].map((n) => (n.nodeType === 3 ? n.nodeValue : n instanceof HTMLElement && n.tagName !== 'SMALL' ? n.textContent : '') ?? '').find((t) => t.trim()) ?? b.className;
-function escuta() {
-  if (ouve) return; ouve = true; guardaFonte();
-  document.addEventListener('click', (e) => { const b = (e.target as Element | null)?.closest?.<HTMLElement>('button, a[href]'); if (!b) return; const n = rotulo(nome(b)); if (!n) return; const d: Dados = { botao: n, tela: b.closest<HTMLElement>('[data-page]')?.dataset.page || 'jogo' }; if (b instanceof HTMLAnchorElement) d.destino = new URL(b.href, location.href).host; visitas.anota('clique', d); }, true);
-  // what went wrong, in one short line and a few times at most: no other way to hear about a phone that cannot open the game
-  let n = 0; const erro = (m: unknown) => { if (n++ < 4) visitas.anota('exception', { description: String((m as Error)?.message ?? m).slice(0, 90), fatal: false }); }; addEventListener('error', (e) => { if (e.message) erro(e.message); }); addEventListener('unhandledrejection', (e) => erro(e.reason));
+let memoria: Escolha = null;
+function escolha(): Escolha {
+  if (memoria !== null) return memoria;
+  try { const v = localStorage.getItem(KEY); return v === 'sim' || v === 'nao' ? v : null; } catch { return null; }
 }
-/** Loads the tag once. Advertising stays off for good. */
+
+// A city change reloads the document. main.ts consumes these flags immediately after abre().
+function viagem() {
+  try { return !!(sessionStorage.getItem('vento-sul.viagem') || sessionStorage.getItem('vento-sul.novo')); }
+  catch { return false; }
+}
+
+function gtag(..._args: unknown[]) { janela().dataLayer?.push(arguments); }
 function liga() {
-  const w = window as unknown as Janela; w['ga-disable-' + CONTA.id] = false; escuta(); if (w.dataLayer) return; L = w.dataLayer = [];
-  gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' }); gtag('js', new Date()); gtag('config', CONTA.id, { allow_google_signals: false, allow_ad_personalization_signals: false }); for (const [n, d] of antes) gtag('event', n, d); antes = [];
-  const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + CONTA.id; document.head.append(s);
+  const w = janela(), chave = `ga-disable-${CONTA.id}` as const;
+  if (w.dataLayer) {
+    if (w[chave]) { w[chave] = false; gtag('consent', 'update', { analytics_storage: 'granted' }); }
+    return;
+  }
+  w[chave] = false;
+  w.dataLayer = [];
+  gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+  gtag('js', new Date());
+  // config sends a single automatic page_view. Never forward query strings or gameplay events.
+  gtag('config', CONTA.id, {
+    page_location: location.origin + PATH, page_referrer: '', page_title: 'Vento Sul',
+    cookie_prefix: PREFIX, cookie_path: PATH, cookie_domain: CONTA.host,
+    allow_google_signals: false, allow_ad_personalization_signals: false,
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY && e.key !== null) return;
+    memoria = null;
+    if (escolha() !== 'sim') desliga();
+  });
+  try {
+    const s = document.createElement('script');
+    s.async = true;
+    s.dataset.visitas = '';
+    s.referrerPolicy = 'no-referrer';
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + CONTA.id;
+    document.head.append(s);
+  } catch { /* a blocked tag must not interrupt boot */ }
 }
+
+function desliga() {
+  const w = janela();
+  w[`ga-disable-${CONTA.id}`] = true;
+  if (w.dataLayer) gtag('consent', 'update', { analytics_storage: 'denied' });
+  // Other projects share the GitHub Pages domain. Only expire our two cookies.
+  for (const nome of [PREFIX + '_ga', PREFIX + '_ga_' + CONTA.id.slice(2)]) {
+    try { document.cookie = `${nome}=; Max-Age=0; path=${PATH}; domain=${CONTA.host}`; } catch { /* cookies blocked */ }
+  }
+}
+
 export const visitas = {
-  /** the counter is set up for this address */ get tem() { return typeof location !== 'undefined' && quando(CONTA.id, CONTA.host, location.hostname, 'sim', '') === 'agora'; },
-  /** nobody has answered the notice yet */ get pergunta() { return this.tem && escolha() === null; },
-  get conta() { return agora() === 'agora'; },
-  abre() { if (this.tem) guardaFonte(); if (agora() === 'agora') liga(); },
-  /** Notes something that happened: `jogo_novo`, `missao_fim`, `viagem`… Never a name, an address or anything else about the person. */
-  anota(evento: string, dados: Dados = {}) { if (!this.tem) return; const q = agora(); if (q === 'agora' && L) gtag('event', evento, dados); else if (q === 'espera' && antes.length < 20) antes.push([evento, dados]); },
+  get tem() { return oficial(); },
+  get pergunta() { return this.tem && escolha() === null; },
+  get conta() { return this.tem && escolha() === 'sim'; },
+  abre() { if (this.conta && !viagem()) liga(); },
+  /** Keep existing game calls inert. There is no event listener or pending event queue. */
+  anota(_evento: string, _dados?: Record<string, string | number | boolean>) {},
   escolhe(sim: boolean) {
-    try { localStorage.setItem(KEY, sim ? 'sim' : 'nao'); } catch { /* storage is optional */ } if (sim) { liga(); return; } antes = [];
-    (window as unknown as Janela)['ga-disable-' + CONTA.id] = true; for (const c of document.cookie.split(';')) { const n = c.split('=')[0].trim(); if (/^_ga/.test(n)) for (const d of ['', '; domain=' + location.hostname, '; domain=.' + location.hostname]) document.cookie = `${n}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT${d}`; }
+    if (!this.tem) return;
+    memoria = sim ? 'sim' : 'nao';
+    try { localStorage.setItem(KEY, memoria); } catch { /* keep this choice in memory */ }
+    if (sim) liga(); else desliga();
   },
 };
