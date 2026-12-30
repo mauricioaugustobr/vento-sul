@@ -183,6 +183,7 @@ float wetness(vec3 N,vec3 P,float ao){ return uAtm.z*clamp(N.y*1.3+.25,0.,1.)*sm
 `;
 
 /** Vertex head shared by batched, skinned and plain objects. Produces mat4 M and vec3 pos, nor in local space. */
+
 export const OBJ_VERT = /* glsl */ `
 
 #include <batching_pars_vertex>
@@ -204,7 +205,8 @@ void bone(float j,float w,int r){ int x=int(j+.5)*2; vec4 a=texelFetch(uBones,iv
 /** Dual quaternion skinning: joints keep their volume when they twist or bend. Returns the root of the person and the model size. */
 vec4 skin(int r,inout vec3 p,inout vec3 n){
   skQ=vec4(0.); skD=vec4(0.); bone(skinIndex.x,skinWeight.x,r); if(skinWeight.y>0.) bone(skinIndex.y,skinWeight.y,r); if(skinWeight.z>0.) bone(skinIndex.z,skinWeight.z,r); if(skinWeight.w>0.) bone(skinIndex.w,skinWeight.w,r);
-  vec4 o=texelFetch(uBones,ivec2(97,r),0); bool mi=o.w<0.; o.w=abs(o.w); float l=1./length(skQ); vec4 q=skQ*l,d=skD*l; p*=o.w; p+=2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz)); n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n); if(mi){ /* somebody in a mirror */ vec3 e=uEsp.xyz; p-=2.*(dot(p+o.xyz,e)-uEsp.w)*e; n-=2.*dot(n,e)*e; o.w=-o.w; } return o;
+  vec4 o=texelFetch(uBones,ivec2(97,r),0); bool mi=o.w<0.; o.w=abs(o.w); float l=1./length(skQ); vec4 q=skQ*l,d=skD*l; p*=o.w; p+=2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz)); n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);
+  if(mi){ /* somebody in a mirror */ vec3 e=uEsp.xyz; p-=2.*(dot(p+o.xyz,e)-uEsp.w)*e; n-=2.*dot(n,e)*e; o.w=-o.w; } return o;
 }
 #endif
 #ifdef DENT
@@ -228,6 +230,12 @@ void main(){
   vK=floor(_pbr.z*255.+.5); vB=_pbr; vC=vec4(vK>19.5&&vK<20.5||vK>17.5&&vK<18.5?acol.rgb:toLin(acol.rgb),acol.a); vS=st;
 #ifdef SKIN
   vC1=vK<16.5?texelFetch(uBones,ivec2(90+int(vK-9.5),row),0).rgb:vec3(.5); vC2=texelFetch(uBones,ivec2(vK<10.5?91:95,row),0).rgb; // own tint; second one is the hair colour on skin and the accent colour on clothes
+  if(abs(vK-48.)<.5){
+    // Shadow cast by the upper lid stays above the eye as the iris turns.
+    vec4 head=texelFetch(uBones,ivec2(8,row),0);
+    vec3 en=ro.w<0.?reflect(nor,uEsp.xyz):nor;
+    vB.w=(en+2.*cross(head.xyz,cross(head.xyz,en)-head.w*en)).y;
+  }
   // Darken the enamel as the lips seal. Incisors follow only the head, so
   // its quaternion with the jaw's (bone 5) measures opening at any head tilt.
   if(vK>18.5&&vK<19.5) vB.w=smoothstep(.000003,.000055,1.-abs(dot(skQ,texelFetch(uBones,ivec2(10,row),0))));
@@ -470,7 +478,30 @@ void main(){
 #ifdef SKIN
   float al=1.; vec4 tc=texture(uTA,vec3(vU,vL)), tn=texture(uTB,vec3(vU,vL)); vec2 nt=tn.rg*2.-1.; s.ao*=tn.b; bool hair=vK>10.5&&vK<11.5, eye=vK>15.5&&vK<16.5;
   bool bicho=vK>39.5; /* animals: 40 a short coat, 41 what is wet (eyes, nose), 42 anything else; their colour is in the corners */
-  if(bicho){
+  if(abs(vK-43.)<.5){
+    // The green plane separates skin from hair, beard and iris.
+    float skin=tn.g;
+    s.a=tc.rgb; s.trans=.76*skin; s.r=mix(.80,.65,skin);
+    gC=skin*clamp(length(fwidth(N))/max(length(fwidth(vP)),1e-5)*.0125-.12,0.,1.);
+    gO=skin*step(.68,vU.y)*step(.425,vU.x)*.54;
+  } else if(abs(vK-48.)<.5){
+    // Physical eyelids occlude the turning cornea. Keep the corners shaded.
+    float rim=smoothstep(.16,.46,distance(vU,vec2(.5)));
+    s.a=vec3(.71-.36*smoothstep(-.08,.24,vB.w)); s.r=.54;
+    s.ao=.86-.42*rim; s.cc=1.;
+  } else if(abs(vK-44.)<.5){
+    vec3 d=det(cube(vLp,ln,T,B).xy*19.,15.);
+    float fold=tn.r-.5, near=1.-smoothstep(1.6,6.,dist);
+    s.a=vec3((1.+.6*(d.b-.5)*near)*(1.+fold*.84));
+    s.a*=mix(vec3(1.13,1.,.90),vec3(1.),smoothstep(.035,.22,vC.r));
+    s.ao=vC.a;
+  } else if(abs(vK-45.)<.5){
+    if(tc.a<.42) discard;
+    s.a=tc.rgb; s.r=.58;
+  } else if(abs(vK-47.)<.5){
+    // Pigment is per fibre. Avoid the sheet's fabric normal and metal channels.
+    s.a=vec3(1.); s.ao=mix(.68,1.,vU.x); s.r=.76;
+  } else if(bicho){
     s.a=vec3(1.); s.ao=clamp(vC.a,0.,1.); nt=vec2(0.); if(vK<40.5) pelagem(s,ln,dist); else if(vK<41.5) s.cc=1.;
   }
   else if(vK<10.5){
@@ -573,7 +604,14 @@ void main(){
   }
   float w=wetness(N,vP,s.ao)*(1.-inside(vP)); s.r=mix(s.r,.10,w*.75*(1.-s.m)); s.a*=1.-w*.35*step(s.cc,.5);
 #endif
-  vec3 c=shade(s,vP); c=mix(c,uFlash.rgb,uFlash.a);
+  vec3 c=shade(s,vP);
+#ifdef SKIN
+  // Skylight softens the portrait without baking sunlight into shaded skin,
+  // hair or the night scene. Direct light and its shadows come from shade().
+  if(abs(vK-43.)<.5) c=mix(c,s.a*uAmbS*s.ao,.27);
+  if(abs(vK-48.)<.5) c*=.78;
+#endif
+  c=mix(c,uFlash.rgb,uFlash.a);
 #ifdef SKIN
   // Only the throat has a dark vertex tint among skin surfaces (face.py).
   // Occlude reflections as well as albedo so the sky cannot light its inside.
@@ -645,7 +683,8 @@ void bone(float j,float w,int r){ int x=int(j+.5)*2; vec4 a=texelFetch(uBones,iv
 /** Dual quaternion skinning: joints keep their volume when they twist or bend. Returns the root of the person and the model size. */
 vec4 skin(int r,inout vec3 p,inout vec3 n){
   skQ=vec4(0.); skD=vec4(0.); bone(skinIndex.x,skinWeight.x,r); if(skinWeight.y>0.) bone(skinIndex.y,skinWeight.y,r); if(skinWeight.z>0.) bone(skinIndex.z,skinWeight.z,r); if(skinWeight.w>0.) bone(skinIndex.w,skinWeight.w,r);
-  vec4 o=texelFetch(uBones,ivec2(97,r),0); bool mi=o.w<0.; o.w=abs(o.w); float l=1./length(skQ); vec4 q=skQ*l,d=skD*l; p*=o.w; p+=2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz)); n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n); return o;
+  vec4 o=texelFetch(uBones,ivec2(97,r),0); bool mi=o.w<0.; o.w=abs(o.w); float l=1./length(skQ); vec4 q=skQ*l,d=skD*l; p*=o.w; p+=2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz)); n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);
+  return o;
 }
 #endif
 void main(){ mat4 M=modelMatrix; vec3 pos=position; vU=vec2(0.); vK=0.; vL=0.;
@@ -671,7 +710,7 @@ precision highp float; varying vec2 vU; varying float vK; flat varying float vL;
 ${FOLHAS}
 void main(){
 #ifdef SKIN
-  if((abs(vK-11.)<.5||(vK>30.5&&vK<39.5))&&texture(uTA,vec3(vU,vL)).a<.42) discard;
+  if((abs(vK-11.)<.5||abs(vK-45.)<.5||(vK>30.5&&vK<39.5))&&texture(uTA,vec3(vU,vL)).a<.42) discard;
 #endif
 #ifdef LEAF
   if(eFolha(vK)&&texture(uLeaf,vU).a<.4) discard;

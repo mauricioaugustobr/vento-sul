@@ -70,7 +70,11 @@ export class Anim {
   /** getting in or out */ into: Into | null = null; /** vertical speed, for jumps */ vy = 0; /** how far the root really moved since the last update (left, forward) and turned; null = use the speeds */ moved: number[] | null = null; /** far from the camera: no work on feet and hands */ far = false; /** how badly hurt: changes the walk */ limp = false; /** talking: 0 = nobody to talk to, 1 = listening, 2 = speaking */ vez = 0; /** seconds of speech left */ fala = 0; style: Style; /** hands up for a fight */ guard = 0;
   private vx = 0; private vz = 0; private yr = 0; private g = 0; private lx = 0; private ly = 0; private blinkT = 2; /** where the eyes want to go beyond the head, the current glance and when the next one comes */ private wy = 0; private wp = 0; private gx = 0; private gy = 0; private jx = 0; private jy = 0; private glT = 1; private readonly calm = 0.06 + 0.16 * Math.random(); private lw = 0; private hw = 0; private cr = 0; private land = 0; private sg = 0; private from = new Float32Array(NB * 4); private off = new Float32Array(NB * 4); private snap = false; private inT = 0; private inD = 0; private fromH = [0, 0, 0]; private last = new Float32Array(NB * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)); private lastH = [0, 0, 0]; private mid = false; private wasLoop: Loop = ''; /** hands on their way from one pose to the next: what they do now, seconds, how long it takes; then for each arm the elbow, the hand and its rotation as last drawn and as they were when it began */ private hk = ''; /** counts the transitions */ private nova = 0; private ht = 9; private hd = 0.3; private hl = [new Float32Array(10), new Float32Array(10)]; private hs = [new Float32Array(10), new Float32Array(10)]; private offH = [0, 0, 0]; private wob = Math.random() * 9; recoil = 0; private hurt = [0, 0]; private bank = 0; private prevBody: Body = 'pe';
   private pc: Clip | null = null; private pt = 0; private pl = 0; private pw = 0; private pa = 0; private pm = ''; private ps = 0; /** head leaning towards the phone */ private tel = 0; private pf = false; private readonly gesto = 0.46 + 0.26 * Math.random(); private sim = 0; private simT = 1 + 3 * Math.random(); private mw = 0; private way = 0; private idle = 'parado'; private idleT = Math.random() * 20; private loopT = Math.random() * 8; private loopC: Clip | null = null; private loopFor: Loop = ''; private loopLeft = 0; private acc = 0; private pz = 0; private drop = 0; private pins = [pin(), pin()]; private con = [true, true]; private warp = 1; private wx = 0; private wz = 1; private v0 = 0; private airT = 0; private run = 0; private lt = 9; private gd = 0; private still = 0;
-  constructor(d: RigDef) { this.r = new Rig(d); this.style = { ...(d.female ? WOMAN : MAN), ...STYLE[d.id] }; this.idle = this.style.idle[(Math.random() * this.style.idle.length) | 0]; }
+  constructor(d: RigDef) {
+    this.r = new Rig(d);
+    this.style = { ...(d.female ? WOMAN : MAN), ...STYLE[d.id] };
+    this.idle = this.style.idle[(Math.random() * this.style.idle.length) | 0];
+  }
   play(a: Act) { this.act = a; this.at = 0; if (a === 'soco1' || a === 'soco2') this.side = a === 'soco1' ? 1 : 0; if (a.startsWith('soco') || a === 'chute') this.guard = 2.2; }
   get busy() { return this.act !== '' && this.act !== 'pouso' && this.act !== 'atira'; }
   /** Feet touch the ground again with a downward speed. */
@@ -606,10 +610,10 @@ export class Anim {
     const shut = this.blinkT < 0 ? Math.sin((Math.PI * Math.min(0.16, -this.blinkT)) / 0.16) : 0;
     const k = clamp(this.mood + (this.mood > -0.2 ? this.calm : 0), -1, 1), up = Math.max(0, k), dn = Math.max(0, -k), tk = Math.max(0, this.talk);
     if ((this.glT -= dt) <= 0) { /* eyes never rest: they jump from point to point, and a wide jump often comes with a blink */ const L = this.look, w = L ? 0.05 : 0.24; this.glT = (L ? 0.35 : 0.6) + Math.random() * (L ? 1.3 : 2.4); const x = (Math.random() - 0.5) * 2 * w, y = (Math.random() - 0.45) * w * 0.8; if (Math.abs(x - this.jx) > 0.2 && Math.random() < 0.4) this.blinkT = Math.min(this.blinkT, 0); this.jx = x; this.jy = y; }
-    { const q = Math.min(1, dt * 26); this.gx += (clamp(this.wy - this.lx + this.jx, -0.5, 0.5) - this.gx) * q; this.gy += (clamp(this.wp - this.ly + this.jy, -0.3, 0.35) - this.gy) * q; } r.set(lids, 0.57 * Math.max(shut, 0.16 * dn + 0.1 * up + clamp(this.gy, 0, 0.35) * 0.9));
+    { const q = Math.min(1, dt * 26); this.gx += (clamp(this.wy - this.lx + this.jx, -0.5, 0.5) - this.gx) * q; this.gy += (clamp(this.wp - this.ly + this.jy, -0.3, 0.35) - this.gy) * q; } r.set(lids, (r.d.id === 'prefeito' ? .615 : .57) * Math.max(shut, 0.16 * dn + 0.1 * up + clamp(this.gy, 0, 0.35) * 0.9));
     const br = 0.35 * tk * Math.max(0, Math.sin(t * 1.9)) + 0.25 * up - 0.75 * dn;
     const pose = this.boca;
-    let w = up * 0.9 - dn * 0.55, lift = up * 0.25, width = 0, drop = 0, round = 0;
+    let w = up * 0.9 - dn * 0.55, lift = r.d.id === 'prefeito' ? 0 : up * 0.25, width = 0, drop = 0, round = 0;
     if (pose) {
       // +Z is forward. Opening rotates the mandible down and slightly back.
       // For rounded vowels bring the corners in and both lips forward.
@@ -642,7 +646,8 @@ export class Anim {
     m[u] = S[1][0] * lift;
     m[u + 1] = S[1][1] * lift;
     m[u + 2] = S[1][2] * lift + .007 * round;
-    r.set(eyeL, this.gy, this.gx, 0); r.set(eyeR, this.gy, this.gx, 0); r.set(hair, 0.05 * this.g * Math.sin(this.phase * TAU * 2), 0.04 * this.g * Math.sin(this.phase * TAU), 0);
+    r.set(eyeL, this.gy, this.gx, 0); r.set(eyeR, this.gy, this.gx, 0);
+    if (r.d.id !== 'prefeito') r.set(hair, 0.05 * this.g * Math.sin(this.phase * TAU * 2), 0.04 * this.g * Math.sin(this.phase * TAU), 0);
   }
 }
 /** Normalised blend of quaternions: b = mix(a, b, w), both at the same offset. */
