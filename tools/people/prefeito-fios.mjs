@@ -36,17 +36,20 @@ export function fios({lod,vertex,tri,uv,pbr},scalp) {
       U=[u,u+sign*.045,u+sign*.091,u+sign*.124];
       Y=[h,h-19,h-18,h-1+9*a];
     }
-    const free=rng()<.17, length=(free?1.04:.48)+.28*rng();
+    const free=rng()<.17;
+    // Preserve the original seed sequence for the shape and colour of each
+    // lock, skipping the former length and flexibility samples.
+    rng();
     const phase=rng(), pale=side?.45:.19;
     for(let fibre=0;fibre<copies;fibre++){
       const drift=signed()*.012, spread=signed()*3.6;
-      const flex=Math.min(1,length*(.68+.28*rng()))*(side?.46:1);
+      rng();
       const end=(.78+.22*rng())*(fibre===0?1:.96);
       const w=(.000155+.00019*rng())*[1,1.76,2.16][lod];
       const silver=rng()<pale;
       const gray=Math.round(silver?93+49*rng():32+47*rng());
       const color=(gray+4)*65536+gray*256+gray-(silver?3:5);
-      const flutter=(phase+.045*signed()+1)%1;
+      const strandId=(phase+.045*signed()+1)%1;
       const lift=(free?8.6:1.3)+signed()*1.9, fan=signed()*.017;
       const strand=[];
       for(let j=0;j<=steps;j++){
@@ -54,11 +57,11 @@ export function fios({lod,vertex,tri,uv,pbr},scalp) {
         const u=curve(...U,s)+drift+fan*t*t;
         const raw=curve(...Y,s)+spread+Math.sin(s*7+phase*6)*1.35;
         const y=106+Math.log1p(Math.exp((raw-106)/2.8))*2.8;
-        const {p,ids,ws}=scalp(u,y);
+        const p=scalp(u,y);
         const n=norm([p[0]*1.36,p[1]-1.69,(p[2]-.05)*1.08]);
         // Start inside the surface. Arch out, then free only the last third.
         const h=-.0027*(1-t)**6+.0021*Math.sin(t*Math.PI)+.001*lift*t*t;
-        strand.push({p:along(p,n,h),n,ids,ws});
+        strand.push({p:along(p,n,h),n});
       }
       // Smooth changes of direction where the guide crosses the crown.
       // Leave both ends fixed and project the curve just above the scalp.
@@ -74,16 +77,16 @@ export function fios({lod,vertex,tri,uv,pbr},scalp) {
       }
       let prev;
       for(let j=0;j<=steps;j++){
-        const t=j/steps, {p,n,ids,ws}=strand[j];
+        const t=j/steps, {p,n}=strand[j];
         const tangent=norm(diff(strand[Math.min(j+1,steps)].p,strand[Math.max(0,j-1)].p));
         const sideAxis=norm(cross(tangent,n)), up=norm(cross(sideAxis,tangent));
         const radius=w*(1-.80*t**2.3), ring=[];
         for(let i=0;i<3;i++){
           const theta=i*2*Math.PI/3;
           const normal=along(up.map(k=>k*Math.cos(theta)),sideAxis,Math.sin(theta));
-          const k=vertex({p:along(p,normal,radius),normal,ids,ws},color,0,.76+.24*t);
-          uv[k*2]=t; uv[k*2+1]=flutter;
-          pbr[4*k]=Math.round(flex*255); pbr[4*k+2]=47;
+          const k=vertex({p:along(p,normal,radius),normal,ids:[4,0,0,0],ws:[255,0,0,0]},color,0,.76+.24*t);
+          uv[k*2]=t; uv[k*2+1]=strandId;
+          pbr[4*k]=194; pbr[4*k+2]=47;
           ring.push(k);
         }
         if(prev)for(let i=0;i<3;i++){

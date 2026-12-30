@@ -2,7 +2,6 @@
 import { approach, clamp, damp, lerp, sat, smooth, wrapPi } from '../core/math.ts';
 import { REF, clip, fade, lay, planted, shift, type Clip } from './clips.ts';
 import { GOLE, type Copo } from './copo.ts';
-import { Topete } from './topete.ts';
 import { PianoHands, type PianoPose } from './piano.ts';
 import type { Boca } from './fonemas.ts';
 import type { Teto } from '../physics/specs.ts';
@@ -71,9 +70,7 @@ export class Anim {
   /** getting in or out */ into: Into | null = null; /** vertical speed, for jumps */ vy = 0; /** how far the root really moved since the last update (left, forward) and turned; null = use the speeds */ moved: number[] | null = null; /** far from the camera: no work on feet and hands */ far = false; /** how badly hurt: changes the walk */ limp = false; /** talking: 0 = nobody to talk to, 1 = listening, 2 = speaking */ vez = 0; /** seconds of speech left */ fala = 0; style: Style; /** hands up for a fight */ guard = 0;
   private vx = 0; private vz = 0; private yr = 0; private g = 0; private lx = 0; private ly = 0; private blinkT = 2; /** where the eyes want to go beyond the head, the current glance and when the next one comes */ private wy = 0; private wp = 0; private gx = 0; private gy = 0; private jx = 0; private jy = 0; private glT = 1; private readonly calm = 0.06 + 0.16 * Math.random(); private lw = 0; private hw = 0; private cr = 0; private land = 0; private sg = 0; private from = new Float32Array(NB * 4); private off = new Float32Array(NB * 4); private snap = false; private inT = 0; private inD = 0; private fromH = [0, 0, 0]; private last = new Float32Array(NB * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)); private lastH = [0, 0, 0]; private mid = false; private wasLoop: Loop = ''; /** hands on their way from one pose to the next: what they do now, seconds, how long it takes; then for each arm the elbow, the hand and its rotation as last drawn and as they were when it began */ private hk = ''; /** counts the transitions */ private nova = 0; private ht = 9; private hd = 0.3; private hl = [new Float32Array(10), new Float32Array(10)]; private hs = [new Float32Array(10), new Float32Array(10)]; private offH = [0, 0, 0]; private wob = Math.random() * 9; recoil = 0; private hurt = [0, 0]; private bank = 0; private prevBody: Body = 'pe';
   private pc: Clip | null = null; private pt = 0; private pl = 0; private pw = 0; private pa = 0; private pm = ''; private ps = 0; /** head leaning towards the phone */ private tel = 0; private pf = false; private readonly gesto = 0.46 + 0.26 * Math.random(); private sim = 0; private simT = 1 + 3 * Math.random(); private mw = 0; private way = 0; private idle = 'parado'; private idleT = Math.random() * 20; private loopT = Math.random() * 8; private loopC: Clip | null = null; private loopFor: Loop = ''; private loopLeft = 0; private acc = 0; private pz = 0; private drop = 0; private pins = [pin(), pin()]; private con = [true, true]; private warp = 1; private wx = 0; private wz = 1; private v0 = 0; private airT = 0; private run = 0; private lt = 9; private gd = 0; private still = 0;
-  readonly topete?: Topete;
   constructor(d: RigDef) {
-    if (d.id === 'prefeito') this.topete = new Topete();
     this.r = new Rig(d);
     this.style = { ...(d.female ? WOMAN : MAN), ...STYLE[d.id] };
     this.idle = this.style.idle[(Math.random() * this.style.idle.length) | 0];
@@ -529,8 +526,7 @@ export class Anim {
     m[u + 1] = S[1][1] * lift;
     m[u + 2] = S[1][2] * lift + .007 * round;
     r.set(eyeL, this.gy, this.gx, 0); r.set(eyeR, this.gy, this.gx, 0);
-    if (this.topete) this.topete.pose(r, dt, t, this.phase, this.vx, this.vz, this.yr, this.lx * .94);
-    else r.set(hair, 0.05 * this.g * Math.sin(this.phase * TAU * 2), 0.04 * this.g * Math.sin(this.phase * TAU), 0);
+    if (r.d.id !== 'prefeito') r.set(hair, 0.05 * this.g * Math.sin(this.phase * TAU * 2), 0.04 * this.g * Math.sin(this.phase * TAU), 0);
   }
 }
 /** Normalised blend of quaternions: b = mix(a, b, w), both at the same offset. */
