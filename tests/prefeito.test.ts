@@ -5,7 +5,8 @@ import { expect, it } from 'vitest';
 import { parseGLB } from '../src/gfx/glb.ts';
 import atlas from '../src/gfx/atlas.json';
 import { leve } from '../tools/leves.ts';
-import { B } from '../src/actors/rig.ts';
+import { B, RigDef } from '../src/actors/rig.ts';
+import { Anim } from '../src/actors/motion.ts';
 
 const file = (name: string) => readFileSync(new URL('../public/assets/p/' + name, import.meta.url));
 const unpack = (b: Buffer) => parseGLB(Uint8Array.from(b).buffer);
@@ -45,6 +46,68 @@ it('preserva a malha do prefeito, a faixa e o rosto animado no computador e no c
       for (const bone of [B.neck,B.head,B.jaw,B.lipU,B.lipL,B.lipR,B.browL,B.browR]) expect(links.has(bone)).toBe(true);
     }
   }
+});
+
+it('move o topete de forma gradual sem arrastar a raiz nem o rosto nos três níveis de detalhe', async () => {
+  const meshes = await unpack(file('prefeito.glb'));
+  const { bones, parent } = meshes[0].ex;
+  expect(bones[B.hair]).toBe('hair');
+  expect(parent[B.hair]).toBe(B.head);
+  for (const bone of [B.eyeL, B.eyeR, B.lids, B.browL, B.browR, B.jaw, B.lipL, B.lipR, B.lipU]) {
+    expect(parent[bone]).not.toBe(B.hair);
+  }
+  expect(meshes.map(g => g.lod)).toEqual([0, 1, 2]);
+  for (const { idx, pos, pbr, joints, weights, lod } of meshes) {
+    const partial = new Set<number>();
+    let roots = 0, peak = 0, leaks = 0;
+    for (const v of new Set(idx)) {
+      let hair = 0, head = 0;
+      for (let i = v * 4; i < v * 4 + 4; i++) {
+        if (joints![i] === B.hair) hair += weights![i];
+        if (joints![i] === B.head) head += weights![i];
+      }
+      const y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+      // Allow 0.1 mm for GLB position quantization at the hairline.
+      if (hair && (pbr[v * 4 + 2] !== 43 || y < 1.7239 || head + hair !== 255)) leaks++;
+      if (pbr[v * 4 + 2] !== 43 || z < .08) continue;
+      if (y > 1.71 && y < 1.724 && head === 255) roots++;
+      if (hair && head) partial.add(hair);
+      peak = Math.max(peak, hair);
+    }
+    expect(leaks, 'rosto e corpo, nível ' + lod).toBe(0);
+    expect(roots, 'raiz, nível ' + lod).toBeGreaterThan(0);
+    expect(partial.size, 'gradação, nível ' + lod).toBeGreaterThan(2);
+    expect(peak, 'topete, nível ' + lod).toBeGreaterThan(63);
+  }
+});
+
+it('reage à caminhada e ao vento, amortece a virada e volta ao repouso', async () => {
+  const [g] = await unpack(file('prefeito.glb'));
+  const { r, topete: hair } = new Anim(new RigDef('prefeito', g));
+  if (!hair) throw Error('Falta a animação do topete');
+  expect(new Anim(new RigDef('outro', g)).topete).toBeUndefined();
+  const dt = 1 / 60, q = B.hair * 4, m = B.hair * 3;
+  const pose = (i: number, speed = 0, turn = 0, look = 0) => {
+    r.clear();
+    hair.pose(r, dt, i * dt, i * dt, 0, speed, turn, look);
+    return r.q[q + 2];
+  };
+  expect(pose(0)).toBeCloseTo(0, 7);
+  const walk = Array.from({ length: 60 }, (_, i) => pose(i, 1.3));
+  expect(Math.max(...walk) - Math.min(...walk)).toBeGreaterThan(.02);
+  for (const yaw of [0, Math.PI]) {
+    hair.wind(16, 0, yaw);
+    for (let i = 0; i < 60; i++) pose(i);
+    expect(r.q[q + 2] * Math.cos(yaw)).toBeLessThan(-.005);
+  }
+  pose(60, 2, 6, 1);
+  expect(r.q[q + 1]).toBeLessThan(0);
+  expect(Math.hypot(...r.q.slice(q, q + 3))).toBeLessThan(.081);
+  expect(Math.abs(r.mv[m + 1])).toBeLessThan(.006);
+  expect(r.q.slice(B.head * 4, B.head * 4 + 4)).toEqual(new Float32Array([0, 0, 0, 1]));
+  hair.wind(0, 0, 0);
+  for (let i = 0; i < 90; i++) pose(i);
+  expect(Math.hypot(...r.q.slice(q, q + 3), r.mv[m + 1])).toBeLessThan(.00001);
 });
 
 it('mantém o relevo dos olhos e das bochechas nas três distâncias de câmera', async () => {

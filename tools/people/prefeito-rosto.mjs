@@ -92,7 +92,15 @@ function normal(fn,u,v,du,dv){
 function faceWeights(x,y,z,lower){
   const X=Math.abs(x), ids=[4,5,x>0?33:34,35];
   const ws=[255,0,0,0];
-  if (y<263) {
+  if (y<179) {
+    // In portrait coordinates y increases downwards. Anchor the hairline
+    // above the forehead and taper the short hair towards the nape.
+    const front=smooth(1020,1140,z);
+    const tips=smooth(mix(179,164,front),116,y);
+    const wave=Math.sin(x*.127+y*.083+Math.sin(y*.055)*2);
+    ids[1]=30; // hair, relative to head
+    ws[1]=Math.round(246*tips*mix(.27,1,front)*(.94+.06*wave));
+  } else if (y<263) {
     ids[1]=x>0?7:36;
     ws[1]=Math.round(172*bell((X-35)/23,(y-226)/10)*smooth(1100,1140,z));
   } else {

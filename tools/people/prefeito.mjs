@@ -20,6 +20,8 @@ const file = id => fileURLToPath(new URL('../../public/assets/p/' + id + '.glb',
 const bytes = readFileSync(file('p_shirt'));
 const cast = await parseGLB(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
 const rig = structuredClone(cast[0].ex);
+// Pivot inside the crown, below the swept fringe.
+rig.joints.hair = [0, 1.718, .051];
 const rgb = n => [n >> 16, n >> 8 & 255, n & 255];
 [0xbe8a6c, 0xb4aba4, 0x253958, 0xd5d5ce, 0x633f30, 0xede3c7, 0x523427].forEach((n,i) => {
   rig.slots[i+10] = rgb(n).map(k => k / 255);
