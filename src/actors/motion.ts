@@ -492,10 +492,10 @@ export class Anim {
     const shut = this.blinkT < 0 ? Math.sin((Math.PI * Math.min(0.16, -this.blinkT)) / 0.16) : 0;
     const k = clamp(this.mood + (this.mood > -0.2 ? this.calm : 0), -1, 1), up = Math.max(0, k), dn = Math.max(0, -k), tk = Math.max(0, this.talk);
     if ((this.glT -= dt) <= 0) { /* eyes never rest: they jump from point to point, and a wide jump often comes with a blink */ const L = this.look, w = L ? 0.05 : 0.24; this.glT = (L ? 0.35 : 0.6) + Math.random() * (L ? 1.3 : 2.4); const x = (Math.random() - 0.5) * 2 * w, y = (Math.random() - 0.45) * w * 0.8; if (Math.abs(x - this.jx) > 0.2 && Math.random() < 0.4) this.blinkT = Math.min(this.blinkT, 0); this.jx = x; this.jy = y; }
-    { const q = Math.min(1, dt * 26); this.gx += (clamp(this.wy - this.lx + this.jx, -0.5, 0.5) - this.gx) * q; this.gy += (clamp(this.wp - this.ly + this.jy, -0.3, 0.35) - this.gy) * q; } r.set(lids, 0.57 * Math.max(shut, 0.16 * dn + 0.1 * up + clamp(this.gy, 0, 0.35) * 0.9));
+    { const q = Math.min(1, dt * 26); this.gx += (clamp(this.wy - this.lx + this.jx, -0.5, 0.5) - this.gx) * q; this.gy += (clamp(this.wp - this.ly + this.jy, -0.3, 0.35) - this.gy) * q; } r.set(lids, (r.d.id === 'prefeito' ? .615 : .57) * Math.max(shut, 0.16 * dn + 0.1 * up + clamp(this.gy, 0, 0.35) * 0.9));
     const br = 0.35 * tk * Math.max(0, Math.sin(t * 1.9)) + 0.25 * up - 0.75 * dn;
     const pose = this.boca;
-    let w = up * 0.9 - dn * 0.55, lift = up * 0.25, width = 0, drop = 0, round = 0;
+    let w = up * 0.9 - dn * 0.55, lift = r.d.id === 'prefeito' ? 0 : up * 0.25, width = 0, drop = 0, round = 0;
     if (pose) {
       // +Z is forward. Opening rotates the mandible down and slightly back.
       // For rounded vowels bring the corners in and both lips forward.

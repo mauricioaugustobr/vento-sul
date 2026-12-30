@@ -249,10 +249,14 @@ void main(){
   vK=floor(_pbr.z*255.+.5); vB=_pbr; vC=vec4(vK>19.5&&vK<20.5||vK>17.5&&vK<18.5?acol.rgb:toLin(acol.rgb),acol.a); vS=st;
 #ifdef SKIN
   vC1=vK<16.5?texelFetch(uBones,ivec2(90+int(vK-9.5),row),0).rgb:vec3(.5); vC2=texelFetch(uBones,ivec2(vK<10.5?91:95,row),0).rgb; // own tint; second one is the hair colour on skin and the accent colour on clothes
+  if(abs(vK-48.)<.5){
+    // Shadow cast by the upper lid stays above the eye as the iris turns.
+    vec4 head=texelFetch(uBones,ivec2(8,row),0);
+    vec3 en=ro.w<0.?reflect(nor,uEsp.xyz):nor;
+    vB.w=(en+2.*cross(head.xyz,cross(head.xyz,en)-head.w*en)).y;
+  }
   // Darken the enamel as the lips seal. Incisors follow only the head, so
   // its quaternion with the jaw's (bone 5) measures opening at any head tilt.
-  // Signed head motion cancels out of the relative lid rotation.
-  if(abs(vK-43.)<.5) vB.w=clamp((1.-abs(dot(texelFetch(uBones,ivec2(8,row),0),texelFetch(uBones,ivec2(12,row),0))))*25.,0.,1.);
   if(vK>18.5&&vK<19.5) vB.w=smoothstep(.000003,.000055,1.-abs(dot(skQ,texelFetch(uBones,ivec2(10,row),0))));
   if(vK>17.5&&vK<18.5){ vec4 q=texelFetch(uBones,ivec2(92,row),0); vC1=q.rgb; vC2=vec3(q.a-2.); } // painted shirt: vC says where on the pattern, vC2 which layer (below zero: plain cloth)
 #endif
@@ -489,12 +493,11 @@ void main(){
     s.a=tc.rgb; s.trans=.76*skin; s.r=mix(.80,.65,skin);
     gC=skin*clamp(length(fwidth(N))/max(length(fwidth(vP)),1e-5)*.0125-.12,0.,1.);
     gO=skin*step(.68,vU.y)*step(.425,vU.x)*.54;
-    // A lid closes over the iris using the skin just below the brow.
-    if(tn.a>.01){
-      float lid=smoothstep(.02,.65,vB.w)*tn.a;
-      s.a=mix(s.a,texture(uTA,vec3(vU-vec2(0.,.019),vL)).rgb,lid);
-      // The iris already carries its catchlight in the portrait.
-    }
+  } else if(abs(vK-48.)<.5){
+    // Physical eyelids occlude the turning cornea. Keep the corners shaded.
+    float rim=smoothstep(.16,.46,distance(vU,vec2(.5)));
+    s.a=vec3(.71-.36*smoothstep(-.08,.24,vB.w)); s.r=.54;
+    s.ao=.86-.42*rim; s.cc=1.;
   } else if(abs(vK-44.)<.5){
     vec3 d=det(cube(vLp,ln,T,B).xy*19.,15.);
     float fold=tn.r-.5, near=1.-smoothstep(1.6,6.,dist);
@@ -615,6 +618,7 @@ void main(){
   // Skylight softens the portrait without baking sunlight into shaded skin,
   // hair or the night scene. Direct light and its shadows come from shade().
   if(abs(vK-43.)<.5) c=mix(c,s.a*uAmbS*s.ao,.27);
+  if(abs(vK-48.)<.5) c*=.78;
 #endif
   c=mix(c,uFlash.rgb,uFlash.a);
 #ifdef SKIN

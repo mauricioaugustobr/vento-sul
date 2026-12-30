@@ -8,7 +8,7 @@ const diff = (a,b) => a.map((x,i)=>x-b[i]);
 const curve = (a,b,c,d,t) => (1-t)**3*a+3*t*(1-t)**2*b+3*t*t*(1-t)*c+t**3*d;
 
 export function fios({lod,vertex,tri,uv,pbr},scalp) {
-  const steps=[12,9,6][lod], copies=[5,1,1][lod];
+  const steps=[9,9,6][lod], copies=[5,1,1][lod];
   // Keep the same guide and the same free end when switching LOD.
   for(let lock=0;lock<148;lock++){
     if(lod===2 && lock%3)continue;

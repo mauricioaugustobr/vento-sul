@@ -2,6 +2,10 @@
 // Shape and UV baking share the same cross sections. No camera-facing planes.
 import sharp from 'sharp';
 import { fios } from './prefeito-fios.mjs';
+import { olhos, orbita } from './prefeito-olhos.mjs';
+import { orelhas } from './prefeito-orelhas.mjs';
+import { nariz, narizAO } from './prefeito-nariz.mjs';
+import { labios, boca } from './prefeito-boca.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import atlas from '../../src/gfx/atlas.json' with { type:'json' };
@@ -81,7 +85,7 @@ function point(u,y){
   const base=4.6*bell(x/16,(y-303)/5)+1.9*bell(x/21,(y-324)/4);
   p[2]+=w*(brow+eye+cheek*smooth(0,23,X)+base);
   p[0]+=w*3.3*(x/61)*bell((y-278)/46);
-  return p;
+  return labios(...nariz(...p,front),front);
 }
 const xyz=([x,y,z])=>[x*.001,1.658+(246-y)*.001,(z-1024)*.001];
 const st=(u,y)=>[u,.012+.625*(y-104)/284];
@@ -107,7 +111,7 @@ function faceWeights(x,y,z,lower){
   } else {
     const front=smooth(1030,1150,z), open=smooth(294,363,y);
     const corner=bell((X-26)/15,(y-324)/13)*front;
-    const mouth=smooth(42,18,X)*smooth(1130,1160,z);
+    const mouth=smooth(31,14,X)*smooth(1130,1160,z);
     const upper=!lower && y<=324;
     ws[2]=Math.round(155*corner);
     ws[3]=upper?Math.round(186*mouth*bell(X/21,(y-324)/9)):0;
@@ -125,57 +129,92 @@ export function rosto(context){
     pbr[4*i]=172; pbr[4*i+2]=43; pbr[4*i+3]=layer;
     return i;
   }
-  const onHead={ids:[4,0,0,0],ws:[255,0,0,0]};
-  const n=[112,64,32][lod], surf=(u,y)=>xyz(point(u,y));
-  const rows=profile.map(r=>r[0]);
+  // Refine only the facial features, leaving the back of the skull light.
+  // Join different row counts with a zipper so no T-junctions open in motion.
+  const n=[88,60,36][lod], refinement=[3,2,2][lod];
+  const rows=[...new Set([...profile.map(r=>r[0]),227,235,245,247,250,258,280,307,322,326])].sort((a,b)=>a-b);
+  const upper=[], lower=[];
+  const surface=(u,y,below)=>{
+    const p=point(u,y);
+    const lid=orbita(p,y,below);
+    return {p,lid};
+  };
   let prev;
   for(let j=0;j<rows.length-1;j++){
-    const l=rows[j],h=rows[j+1],m=Math.ceil((h-l)/[3.7,6,12][lod]);
+    const l=rows[j], h=rows[j+1], eyes=l>=235&&l<258, mouth=l>=307&&l<337;
+    const step=l>=286&&l<302?[.66,1.22,1.92][lod]
+      : eyes||mouth||l>=280&&l<307 ? [1.27,1.75,2.8][lod]
+      : l>=222&&l<347?[2.95,4.4,6][lod]:[4.2,6.2,12][lod];
+    const m=Math.ceil((h-l)/step);
     for(let k=0;k<=m;k++){
-      if(j&&k===0&&l!==324)continue;
-      const y=mix(l,h,k/m), row=[], lower=l>=324;
-      for(let a=0;a<=n;a++){
-        const u=a/n, q=point(u,y), [x,,z]=q;
-        let p=xyz(q);
-        // The two rims share a crease at rest but separate with the jaw.
-        const split=y===324 && z>1130 && Math.abs(x)<38;
-        if(split) p[2]-=.0007*smooth(38,17,Math.abs(x));
-        const N=normal(surf,u,y,.003,2.4);
-        const i=row[a]=skin(p,N,st(u,y),faceWeights(...q,lower));
-        if(prev&&a&&!(l===324&&k===0)){
-          tri(prev[a-1],prev[a],i);tri(prev[a-1],i,row[a-1]);
+      const cut=l===247||l===324;
+      if(j&&k===0&&!cut)continue;
+      const y=mix(l,h,k/m), row=[], below=l>=247, bottom=l>=324;
+      const us=[];
+      let margin;
+      for(let a=0;a<n;a++){
+        const d=Math.abs((a+.5)/n-.5);
+        const extent=y>=230&&y<=263?.205:y>=275&&y<=337?.15:0;
+        // Keep the dense grid under the nose, not on the nape.
+        if(lod===0&&y>=226&&y<=339&&d>.25&&a%2)continue;
+        const count=y>=286&&y<=302&&d<.09?[5,3,3][lod]:d<extent?refinement:1;
+        for(let b=0;b<count;b++)us.push((a+b/count)/n);
+      }
+      us.push(1);
+      for(const u of us){
+        const {p,lid}=surface(u,y,below), [x,,z]=p;
+        const get=(s,t)=>xyz(surface(s,t,below).p);
+        const nostril=y>286&&y<302&&Math.abs(x)<22;
+        const N=normal(get,u,y,nostril?.00125:.0025,nostril?.34:y>=226&&y<=340?.66:2.3);
+        const weight=faceWeights(x,y,z,bottom);
+        if(lid?.lid){
+          const w=Math.round(255*lid.lid);
+          weight.ids[2]=6;weight.ws[2]=w;
+          weight.ws[1]=Math.min(255-w,weight.ws[1]);
+          weight.ws[0]=255-w-weight.ws[1];
+        }
+        const i=skin(xyz(p),N,st(u,lid?.row??y),weight);
+        if(lid){
+          const shade=Math.round(255*(1-lid.lash*(below?.21:.63)));
+          context.col.fill(shade,4*i,4*i+3);
+        }
+        context.col[4*i+3]=Math.round(255*(lid?.ao??1)*narizAO(x,y,z,z>1120?1:0));
+        if(y===247&&lid&&Math.abs(Math.abs(x)-34)<16){
+          // Return the lash line into the socket so oblique views see a
+          // waterline instead of the cut edge of a paper-thin surface.
+          const q=xyz(p);
+          q[2]-=.004;
+          q[1]+=(below?-1:1)*.00045;
+          const normal=unit([0,below?1:-1,.35]);
+          const at=vertex({p:q,normal,...weight},below?0x98574c:0x45211b);
+          pbr[4*at+2]=42;
+          if(margin){
+            tri(margin.i,margin.at,i);
+            tri(i,margin.at,at);
+          }
+          margin={i,at};
+        }else margin=null;
+        if(y===324&&Math.abs(x)<=34&&z>1130)(bottom?lower:upper).push(i);
+        row.push({u,i});
+      }
+      if(prev&&!(cut&&k===0)){
+        let a=0,b=0;
+        while(a+1<prev.length||b+1<row.length){
+          const i=prev[a].i, j=row[b].i;
+          if((prev[a+1]?.u??2)<=(row[b+1]?.u??2))tri(i,j,prev[++a].i);
+          else tri(i,j,row[++b].i);
         }
       }
       prev=row;
     }
   }
+  olhos(context);
+  boca(context,upper,lower);
+  orelhas(context);
   fios(context,(u,y)=>{
     const q=point(u,y);
     return {p:xyz(q),...faceWeights(...q,false)};
   });
-  // Recessed oral cavity. At rest it lies entirely behind the sculpted lips.
-  panel(12,4,(u,v)=>{
-    const t=u*2-1;
-    const i=vertex({p:[.033*t,1.589-.033*v,.144-.011*t*t],normal:[0,0,1],
-      ids:[4,5,0,0],ws:[255-Math.round(v*215),Math.round(v*215),0,0]},0x311317);
-    pbr[4*i+2]=42;return i;
-  });
-  // Outer helix, concha and lobule. UV is taken from each individual side.
-  for(const side of [-1,1]){
-    const ear=(u,v)=>{
-      const a=u*2*PI, b=(v-.5)*PI, t=Math.sin(b);
-      const s=Math.cos(b), r=s*(1-.17*t);
-      const z=1048+23*r*Math.cos(a)+8*t;
-      const x=78-5*t+r*(14*Math.sin(a)-5*Math.cos(a))-5*bell((z-1048)/11,t/.65);
-      return xyz([x*side,272+34*t,z]);
-    };
-    panel([32,20,10][lod],[18,12,7][lod],(u,v)=>{
-      const p=ear(u,v), N=normal(ear,u,v,.002,.002);
-      if(N[0]*side*Math.sin(u*PI*2)+N[2]*Math.cos(u*PI*2)+N[1]*(.5-v)*3<0)
-        for(let j=0;j<3;j++)N[j]*=-1;
-      return skin(p,N,[(side>0?.43:.71)+.24*(p[2]*1000+9)/66,.687+.28*(1.666-p[1])/.084],onHead);
-    });
-  }
   // Underlap the shirt and the jaw when the character nods or looks sideways.
   panel([40,24,14][lod],12,(u,v)=>{
     const a=u*2*PI, c=Math.cos(a), s=Math.sin(a), k=Math.round(smooth(.28,.82,v)*255);

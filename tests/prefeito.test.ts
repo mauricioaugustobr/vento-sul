@@ -157,6 +157,49 @@ it('reage à caminhada e ao vento, amortece a virada e volta ao repouso', async 
   expect(Math.hypot(...r.q.slice(q, q + 3), r.mv[m + 1])).toBeLessThan(.00001);
 });
 
+it('fecha as pálpebras sobre os dois olhos móveis nas três malhas', async () => {
+  const meshes = await unpack(file('prefeito.glb'));
+  const [, py, pz] = meshes[0].ex.joints.lids;
+  for (const { idx, pos, pbr, joints, weights } of meshes) {
+    // Rotate each upper lid around the shared horizontal axis. For a single
+    // pivot the dual-quaternion blend reduces to this interpolated angle.
+    const closed = Float32Array.from(pos);
+    const eyes = new Set<number>();
+    for (const v of new Set(idx)) {
+      const k = 4*v;
+      if (pbr[k+2] === 48) eyes.add(joints![k]);
+      for (let b = k; b < k+4; b++) {
+        if (joints![b] !== B.lids || !weights![b]) continue;
+        const w = weights![b]/255, half = .615/2;
+        const rot = 2*Math.atan2(w*Math.sin(half), 1-w+w*Math.cos(half));
+        const y = pos[3*v+1]-py, z = pos[3*v+2]-pz;
+        closed[3*v+1] = py+y*Math.cos(rot)-z*Math.sin(rot);
+        closed[3*v+2] = pz+y*Math.sin(rot)+z*Math.cos(rot);
+      }
+    }
+    expect(eyes).toEqual(new Set([B.eyeL, B.eyeR]));
+    for (const side of [-1, 1]) {
+      const ray = new Ray(new Vector3(.034*side, py, .3), new Vector3(0,0,-1));
+      const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3();
+      for (const surface of [pos, closed]) {
+        let closest = -Infinity, material = 0;
+        for (let k = 0; k < idx.length; k+=3) {
+          const kind = pbr[4*idx[k]+2];
+          if (kind !== 43 && kind !== 48) continue;
+          a.fromArray(surface, 3*idx[k]);
+          b.fromArray(surface, 3*idx[k+1]);
+          c.fromArray(surface, 3*idx[k+2]);
+          if (ray.intersectTriangle(a,b,c,false,hit) && hit.z > closest) {
+            closest = hit.z;
+            material = kind;
+          }
+        }
+        expect(material).toBe(surface === pos ? 48 : 43);
+      }
+    }
+  }
+});
+
 it('mantém o relevo dos olhos e das bochechas nas três distâncias de câmera', async () => {
   // Sample the actual triangulated surface. Vertices move as the mesh is
   // simplified, so using just the nearest vertex biases the coarser models.
@@ -166,7 +209,9 @@ it('mantém o relevo dos olhos e das bochechas nas três distâncias de câmera'
       const ray = new Ray(new Vector3(x, y, .3), new Vector3(0, 0, -1));
       let z = -Infinity;
       for (let k = 0; k < idx.length; k += 3) {
-        if (pbr[idx[k]*4+2] !== 43) continue;
+        // The cornea is a separate surface in the opening between the lids.
+        const kind = pbr[idx[k]*4+2];
+        if (kind !== 43 && kind !== 48) continue;
         a.fromArray(pos, idx[k]*3);
         b.fromArray(pos, idx[k+1]*3);
         c.fromArray(pos, idx[k+2]*3);
