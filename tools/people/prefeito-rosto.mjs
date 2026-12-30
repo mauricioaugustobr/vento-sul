@@ -38,7 +38,8 @@ function section(y){
     h*t*(1-t)*((1-t)*(b[j]-l[j])/(b[0]-l[0])-t*(r[j]-x)/(r[0]-a[0])));
 }
 function angle(u){const a=(u-.5)*2*PI;return a-.49*Math.sin(a)}
-function point(u,y,row=section(y)){
+// Keep the multi-view texture registration independent from the final relief.
+function referencePoint(u,y,row=section(y)){
   const [,w,rear,face,nose,offset]=row, a=angle(u), c=Math.cos(a);
   let x=offset+w*Math.sin(a);
   const X=Math.abs(x);
@@ -63,6 +64,23 @@ function point(u,y,row=section(y)){
   const f=(Math.sin(x*.127+y*.083+Math.sin(y*.055)*2)*1.75+Math.cos(x*.23+y*.08)*.75)*wave;
   z+=f*c; x+=f*Math.sin(a);
   return [x,y,z];
+}
+// The reference already includes shadow below the brows. Give the orbital
+// rim a continuous transition into the cheekbone, including the outer cheek
+// visible in three-quarter view. Work in mm, leaving the nose tip and chin.
+function point(u,y){
+  const p=referencePoint(u,y), x=p[0], X=Math.abs(x);
+  const front=smooth(.08,.54,Math.cos(angle(u)));
+  if(!front || y<180 || y>360) return p;
+  const w=front*smooth(180,207,y)*smooth(360,330,y);
+  const brow=-4*bell(x/62,(y-224)/13);
+  const eye=6.9*bell((X-35)/20,(y-245)/11);
+  const cheek=8.1*bell((X-44)/29,(y-276)/36)
+    +5.6*bell((X-43)/30,(y-310)/27)-1.8*bell((X-49)/22,(y-270)/17);
+  const base=4.6*bell(x/16,(y-303)/5)+1.9*bell(x/21,(y-324)/4);
+  p[2]+=w*(brow+eye+cheek*smooth(0,23,X)+base);
+  p[0]+=w*3.3*(x/61)*bell((y-278)/46);
+  return p;
 }
 const xyz=([x,y,z])=>[x*.001,1.658+(246-y)*.001,(z-1024)*.001];
 const st=(u,y)=>[u,.012+.625*(y-104)/284];
@@ -111,7 +129,7 @@ export function rosto({lod,vertex,panel,uv,pbr,tri}){
         let p=xyz(q);
         // The two rims share a crease at rest but separate with the jaw.
         const split=y===324 && z>1130 && Math.abs(x)<38;
-        if(split) p[2]-=.002*smooth(38,17,Math.abs(x));
+        if(split) p[2]-=.0007*smooth(38,17,Math.abs(x));
         const N=normal(surf,u,y,.003,2.4);
         const i=row[a]=skin(p,N,st(u,y),faceWeights(...q,lower));
         if(prev&&a&&!(l===324&&k===0)){
@@ -181,7 +199,7 @@ function edge(rgb,fill){
 }
 function project(refs,u,y,row){
   const [right,,back,left,face]=refs;
-  const [x,,z]=point(u,y,row), a=Math.abs(angle(u)), X=Math.abs(x);
+  const [x,,z]=referencePoint(u,y,row), a=Math.abs(angle(u)), X=Math.abs(x);
   const scalp=y<184 || (y<310 && z<1080);
   const fill=scalp ? hair : y>287 ? beard : [180,123,95];
   const front=edge(colour(face,231+x*.988,y),fill);
@@ -200,7 +218,14 @@ function project(refs,u,y,row){
   if(y>326) rgb=blend(rgb,beard,smooth(327,360,y)*smooth(1.35,2.8,a)*.66);
   // Retain small iris highlights, and store a lid mask for the blink shader.
   const eye=smooth(1.08,.65,Math.hypot((X-35)/18,(y-247)/7.5))*smooth(.9,.54,a);
-  return [...rgb,eye];
+  // Compensate for portrait shading baked into the eye socket and the
+  // hollow below the malar ridge. The renderer adds its own shadow there.
+  // Exclude hair, eyebrows, iris and beard from the diffuse correction.
+  const skin=smooth(12,42,rgb[0]-rgb[2])*smooth(1.38,.85,a);
+  const socket=bell((X-34)/25,(y-247)/18)*smooth(227,239,y);
+  const hollow=bell((X-47)/23,(y-295)/25);
+  const fillLight=skin*(1-.96*eye)*(27*socket+22*hollow)*smooth(195,85,rgb[1]);
+  return [rgb[0]+fillLight,rgb[1]+fillLight,rgb[2]+fillLight*.9,eye];
 }
 
 // Re-register the fabric from the two full-length plates in the rig's
@@ -291,7 +316,7 @@ export async function preparar(dir){
         const side=a ? colour(refs[0],465+(z-1045)*.69,yy*.685) : colour(refs[3],489-(z-1045)*.69,yy*.685);
         rgb=blend(edge(colour(refs[4],z,yy),[165,100,78]),edge(side,[165,100,78]),.32);
       }
-      for(let d=0;d<3;d++)data[k*3+d]=Math.round(rgb[d]);
+      for(let d=0;d<3;d++)data[k*3+d]=Math.min(255,Math.round(rgb[d]));
     }
   }
   // Same packed colour/normal/AO/opacity format as the cast's array texture.

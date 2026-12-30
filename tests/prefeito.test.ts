@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
+import { Ray, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { parseGLB } from '../src/gfx/glb.ts';
 import atlas from '../src/gfx/atlas.json';
@@ -42,6 +43,35 @@ it('preserva a malha do prefeito, a faixa e o rosto animado no computador e no c
       expect(invalid).toBe(0);
       expect(layers).toEqual(new Set([43,44,45]));
       for (const bone of [B.neck,B.head,B.jaw,B.lipU,B.lipL,B.lipR,B.browL,B.browR]) expect(links.has(bone)).toBe(true);
+    }
+  }
+});
+
+it('mantém o relevo dos olhos e das bochechas nas três distâncias de câmera', async () => {
+  // Sample the actual triangulated surface. Vertices move as the mesh is
+  // simplified, so using just the nearest vertex biases the coarser models.
+  for (const { idx, pos, pbr } of await unpack(file('prefeito.glb'))) {
+    const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3();
+    const depth = (x: number, y: number) => {
+      const ray = new Ray(new Vector3(x, y, .3), new Vector3(0, 0, -1));
+      let z = -Infinity;
+      for (let k = 0; k < idx.length; k += 3) {
+        if (pbr[idx[k]*4+2] !== 43) continue;
+        a.fromArray(pos, idx[k]*3);
+        b.fromArray(pos, idx[k+1]*3);
+        c.fromArray(pos, idx[k+2]*3);
+        if (ray.intersectTriangle(a, b, c, false, hit)) z = Math.max(z, hit.z);
+      }
+      expect(Number.isFinite(z)).toBe(true);
+      return z * 1000;
+    };
+    const nose = depth(0, 1.611);
+    for (const x of [-.035, .035]) {
+      const brow = depth(x, 1.676), eye = depth(x, 1.657), cheek = depth(x, 1.634);
+      // Distances in mm from the supplied profile and the corrected model.
+      expect(Math.abs((nose - eye) - 45)).toBeLessThan(5);
+      expect(Math.abs((brow - eye) - 11)).toBeLessThan(4);
+      expect(Math.abs((cheek - eye) - 6)).toBeLessThan(4);
     }
   }
 });
