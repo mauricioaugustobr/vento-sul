@@ -1,4 +1,5 @@
-// node tools/people/prefeito.mjs
+// node tools/people/prefeito.mjs [directory with the five turnarounds]
+// Omitting the directory rebuilds geometry and uses the existing texture sheets.
 // Clothes and portrait of Guanabela's mayor. Keep the original cast, atlas,
 // expressions and walking rig intact. All tailoring runs at build time.
 import { readFileSync } from 'node:fs';
@@ -9,6 +10,12 @@ import { quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { parseGLB } from '../../src/gfx/glb.ts';
 
+import { preparar, rosto, acabamento } from './prefeito-rosto.mjs';
+import { faixa } from './prefeito-faixa.mjs';
+import { camisa } from './prefeito-camisa.mjs';
+import { calca } from './prefeito-calca.mjs';
+
+if (process.argv[2]) await preparar(process.argv[2]);
 const file = id => fileURLToPath(new URL('../../public/assets/p/' + id + '.glb', import.meta.url));
 const bytes = readFileSync(file('p_shirt'));
 const cast = await parseGLB(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
@@ -22,26 +29,28 @@ const buffer = doc.createBuffer(), scene = doc.createScene();
 const attr = (data, type, norm = false) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(data).setNormalized(norm);
 const clamp = t => Math.min(1, Math.max(0,t));
 const fade = (a,b,n) => { const t=clamp((n-a)/(b-a)); return t*t*(3-2*t); };
-const bell = (x,y) => Math.exp(-x*x-y*y);
 const shade = (color,k) => rgb(color).map(c=>Math.round(Math.min(255,c*k)));
 const norm = v => { const l=Math.hypot(...v)||1; return v.map(c=>c/l); };
-const blue=0x2179b6, navy=0x173e60, cream=0xfff9ed, gold=0xdca958;
 const tau=Math.PI*2;
 
 function build(g) {
   const lod=g.lod, pos=[], nor=[], uv=[], col=[], pbr=[], joints=[], weights=[], idx=[];
   const arm = (side,t) => [side*(.33881+.1384*t),1.20117-.22666*t,.01957+.03783*t];
-  // The loader attaches teeth at runtime. Do not bake a second copy.
+  // Retain the neck, hands, wrists and the underlying navy overshirt.
+  const remap=new Int32Array(g.nv).fill(-1);
   for (let i=0; i<g.nv && g.pbr[4*i+2]!==19; i++) {
     const k=4*i, [x,y,z]=g.pos.subarray(3*i,3*i+3), ax=Math.abs(x);
     let [r,m,kind,layer]=g.pbr.subarray(k,k+4), [a,b,c,oc]=g.col.subarray(k,k+4);
+    if (!(kind===12 || (kind===10 && (layer===3 || layer===18)))) continue;
+    if (kind===10 && y<1.12 && ax<.245) continue;
+    remap[i]=pos.length/3;
     let X=x,Y=y,Z=z, bones=g.joints.subarray(k,k+4), mix=g.weights.subarray(k,k+4);
     if (kind===12) {
       // The original plaid is on the shared atlas. Give this overshirt its
       // own pigment and keep the woven folds and the occlusion at the seams.
       const grain=.98+.028*Math.sin(1500*x+256*y)+.025*Math.cos(1070*y-550*z);
-      [a,b,c]=shade(layer===2 ? 0x203550 : 0x293e5a,grain);
-      r=207; m=0; kind=42; layer=0;
+      [a,b,c]=shade(layer===2 ? 0x243653 : 0x2e415e,grain);
+      r=207; m=0; kind=44; layer=0;
       // Gather the sleeve above mid-forearm. Keep its folds tied to the elbow.
       if(ax>.29 && y<1.24){
         const s=Math.sign(x), t=((ax-.33881)*.1384-(y-1.20117)*.22666+(z-.01957)*.03783)/.072;
@@ -51,51 +60,27 @@ function build(g) {
           if(t>.29) {bones=[s>0?10:17,0,0,0];mix=[255,0,0,0];}
         }
       }
-      Z-=.019*fade(.065,.032,ax)*fade(1.365,1.42,y)*fade(.035,.078,z);
+      Z-=(.038*fade(.078,.048,ax)*fade(1.39,1.45,y)+.014*fade(.064,.043,ax))*fade(.035,.071,z);
     } else if(kind===10 && ax>.37 && y>.928 && y<1.05) {
       // Unshadow the area of wrist previously hidden by the long sleeve.
       oc=Math.max(oc,Math.round(231*fade(.928,.966,y)));
-    } else if (kind===11) {
-      const brow=layer!==4, side=fade(.043,.078,ax), quiff=fade(1.69,1.777,y)*fade(-.03,.11,z);
-      const streak=.10*Math.sin(370*x+96*y)+.065*Math.cos(860*x-70*z);
-      const silver=brow ? .11 : .37+.39*side+.18*fade(1.71,1.79,y)+streak;
-      [a,b,c]=shade(0xfff9f4,silver);
-      if (!brow) {
-        X=x-.022*quiff;
-        Y=y+(.009-.008*x/.08)*quiff-.003*fade(1.715,1.786,y);
-        Z=z+.01*quiff;
-      } else {
-        Y=y+.003+.0025*bell((ax-.035)/.021,0)+(y-1.665)*.27;
-        Z+=.0015;
-      }
-    } else if (kind===10 && y>1.525 && ax<.1) {
-      // Slightly broader cheeks, defined jaw and pepper-grey moustache.
-      const cheek=bell((ax-.047)/.024,(y-1.622)/.035)*fade(.072,.11,z);
-      const chin=fade(1.62,1.55,y)*fade(1.527,1.555,y)*fade(.045,.098,z);
-      X+=Math.sign(x)*(.0045*cheek+.005*chin);
-      Y-=.005*chin; Z+=.0025*cheek+.004*chin;
-      if (layer===20) {
-        const moustache=bell(x/.036,(y-1.597)/.008);
-        const beard=fade(1.635,1.59,y)*fade(.117,.151,z)*fade(.041,.016,ax);
-        const brow=bell((ax-.033)/.022,(y-1.669)/.005);
-        const gray=1-(.10*moustache+.18*beard+.5*brow)+.07*chin*Math.sin(988*x);
-        [a,b,c]=shade(0xffffff,gray);
-      }
     }
     pos.push(X,Y,Z); nor.push(...norm([...g.nor.subarray(k,k+3)]));
     uv.push(g.uv[2*i]/65535,g.uv[2*i+1]/65535);
     col.push(a,b,c,oc); pbr.push(r,m,kind,layer);
     joints.push(...bones); weights.push(...mix);
   }
-  const count=pos.length/3;
-  for (let i=0;i<g.ni;i+=3) if(g.idx[i]<count) idx.push(g.idx[i],g.idx[i+1],g.idx[i+2]);
+  for(let i=0;i<g.ni;i+=3){
+    const a=remap[g.idx[i]],b=remap[g.idx[i+1]],c=remap[g.idx[i+2]];
+    if(a>=0&&b>=0&&c>=0) idx.push(a,b,c);
+  }
 
   // At each point on the shirt, sample its front or back triangle in bind
   // pose. Transfer its skin weights so cloth and embroidery travel together.
   const tris=[];
   for (let i=0;i<idx.length;i+=3) {
     const [a,b,c]=idx.slice(i,i+3);
-    if (g.pbr[4*a+2]!==12 || Math.abs(pos[3*a])>.29) continue;
+    if (pbr[4*a+2]!==44 || Math.abs(pos[3*a])>.29) continue;
     const x=pos[3*a], y=pos[3*a+1], dx=pos[3*b]-x, dy=pos[3*b+1]-y, ex=pos[3*c]-x, ey=pos[3*c+1]-y;
     const det=dx*ey-dy*ex;
     if (Math.abs(det)>1e-9) tris.push({a,b,c,x,y,dx,dy,ex,ey,det});
@@ -125,12 +110,12 @@ function build(g) {
     const base=side>0 ? .029+(.128-.103*fall)*radial : -.021+(.105+.024*fade(1.14,.97,y)-.027*fall)*radial;
     const depth=Math.max(base,best);
     const normal=norm([x*3.8,fall*.93-.18*fade(1.24,1.02,y),side]);
-    return {p:[x,y,side*depth],normal,ids,ws};
+    return {p:[x,y,side*depth],normal,ids,ws,best};
   }
   const vertex=(sample,color,lift=0,k=1,met=0)=>{
     const i=pos.length/3, {p,normal,ids,ws}=sample;
     pos.push(...p.map((v,j)=>v+normal[j]*lift)); nor.push(...normal);
-    uv.push(0,0); col.push(...shade(color,k),255); pbr.push(met?91:196,met,42,0);
+    uv.push(0,0); col.push(...shade(color,k),255); pbr.push(met?91:196,met,met?42:44,0);
     joints.push(...ids); weights.push(...ws); return i;
   };
   // SKIN is double sided. A single winding avoids coplanar, flickering triangles.
@@ -158,7 +143,8 @@ function build(g) {
       const p=arm(side,t).map((x,i)=>x+normal[i]*rad*(i===2?.89:1));
       const twist=Math.round(255*fade(.48,.91,t));
       const i=vertex({p,normal,ids:[side>0?10:17,side>0?41:42,0,0],ws:[255-twist,twist,0,0]},color,0,k);
-      if (color===0xffffff) {
+      if (color!==0xffffff) pbr[4*i+2]=44;
+      else {
         // Same skin material and texture island as the wrist.
         pbr.splice(i*4,4,128,0,10,3);
         uv.splice(i*2,2,.614+.011*t,.111+.033*u);
@@ -167,109 +153,53 @@ function build(g) {
       return i;
     };
     const n=[20,12,8][lod];
-    panel(n,10,(u,v)=>ring(u,.39+.54*v,.047-.016*fade(.16,.95,v)-.007*fade(.77,1,v),0xffffff,.66+.34*fade(.12,.50,v)));
-    panel(n,8,(u,v)=>ring(u,.33+.235*v,.057+.003*Math.sin(v*9+u*tau)-.008*fade(.79,1,v),0x304763,.9+.10*Math.cos(10*v)));
+    panel(n,10,(u,v)=>ring(u,.39+.56*v,.047-.015*fade(.15,.79,v)-.009*fade(.75,1,v),0xffffff,.66+.34*fade(.12,.50,v)));
+    panel(n,8,(u,v)=>ring(u,.33+.235*v,.057+.003*Math.sin(v*9+u*tau)-.008*fade(.79,1,v),0x2e415e,.9+.10*Math.cos(10*v)));
     panel(n,1,(u,v)=>ring(u,.565-v*.022,.049-.012*v,0x172941,.86));
   }
-  const steps=[30,18,9][lod], width=v=>.064-.017*v+.009*Math.sin(v*6);
-  const vest=(u,v)=>{
-    const y=.963+(.502+.031*u*u)*v;
-    const q=cloth(u*width(v),y,1);
-    // A round-neck T-shirt bridges the opening between the two collar tips.
-    if (y>1.372) {
-      const k=fade(1.372,1.447,y);
-      q.p[2]=Math.max(q.p[2],.146-(y-1.372)*.44);
-      q.ids=[2,3,0,0]; q.ws=[255-Math.round(k*20),Math.round(k*20),0,0];
-    }
-    return q;
-  };
-  panel([10,6,4][lod],steps,(u,v)=>vertex(vest(2*u-1,v),0xf4f0e7,.006,.975+.022*Math.sin(17*u+2*v)));
-  for(const side of [-1,1]){
-    panel(2,steps,(u,v)=>vertex(vest(side*(.98+.18*u),v),0x213652,.008+.003*Math.sin(Math.PI*u),.85+.25*u));
-  }
-  if(lod!==2){
-    panel(16,1,(u,v)=>vertex(vest(2*u-1,1-v*.013),0xe0ddda,.008));
-    // Pocket and a rolled welt on the overshirt.
-    panel(5,7,(u,v)=>vertex(cloth(.084+u*.068,1.222+.09*v+.012*Math.abs(2*u-1)*(1-v),1),0x2b435e,.004));
-    panel(5,1,(u,v)=>vertex(cloth(.084+u*.068,1.306+.006*v,1),0x37506b,.005));
-  }
-
-  // The sash curves from the right shoulder around the opposite hip.
-  const ribbon=(s,t,side)=>{
-    const x=-.139+.155*t+.158*t*t, y=1.479-.494*t;
-    const a=Math.atan((.155+.316*t)/.516), w=.042*(1-.48*fade(.81,1,t));
-    const sample=cloth(x+s*w*Math.cos(a),y+s*w*Math.sin(a)*fade(0,.18,t),side);
-    if(t<.12){
-      const f=fade(.12,0,t);
-      sample.p[1]+=.014*s*f;
-      sample.p[2]=sample.p[2]*(1-f)+side*(side>0?.078:.065)*f;
-      if(t<.045){sample.ids=[15,2,0,0];sample.ws=[178,77,0,0];}
-    }
-    return sample;
-  };
-  const bands=[[-1,-.46,blue],[-.46,.46,cream],[.46,1,blue]];
-  for(const [a,b,color] of bands){
-    const n=lod===0?3:2;
-    for(const side of [1,-1]){
-      panel(n,steps,(u,t)=>{
-        const s=a+(b-a)*u, fold=Math.cos(s*3.25+t*3);
-        return vertex(ribbon(s,t,side),color,(side>0?.015:.006)+.0018*fold,.958+.04*fold);
-      });
-    }
-    panel(n,8,(u,t)=>{
-      const s=a+(b-a)*u, q=ribbon(s,0,1), arc=Math.PI*t;
-      const p=[q.p[0]-.003,q.p[1]+.007+.035*Math.sin(arc),.009+.082*Math.cos(arc)];
-      return vertex({...q,p,normal:[-.25,Math.sin(arc),Math.cos(arc)]},color);
-    });
-    // Continue the cloth around the hip under the rosette.
-    panel(n,9,(u,t)=>{
-      const s=a+(b-a)*u, q=ribbon(s,1,t<.5?1:-1);
-      const angle=Math.PI*t;
-      const p=[.174+.029*Math.sin(angle),.985+.018*s,.026+.089*Math.cos(angle)];
-      return vertex({...q,p,normal:[Math.sin(angle),0,Math.cos(angle)],ids:[0,0,0,0],ws:[255,0,0,0]},color);
-    });
-    // Two free ends below the knot, bound in gold.
-    for(const side of [-1,1]) {
-      const tail=(u,t)=>{
-        const s=a+(b-a)*u, x=.187+.019*s+side*(.008+.022*t), y=.996-.175*t+.004*s;
-        return {p:[x,y,.117+.022*Math.sin(2.2*t)-side*.006],normal:[0,0,1],ids:[0,0,0,0],ws:[255,0,0,0]};
-      };
-      panel(1,5,(u,t)=>vertex(tail(u,t),color));
-      panel(1,1,(u,t)=>vertex(tail(u,.94+t*.06),gold,.001));
-    }
-  }
-  const knot={p:[.184,.995,.122],normal:[.42,0,.908],ids:[0,0,0,0],ws:[255,0,0,0]};
-  function disk(sample,r,color,h,flute=false){
-    const n=lod===2?10:32;
-    const c=vertex(sample,color,h+.002);
-    let last;
-    for(let i=0;i<=n;i++){
-      const a=tau*i/n, k=flute&&i%2 ? .87 : 1, x=r*Math.cos(a)*k, y=r*Math.sin(a)*k;
-      const v=vertex({...sample,p:[sample.p[0]+x,sample.p[1]+y,sample.p[2]-x*sample.normal[0]]},color,h,k);
-      if(i)tri(c,last,v);last=v;
-    }
-  }
-  disk(knot,.043,navy,.001,true);disk(knot,.037,blue,.005,true);disk(knot,.025,cream,.009,true);
-  disk(knot,.013,gold,.013);disk(knot,.009,blue,.016);
-  if(lod<2){
-    for(const v of [.12,.31,.69,.87]) disk(vest(-1.06,v),.0045,0x6d7787,.013);
-    // An embroidered, crowned shield with leaf branches and a tiny RIO monogram.
-    function stitch(x,y,w,h,color,lift=0){
-      panel(1,1,(u,v)=>vertex(ribbon(x+(u-.5)*w,y+(v-.5)*h,1),color,.023+lift));
-    }
-    stitch(0,.31,.85,.056,navy);
-    stitch(0,.31,.72,.047,0x45bada,.001);
-    stitch(0,.31,.13,.042,cream,.002);
-    stitch(0,.309,.59,.009,cream,.0022);
-    stitch(0,.278,.89,.01,gold,.001);
-    if(!lod){
-      for(let j=-2;j<=2;j++)stitch(j*.18,.27,.095,.011,gold,.001);
-      for(const d of [-1,1])for(let i=0;i<6;i++)stitch(d*(.35+.2*Math.sin(i*.52)),.293+i*.011,.13,.008,0x397558,.001);
-      const rows=['110010111','101010101','110010101','101010101','101010111'];
-      rows.forEach((row,y)=>[...row].forEach((v,x)=>{if(v==='1') stitch((x-4)*.092,.36+y*.004,.095,.0041,navy)}));
+  const context={g,rig,lod,vertex,panel,tri,pos,nor,uv,col,pbr,joints,weights,idx,cloth};
+  camisa(context);
+  const band=pos.length/3;
+  faixa(context);
+  const top=pos.length/3;
+  calca(context);
+  const trousers=pos.length/3;
+  rosto(context);
+  acabamento(context);
+  // Match the straighter, longer cut of the reference jacket. Apply the
+  // same fit to embroidery, button plackets and lining in bind space.
+  for(let i=0;i<top;i++){
+    const k=4*i, j=3*i, x=pos[j], y=pos[j+1], z=pos[j+2], ax=Math.abs(x);
+    if(pbr[k+2]===10)continue;
+    const torso=i>=band?1:fade(.315,.212,ax), waist=fade(1.425,1.02,y)*torso;
+    pos[j]*=1+torso*(.084*fade(1.501,1.329,y)+.05*fade(1.34,1.1,y));
+    pos[j+1]-=.044*waist;
+    pos[j+2]*=1+.124*waist;
+    // A little ease over the advancing thigh prevents the hem cutting in.
+    pos[j+2]+=.016*fade(.02,.092,z)*fade(1.04,.944,y)*torso;
+    if(i<band){
+      const shade=fade(.15,.074,ax)*fade(1.323,1.464,y);
+      col[k+3]=Math.round(col[k+3]*(1-.28*shade));
     }
   }
 
+  // Tuck the top of the trousers under the jacket. Anchor the waistband
+  // to the pelvis, letting the thigh carry progressively more below the hem.
+  for(let i=top;i<trousers;i++){
+    const k=i*4, j=i*3, t=fade(.771,.92,pos[j+1]);
+    if(!t)continue;
+    pos[j]*=1-.07*t; pos[j+2]*=1-.23*t;
+    const hip=k+joints.slice(k,k+4).indexOf(0);
+    if(hip<k || hip>=k+4)continue;
+    for(let l=k;l<k+4;l++)if(joints[l]===22 || joints[l]===26){
+      const w=Math.round(weights[l]*.74*t);
+      weights[l]-=w; weights[hip]+=w;
+    }
+  }
+
+  if(!uv.every(n=>n>=0&&n<=1)) throw Error('UV outside texture sheet');
+  if(!nor.every(Number.isFinite) || weights.some(w=>w<0||w>255)) throw Error('Invalid normal or weight');
+  console.log('body.'+lod, pos.length/3, 'vertices,', idx.length/3, 'triangles');
   if(pos.length/3>=65536||!pos.every(Number.isFinite)||idx.some(i=>i>=pos.length/3))throw Error('Invalid mesh');
   const p = doc.createPrimitive().setIndices(attr(new Uint16Array(idx),'SCALAR'))
     .setAttribute('POSITION',attr(new Float32Array(pos),'VEC3'))

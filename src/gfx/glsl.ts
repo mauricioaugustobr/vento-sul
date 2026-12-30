@@ -230,6 +230,8 @@ void main(){
   vC1=vK<16.5?texelFetch(uBones,ivec2(90+int(vK-9.5),row),0).rgb:vec3(.5); vC2=texelFetch(uBones,ivec2(vK<10.5?91:95,row),0).rgb; // own tint; second one is the hair colour on skin and the accent colour on clothes
   // Darken the enamel as the lips seal. Incisors follow only the head, so
   // its quaternion with the jaw's (bone 5) measures opening at any head tilt.
+  // Signed head motion cancels out of the relative lid rotation.
+  if(abs(vK-43.)<.5) vB.w=clamp((1.-abs(dot(texelFetch(uBones,ivec2(8,row),0),texelFetch(uBones,ivec2(12,row),0))))*25.,0.,1.);
   if(vK>18.5&&vK<19.5) vB.w=smoothstep(.000003,.000055,1.-abs(dot(skQ,texelFetch(uBones,ivec2(10,row),0))));
   if(vK>17.5&&vK<18.5){ vec4 q=texelFetch(uBones,ivec2(92,row),0); vC1=q.rgb; vC2=vec3(q.a-2.); } // painted shirt: vC says where on the pattern, vC2 which layer (below zero: plain cloth)
 #endif
@@ -460,7 +462,24 @@ void main(){
 #ifdef SKIN
   float al=1.; vec4 tc=texture(uTA,vec3(vU,vL)), tn=texture(uTB,vec3(vU,vL)); vec2 nt=tn.rg*2.-1.; s.ao*=tn.b; bool hair=vK>10.5&&vK<11.5, eye=vK>15.5&&vK<16.5;
   bool bicho=vK>39.5; /* animals: 40 a short coat, 41 what is wet (eyes, nose), 42 anything else; their colour is in the corners */
-  if(bicho){
+  if(abs(vK-43.)<.5){
+    s.a=tc.rgb; s.trans=.58; s.r=.74;
+    // A lid closes over the iris using the skin just below the brow.
+    if(tn.a>.01){
+      float lid=smoothstep(.02,.65,vB.w)*tn.a;
+      s.a=mix(s.a,texture(uTA,vec3(vU-vec2(0.,.019),vL)).rgb,lid);
+      s.cc=.015*tn.a*(1.-lid);
+    }
+  } else if(abs(vK-44.)<.5){
+    vec3 d=det(cube(vLp,ln,T,B).xy*19.,15.);
+    float fold=tn.r-.5, near=1.-smoothstep(1.6,6.,dist);
+    s.a=vec3((1.+.6*(d.b-.5)*near)*(1.+fold*.84));
+    s.a*=mix(vec3(1.13,1.,.90),vec3(1.),smoothstep(.035,.22,vC.r));
+    s.ao=vC.a;
+  } else if(abs(vK-45.)<.5){
+    if(tc.a<.42) discard;
+    s.a=tc.rgb; s.r=.58;
+  } else if(bicho){
     s.a=vec3(1.); s.ao=clamp(vC.a,0.,1.); nt=vec2(0.); if(vK<40.5) pelagem(s,ln,dist); else if(vK<41.5) s.cc=1.;
   }
   else if(vK<10.5){
@@ -563,7 +582,13 @@ void main(){
   }
   float w=wetness(N,vP,s.ao)*(1.-inside(vP)); s.r=mix(s.r,.10,w*.75*(1.-s.m)); s.a*=1.-w*.35*step(s.cc,.5);
 #endif
-  vec3 c=shade(s,vP); c=mix(c,uFlash.rgb,uFlash.a);
+  vec3 c=shade(s,vP);
+#ifdef SKIN
+  // The portrait already carries soft key lighting. Balance the relief with
+  // diffuse skylight while keeping the same exposure, weather and night cycle.
+  if(abs(vK-43.)<.5) c=mix(c,s.a*(uAmbS*1.15+uSunC*.125),.53);
+#endif
+  c=mix(c,uFlash.rgb,uFlash.a);
 #ifdef SKIN
   // Only the throat has a dark vertex tint among skin surfaces (face.py).
   // Occlude reflections as well as albedo so the sky cannot light its inside.
@@ -661,7 +686,7 @@ precision highp float; varying vec2 vU; varying float vK; flat varying float vL;
 ${FOLHAS}
 void main(){
 #ifdef SKIN
-  if((abs(vK-11.)<.5||(vK>30.5&&vK<39.5))&&texture(uTA,vec3(vU,vL)).a<.42) discard;
+  if((abs(vK-11.)<.5||abs(vK-45.)<.5||(vK>30.5&&vK<39.5))&&texture(uTA,vec3(vU,vL)).a<.42) discard;
 #endif
 #ifdef LEAF
   if(eFolha(vK)&&texture(uLeaf,vU).a<.4) discard;
