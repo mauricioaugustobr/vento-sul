@@ -19,7 +19,7 @@ const SETS: Record<string, Btn[]> = {
   aviao: [['subir', 'frente', 0.35, 1.7, 1.2, T('Mais potência', 'More throttle', 'Más potencia')], ['descer', 'tras', 0.35, 0.35, 1.2, T('Menos potência, freio', 'Less throttle, brake', 'Menos potencia, freno')], ['lemeesq', 'lemeesq', 2.95, 0.35, 0.95, T('Leme à esquerda', 'Rudder left', 'Timón a la izquierda')], ['lemedir', 'lemedir', 1.85, 0.35, 0.95, T('Leme à direita', 'Rudder right', 'Timón a la derecha')], ['veiculo', 'veiculo', 0.5, 3.05, 1, T('Sair', 'Get out', 'Salir')]],
 };
 export class Touch {
-  H: Hud; el = h('div', 'touch'); on = false; private stick = h('div', 'stk', h('i')); private pad = h('div', 'tbs'); private top = h('div', 'ttop'); private set = ''; private b = new Map<string, HTMLElement>(); private id = -1; private x0 = 0; private y0 = 0; private x = 0; private y = 0; private look = new Map<number, { x: number; y: number }>(); private gas = 0; private rev = 0; private aim = false;
+  H: Hud; el = h('div', 'touch'); on = false; private stick = h('div', 'stk', h('i')); private pad = h('div', 'tbs'); private top = h('div', 'ttop'); private set = ''; private b = new Map<string, HTMLElement>(); private id = -1; private x0 = 0; private y0 = 0; private x = 0; private y = 0; private look = new Map<number, { x: number; y: number }>(); private gas = 0; private rev = 0;
   constructor(H: Hud) {
     this.H = H; const I = H.g.input; if (matchMedia('(pointer: coarse)').matches) I.device = 'toque'; this.stick.hidden = true; this.el.append(this.stick, this.pad, this.top); H.ui.append(this.el); const quick = (act: string, ic: string, name: Txt, f?: () => void) => { const b = h('button', 'tq', icon(ic)); b.setAttribute('aria-label', tr(name)); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (f) f(); else { I.tap(act, true); setTimeout(() => I.tap(act, false), 90); } }); return b; }; this.top.append(quick('pausa', 'pausa', T('Pausa', 'Pause', 'Pausa')), quick('celular', 'celular', T('Celular', 'Phone', 'Celular')), quick('camera', 'camera', T('Câmera', 'Camera', 'Cámara')), quick('radio', 'radio', T('Rádio', 'Radio', 'Radio')));
     I.el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; I.device = 'toque'; if (!this.on) this.refresh(); if (e.clientX < innerWidth * 0.42 && this.id < 0) { this.id = e.pointerId; this.x0 = e.clientX; this.y0 = e.clientY; this.x = this.y = 0; this.stick.style.left = e.clientX + 'px'; this.stick.style.top = e.clientY + 'px'; (this.stick.firstElementChild as HTMLElement).style.transform = ''; show(this.stick, true); } else this.look.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
@@ -28,7 +28,7 @@ export class Touch {
   }
   refresh() { const s = this.H.g.set.touch, I = this.H.g.input, on = s === 'sim' || (s === 'auto' && I.device === 'toque'); this.on = on; I.touch.on = on; show(this.el, on); this.H.ui.classList.toggle('dedo', on); if (!on) { I.touch.mx = I.touch.my = 0; I.touch.down.clear(); this.set = ''; } }
   private build(k: string) {
-    this.set = k; const I = this.H.g.input; I.touch.down.clear(); this.gas = this.rev = 0; this.aim = false; this.b.clear(); this.pad.replaceChildren(...SETS[k].map(([act, ic, r, b, s, name]) => { const e = h('button', 'tb', icon(ic)); e.setAttribute('aria-label', tr(name)); e.style.setProperty('--r', String(r)); e.style.setProperty('--b', String(b)); e.style.setProperty('--s', String(s)); const press = (on: boolean) => { e.classList.toggle('dn', on); if (act === 'gas') this.gas = on ? 1 : 0; else if (act === 're') this.rev = on ? 1 : 0; else if (act === 'mirar' && k !== 'queda') { if (on) { this.aim = !this.aim; I.tap('mirar', this.aim); e.classList.toggle('lit', this.aim); } } else I.tap(act, on); };
+    this.set = k; const I = this.H.g.input; I.touch.down.clear(); this.gas = this.rev = 0; this.b.clear(); this.pad.replaceChildren(...SETS[k].map(([act, ic, r, b, s, name]) => { const e = h('button', 'tb', icon(ic)); e.setAttribute('aria-label', tr(name)); e.style.setProperty('--r', String(r)); e.style.setProperty('--b', String(b)); e.style.setProperty('--s', String(s)); const press = (on: boolean) => { e.classList.toggle('dn', on); if (act === 'gas') this.gas = on ? 1 : 0; else if (act === 're') this.rev = on ? 1 : 0; else if (act === 'mirar' && k !== 'queda') { if (on) I.tap('mirar', !I.touch.down.has('mirar')); } else I.tap(act, on); };
       e.addEventListener('pointerdown', (q) => { q.preventDefault(); I.device = 'toque'; e.setPointerCapture(q.pointerId); if (act === 'atacar' || act === 'mirar') this.look.set(q.pointerId, { x: q.clientX, y: q.clientY }); press(true); }); const up = () => press(false); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); this.b.set(act, e); return e; }));
   }
   update() {
@@ -43,7 +43,10 @@ export class Touch {
         if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
       }
     }
-    if (k === 'queda') { vis('pular', w === 'queda' && P.walker.hasChute); vis('mirar', w === 'queda'); vis('correr', w === 'queda' && g.voo.temAsas); } if (car) { vis('mirar', side); vis('atacar', side && this.aim); } if (k === 'carro' && a) vis('freio', true);
+    if (k === 'queda') { vis('pular', w === 'queda' && P.walker.hasChute); vis('mirar', w === 'queda'); vis('correr', w === 'queda' && g.voo.temAsas); }
+    const aim = I.touch.down.has('mirar');
+    if (k !== 'queda') this.b.get('mirar')?.classList.toggle('lit', aim);
+    if (car) { vis('mirar', side); vis('atacar', side && aim); } if (k === 'carro' && a) vis('freio', true);
     I.touch.mx = car ? clamp(this.x * 1.15, -1, 1) : this.x; I.touch.my = car ? this.gas - this.rev : this.y; if (!P.control) { I.touch.mx = I.touch.my = 0; }
   }
 }

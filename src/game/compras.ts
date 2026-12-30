@@ -6,7 +6,7 @@ import type { Loja } from './entregas.ts';
 import type { Game } from './game.ts';
 import { CAMADAS, MODELOS, corDe, doConjunto, doTipo, nomeDe, precoDe, retratoDe, tingidas, tom, type Camada, type Quem } from './roupas.ts';
 import { OUTFITS } from '../story/cast.ts';
-import { fotoDe, type Item, type Shop } from './shops.ts';
+import { CAMINHO, levar, type Item, type Shop } from './shops.ts';
 import { COISAS, COLETES, GUNS, MUNI, atira, type Coisa, type Colete, type Gun, type Muni } from './weapons.ts';
 
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
@@ -30,7 +30,7 @@ export function nomeCompra(c: string): Txt {
 /** Still known to this version of the game? */
 const vale = (c: string): boolean => { const [q, id, m] = le(c); return q === 'roupa' ? !!MODELOS[id.split('.')[0]] : q === 'conjunto' ? !!OUTFITS[+id] : q === 'colete' ? id in COLETES : q === 'bala' ? id in GUNS && m in MUNI : q === 'coisa' && id in COISAS; };
 
-const CAMINHO = T('A caminho', 'On its way', 'En camino'), TEM = T('Você já tem', 'Owned', 'Ya lo tienes'), CHEIO = T('Cheio', 'Full', 'Lleno'), hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
+const TEM = T('Você já tem', 'Owned', 'Ya lo tienes'), CHEIO = T('Cheio', 'Full', 'Lleno'), hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 export const SETORES: Txt[] = [...CAMADAS.map((c) => c.nome), T('Conjuntos', 'Sets', 'Conjuntos'), T('Equipamento', 'Gear', 'Equipo'), T('Lanche', 'Snacks', 'Merienda'), T('Munição', 'Ammunition', 'Munición')];
 const LANCHE: Coisa[] = ['paodequeijo', 'coco', 'guaravila', 'jesuino', 'guarana'], EQUIPO: Coisa[] = ['curativo', 'lanterna', 'paraquedas'];
 
@@ -82,7 +82,10 @@ export class Compras {
   loja(loja: Loja): Shop {
     const g = this.g, d = this.d, P = g.player, q = P.me.id as Quem, sel: Record<string, number> = {}, tem = (id: string) => d.save.armario.includes(id), R = (p: number) => noBalcao(p, loja), pede = (c: string) => () => this.pede(loja, c);
     const pecas = (c: Camada): Item[] => doTipo(c, q).map((m): Item => { const M = MODELOS[m], L = tingidas(m, d.save.armario), falta = L.find((i) => !tem(`${m}.${i}`) && !this.vindo(`roupa:${m}.${i}`)) ?? L[0], n = L.includes(sel[m]) ? sel[m] : falta, id = `${m}.${n}`; return { name: M.nome, note: tom(id).nome, pic: retratoDe(q, id), price: R(precoDe(id, d.save.armario) || M.preco), off: tem(id) ? TEM : this.vindo('roupa:' + id) ? CAMINHO : undefined, buy: pede('roupa:' + id), stay: true, tons: L.map((i) => ({ c: hex(corDe(`${m}.${i}`, q)), nome: M.tons[i].nome, tem: tem(`${m}.${i}`) })), tom: L.indexOf(n), tinge: (k) => { sel[m] = L[(k + L.length) % L.length]; } }; });
-    const coisa = (c: Coisa): Item => { const D = COISAS[c], n = c === 'paraquedas' ? Number(P.chute) : P.coisas[c] ?? 0, v = this.vindo('coisa:' + c); return { name: D.name, pic: fotoDe(c), icone: D.foto ? undefined : D.icon, note: D.max > 1 ? fmt(T('Na mochila: {n}', 'In the bag: {n}', 'En la mochila: {n}'), { n }) : D.desc, price: R(D.price), off: n >= D.max ? (D.max > 1 ? CHEIO : TEM) : n + v >= D.max ? CAMINHO : undefined, buy: pede('coisa:' + c), stay: true }; };
+    const coisa = (c: Coisa): Item => {
+      const item = levar(g, c, this);
+      return { ...item, price: R(item.price), buy: pede('coisa:' + c) };
+    };
     const colete = (c: Colete): Item => { const V = COLETES[c], has = P.coletes[c] !== undefined, left = P.colete === c ? P.me.armor : P.coletes[c] ?? 0; return { name: V.name, note: V.desc, icone: 'colete', price: R(V.price), off: this.vindo('colete:' + c) ? CAMINHO : has && left >= V.max - 0.5 ? TEM : undefined, buy: pede('colete:' + c), stay: true }; };
     const balas = (): Item[] => { const o: Item[] = []; for (const [k, w] of P.guns) { const G = GUNS[k]; if (!atira(k)) continue; for (const m of G.munis.length ? G.munis : (['comum'] as const)) { const U = MUNI[m], comum = m === 'comum', n = comum ? w.ammo : w.extra?.[m] ?? 0, k1 = Math.max(1, G.mag * (G.mag > 1 ? 2 : 1)), max = comum ? G.max : Math.round(G.max * 0.5), v = this.vindo(`bala:${k}:${m}`) * k1; o.push({ name: comum ? G.name : fmt(T('{n}: {m}', '{n}: {m}', '{n}: {m}'), { n: G.name, m: U.name }), note: fmt(T('+{q} balas · {n}/{max}', '+{q} rounds · {n}/{max}', '+{q} balas · {n}/{max}'), { q: k1, n, max }), swatch: U.cor, price: R(Math.max(1, Math.round((G.ammo * U.preco) / 5) * 5)), off: n >= max ? CHEIO : n + v >= max ? CAMINHO : undefined, buy: pede(`bala:${k}:${m}:${k1}`), stay: true }); } } return o; };
     const conjuntos = (): Item[] => OUTFITS.map((o, i): Item | null => (o.price <= 0 ? null : { name: o.name, note: T('Jaqueta, calça e calçado combinando', 'Jacket, trousers and shoes to match', 'Chaqueta, pantalón y calzado a juego'), pic: retratoDe(q, i), price: R(o.price), off: doConjunto(i).every(tem) ? TEM : this.vindo('conjunto:' + i) ? CAMINHO : undefined, buy: pede('conjunto:' + i), stay: true })).filter((x): x is Item => !!x);

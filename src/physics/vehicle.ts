@@ -1,5 +1,6 @@
 // What all vehicles share: the rigid body, damage and dents, water and the event hooks used by the game.
 import { clamp } from '../core/math.ts';
+import type { Wheel } from './wheel.ts';
 import { HULL, MODEL, SPEC, type Kind, type Model, type Spec } from './specs.ts';
 import { Body, GRAV, LAYER, RAPIER, mask, yawQ, type Phys, type Sim, type Vec } from './world.ts';
 
@@ -22,6 +23,8 @@ export abstract class Vehicle implements Sim {
   }
   get speed() { const { v, f } = this.b; return v.x * f.x + v.y * f.y + v.z * f.z; }
   get speedAbs() { const { v } = this.b; return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+  declare wheels?: Wheel[];
+  get flatTyre() { return this.wheels?.some((w) => w.flat) ?? false; }
   get broken() { return this.dead || this.hp <= 0 || this.flood > 0.55; }
   abstract drive(h: number): void;
   /** set while the vehicle follows a drawn path instead of the laws of motion */ rail: ((h: number) => void) | null = null;
@@ -34,7 +37,15 @@ export abstract class Vehicle implements Sim {
 
   /** how much a crash hurts, 1 = normal; racers and escorts take less */ frail = 1;
   damage(q: number) { if (this.dead) return; this.hp -= q / this.spec.tough; if (this.hp <= 0 && this.fuse < 0) this.fuse = 7; }
-  repair() { this.hp = 1000; this.fuse = -1; this.dents.length = 0; this.dentVer++; this.flood = 0; }
+  quickRepair() {
+    if (this.dead) return;
+    this.hp = Math.min(1000, Math.max(0, this.hp) * 0.5 + 560);
+    this.fuse = -1;
+  }
+  repair() {
+    this.hp = 1000; this.fuse = -1; this.dents.length = 0; this.dentVer++; this.flood = 0;
+    if (this.wheels) for (const w of this.wheels) w.flat = false;
+  }
   dent(p: Vec, depth: number) {
     const b = this.b, d = tmp; d.x = p.x - b.p.x; d.y = p.y - b.p.y; d.z = p.z - b.p.z; b.loc(d, d); for (const q of this.dents) if ((q[0] - d.x) ** 2 + (q[1] - d.y) ** 2 + (q[2] - d.z) ** 2 < 0.36) { q[3] = Math.min(0.34, q[3] + depth * 0.6); this.dentVer++; return; }
     if (this.dents.length >= 6) this.dents.sort((x, y) => y[3] - x[3]).pop(); this.dents.push([d.x, d.y, d.z, Math.min(0.3, depth)]); this.dentVer++;

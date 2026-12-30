@@ -22,5 +22,10 @@ const PREMIO = 400;
 export function carimba(g: Game, d: Director, k: string) {
   const L = postaisDe(), q = L.find((p) => p.k === k), s = d.save, P = g.player; if (!q || s.postais.includes(id(k))) return; s.postais.push(id(k)); const n = quantos(s.postais), N = L.length; P.busy = 1.5; const m = P.me, hold = m.an.hold, item = m.item; m.an.hold = 'filmar'; m.item = 'celular';
   g.combat.after(0.75, () => { g.audio?.ui('foto'); g.hud?.fade(0.6, 0.02); }); g.combat.after(0.87, () => g.hud?.fade(0, 0.5)); g.combat.after(1.5, () => { if (m.an.hold === 'filmar') { m.an.hold = hold; m.item = item; } }); g.combat.after(0.9, () => g.hud?.toast(q.nome, q.fato, 'foto')); g.combat.after(1.4, () => g.audio?.ui('caixa'));
-  if (n >= N) g.combat.after(5, () => { P.money += PREMIO; g.audio?.ui('ganhou'); g.hud?.banner(fmt(T('{c} carimbada', '{c}: page complete', '{c}: página completa'), { c: CIDADE.nome }), fmt(T('Todos os cartões-postais da cidade. {n} de prêmio.', 'Every sight of the city. {n} as a reward.', 'Todas las postales de la ciudad. {n} de premio.'), { n: money(PREMIO) }), 'lugar'); }); else g.combat.after(3, () => g.hud?.toast(fmt(T('Passaporte: {n} de {N}', 'Passport: {n} of {N}', 'Pasaporte: {n} de {N}'), { n, N }), CIDADE.nome, 'foto')); d.store();
+  if (n >= N) {
+    // The last stamp and the reward are saved together. Only the celebration waits.
+    P.money += PREMIO;
+    g.combat.after(5, () => { g.audio?.ui('ganhou'); g.hud?.banner(fmt(T('{c} carimbada', '{c}: page complete', '{c}: página completa'), { c: CIDADE.nome }), fmt(T('Todos os cartões-postais da cidade. {n} de prêmio.', 'Every sight of the city. {n} as a reward.', 'Todas las postales de la ciudad. {n} de premio.'), { n: money(PREMIO) }), 'lugar'); });
+  } else g.combat.after(3, () => g.hud?.toast(fmt(T('Passaporte: {n} de {N}', 'Passport: {n} of {N}', 'Pasaporte: {n} de {N}'), { n, N }), CIDADE.nome, 'foto'));
+  d.store();
 }

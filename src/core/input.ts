@@ -16,8 +16,17 @@ export interface Touch { mx: number; my: number; on: boolean; down: Set<string> 
 export class Input {
   s: Settings; el: HTMLElement; private down = new Set<string>(); private hit = new Set<string>(); private up = new Set<string>(); dx = 0; dy = 0; private pad: Gamepad | null = null; private padPrev: boolean[] = []; private padHit = new Set<number>(); locked = false; device: 'teclado' | 'gamepad' | 'toque' = 'teclado'; touch: Touch = { mx: 0, my: 0, on: false, down: new Set() }; private tHit = new Set<string>(); enabled = true; onKey: ((code: string) => boolean) | null = null; wantLock = false; onLock: ((on: boolean) => void) | null = null; /** set by the vehicle code: arrows then steer the nose instead of moving */ flying = false; lastMove = 0; /** points the mouse has gone while the pointer was not kept in the game */ solto = 0;
   constructor(el: HTMLElement, s: Settings) {
-    this.el = el; this.s = s; if (typeof document === 'undefined') return; const typing = (e: Event) => { const t = e.target as HTMLElement | null; return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA'); };
-    addEventListener('keydown', (e) => { if (typing(e)) return; if (this.onKey?.(e.code)) { e.preventDefault(); return; } if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote'].includes(e.code) || (e.ctrlKey && this.locked)) e.preventDefault(); this.device = 'teclado'; if (!e.repeat) this.press(e.code); });
+    this.el = el; this.s = s; if (typeof document === 'undefined') return;
+    addEventListener('keydown', (e) => {
+      const t = e.target as HTMLInputElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) {
+        // Keep native slider navigation while still forwarding photo and menu shortcuts.
+        if (t.type === 'range' && (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyO') && this.onKey?.(e.code)) e.preventDefault();
+        return;
+      }
+      if (this.onKey?.(e.code)) { e.preventDefault(); return; }
+      if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote'].includes(e.code) || (e.ctrlKey && this.locked)) e.preventDefault(); this.device = 'teclado'; if (!e.repeat) this.press(e.code);
+    });
     addEventListener('keyup', (e) => this.lift(e.code)); addEventListener('blur', () => this.clear()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(); });
     el.addEventListener('mousedown', (e) => { if (this.wantLock && !this.locked && !this.touch.on) { this.lock(); return; } this.device = 'teclado'; this.press('Mouse' + e.button); }); addEventListener('mouseup', (e) => this.lift('Mouse' + e.button)); el.addEventListener('contextmenu', (e) => e.preventDefault());
     /* a browser may refuse to keep the pointer, right after Esc for one: the view follows the mouse all the same */ addEventListener('mousemove', (e) => { if (!this.locked && (!this.wantLock || this.touch.on)) return; const m = 260, x = clamp(e.movementX, -m, m), y = clamp(e.movementY, -m, m); this.dx += x; this.dy += y; if (!this.locked) this.solto += Math.abs(x) + Math.abs(y); this.lastMove = performance.now(); }); el.addEventListener('wheel', (e) => { if (!this.enabled) return; this.hit.add(e.deltaY > 0 ? 'WheelDown' : 'WheelUp'); e.preventDefault(); }, { passive: false });
@@ -31,7 +40,7 @@ export class Input {
   tap(a: string, on: boolean) { if (on) { this.device = 'toque'; if (!this.touch.down.has(a)) this.tHit.add(a); this.touch.down.add(a); } else this.touch.down.delete(a); }
   keysOf(a: Action): string[] { const k = this.s.keys[a] ?? KEYS[a], alt = ALT[a]; return alt && !this.flying ? [...k, alt] : k; }
 
-  held(a: Action): boolean { if (!this.enabled) return false; for (const k of this.keysOf(a)) if (this.down.has(k)) return true; if (this.touch.down.has(a)) return true; const b = PAD[a]; return b !== undefined && !!this.pad?.buttons[b]?.pressed; }
+  held(a: Action, includePad = true): boolean { if (!this.enabled) return false; for (const k of this.keysOf(a)) if (this.down.has(k)) return true; if (this.touch.down.has(a)) return true; const b = PAD[a]; return includePad && b !== undefined && !!this.pad?.buttons[b]?.pressed; }
   hits(a: Action): boolean { if (!this.enabled) return false; for (const k of this.keysOf(a)) if (this.hit.has(k)) return true; if (this.tHit.has(a)) return true; const b = PAD[a]; return b !== undefined && this.padHit.has(b); }
   /** Analogue value of a trigger-like action. */
   value(a: Action): number { if (!this.enabled) return 0; for (const k of this.keysOf(a)) if (this.down.has(k)) return 1; if (this.touch.down.has(a)) return 1; const b = PAD[a]; return b !== undefined ? this.pad?.buttons[b]?.value ?? 0 : 0; }
@@ -44,6 +53,8 @@ export class Input {
   /** Camera movement since the last frame, in radians. */
   look(dt: number): { x: number; y: number } { if (!this.enabled) { this.dx = this.dy = 0; return { x: 0, y: 0 }; } const s = 0.0022 * this.s.sens, px = this.stick(2), py = this.stick(3), p = 2.9 * this.s.padSens * dt, curve = (v: number) => v * Math.abs(v) * 0.75 + v * 0.25; const o = { x: this.dx * s + curve(px) * p, y: (this.dy * s + curve(py) * p * 0.72) * (this.s.invertY ? -1 : 1) }; this.dx = this.dy = 0; return o; }
 
+  /** Pages reads the pad before poll(). Keep a menu press from also triggering gameplay. */
+  consumePad(i: number) { this.padPrev[i] = true; this.padHit.delete(i); }
   /** Call at the start of each frame. */
   poll() {
     const g = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p && p.connected && p.mapping === 'standard') ?? null : null; this.pad = g; this.padHit.clear(); if (g) { g.buttons.forEach((b, i) => { if (b.pressed && !this.padPrev[i]) { this.padHit.add(i); this.device = 'gamepad'; } this.padPrev[i] = b.pressed; }); if (Math.hypot(g.axes[0], g.axes[1], g.axes[2], g.axes[3]) > 0.5) this.device = 'gamepad'; }

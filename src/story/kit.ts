@@ -7,7 +7,7 @@ import { Fighter } from '../actors/fighter.ts';
 import type { Person } from '../actors/person.ts';
 import type { Gun } from '../game/weapons.ts';
 import type { Vec } from '../physics/world.ts';
-import type { Actor, Flow, Run } from './run.ts';
+import type { Actor, Flow, Run, Wait } from './run.ts';
 
 export type P2 = [number, number];
 export const V = (x: number, y: number, z: number): Vec => ({ x, y, z });
@@ -78,9 +78,11 @@ export type { Actor };
 export function tips(m: Run, l: [after: number, text: Txt, secs?: number][]) { let t = 0, i = 0; m.each((dt) => { if (m.film) return; t += dt; if (i < l.length && t > l[i][0]) { m.hint(l[i][1], l[i][2] ?? 8); i++; t = 0; } }); }
 
 /** Hands something over to somebody who waits on the pavement. */
-export function* deliver(m: Run, key: string, id: string, at: Kerb, car: Auto | null, secs: number, text: Txt, why: Txt): Flow {
-  const c = m.actor(key, at.x, at.z, at.r, { id, y: at.y, loop: 'acena' }); if (secs) m.timer(secs, ['Tempo', 'Time', 'Tiempo'], why); yield* m.reach(V(at.x, at.y, at.z), 9, text, { car: car ?? undefined, slow: true, kind: 'entrega' }); m.clock = null; if (m.g.player.auto) { m.hint(['Desça com {veiculo} e entregue a pé.', 'Get off with {veiculo} and hand it over on foot.', 'Baja con {veiculo} y entrégalo a pie.'], 6); }
+export function* deliver(m: Run, key: string, id: string, at: Kerb, car: Auto | null, secs: number, text: Txt, why: Txt): Generator<Wait, number, void> {
+  const c = m.actor(key, at.x, at.z, at.r, { id, y: at.y, loop: 'acena' }); if (secs) m.timer(secs, ['Tempo', 'Time', 'Tiempo'], why); yield* m.reach(V(at.x, at.y, at.z), 9, text, { car: car ?? undefined, slow: true, kind: 'entrega' }); const left = m.clock?.left ?? 0;
+  m.clock = null; if (m.g.player.auto) { m.hint(['Desça com {veiculo} e entregue a pé.', 'Get off with {veiculo} and hand it over on foot.', 'Baja con {veiculo} y entrégalo a pie.'], 6); }
   c.eyes = m.me; yield* m.press(() => c.p.p, 2.4, ['Entregue a encomenda', 'Hand over the order', 'Entrega el pedido'], ['Entregar', 'Hand over', 'Entregar'], 'pessoa'); m.face('teo', key); m.me.an.play('entrega'); c.loop = ''; c.p.an.play('entrega'); m.g.audio?.ui('caixa'); yield 0.7;
+  return left;
 }
 
 /** Waits until somebody has walked where they were sent. */

@@ -2,7 +2,7 @@
 import type { Gun, Own } from './weapons.ts';
 import { sat } from '../core/math.ts';
 import { fmt, money, tr, type Txt } from '../core/i18n.ts';
-import { fresh, storeGame, type Save, type SavedCar } from '../core/save.ts';
+import { fresh, SAVE_ERROR, storeGame, type Save, type SavedCar } from '../core/save.ts';
 import type { Auto } from '../actors/auto.ts';
 import type { Person } from '../actors/person.ts';
 import { SPEC, priceOf } from '../physics/specs.ts';
@@ -39,7 +39,10 @@ export class Director {
   // ---- save game
   /** Applies a stored game to the freshly built city. */
   load(s: Save) {
-    const g = this.g, P = g.player; if (this.owned.size || this.taxi.atual) this.reset(); this.save = s; s.imoveis ??= {}; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute; Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); const aqui = !s.chega && s.cidade === CIDADE.id; if (aqui) P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); this.ambulantes.reset(); this.compras.retoma(); if (!aqui) desembarca.saida(g, s);
+    const g = this.g, P = g.player; if (this.owned.size || this.taxi.atual) this.reset(); this.save = s; this.saveFailed = false; s.imoveis ??= {}; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute;
+    // Loading a different game in this tab must not carry over counters that an older save lacks.
+    for (const k of Object.keys(P.stats) as (keyof typeof P.stats)[]) P.stats[k] = 0;
+    Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); const aqui = !s.chega && s.cidade === CIDADE.id; if (aqui) P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); this.ambulantes.reset(); this.compras.retoma(); if (!aqui) desembarca.saida(g, s);
     this.reporGaragens();
   }
   /** Dresses one of the couple in what the saved game says. Whoever is being played also shows the vest, or the one being tried on. */
@@ -51,8 +54,20 @@ export class Director {
     const g = this.g, P = g.player, at = { x: P.x, y: P.y, z: P.z, yaw: P.me.yaw }; if (P.me.id !== hero) { if (g.par?.id === hero) { const a = g.par; g.par = null; const old = P.me; P.adopt(a.p); a.drop(); g.dismiss(old); } else { const old = P.me, p = g.person(hero, P.x, P.y, P.z, old.yaw); P.adopt(p); g.dismiss(old); } P.warp(at.x, at.y, at.z, at.yaw); P.me.show(!P.me.hidden); }
     const id = other(hero); if (!g.par || g.par.id !== id || g.par.p.gone) { g.par?.remove(); g.par = new Par(g, id, P.x, P.y, P.z, P.me.yaw); } this.save.hero = hero; this.arruma(P.me); this.arruma(g.par.p); g.par.stay = false; g.par.join(); g.hud?.duo();
   }
-  store(silent = true) {
-    const g = this.g, P = g.player, s = this.save; if (g.par) s.hero = P.me.id as Hero; if (this.run || this.quiet) { s.money = P.money; } else { s.money = P.money; const c = P.carga(); s.guns = Object.fromEntries(c.guns); s.gun = c.gun; s.coletes = c.coletes; s.colete = c.colete; s.coisas = c.coisas; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather; if (!P.auto && !P.me.down && P.walker.mode === 'chao') { s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw; } else if (P.auto && P.auto.kind !== 'barco') { const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } } if (storeGame(s) && !silent) g.hud?.toast(['Jogo salvo', 'Game saved', 'Partida guardada'], '', 'salvo');
+  /** Capture the current position and inventory without committing a pending trip. */
+  snapshot(): Save {
+    // The title is a live scene. Its temporary player does not own the save slot.
+    if (this.quiet) return this.save;
+    const g = this.g, P = g.player, s = this.save; if (g.par) s.hero = P.me.id as Hero; s.money = P.money; if (!this.run) { const c = P.carga(); s.guns = Object.fromEntries(c.guns); s.gun = c.gun; s.coletes = c.coletes; s.colete = c.colete; s.coisas = c.coisas; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather; if (!P.auto && !P.me.down && P.walker.mode === 'chao') { s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw; } else if (P.auto && P.auto.kind !== 'barco') { const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } }
+    return s;
+  }
+  private saveFailed = false;
+  store(silent = true): boolean {
+    if (this.quiet) return false;
+    const saved = storeGame(this.snapshot());
+    if (!silent || (!saved && !this.saveFailed)) this.g.hud?.toast(saved ? ['Jogo salvo', 'Game saved', 'Partida guardada'] : SAVE_ERROR, '', saved ? 'salvo' : 'erro');
+    this.saveFailed = !saved;
+    return saved;
   }
 
   // ---- missions
@@ -89,10 +104,10 @@ export class Director {
     if (h > this.tempo || h < this.tempo - 30) { this.tempo = h + 2 + g.rnd() * 3.5; E.random(g.rnd()); }
   }
   update(dt: number) {
-    const g = this.g, P = g.player; this.t += dt; this.save.played += dt; this.tidy(dt); this.taxi.update(dt); this.ceu(); this.pipas.update(dt); this.sabores.update(dt); this.ambulantes.update(dt); if (P.me.dead && !this.ending) { this.deadT += dt; if (this.deadT === dt) { g.audio?.ui('morte'); } g.speed = 0.45; if (this.deadT > 1.5) { g.speed = 1; this.deadT = 0; if (this.run) this.lose(this.run.failed ?? this.g.player.me.id === 'nando' ? ['Nando foi parar no hospital.', 'Nando ended up in hospital.', 'Nando acabó en el hospital.'] : ['Téo foi parar no hospital.', 'Téo ended up in hospital.', 'Téo acabó en el hospital.']); else this.hospital(); } return; }
+    const g = this.g, P = g.player; this.t += dt; this.save.played += dt; this.tidy(dt); this.taxi.update(dt); this.ceu(); this.pipas.update(dt); this.sabores.update(dt); this.ambulantes.update(dt); if (P.me.dead && !this.ending) { this.deadT += dt; if (this.deadT === dt) { g.audio?.ui('morte'); } g.speed = 0.45; if (this.deadT > 1.5) { g.speed = 1; this.deadT = 0; if (this.run) this.lose(this.run.failed ?? (this.g.player.me.id === 'nando' ? ['Nando foi parar no hospital.', 'Nando ended up in hospital.', 'Nando acabó en el hospital.'] : ['Téo foi parar no hospital.', 'Téo ended up in hospital.', 'Téo acabó en el hospital.'])); else this.hospital(); } return; }
     if (this.ending) return; const r = this.run; if (r) { r.tick(dt); if (r.failed) this.lose(r.failed); else if (r.passed) this.finish(); else if (!r.film) this.ladder(); return; } if (this.quiet) return; this.compras.update(dt); this.roam(); if ((this.savedT += dt) > 45 && !g.police?.level && !P.me.down) { this.savedT = 0; this.store(); }
   }
-  private lose(why: Txt) { const g = this.g, r = this.run!; if (this.ending) return; this.ending = 'falhou'; visitas.anota('missao_falha', { missao: r.def.id, nome: r.def.title[0], etapa: r.stage + 1, motivo: why[0] }); r.calar(); r.failed = why; g.player.control = false; g.hud?.cinema(false); g.hud?.line(null); g.hud?.prompt(null); g.audio?.ui('falhou'); g.hud?.fail({ title: tr(r.def.title), why: tr(why), retry: () => this.retry(), quit: () => this.quit(), skip: r.stageFails >= 2 && !r.def.side ? () => this.skipStage() : null }); }
+  private lose(why: Txt) { const g = this.g, r = this.run!; if (this.ending) return; this.ending = 'falhou'; r.actualFails++; visitas.anota('missao_falha', { missao: r.def.id, nome: r.def.title[0], etapa: r.stage + 1, motivo: why[0] }); r.calar(); r.failed = why; g.player.control = false; g.hud?.cinema(false); g.hud?.line(null); g.hud?.prompt(null); g.audio?.ui('falhou'); g.hud?.fail({ title: tr(r.def.title), why: tr(why), retry: () => this.retry(), quit: () => this.quit(), skip: r.actualFails >= 2 && !r.def.side ? () => this.skipStage() : null }); }
   /** What can be used within reach while roaming free. */
   private roam() {
     const g = this.g, P = g.player, p = P.pos, me = P.me; let best: { name: Txt; use: () => void } | null = this.taxi.oferta, bd = 1e9; if (!best && !this.taxi.embarcado && !me.down && !g.cam.free && !g.embarcado && !g.cabo?.vou && !(g.police && g.police.level > 0 && P.auto)) {
@@ -115,22 +130,49 @@ export class Director {
 
   // ---- bad days
   /** One wakes up beside a stretcher of the clinic. The visit costs nothing; the medicine they had run out of does. */
-  private hospital() { const g = this.g, P = g.player, s = g.upa?.acorda() ?? g.lay.spots.hospital, fee = Math.min(300, Math.round(P.money * FEE * 0.5)), q = g.par; g.hud?.fade(1, 0.01); P.money -= fee; g.police?.clear(true); P.revive(s.x, g.upa ? s.y : g.phys.floor(s.x, s.z, s.y + 1.6) + 0.03, s.z, s.r); if (q && !q.p.down) q.beside(s.x + Math.cos(s.r) * 1.1, s.y, s.z - Math.sin(s.r) * 1.1, s.r); g.env.setTime((g.env.time + 5) % 24); g.hud?.fade(0, 1.4); g.hud?.toast(['Alta da UPA', 'Discharged from the clinic', 'Alta de la UPA'], fmt(['A consulta foi de graça. O remédio em falta saiu por {n}.', 'The visit was free. The medicine they had run out of cost {n}.', 'La consulta fue gratis. El remedio que faltaba salió {n}.'], { n: money(fee) }), 'hospital'); this.store(); }
+  private hospital() { const g = this.g, P = g.player, s = g.upa?.acorda() ?? g.lay.spots.hospital, fee = Math.min(300, Math.round(P.money * FEE * 0.5)), q = g.par; P.stats.upas++; g.hud?.fade(1, 0.01); P.money -= fee; g.police?.clear(true); P.revive(s.x, g.upa ? s.y : g.phys.floor(s.x, s.z, s.y + 1.6) + 0.03, s.z, s.r); if (q && !q.p.down) q.beside(s.x + Math.cos(s.r) * 1.1, s.y, s.z - Math.sin(s.r) * 1.1, s.r); g.env.setTime((g.env.time + 5) % 24); g.hud?.fade(0, 1.4); g.hud?.toast(['Alta da UPA', 'Discharged from the clinic', 'Alta de la UPA'], fmt(['A consulta foi de graça. O remédio em falta saiu por {n}.', 'The visit was free. The medicine they had run out of cost {n}.', 'La consulta fue gratis. El remedio que faltaba salió {n}.'], { n: money(fee) }), 'hospital'); this.store(); }
   private arrested() {
-    const g = this.g, P = g.player; P.stats.prisoes++; P.control = false; P.me.an.loop = 'maos'; g.audio?.ui('preso'); g.hud?.banner(['Detida', 'Busted', 'Detenida'], '', 'preso'); g.combat.after(2.2, () => { g.police!.busted = false; P.me.an.loop = ''; if (this.run) { this.lose(['Téo foi detida.', 'Téo was arrested.', 'Téo fue detenida.']); return; } const s = g.lay.spots.delegacia, fee = Math.min(900, Math.round(P.money * FEE * 1.5)); g.hud?.fade(1, 0.01); P.money -= fee; g.police!.clear(true); P.revive(s.x, g.phys.floor(s.x, s.z, s.y + 1.6) + 0.03, s.z, s.r); P.control = true; g.env.setTime((g.env.time + 5) % 24); g.hud?.fade(0, 1.4); g.hud?.toast(['Fiança paga', 'Bail paid', 'Fianza pagada'], money(fee), 'preso'); this.store(); });
+    const g = this.g, P = g.player, nando = P.me.id === 'nando'; P.stats.prisoes++; P.control = false; P.me.an.loop = 'maos'; g.audio?.ui('preso'); g.hud?.banner(nando ? ['Detido', 'Busted', 'Detenido'] : ['Detida', 'Busted', 'Detenida'], '', 'preso'); g.combat.after(2.2, () => { g.police!.busted = false; P.me.an.loop = ''; if (this.run) { this.lose(nando ? ['Nando foi detido.', 'Nando was arrested.', 'Nando fue detenido.'] : ['Téo foi detida.', 'Téo was arrested.', 'Téo fue detenida.']); return; } const s = g.lay.spots.delegacia, fee = Math.min(900, Math.round(P.money * FEE * 1.5)); g.hud?.fade(1, 0.01); P.money -= fee; g.police!.clear(true); P.revive(s.x, g.phys.floor(s.x, s.z, s.y + 1.6) + 0.03, s.z, s.r); P.control = true; g.env.setTime((g.env.time + 5) % 24); g.hud?.fade(0, 1.4); g.hud?.toast(['Fiança paga', 'Bail paid', 'Fianza pagada'], money(fee), 'preso'); this.store(); });
   }
 
   // ---- vehicles that belong to the player
-  buyCar(id: string, c1: number, c2: number, kit = ''): boolean { const P = this.g.player, m = priceOf(id, kit); if (P.money < m) return false; P.money -= m; const c: SavedCar = { id, c1, c2, kit, box: false }; this.save.garage.push(c); this.g.audio?.ui('caixa'); this.fetch(this.save.garage.length - 1); this.store(); return true; }
+  buyCar(id: string, c1: number, c2: number, kit = ''): boolean {
+    const P = this.g.player, m = priceOf(id, kit);
+    if (P.money < m) return false;
+    const garage = this.save.garage, i = garage.length;
+    const c: SavedCar = { id, c1, c2, kit, box: false };
+    garage.push(c);
+    // A sale is only complete once the player can actually take delivery.
+    if (!this.fetch(i)) { garage.pop(); return false; }
+    P.money -= m; this.g.audio?.ui('caixa'); this.store(); return true;
+  }
   owned = new Map<number, Auto>();
   /** Brings an owned vehicle: cars to the closest street, boats to the marina, aircraft to the airfield. */
   fetch(i: number): { x: number; z: number; far: boolean } | null {
     const g = this.g, c = this.save.garage[i]; if (!c || !SPEC[c.id]) return null;
     // A stored car can be located by phone, never moved between properties by the delivery service.
     if (c.vaga) { const p = this.vaga(i); return p ? { x: p.x, z: p.z, far: true } : null; }
-    const old = this.owned.get(i), P = g.player.pos, k = SPEC[c.id].kind; if (old && !old.gone) { if (old === g.player.auto) return { x: P.x, z: P.z, far: false }; if (!old.v.dead && Math.hypot(old.v.b.p.x - P.x, old.v.b.p.z - P.z) < 60) return { x: old.v.b.p.x, z: old.v.b.p.z, far: false }; if (old.people.length) return null; } let x = 0, y = 0, z = 0, r = 0, far = false; if (k === 'aviao' || k === 'heli') { const s = g.lay.spots[c.id === 'carcara' ? 'jato' : k === 'heli' ? 'heli0' : 'aviao0']; x = s.x; y = s.y + 0.2; z = s.z; r = s.r; far = true; } else if (k === 'barco') { const s = g.lay.spots[c.id === 'espuma' ? 'jet0' : 'lancha0']; x = s.x; y = 0.2; z = s.z; r = s.r; far = true; } else { let best: { x: number; y: number; z: number; r: number } | null = null, bd = 1e9; g.traffic?.pts.near(P.x, P.z, 160, (q) => { const d = Math.hypot(q.x - P.x, q.z - P.z), hid = g.unseen(q.x, q.y + 0.5, q.z, 3); if (d < 16 || g.autos.some((a) => Math.hypot(a.v.b.p.x - q.x, a.v.b.p.z - q.z) < 7)) return; const w = d + (hid ? 0 : 60); if (w < bd) { const l = g.net.laneAt(q.lane, q.s), hw = 1.1; bd = w; best = { x: q.x - l[4] * hw, y: q.y, z: q.z + l[3] * hw, r: Math.atan2(l[3], l[4]) }; } }); const b = best as { x: number; y: number; z: number; r: number } | null; if (!b) return null; x = b.x; y = g.phys.floor(b.x, b.z, b.y + 1.5) + 0.15; z = b.z; r = b.r; }
-    const around = g.autos.filter((a) => a !== old && Math.hypot(a.v.b.p.x - x, a.v.b.p.z - z) < 5);
-    if (around.some((a) => g.owned(a) || a === g.player.auto || a.role === 'missao' || a.people.length)) return null;
+    const old = this.owned.get(i), P = g.player.pos, k = SPEC[c.id].kind;
+    if (old && !old.gone) {
+      if (old === g.player.auto) return { x: P.x, z: P.z, far: false };
+      if (!old.v.dead && Math.hypot(old.v.b.p.x - P.x, old.v.b.p.z - P.z) < 60) return { x: old.v.b.p.x, z: old.v.b.p.z, far: false };
+      if (old.people.length) return null;
+    }
+    const nearby = (x: number, z: number) => g.autos.filter((a) => a !== old && Math.hypot(a.v.b.p.x - x, a.v.b.p.z - z) < 5);
+    const protectedVehicle = (a: Auto) => g.owned(a) || a === g.player.auto || a.role === 'missao' || a.people.length > 0;
+    let x: number, y: number, z: number, r: number, far = false;
+    if (!terrestre(c.id)) {
+      // Some cities have no marina. At a busy marina try the other berths of the same type.
+      const keys = k === 'barco' ? (c.id === 'espuma' ? ['jet0', 'jet1'] : ['lancha0', 'lancha1', 'lancha2', 'lancha3'])
+        : [c.id === 'carcara' ? 'jato' : k === 'heli' ? 'heli0' : 'aviao0'];
+      const s = keys.map((key) => g.lay.spots[key]).find((p) => p && !nearby(p.x, p.z).some(protectedVehicle));
+      if (!s) return null;
+      x = s.x; y = s.y + 0.2; z = s.z; r = s.r; far = true;
+    } else {
+      let best: { x: number; y: number; z: number; r: number } | null = null, bd = 1e9; g.traffic?.pts.near(P.x, P.z, 160, (q) => { const d = Math.hypot(q.x - P.x, q.z - P.z), hid = g.unseen(q.x, q.y + 0.5, q.z, 3); if (d < 16 || g.autos.some((a) => Math.hypot(a.v.b.p.x - q.x, a.v.b.p.z - q.z) < 7)) return; const w = d + (hid ? 0 : 60); if (w < bd) { const l = g.net.laneAt(q.lane, q.s), hw = 1.1; bd = w; best = { x: q.x - l[4] * hw, y: q.y, z: q.z + l[3] * hw, r: Math.atan2(l[3], l[4]) }; } }); const b = best as { x: number; y: number; z: number; r: number } | null; if (!b) return null; x = b.x; y = g.phys.floor(b.x, b.z, b.y + 1.5) + 0.15; z = b.z; r = b.r;
+    }
+    const around = nearby(x, z);
+    if (around.some(protectedVehicle)) return null;
     for (const a of around) g.scrap(a);
     this.entrega(i, { x, y, z, r }); return { x, z, far };
   }
@@ -155,6 +197,15 @@ export class Director {
     this.save.garage[i] = { id: a.id, c1: a.c1, c2: a.c2, kit: a.kit === 'patrol' ? '' : a.kit, box: a.box, hp: a.v.hp, dirt: a.dirt };
     this.owned.set(i, a); a.tag = 'meu'; a.stolen = false; a.keep = true; this.g.garage.add(a);
     return i;
+  }
+  /** Services update an owned vehicle without registering a borrowed one or saving a paint preview. */
+  saveService(a: Auto) {
+    for (const [i, owned] of this.owned) {
+      if (a !== owned) continue;
+      const c = this.save.garage[i];
+      c.hp = a.v.hp; c.dirt = a.dirt;
+      this.store(); break;
+    }
   }
   /** Registration at the workshop does not park the car. */
   keep(a: Auto): boolean {

@@ -26,7 +26,7 @@ import type { Game } from './game.ts';
 import type { PianoScene } from './piano.ts';
 
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
-export const MOVEIS = new Set([...Object.keys(PREFABS).filter((n) => PREFABS[n].g === 'casa' || PREFABS[n].g === 'mobilia'), 'cadeira']);
+export const MOVEIS = new Set([...Object.keys(PREFABS).filter((n) => PREFABS[n].g === 'casa' || PREFABS[n].g === 'mobilia'), 'cadeira', 'guardasol', 'mesa']);
 /** A building with a front door that works. */
 export interface Casa { i: Inst; p: Predio; nome: string; /** the door on the pavement */ x: number; z: number; y0: number }
 type Fase = 'parado' | 'abre' | 'fecha' | 'anda';
@@ -119,7 +119,7 @@ export class Predios implements Sim {
   /** Builds a storey: walls, furniture, people. */
   monta(k: number) {
     const g = this.g, C = this.casa!, i = C.i, q = i.s, P = g.phys; this.desmonta(); const nv = C === this.navio, N = (this.nivel = this.planta.nivel(k)), o = N.o, B: number[][] = [], add = (b: number[]) => { const w = this.W(b[0], b[1], b[2]); B.push([w.x, w.y, w.z, b[3] * q, b[4] * q, b[5] * q, i.r + (b[6] ?? 0)]); }; for (const b of N.casca) add(b); for (const b of o.caixas) add(b); add([C.p.xk, N.y - 0.1, C.p.zk - 0.11, CAB.v + 0.05, 0.1, 0.115, 0]);
-    for (const m of o.moveis) { const w = this.W(m.x, m.y, m.z), n = this.props.alloc(m.n, m.c1, m.c2, 46); if (m.sx) this.props.put(n, M.makeRotationY(i.r + m.r).scale(V.set(q * m.s * m.sx, q * m.s, q * m.s)).setPosition(w.x, w.y, w.z)); else this.props.set(n, w.x, w.y, w.z, i.r + m.r, q * m.s); if (n >= 0) this.pecas.push(n); if (m.livre) continue; const c = Math.cos(m.r), s = Math.sin(m.r); for (const [cx, cy, cz, hx, hy, hz, yaw] of PREFABS[m.n]?.col ?? []) { const e = m.sx ?? 1; add([m.x + (cx * e * c + cz * s) * m.s, m.y + cy * m.s, m.z + (-cx * e * s + cz * c) * m.s, hx * e * m.s, hy * m.s, hz * m.s, m.r + (yaw ?? 0)]); } }
+    for (const m of o.moveis) { const w = this.W(m.x, m.y, m.z), n = this.props.alloc(m.n, m.c1, m.c2, 46); if (n < 0) continue; if (m.sx) this.props.put(n, M.makeRotationY(i.r + m.r).scale(V.set(q * m.s * m.sx, q * m.s, q * m.s)).setPosition(w.x, w.y, w.z)); else this.props.set(n, w.x, w.y, w.z, i.r + m.r, q * m.s); this.pecas.push(n); if (m.livre) continue; const c = Math.cos(m.r), s = Math.sin(m.r); for (const [cx, cy, cz, hx, hy, hz, yaw] of PREFABS[m.n]?.col ?? []) { const e = m.sx ?? 1; add([m.x + (cx * e * c + cz * s) * m.s, m.y + cy * m.s, m.z + (-cx * e * s + cz * c) * m.s, hx * e * m.s, hy * m.s, hz * m.s, m.r + (yaw ?? 0)]); } }
     this.solo = P.bloco(B); const w = this.W(C.p.xk, N.y + 1.05, C.p.zk - 0.075); this.folhaH = P.bloco([[w.x, w.y, w.z, (CAB.v + 0.05) * q, 1.05 * q, 0.035 * q, i.r]]); this.folhaH.setEnabled(this.em !== k || this.porta < 0.5);
     if (N.vidraca) { const v = N.vidraca, e = this.W(v[0], v[1], v[2]); this.lente = P.bloco([[e.x, e.y, e.z, v[3] * q, v[4] * q, v[5] * q, i.r]], undefined, LAYER.lente); }
     for (const d of o.portas) this.folhas.push({ d, n: this.props.alloc(d.n, d.c1, d.c2, 60), k: 0 }); const [a, z0, b, z1] = N.sala, face = C.p.zc + C.p.d / 2 + (C.p.uso === 'firma' ? 1.5 : 0); if (nv) this.vagas = N.gente.map(() => null); if (nv) P.oco = null; else if (k <= 0) { const m = this.W((a + b) / 2, N.y + N.h / 2, (z0 - 2.4 + face) / 2); P.oco = { ...m, c: this.c, s: this.s, hx: ((b - a) / 2 + 0.05) * q, hy: (N.h / 2 + 2.2) * q, hz: ((face - z0 + 2.4) / 2) * q }; } else P.oco = null; this.furos();

@@ -154,6 +154,8 @@ class Caminhao {
 }
 
 export class Entregas {
+  /** A solo delivery holds the next spontaneous arrival only while the truck is here. */
+  private solo: Caminhao | null = null;
   g: Game; frota: Caminhao[] = []; wait: number; private casas: Inst[]; private memo = new Map<Inst, Porta | null>(); private ultima: Loja = 'xepee'; private dito = 0; private rixa = 0; private rixaT = 0; private noChao: Piece | null = null; private quem: Caminhao | null = null; private olho = 0;
   constructor(g: Game) {
     this.g = g; this.wait = 22 + g.rnd() * 25; this.casas = g.lay.inst.filter((i) => TIPOS.test(i.n)); const k = g.debris.onKnock; g.debris.onKnock = (n, p, v) => { k?.(n, p, v); if (n.startsWith('enc_') && v > 1.2) g.audio?.at(n === 'enc_fragil' && v > 3 ? 'pacote_quebra' : 'pacote', p.x, p.y, p.z, Math.min(1, v / 7), 0.9 + g.rnd() * 0.2, 40); };
@@ -162,9 +164,18 @@ export class Entregas {
   portas(x: number, z: number, r: number): Porta[] { const o: Porta[] = [], M = this.memo, R = r + 12; for (const i of this.casas) { if (Math.abs(i.x - x) > R || Math.abs(i.z - z) > R) continue; let q = M.get(i); if (q === undefined) M.set(i, (q = portaDe(i, this.g.lay, this.g.net))); if (q && Math.hypot(q.x - x, q.z - z) < r) o.push(q); } return o; }
   private get calma() { const g = this.g, P = g.player; return !g.dir?.run && !g.dir?.quiet && !g.dir?.ending && !P.me.dead && !g.police?.level && !g.predios.dentro; }
   update(dt: number) {
-    for (let i = this.frota.length - 1; i >= 0; i--) { const c = this.frota[i]; c.tick(dt); if (c.st === 'fim') { c.fim(); this.frota.splice(i, 1); this.wait = Math.max(this.wait, c.visto > 2 ? 40 + this.g.rnd() * 70 : 8); } }
+    for (let i = this.frota.length - 1; i >= 0; i--) {
+      const c = this.frota[i]; c.tick(dt);
+      if (c.st !== 'fim') continue;
+      c.fim(); this.frota.splice(i, 1);
+      if (this.solo === c) this.solo = null;
+      this.wait = Math.max(this.wait, c.visto > 2 ? 40 + this.g.rnd() * 70 : 8);
+    }
     if (this.frota.length === 2 && (this.rixaT -= dt) < 0) { const [a, b] = this.frota, g = this.g; if (Math.hypot(a.a.v.b.p.x - b.a.v.b.p.x, a.a.v.b.p.z - b.a.v.b.p.z) < 24 && Math.hypot(a.a.v.b.p.x - g.player.x, a.a.v.b.p.z - g.player.z) < 35 && !g.papo.talking && a.loja !== b.loja) { this.rixaT = 90; g.papo.say(RIXA[this.rixa++ % RIXA.length], { [a.loja]: a.p, [b.loja]: b.p }); } }
-    if (!this.calma || this.frota.length > 1 || (this.wait -= dt) > 0) return; this.wait = this.entra() ? (this.g.rnd() < 0.4 ? 14 : 1e9) : 5;
+    if (!this.calma || this.solo || this.frota.length > 1 || (this.wait -= dt) > 0) return;
+    if (!this.entra()) this.wait = 5;
+    else if (this.g.rnd() < 0.4) this.wait = 14;
+    else this.solo = this.frota.at(-1) ?? null;
   }
   /** One of them has thrown something: people look round, the couple has an opinion. */
   voou(c: Caminhao) { this.g.peds?.gawk(c.p, 14, 'entrega'); }

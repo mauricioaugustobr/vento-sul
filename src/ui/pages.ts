@@ -37,6 +37,24 @@ export class Pages {
   }
   /** Runs every frame, also while the game is paused. */
   tick(dt: number) {
-    const p = this.top; const g = navigator.getGamepads ? [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard') : null; if (g) { const B = g.buttons.map((b) => b.pressed), was = this.prev; this.prev = B; if (p && was.length) { const hit = (i: number) => B[i] && !was[i]; for (let i = 0; i < B.length; i++) if (hit(i)) { this.hud.g.input.device = 'gamepad'; if (p.pad?.(i)) continue; if (p.look) { if (i === 1) this.back(); continue; } if (i === 0) this.press(); else if (i === 1 || (i === 9 && !this.title)) this.back(); } if (!p.look) { const x = g.axes[0], y = g.axes[1], d = B[12] || y < -0.6 ? 'KeyW' : B[13] || y > 0.6 ? 'KeyS' : B[14] || x < -0.6 ? 'KeyA' : B[15] || x > 0.6 ? 'KeyD' : ''; if (d !== this.repDir) { this.repDir = d; this.rep = 0; } if (d && (this.rep -= dt) <= 0) { this.rep = this.rep < -0.5 ? 0.1 : 0.17; this.go(...DIR[d]); } } } } p?.tick?.(dt);
+    const p = this.top, g = navigator.getGamepads ? [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard') : null;
+    if (g) {
+      const B = g.buttons.map((b) => b.pressed), was = this.prev; this.prev = B;
+      if (p && was.length) {
+        const I = this.hud.g.input;
+        for (let i = 0; i < B.length; i++) if (B[i] && !was[i]) {
+          I.device = 'gamepad'; I.consumePad(i);
+          if (this.top !== p || p.pad?.(i)) continue;
+          if (p.look) { if (i === 1) this.back(); continue; }
+          if (i === 0) this.press(); else if (i === 1 || (i === 9 && !this.title)) this.back();
+        }
+        if (!p.look && this.top === p) {
+          const x = g.axes[0], y = g.axes[1], d = B[12] || y < -0.6 ? 'KeyW' : B[13] || y > 0.6 ? 'KeyS' : B[14] || x < -0.6 ? 'KeyA' : B[15] || x > 0.6 ? 'KeyD' : '';
+          if (d !== this.repDir) { this.repDir = d; this.rep = 0; }
+          if (d && (this.rep -= dt) <= 0) { this.rep = this.rep < -0.5 ? 0.1 : 0.17; this.go(...DIR[d]); }
+        }
+      }
+    }
+    if (this.top === p) p?.tick?.(dt);
   }
 }

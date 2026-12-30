@@ -1,7 +1,7 @@
 // From city to city: how far and how dear, who may leave, what comes along, and where one gets off. The trip itself is a fresh start of the page with the map of the other city.
 import { visitas } from '../core/visitas.ts';
 import { fmt, money, type Txt } from '../core/i18n.ts';
-import { storeGame, type Save } from '../core/save.ts';
+import { SAVE_ERROR, storeGame, type Save } from '../core/save.ts';
 import { CIDADE } from '../world/map.ts';
 import { DESTINOS, destino, longe, type Destino, type Modo } from '../world/cidades/index.ts';
 import type { Spot } from '../world/layout.ts';
@@ -28,26 +28,36 @@ export function preso(g: Game): Txt | null { if (g.dir?.run) return T('Termine a
 /** Buys the ticket and goes. */
 export function parte(g: Game, id: string, m: Modo): boolean {
   const d = g.dir!, P = g.player, no = preso(g); if (no) { g.hud?.toast(T('Agora não dá', 'Not right now', 'Ahora no'), no, 'erro'); return false; } const t = trajeto(destino(CIDADE.id), destino(id), m); if (!pay(g, t.preco)) return false;
-  const a = m === 'estrada' ? P.auto : null; d.store(true); const s = d.save; s.cidade = id; s.chega = m; s.time = (s.time + t.horas) % 24; s.weather = 'limpo'; s.carona = null;
+  const a = m === 'estrada' ? P.auto : null, s: Save = { ...d.snapshot(), cidade: id, chega: m, time: (g.env.time + t.horas) % 24, weather: 'limpo', carona: null };
   if (a) { let dono = -1; for (const [i, q] of d.owned) if (q === a) dono = i; s.carona = { id: a.id, c1: a.c1, c2: a.c2, kit: a.kit, box: a.box, hp: a.v.hp, dirt: Math.min(1, a.dirt + 0.25), dono }; }
-  visitas.anota('viagem', { de: CIDADE.id, para: id, modo: m }); storeGame(s); g.hud?.viaja(id); return true;
+  if (!storeGame(s)) { P.money += t.preco; d.save.money = P.money; g.hud?.toast(SAVE_ERROR, '', 'erro'); return false; }
+  Object.assign(d.save, s);
+  visitas.anota('viagem', { de: CIDADE.id, para: id, modo: m }); g.hud?.viaja(id); return true;
 }
 
 /** Straight to a city from a menu: no ticket, no station, and whatever the two of them carry comes along. */
-export function pula(H: { viaja(id: string): void }, s: Save, id: string) { const d = destino(id); s.cidade = id; s.chega = d.modos.includes('onibus') ? 'onibus' : d.modos[0]; s.weather = 'limpo'; s.carona = null; visitas.anota('viagem', { de: CIDADE.id, para: id, modo: 'menu' }); storeGame(s); H.viaja(id); }
+export function pula(H: { viaja(id: string): void }, s: Save, id: string): boolean {
+  const d = destino(id), trip: Save = { ...s, cidade: id, chega: d.modos.includes('onibus') ? 'onibus' : d.modos[0], weather: 'limpo', carona: null };
+  if (!storeGame(trip)) return false;
+  Object.assign(s, trip);
+  visitas.anota('viagem', { de: CIDADE.id, para: id, modo: 'menu' }); H.viaja(id); return true;
+}
 
 /** Spot for each way of arriving; the first one that exists counts. */
 const CHEGADAS: Record<Modo, string[]> = { estrada: ['estrada', 'rodoviaria', 'chegada'], onibus: ['rodoviaria', 'estrada', 'chegada'], aviao: ['embarque', 'chegada'], navio: ['navio', 'chegada'] };
 export const desembarca = {
   onde(g: Game, m: Modo | ''): Spot { const S = g.lay.spots; for (const k of m ? CHEGADAS[m] : ['chegada', 'rodoviaria', 'embarque']) if (S[k]) return S[k]; return S.zefa ?? Object.values(S)[0]; },
   /** Puts the player where the trip ends. */
-  poe(g: Game, s: Save) { const o = this.onde(g, s.chega), P = g.player; P.warp(o.x, g.phys.floor(o.x, o.z, o.y + 1.6) + 0.05, o.z, o.r); },
+  poe(g: Game, s: Save) { const o = this.onde(g, s.chega), P = g.player; P.warp(o.x, g.phys.floor(o.x, o.z, o.y + 1.6) + 0.05, o.z, o.r);
+    // Record the arrival on foot before the road trip puts the player in a car.
+    s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw;
+  },
   /** Once both of them stand there: the car around them, the welcome, the stamp of the city. */
   saida(g: Game, s: Save) {
     const P = g.player, c = s.carona, D = destino(CIDADE.id), nova = !s.visitadas.includes(D.id); if (s.chega === 'estrada' && c) {
       const o = this.onde(g, 'estrada'), l = g.net.nearestLane(o.x, o.z, [Math.sin(o.r), Math.cos(o.r)]); if (l) { const q = g.net.laneAt(l.lane, l.s), r = Math.atan2(q[3], q[4]); for (const a of [...g.autos]) if (Math.hypot(a.v.b.p.x - q[0], a.v.b.p.z - q[2]) < 9) g.scrap(a); const a = g.auto(c.id, q[0], q[1] + 0.12, q[2], r, { c1: c.c1, c2: c.c2, kit: c.kit, box: c.box, role: 'parado', tag: c.dono >= 0 ? 'meu' : 'emprestado' }); a.keep = true; a.v.hp = c.hp; a.dirt = c.dirt; if (c.dono >= 0) { g.garage.add(a); g.dir!.owned.set(c.dono, a); } P.sitIn(a, 0); if (g.par && a.who.length > 1) a.board(g.par.p, 1); }
     }
-    s.chega = ''; s.carona = null; s.cidade = CIDADE.id; if (nova) s.visitadas.push(D.id); storeGame(s);
+    s.chega = ''; s.carona = null; s.cidade = CIDADE.id; if (nova) s.visitadas.push(D.id); if (!storeGame(s)) g.hud?.toast(SAVE_ERROR, '', 'erro');
     if (nova || s.visitadas.length > 1) g.combat.after(1.2, () => g.hud?.banner(T(D.nome, D.nome, D.nome), D.id === 'saotelmo' ? D.frase : fmt(T('{e}. {f}', '{e}. {f}', '{e}. {f}'), { e: D.estado, f: D.frase }), 'lugar'));
   },
 };

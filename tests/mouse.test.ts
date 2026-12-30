@@ -1,5 +1,5 @@
 // The mouse turns the view for whoever is playing, however the city was entered: from the title, at the end of a trip, back from a menu.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Input as Entrada } from '../src/core/input.ts';
 import type { Settings } from '../src/core/settings.ts';
 import type { Hud } from '../src/ui/hud.ts';
@@ -17,6 +17,38 @@ beforeEach(async () => {
   P = new Pages({ g: { input: I, paused: false, audio: null }, ui: { classList: { toggle() { /* */ } }, dataset: {}, append() { /* */ } }, visible() { /* */ } } as unknown as Hud);
 });
 const gira = () => I.look(1 / 60).x;
+
+it.each(['Escape', 'KeyO'])('o zoom com foco mantém Enter para fotografar e %s para sair', (code) => {
+  const key = vi.fn((c: string) => c === 'Enter');
+  P.push({ ...pagina(), id: 'foto', look: true, key });
+  const target = { tagName: 'INPUT', type: 'range' };
+  manda(janela, 'keydown', { target, code: 'ArrowRight' });
+  manda(janela, 'keydown', { target: { tagName: 'INPUT', type: 'text' }, code: 'Enter' });
+  expect(key).not.toHaveBeenCalled();
+  manda(janela, 'keydown', { target, code: 'Enter' });
+  expect(key).toHaveBeenCalledWith('Enter');
+  expect(P.open).toBe(true);
+  manda(janela, 'keydown', { target, code });
+  expect(P.open).toBe(false);
+  expect(I.hits('foto') || I.hits('pausa') || I.hits('interagir')).toBe(false);
+});
+
+it('Start fecha a pausa sem abri-la de novo no mesmo quadro', () => {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+  vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, mapping: 'standard', buttons, axes: [0, 0, 0, 0] }] });
+  const frame = (start: boolean) => {
+    buttons[9].pressed = start;
+    P.tick(1 / 60); I.poll();
+    if (I.hits('pausa')) P.push(pagina());
+    I.end();
+  };
+  try {
+    frame(false); frame(true); expect(P.open).toBe(true);
+    frame(false); frame(true); expect(P.open).toBe(false);
+    frame(true); expect(P.open).toBe(false);
+    frame(false); frame(true); expect(P.open).toBe(true);
+  } finally { vi.unstubAllGlobals(); }
+});
 
 describe('mouse', () => {
   it('quem chega de viagem recebe o mouse, sem nunca ter visto a tela de título', () => { P.clear(); expect(I.wantLock, 'o jogo quer o mouse').toBe(true); expect(I.locked, 'o botão de desembarcar já prende o ponteiro').toBe(true); expect(pedidos).toBe(1); move(100); expect(gira()).toBeCloseTo(0.22); });

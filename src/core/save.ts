@@ -1,7 +1,10 @@
 // Progress kept in the browser. One slot, plain JSON, so that it can also be exported and imported.
 import type { Pedido } from '../game/compras.ts';
-import type { Coisa, Colete, Gun, Own } from '../game/weapons.ts';
+import { COLETES, GUNS, MUNI, PINTURAS, type Coisa, type Colete, type Gun, type Own } from '../game/weapons.ts';
 import { DE_CASA, conjunto, doConjunto, existe, inteiro, partes, MODELOS, type Look, type Quem } from '../game/roupas.ts';
+import { SPEC } from '../physics/specs.ts';
+import { CAST } from '../story/cast.ts';
+import { destino } from '../world/cidades/index.ts';
 import type { Weather } from '../world/env.ts';
 
 /** Stable building id and one-based space. A vehicle on the road has no parking assignment. */
@@ -14,8 +17,43 @@ export interface Save {
   /** city where the game goes on, how one is arriving there (empty once arrived), and in which car */ cidade: string; chega: '' | 'estrada' | 'onibus' | 'aviao' | 'navio'; carona: Carona | null; /** cities seen, and sights stamped in the passport as city.sight */ visitadas: string[]; postais: string[]; /** paid for on the telephone and not here yet */ pedidos?: Pedido[];
 }
 const KEY = 'vento-sul.jogo';
+export const SAVE_ERROR = ['Não foi possível salvar. Baixe o arquivo em Jogo salvo.', 'Could not save. Download the file under Saved game.', 'No se pudo guardar. Descarga el archivo en Partida guardada.'] as const;
 export const fresh = (): Save => ({ v: 1, hero: 'teo', armario: [...DE_CASA], veste: { teo: conjunto(0, 'teo'), nando: conjunto(0, 'nando') }, done: [], best: {}, money: 350, guns: { punho: { mag: 0, ammo: 0 } }, gun: 'punho', coletes: {}, colete: '', coisas: { celular: 1, paodequeijo: 2 }, camisas: { teo: '', nando: '' }, garage: [], imoveis: {}, pipas: [], sabores: [], races: {}, flags: {}, stats: {}, mail: [], x: 185, y: 13.3, z: 354, yaw: -1.83, time: 8.5, weather: 'limpo', armor: 0, chute: false, played: 0, cidade: 'saotelmo', chega: '', carona: null, visitadas: ['saotelmo'], postais: [] });
-const ok = (s: unknown): s is Save => !!s && typeof s === 'object' && (s as Save).v === 1 && Array.isArray((s as Save).done);
+const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((a) => typeof a === 'string');
+const numbers = (v: unknown) => record(v) && Object.values(v).every(Number.isFinite);
+const car = (v: unknown): v is SavedCar => record(v) && typeof v.id === 'string' && Object.hasOwn(SPEC, v.id)
+  && Number.isFinite(v.c1) && Number.isFinite(v.c2) && typeof v.kit === 'string' && typeof v.box === 'boolean'
+  && (v.hp === undefined || Number.isFinite(v.hp)) && (v.dirt === undefined || Number.isFinite(v.dirt))
+  && (v.vaga === undefined || (record(v.vaga) && typeof v.vaga.garagem === 'string' && Number.isInteger(v.vaga.numero)));
+
+/** Validate before replacing the only save slot. Fields added since the first version may be absent. */
+function ok(raw: unknown): raw is Save {
+  if (!record(raw) || raw.v !== 1 || !strings(raw.done) || typeof raw.chute !== 'boolean'
+    || !['money', 'x', 'y', 'z', 'yaw', 'time', 'armor', 'played'].every((k) => Number.isFinite(raw[k]))
+    || !record(raw.guns) || typeof raw.gun !== 'string' || !record(raw.best) || !Array.isArray(raw.garage)
+    || !Array.isArray(raw.mail) || !numbers(raw.flags) || !numbers(raw.stats) || !numbers(raw.races)
+    || !strings(raw.sabores) || !Array.isArray(raw.pipas) || !raw.pipas.every(Number.isInteger)) return false;
+  const s = { ...fresh(), ...raw } as Save;
+  if (!['teo', 'nando'].includes(s.hero) || !strings(s.armario) || !record(s.camisas) || !record(s.veste)
+    || typeof s.camisas.teo !== 'string' || typeof s.camisas.nando !== 'string'
+    || !record(s.veste.teo) || !record(s.veste.nando) || !record(s.imoveis)
+    || !['limpo', 'nublado', 'neblina', 'chuva', 'temporal'].includes(s.weather)
+    || destino(s.cidade).id !== s.cidade || !['', 'estrada', 'onibus', 'aviao', 'navio'].includes(s.chega)
+    || !strings(s.visitadas) || !strings(s.postais) || !s.garage.every(car)) return false;
+  const c = s.carona;
+  if (c !== null && !(car(c) && Number.isFinite(c.hp) && Number.isFinite(c.dirt) && Number.isInteger(c.dono)
+    && (c.dono === -1 || s.garage[c.dono]?.id === c.id))) return false;
+  if (!numbers(s.coletes) || !numbers(s.coisas) || (s.colete !== '' && !Object.hasOwn(COLETES, s.colete))
+    || !Object.hasOwn(GUNS, s.gun) || !Object.values(s.guns).every((o) => record(o) && Number.isFinite(o.mag) && Number.isFinite(o.ammo)
+      && (o.tipo === undefined || Object.hasOwn(MUNI, o.tipo)) && (o.extra === undefined || numbers(o.extra))
+      && (o.tinta === undefined || (Number.isInteger(o.tinta) && !!PINTURAS[o.tinta])))) return false;
+  return Object.values(s.best).every((b) => record(b) && Number.isFinite(b.t) && [1, 2, 3].includes(b.medal))
+    && s.mail.every((m) => record(m) && typeof m.key === 'string' && typeof m.seen === 'boolean' && typeof m.from === 'string' && Object.hasOwn(CAST, m.from))
+    && (s.pedidos === undefined || (Array.isArray(s.pedidos) && s.pedidos.every((p) => record(p)
+      && ['liso', 'xepee'].includes(p.loja) && Number.isInteger(p.n) && Number.isFinite(p.t) && [0, 1, 2].includes(p.st)
+      && strings(p.itens) && p.itens.every((i) => i.includes(':')))));
+}
 /** What older games stored: one lead only at first, and clothes that were bought and worn as whole sets. */
 interface Antigo { looks?: Record<Quem, number>; outfit?: number; outfits?: number[] }
 const whole = (t: Save & Antigo): Save => {
@@ -24,7 +62,7 @@ const whole = (t: Save & Antigo): Save => {
   const postais = [...new Set((s.postais ?? []).map((k) => (k === 'guanabela.gari' ? 'guanabela.cristo' : k)))]; /* the statue on the peak of Guanabela became Christ the Redeemer */
   return { ...fresh(), ...s, postais, imoveis, armario: [...new Set(tem)], veste, ...(s.coletes || !s.armor ? {} : { coletes: { tatico: s.armor }, colete: 'tatico' as const }) };
 };
-export function loadGame(): Save | null { try { const s: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return ok(s) ? whole(s) : null; } catch { return null; } }
+export function loadGame(): Save | null { try { return importGame(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } }
 export function storeGame(s: Save): boolean { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
 export function wipeGame() { try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } }
 export const exportGame = (s: Save) => JSON.stringify(s);

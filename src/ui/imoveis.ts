@@ -1,6 +1,7 @@
 // One garage per property. Only vehicles without a reserved space use the delivery service.
 import { money, tr, type Txt } from '../core/i18n.ts';
-import { COMO_GUARDAR } from '../game/garagem.ts';
+import { COMO_GUARDAR, terrestre } from '../game/garagem.ts';
+import { SEM_ENTREGA } from '../game/shops.ts';
 import { nameOf, SPEC } from '../physics/specs.ts';
 import { CAST } from '../story/cast.ts';
 import { district } from '../world/map.ts';
@@ -72,7 +73,7 @@ export function garagePanel(H: Hud, go: (x: number, z: number) => void): HTMLEle
         }
         const r = d.fetch(i);
         H.pages.clear();
-        if (!r) { H.toast(T('Não há rua por perto', 'No street nearby', 'No hay calle cerca'), '', 'erro'); return; }
+        if (!r) { H.toast(terrestre(car.id) ? T('Não há rua por perto', 'No street nearby', 'No hay calle cerca') : SEM_ENTREGA, '', 'erro'); return; }
         d.way = { x: r.x, z: r.z };
         H.toast(spec.name, r.far ? (spec.kind === 'barco' ? T('Está na marina', 'It’s at the marina', 'Está en la marina') : T('Está no aeroclube', 'It’s at the airfield', 'Está en el aeroclub')) : T('Chegou numa rua aqui perto', 'It’s on a street nearby', 'Llegó a una calle cercana'), 'carro');
       }, 'btn');

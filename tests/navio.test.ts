@@ -4,6 +4,7 @@ import { fresh } from '../src/core/save.ts';
 import { setLang } from '../src/core/i18n.ts';
 import { abordo } from '../src/game/abordo.ts';
 import { Director } from '../src/game/director.ts';
+import { MOVEIS } from '../src/game/predios.ts';
 import type { Game } from '../src/game/game.ts';
 import { CONVES, cascoNavio, guardaNavio, meiaBoca } from '../src/world/casco.ts';
 import { NAVIO, PlantaNavio } from '../src/world/navio.ts';
@@ -63,7 +64,7 @@ describe('cruise ship', () => {
     expect(abertas).toEqual(['teo/piano', 'nando/piano', 'nando/karaoke', 'teo/karaoke']);
   }, 120000);
   it('has a plan for every deck with floors, furniture that exists and people within the walls', () => {
-    const P = planta(); for (let k = 0; k <= 5; k++) { const N = P.nivel(k), o = N.o, id = `deck ${k + 1}`; expect(N.y, id).toBe(CONVES[k]); expect(o.pos.length, id).toBeGreaterThan(9000); expect(o.pos.every(Number.isFinite), id).toBe(true); expect(o.idx.every((i) => i < o.pos.length / 3), id).toBe(true); for (const m of o.moveis) expect(PREFABS[m.n], m.n).toBeTruthy(); for (const b of o.caixas) expect(b.every(Number.isFinite) && b[3] > 0 && b[4] > 0 && b[5] > 0, id).toBe(true); for (const e of [...N.gente, ...N.pontos]) expect(N.salas!.some((s) => e.x > s[0] - 0.7 && e.x < s[2] + 0.7 && e.z > s[1] - 0.7 && e.z < s[3] + 0.7 && e.y > s[4] - 0.1 && e.y < s[4] + s[5]) || (k >= 4 && Math.abs(e.z) < 12.9), `${id} ${JSON.stringify(e)}`).toBe(true); }
+    const P = planta(); for (let k = 0; k <= 5; k++) { const N = P.nivel(k), o = N.o, id = `deck ${k + 1}`; expect(N.y, id).toBe(CONVES[k]); expect(o.pos.length, id).toBeGreaterThan(9000); expect(o.pos.every(Number.isFinite), id).toBe(true); expect(o.idx.every((i) => i < o.pos.length / 3), id).toBe(true); for (const m of o.moveis) { expect(PREFABS[m.n], m.n).toBeTruthy(); expect(MOVEIS.has(m.n), `${id}: ${m.n}`).toBe(true); } for (const b of o.caixas) expect(b.every(Number.isFinite) && b[3] > 0 && b[4] > 0 && b[5] > 0, id).toBe(true); for (const e of [...N.gente, ...N.pontos]) expect(N.salas!.some((s) => e.x > s[0] - 0.7 && e.x < s[2] + 0.7 && e.z > s[1] - 0.7 && e.z < s[3] + 0.7 && e.y > s[4] - 0.1 && e.y < s[4] + s[5]) || (k >= 4 && Math.abs(e.z) < 12.9), `${id} ${JSON.stringify(e)}`).toBe(true); }
     for (const b of cascoNavio()) expect(b.every(Number.isFinite) && b[3] > 0 && b[4] > 0 && b[5] > 0).toBe(true);
   }, 180000);
   it('can be boarded, climbed by stairs and lift, and left again', async () => {

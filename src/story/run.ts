@@ -20,6 +20,8 @@ import { PREFABS } from '../world/layout.ts';
 import type { Weather } from '../world/env.ts';
 import { CAST } from './cast.ts';
 
+const DESTRUIDO: Txt = ['O veículo foi destruído.', 'The vehicle was destroyed.', 'El vehículo quedó destruido.'];
+const perdido = (a: Auto) => a.gone || a.v.dead || a.v.flood > 0.55;
 export const NA_AGUA: Txt = ['A aeronave caiu na água.', 'The aircraft went into the water.', 'La aeronave cayó al agua.'];
 
 export type Wait = number | (() => boolean);
@@ -29,7 +31,7 @@ export type Line = readonly [who: string, pt: string, en: string, es: string];
 export type MarkKind = 'lugar' | 'carro' | 'pessoa' | 'inimigo' | 'item' | 'foto' | 'anel' | 'ajuda' | 'missao' | 'loja' | 'corrida' | 'entrega' | 'pipa';
 export interface Mark { seguir?: boolean; at: () => Vec; kind: MarkKind; r: number; beam: boolean; yaw?: number; tilt?: number; /** the gate after the current one */ next?: boolean; /** photographed from where one stands */ aqui?: boolean }
 export interface Def { id: string; /** chapter */ n: number; /** where it is played, when that is not São Telmo */ cidade?: string; title: Txt; who: string; /** story spot or coordinates of the starting point */ at: string | readonly [number, number]; brief: Txt; reward: number; need: string[]; hour?: number; weather?: Weather; stages: ((m: Run) => Flow)[]; /** seconds for the gold medal */ par: number; side?: boolean; /** what the player gets besides money */ gift?: Txt; onPass?: (m: Run) => void }
-interface Snap { x: number; y: number; z: number; yaw: number; car: { key: string; id: string; c1: number; c2: number; kit: string; box: boolean; x: number; y: number; z: number; yaw: number; v: number; air: boolean; hp: number } | null; carga: Carga; armor: number; time: number; weather: Weather; bag: Record<string, number>; t: number }
+interface Snap { x: number; y: number; z: number; yaw: number; car: { key: string; original: Auto | null; owner?: number; dirt: number; id: string; c1: number; c2: number; kit: string; box: boolean; x: number; y: number; z: number; yaw: number; v: number; air: boolean; hp: number } | null; carga: Carga; armor: number; time: number; weather: Weather; bag: Record<string, number>; t: number }
 
 export interface Board { pos: number; of: number; gate: number; gates: number; lap: number; laps: number; t: number; names: string[] }
 
@@ -51,12 +53,12 @@ const E0: Vec = { x: 0, y: 0, z: 0 }, E1: Vec = { x: 0, y: 0, z: 0 }, V = (x: nu
 /** Seconds the key has to be held to skip a scene, so that a stray press does not cost anyone the story. */
 const HOLD = 0.7;
 export class Run {
-  g: Game; def: Def; stage = -1; t = 0; bag: Record<string, number> = {}; cast = new Map<string, Actor>(); cars = new Map<string, Auto>(); foes: Fighter[] = []; allies = new Map<string, Fighter>(); squads = new Map<string, Squad>(); private things: number[] = []; marks: Mark[] = []; text: string | null = null; private guards: { f: () => boolean; why: Txt; stage: number }[] = []; private gen: Flow | null = null; private wait: Wait = 0; failed: Txt | null = null; passed = false; film = false; skipping = false; /** seconds into the current scene, and how long the skip key has been held in it (-1 until it is released once) */ private filmT = 0; private skipT = -1; private queue: { l: Line; p: Person | null }[] = []; private cur: { l: Line; p: Person | null; t: number } | null = null; private hush = 0; dt = 0; cp: Snap | null = null; retries = 0; stageFails = 0; clock: { left: number; text: Txt; end: Txt | null } | null = null; bars: { text: Txt; f: () => number }[] = []; private ticks: ((dt: number) => void)[] = []; progress: { text: Txt; f: number } | null = null; shots = 0; hurt = 0; private walk: Vec | null = null; replay = false; route = true; private rocks = new Map<number, RAPIER.RigidBody>(); /** standings shown during a race */ board: Board | null = null;
+  g: Game; def: Def; stage = -1; t = 0; bag: Record<string, number> = {}; cast = new Map<string, Actor>(); cars = new Map<string, Auto>(); foes: Fighter[] = []; allies = new Map<string, Fighter>(); squads = new Map<string, Squad>(); private things: number[] = []; marks: Mark[] = []; text: string | null = null; private guards: { f: () => boolean; why: Txt; stage: number }[] = []; private gen: Flow | null = null; private wait: Wait = 0; failed: Txt | null = null; passed = false; film = false; skipping = false; /** seconds into the current scene, and how long the skip key has been held in it (-1 until it is released once) */ private filmT = 0; private skipT = -1; private queue: { l: Line; p: Person | null }[] = []; private cur: { l: Line; p: Person | null; t: number } | null = null; private hush = 0; dt = 0; cp: Snap | null = null; retries = 0; stageFails = 0; actualFails = 0; clock: { left: number; text: Txt; end: Txt | null } | null = null; bars: { text: Txt; f: () => number }[] = []; private ticks: ((dt: number) => void)[] = []; progress: { text: Txt; f: number } | null = null; shots = 0; hurt = 0; private walk: Vec | null = null; replay = false; route = true; private rocks = new Map<number, RAPIER.RigidBody>(); /** standings shown during a race */ board: Board | null = null;
   constructor(g: Game, def: Def) { this.g = g; this.def = def; }
 
   // ---- running
   begin(stage = 0) { this.stage = stage - 1; this.next(); }
-  private next() { this.stage++; this.endStage(); if (this.stage >= this.def.stages.length) { this.passed = true; return; } this.stageFails = 0; this.cp = this.snap(); this.gen = this.def.stages[this.stage](this); this.wait = 0; }
+  private next() { this.stage++; this.endStage(); if (this.stage >= this.def.stages.length) { this.passed = true; return; } this.stageFails = this.actualFails = 0; this.cp = this.snap(); this.gen = this.def.stages[this.stage](this); this.wait = 0; }
   private endStage() { this.marks = []; this.guards = []; this.ticks = []; this.bars = []; this.clock = null; this.progress = null; this.board = null; this.g.siren = 0; this.g.hud?.prompt(null); }
   tick(dt: number) {
     if (this.passed || this.failed) return; this.dt = dt; if (!this.film) this.t += dt; else { this.filmT += dt; if ((this.clearT += dt) > 0.4) { this.clearT = 0; this.sweep(); } this.fill(); } const g = this.g; for (const a of this.cast.values()) a.tick(dt); this.speech(dt); for (const f of [...this.ticks]) f(dt);
@@ -69,11 +71,31 @@ export class Run {
   /** Back to the start of the current stage. */
   retry() { const c = this.cp!; this.retries++; this.stageFails++; this.wipe(); this.failed = null; this.film = this.skipping = false; this.restore(c); this.endStage(); this.gen = this.def.stages[this.stage](this); this.wait = 0; }
   /** Jumps over a stage that proved too hard. */
-  jump() { this.retries++; this.wipe(); this.failed = null; this.film = this.skipping = false; this.restore(this.cp!); this.stage++; this.endStage(); if (this.stage >= this.def.stages.length) { this.passed = true; return; } this.gen = this.def.stages[this.stage](this); this.wait = 0; this.cp = this.snap(); }
-  private snap(): Snap { const g = this.g, P = g.player, a = P.auto, b = a?.v.b; let key = ''; if (a) for (const [k, c] of this.cars) if (c === a) key = k; return { x: P.x, y: P.y, z: P.z, yaw: P.me.yaw, car: a && b ? { key, id: a.id, c1: a.c1, c2: a.c2, kit: a.kit, box: a.box, x: b.p.x, y: b.p.y, z: b.p.z, yaw: b.yaw(), v: a.v.speed, air: b.p.y - g.phys.floor(b.p.x, b.p.z, b.p.y) > 4, hp: a.v.hp } : null, carga: P.carga(), armor: P.me.armor, time: g.env.time, weather: g.env.weather, bag: { ...this.bag }, t: this.t }; }
+  jump() { this.retries++; this.wipe(); this.failed = null; this.film = this.skipping = false; this.restore(this.cp!); this.next(); }
+  private snap(): Snap { const g = this.g, P = g.player, a = P.auto, b = a?.v.b; let key = ''; if (a) for (const [k, c] of this.cars) if (c === a) key = k;
+    // Only scripted vehicles are removed by wipe(). Remember the actual car the player brought.
+    const original = a && (!key || a.tag === 'meu') ? a : null;
+    const owner = original && g.dir ? [...g.dir.owned].find(([, car]) => car === original)?.[0] : undefined;
+    return { x: P.x, y: P.y, z: P.z, yaw: P.me.yaw, car: a && b ? { key, original, owner, dirt: a.dirt, id: a.id, c1: a.c1, c2: a.c2, kit: a.kit, box: a.box, x: b.p.x, y: b.p.y, z: b.p.z, yaw: b.yaw(), v: a.v.speed, air: b.p.y - g.phys.floor(b.p.x, b.p.z, b.p.y) > 4, hp: a.v.hp } : null, carga: P.carga(), armor: P.me.armor, time: g.env.time, weather: g.env.weather, bag: { ...this.bag }, t: this.t }; }
   private restore(c: Snap) {
     const g = this.g, P = g.player; g.police?.clear(true); g.arsenal.clear(); this.bag = { ...c.bag }; g.env.setTime(c.time); g.env.set(c.weather, true); P.revive(c.x, c.y, c.z, c.yaw); P.poe(c.carga); for (const [k, v] of P.guns) if (GUNS[k].modo !== 'joga') v.ammo = Math.max(v.ammo, GUNS[k].mag * 2); if (this.stageFails > 1 && P.me.armor < 60) { P.ganhaColete('tatico'); P.me.armor = 60; } g.hud?.weapon(); P.control = true; g.cam.play(null);
-    if (c.car) { const q = c.car, a = g.auto(q.id, q.x, q.y + 0.1, q.z, q.yaw, { c1: q.c1, c2: q.c2, kit: q.kit, box: q.box, role: 'missao', tag: 'missao' }); a.keep = true; if (q.key) this.cars.set(q.key, a); if (q.air && 'launch' in a.v) (a.v as Plane).launch(q.x, q.y, q.z, q.yaw, Math.max(34, q.v)); else if (q.air) (a.v as Heli).rotor = 1; P.sitIn(a, 0); if (!q.air && a.kind !== 'barco') a.v.b.b.setLinvel({ x: Math.sin(q.yaw) * Math.min(q.v, 12), y: 0, z: Math.cos(q.yaw) * Math.min(q.v, 12) }, true); g.cam.snap(q.yaw); } if (g.par) { g.par.stay = false; const a = P.auto, s = a ? g.par.seat(a) : -1; g.par.join(); if (a && s > 0) { a.board(g.par.p, s); g.par.p.an.ease(0); } else if (a) g.par.hide(); } g.hud?.weapon(); g.hud?.fade(0, 0.8);
+    if (c.car) {
+      const q = c.car;
+      let a = (q.owner !== undefined && g.dir?.owned.get(q.owner)) || q.original;
+      if (a && !a.gone) {
+        a.fix(); a.v.place(q.x, q.y + 0.1, q.z, q.yaw); a.paint(q.c1, q.c2); a.sync(1);
+      } else {
+        a = g.auto(q.id, q.x, q.y + 0.1, q.z, q.yaw, { c1: q.c1, c2: q.c2, kit: q.kit, box: q.box, role: q.original?.role ?? 'missao', tag: q.original?.tag ?? 'missao' });
+        if (q.original) { a.stolen = q.original.stolen; q.original = a; }
+        if (q.owner !== undefined) { g.garage.add(a); g.dir?.owned.set(q.owner, a); }
+      }
+      if (q.original) { a.dirt = q.dirt; if (q.hp > 0) a.v.hp = q.hp; }
+      a.keep = true; if (q.key) this.cars.set(q.key, a);
+      if (q.air && 'launch' in a.v) (a.v as Plane).launch(q.x, q.y, q.z, q.yaw, Math.max(34, q.v));
+      else if (q.air && 'rotor' in a.v) (a.v as Heli).rotor = 1;
+      P.sitIn(a, 0); if (!q.air && a.kind !== 'barco') a.v.b.b.setLinvel({ x: Math.sin(q.yaw) * Math.min(q.v, 12), y: 0, z: Math.cos(q.yaw) * Math.min(q.v, 12) }, true); g.cam.snap(q.yaw);
+    }
+    if (g.par) { g.par.stay = false; const a = P.auto, s = a ? g.par.seat(a) : -1; g.par.join(); if (a && s > 0) { a.board(g.par.p, s); g.par.p.an.ease(0); } else if (a) g.par.hide(); } g.hud?.weapon(); g.hud?.fade(0, 0.8);
   }
   /** Removes everything the mission put into the city. */
   wipe() { this.calar(); const g = this.g; for (const a of g.autos) a.v.frail = 1; if (g.player.auto && [...this.cars.values()].includes(g.player.auto)) g.player.leave(true); for (const a of this.cast.values()) g.dismiss(a.p); for (const f of this.foes) g.dismiss(f.p); for (const f of this.allies.values()) g.dismiss(f.p); for (const c of this.cars.values()) if (c.tag !== 'meu') g.scrap(c); for (const h of this.things) g.props.free(h); for (const b of this.rocks.values()) g.phys.w.removeRigidBody(b); this.rocks.clear(); this.sets.clear(); this.board = null; g.siren = 0; this.cast.clear(); this.foes = []; this.allies.clear(); this.cars.clear(); this.squads.clear(); this.things = []; this.marks = []; this.queue = []; this.cur = null; this.text = null; this.walk = null; g.player.script = null; g.hud?.line(null); g.hud?.cinema(false); g.player.control = true; g.player.locked = false; g.cam.play(null); if (g.traffic) { g.traffic.density = 1; g.traffic.paused = false; } if (g.peds) { g.peds.density = 1; g.peds.paused = false; } if (g.police) { g.police.enabled = true; g.police.max = 5; } g.speed = 1; }
@@ -88,7 +110,7 @@ export class Run {
   car(key: string, id: string, x: number, z: number, yaw: number, o: { y?: number; c1?: number; c2?: number; kit?: string; box?: boolean; role?: Role; must?: Txt | false } = {}): Auto {
     const old = this.cars.get(key), g = this.g; if (old && !old.gone && !old.v.dead) { if (o.must !== false) this.keepAlive(old, o.must); this.seco(old); return old; } g.traffic?.clear(x, z, 9); g.frota.clear(x, z, 16); const M = ['arraia', 'espuma', 'traineira'].includes(id), y = o.y ?? (M ? 0.2 : g.phys.floor(x, z, g.lay.ground(x, z) + 2.5) + 0.15), a = g.auto(id, x, y, z, yaw, { c1: o.c1, c2: o.c2, kit: o.kit, box: o.box, role: o.role ?? 'missao', tag: 'missao' }); a.keep = true; this.cars.set(key, a); if (o.must !== false) this.keepAlive(a, o.must); this.seco(a); return a;
   }
-  private keepAlive(a: Auto, why?: Txt) { this.guards.push({ f: () => a.v.dead || a.gone || a.v.flood > 0.55 /* drowned */, why: why ?? ['O veículo foi destruído.', 'The vehicle was destroyed.', 'El vehículo quedó destruido.'], stage: this.stage }); }
+  keepAlive(a: Auto, why: Txt = DESTRUIDO) { this.never(() => perdido(a), why); }
   /** An aircraft that lies in the sea with the player in it will not fly again: back to the last checkpoint. */
   private seco(a: Auto) { if ('flaps' in a.v || 'rotor' in a.v) this.never(() => this.g.player.auto === a && a.v.flood > 0.25, NA_AGUA); }
   /** Puts a character into a vehicle at once. */
@@ -100,13 +122,13 @@ export class Run {
   ally(key: string, x: number, z: number, gun: Gun, o: { id?: string; follow?: boolean } = {}): Fighter { let f = this.allies.get(key); if (f && !f.p.gone) return f; const g = this.g, old = this.cast.get(key); let p = old?.p; if (!p) { p = g.person(o.id ?? key, x, g.phys.floor(x, z, g.lay.ground(x, z) + 1.6), z, 0, {}, 'aliado'); p.name = key; p.an.ease(0); } this.cast.delete(key); f = new Fighter(g, p, gun, 'aliado', this.squad('aliados')); p.invincible = true; f.mind = 'segue'; f.lead = o.follow === false ? null : g.player.me; this.allies.set(key, f); g.fighters.push(f); return f; }
   /** An ally goes back to being directed by the script. */
   calm(key: string): Actor { const f = this.allies.get(key), g = this.g; if (!f) return this.cast.get(key)!; this.allies.delete(key); const i = g.fighters.indexOf(f); if (i >= 0) g.fighters.splice(i, 1); f.p.tag = 'missao'; f.p.an.hold = ''; f.p.item = ''; f.p.an.aiming = false; const a = new Actor(g, f.p); this.cast.set(key, a); return a; }
-  thing(n: string, x: number, y: number, z: number, yaw = 0, c1 = 0xffffff, c2 = 0xffffff, s = 1): number { const h = this.g.props.alloc(n, c1, c2, 400); this.g.props.set(h, x, y, z, yaw, s); this.things.push(h); return h; }
+  thing(n: string, x: number, y: number, z: number, yaw = 0, c1 = 0xffffff, c2 = 0xffffff, s = 1): number { const h = this.g.props.alloc(n, c1, c2, 400); if (h < 0) return h; this.g.props.set(h, x, y, z, yaw, s); this.things.push(h); return h; }
   private sets = new Set<string>();
   /** Props that several stages share: created once until the mission is wiped. */
   once(key: string, f: () => void) { if (this.sets.has(key)) return; this.sets.add(key); f(); }
   drop(h: number) { const i = this.things.indexOf(h); if (i >= 0) { this.things.splice(i, 1); this.g.props.free(h); } const b = this.rocks.get(h); if (b) { this.rocks.delete(h); this.g.phys.w.removeRigidBody(b); } }
   /** A prop people and bullets cannot go through: cover, crates, containers. */
-  solid(n: string, x: number, y: number, z: number, yaw = 0, c1 = 0xffffff, c2 = 0xffffff): number { const h = this.thing(n, x, y, z, yaw, c1, c2), w = this.g.phys.w, b = w.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation(yawQ(yaw))); for (const [cx, cy, cz, hx, hy, hz, r] of PREFABS[n].col ?? []) w.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz).setRotation(yawQ(r ?? 0)).setCollisionGroups(mask(LAYER.world, 0xffff)).setFriction(0.8), b); this.rocks.set(h, b); return h; }
+  solid(n: string, x: number, y: number, z: number, yaw = 0, c1 = 0xffffff, c2 = 0xffffff): number { const h = this.thing(n, x, y, z, yaw, c1, c2); if (h < 0) return h; const w = this.g.phys.w, b = w.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation(yawQ(yaw))); for (const [cx, cy, cz, hx, hy, hz, r] of PREFABS[n].col ?? []) w.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz).setRotation(yawQ(r ?? 0)).setCollisionGroups(mask(LAYER.world, 0xffff)).setFriction(0.8), b); this.rocks.set(h, b); return h; }
   /** Driver of a scripted car. */
   driver(a: Auto, key = '', id = 'guard'): Driver { const g = this.g; if (!a.driver) { if (key) this.aboard(key, a, 0, { id }); else { const p = g.person(id, a.v.b.p.x, a.v.b.p.y, a.v.b.p.z, 0, {}, 'inimigo'); a.board(p, 0); p.an.ease(0); this.foes.push(new Fighter(g, p, 'pistola', 'inimigo', this.squad('carros'))); g.fighters.push(this.foes[this.foes.length - 1]); } } const D = new Driver(g, a, g.traffic!.J, 'rota'); a.brain = D; a.v.engineOn = true; return D; }
 
@@ -130,7 +152,7 @@ export class Run {
     } this.unmark(place); if (back) this.unmark(back);
   }
   /** Until the player sits in the vehicle. */
-  *ride(a: Auto, text: Txt = ['Entre no veículo', 'Get in the vehicle', 'Sube al vehículo'], seat = 0): Flow { const P = this.g.player; if (P.auto === a) return; const k = this.mark(() => a.v.b.p, 'carro', 2, false); this.goal(text); void seat; yield () => P.auto === a; this.unmark(k); }
+  *ride(a: Auto, text: Txt = ['Entre no veículo', 'Get in the vehicle', 'Sube al vehículo'], seat = 0): Flow { const P = this.g.player; if (P.auto === a) return; const k = this.mark(() => a.v.b.p, 'carro', 2, false); this.goal(text); void seat; yield () => { if (perdido(a)) this.fail(DESTRUIDO); return P.auto === a; }; this.unmark(k); }
   *beat(l: Fighter[], text: Txt): Flow { const ks = l.map((f) => this.mark(() => f.p.p, 'inimigo', 1, false)); this.goal(text); const left = () => { let n = 0; l.forEach((f, i) => { if (f.p.dead || f.p.gone) this.unmark(ks[i]); else n++; }); return n; }; yield () => left() === 0; }
   /** Shakes off the police. */
   *lose(text: Txt = ['Despiste a polícia', 'Lose the police', 'Despista a la policía']): Flow { if (!this.g.police?.level) return; this.goal(text); yield () => !this.g.police!.level; }

@@ -11,7 +11,7 @@ import { Audio } from './core/audio.ts';
 import { PADRAO, pecas } from './game/roupas.ts';
 import { firstLang, lang, setLang, tr, type Txt } from './core/i18n.ts';
 import { Input } from './core/input.ts';
-import { fresh, loadGame, storeGame, type Save } from './core/save.ts';
+import { fresh, loadGame, SAVE_ERROR, storeGame, type Save } from './core/save.ts';
 import { PRESETS, guess, loadSettings } from './core/settings.ts';
 import type { Shot } from './game/camera.ts';
 import { Director } from './game/director.ts';
@@ -23,7 +23,7 @@ import { detailTexture, leafTexture, peopleTextures } from './gfx/textures.ts';
 import { MISSIONS } from './story/missions.ts';
 import { button, h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
-import { AUTOR, logo, choicePage, titlePage } from './ui/menu.ts';
+import { AUTOR, logo, choicePage, downloadButton, titlePage } from './ui/menu.ts';
 import { visitas } from './core/visitas.ts';
 import type { Hero } from './game/par.ts';
 import type { Weather } from './world/env.ts';
@@ -86,7 +86,7 @@ async function start() {
   };
   const enter = (s: Save, isNew: boolean) => {
     if (!title) return; title = false; visitas.anota(isNew ? 'jogo_novo' : 'jogo_continua', { personagem: s.hero ?? 'teo', missoes: s.done.length, cidade: CIDADE.id }); hud.pages.title = false; hud.pages.clear(); if (mobile) vigia(leve, 30); if (input.device === 'toque') cheia(); hud.fade(1, 0.45); g.audio?.music(null); setTimeout(() => g.audio?.dub.prepare('rua'), 7000);
-    setTimeout(() => { g.cam.play(null); g.player.me.hidden = false; g.player.control = true; dir.reset(); dir.quiet = false; dir.load(s); if (isNew) { storeGame(s); dir.start(MISSIONS[0]); } else { hud.fade(0, 1); dir.news(); } }, 520);
+    setTimeout(() => { g.cam.play(null); g.player.me.hidden = false; g.player.control = true; dir.reset(); dir.quiet = false; dir.load(s); if (isNew) { if (!storeGame(s)) hud.toast(SAVE_ERROR, '', 'erro'); dir.start(MISSIONS[0]); } else { hud.fade(0, 1); dir.news(); } }, 520);
   };
   hud.onQuit = () => { hud.fade(1, 0.3); setTimeout(() => { if (dir.run) dir.quit(); g.police?.clear(true); showTitle(); }, 340); };
   if (direct) { dir.load(fresh()); load.remove(); } else { g.update(1 / 60); g.draw(1 / 60); await breathe(); const s = guardado; if (viajou && !novo && s) { /* the trip ends with a button: it also gives the game its sound */ title = true; dir.quiet = true; g.player.control = false; load.querySelector('.sockbar')?.remove(); await new Promise<void>((r) => { const b = button(tr(MODOS[s.chega || 'onibus'].chega), r, 'btn main'); load.append(h('div', 'btns', b)); b.focus({ preventScroll: true }); addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') r(); }, { once: true }); }); enter(s, false); } else { showTitle(); if (novo) choose(); } for (let i = 0; i < 3; i++) { g.update(1 / 30); g.draw(1 / 30); await breathe(); } load.classList.add('out'); setTimeout(() => load.remove(), 700); }
@@ -95,7 +95,7 @@ async function start() {
   // ---- frame loop, with resolution that follows the machine when quality is automatic
   let last = performance.now(), ms = 16, calm = 0; const full = preset.q.scale, auto = q.get('manual') === null, ritmo = mobile ? new Ritmo() : null, adapt = (dt: number) => { if (!pipe || document.hidden) return; if (ritmo) { if (ritmo.mede(dt) && !q.get('q')) { preset.q.scale = full * ritmo.k; pipe.resize(...tela(), true); } return; } if (set.quality !== 'auto' || q.get('q') || dt > 0.25) return; ms += (dt * 1000 - ms) * 0.04; if ((calm += dt) < 3.5) return; const s = preset.q.scale; if (ms > 27 && s > full * 0.55) preset.q.scale = Math.max(full * 0.55, s * Math.max(0.78, 20 / ms)); else if (ms < 17.6 && s < full) preset.q.scale = Math.min(full, s * 1.1); else return; calm = 0; pipe.resize(...tela(), true); };
   // the phone has taken the graphics card away (another app, a call): keep the game and offer to come back
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (perdida) return; perdida = true; if (!title) dir.store(); ui.append(h('div', 'load perdeu', logo(), h('p', '', tr(T('O aparelho interrompeu o desenho do jogo. Está tudo salvo.', 'The device interrupted the game’s graphics. Everything is saved.', 'El dispositivo interrumpió el dibujo del juego. Todo está guardado.'))), h('div', 'btns', button(tr(T('Voltar ao jogo', 'Back to the game', 'Volver al juego')), () => location.reload(), 'btn main')))); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (perdida) return; perdida = true; const saved = title || dir.quiet || dir.store(); ui.append(h('div', 'load perdeu', logo(), h('p', '', tr(saved ? T('O aparelho interrompeu o desenho do jogo. Está tudo salvo.', 'The device interrupted the game’s graphics. Everything is saved.', 'El dispositivo interrumpió el dibujo del juego. Todo está guardado.') : SAVE_ERROR)), h('div', 'btns', saved ? null : downloadButton(() => dir.save), button(tr(T('Voltar ao jogo', 'Back to the game', 'Volver al juego')), () => location.reload(), 'btn main')))); });
   let perdida = false; const loop = () => { if (perdida) return; requestAnimationFrame(loop); const t = performance.now(); if (ritmo && !ritmo.vale(t)) return; const dt = Math.min(0.5, (t - last) / 1000); last = t; if (!auto) return; hud.pages.tick(dt); if (g.paused) g.audio?.idle(); if (title && !g.paused && !picking) { vt += dt; if (swap > 0) { if ((swap -= dt) <= 0) { vi = (vi + 1) % VIEWS.length; view1(vi); hud.fade(0, 0.9); } } else if (vt > VIEWS[vi].s.dur - 0.7) { swap = 0.7; hud.fade(1, 0.65); } } g.update(dt); g.draw(dt); adapt(dt); }; requestAnimationFrame(loop);
   // a swipe, a call or another app takes the full screen away: the next touch brings it back while a game is on
   document.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && !title && !document.fullscreenElement) cheia(); });
