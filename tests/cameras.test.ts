@@ -6,6 +6,7 @@ import { seatsOf } from '../src/actors/auto.ts';
 import { B } from '../src/actors/rig.ts';
 import { VISTAS, type Vista } from '../src/core/settings.ts';
 import type { Game } from '../src/game/game.ts';
+import type { Bike } from '../src/physics/bike.ts';
 import { MODEL } from '../src/physics/specs.ts';
 import { assets, level, newGame, run } from './headless.ts';
 
@@ -50,22 +51,29 @@ it('mapa: lá do alto, reto para baixo e com o norte em cima, a pé e de carro',
   const alto = () => C().pos.y - P().y, reto = () => { expect(C().dir.y).toBeLessThan(-0.99); expect(Math.cos(C().yaw)).toBeLessThan(-0.99); expect(Math.hypot(C().pos.x - P().x, C().pos.z - P().z)).toBeLessThan(alto() * 0.12); }; P().leave(true); run(g, 0.5); usa('mapa', 4); expect(alto()).toBeGreaterThan(50); reto(); const X0 = X, yaw = reta(), a = senta('marujo', yaw); usa('mapa', 4); expect(alto()).toBeGreaterThan(75); reto(); const antes = alto(); I().down.add('KeyW'); run(g, 4); expect(a.v.speedAbs).toBeGreaterThan(6); expect(alto()).toBeGreaterThan(antes + 8); I().down.clear(); run(g, 1); X = X0;
 });
 
-it('a pista seis metros à frente aparece acima da piloto e do garupa, sem cortar a roda traseira', () => {
+// Project onto the road tangent. Under throttle the front wheel lifts and
+// projecting ahead in the frame of the bike would test a point in the sky.
+const pistaMoto = (a: Auto, d: number) => {
+  const roda = (a.v as Bike).wheels[1];
+  return new Vector3().copy(roda.p).addScaledVector(roda.t, d - roda.d.z).project(C().c);
+};
+
+it('a pista três metros e meio à frente aparece acima da piloto e do garupa, sem cortar a roda traseira', () => {
   const X0 = X, yaw = reta();
   g.set.camera = 'livre';
   const a = senta('ferrao', yaw), nando = g.person('nando', ...X);
   a.board(nando, 1);
   const confere = (v: Vista) => {
-    const tela = (z: number) => new Vector3(0, 0, z).applyMatrix4(a.M).project(C().c);
-    const pista = tela(6);
+    const pista = pistaMoto(a, 3.5);
     expect(Math.abs(pista.x), v).toBeLessThan(0.1);
     expect(Math.abs(pista.y), v).toBeLessThan(0.5);
+    expect(pistaMoto(a, 100).y, 'horizonte ' + v).toBeLessThan(0.9);
     for (const p of [P().me, nando]) {
       const h = p.headPos();
       const topo = new Vector3(h.x, h.y + 0.14, h.z).project(C().c);
       expect(topo.y, v + ' ' + p.id).toBeLessThan(pista.y - 0.02);
     }
-    expect(tela(MODEL.ferrao.wheels![1][2]).y, v).toBeGreaterThan(-1);
+    expect(pistaMoto(a, MODEL.ferrao.wheels![1][2]).y, v).toBeGreaterThan(-1);
   };
   for (const v of ['livre', 'traseira', 'perto', 'longe'] as const) {
     usa(v, 1.5);
@@ -77,6 +85,84 @@ it('a pista seis metros à frente aparece acima da piloto e do garupa, sem corta
   confere('livre');
   I().down.clear();
   X = X0;
+});
+
+it('na moto, a tecla de câmera mostra o guidão e depois a pista livre, mesmo com garupa', () => {
+  const X0 = X, yaw = reta();
+  g.set.camera = 'livre';
+  const a = senta('ferrao', yaw);
+  a.board(g.person('nando', ...X), 1);
+  const troca = () => {
+    g.input.tap('camera', true);
+    run(g, .05);
+    g.input.tap('camera', false);
+    run(g, .45);
+  };
+  I().down.add('KeyW');
+  run(g, 1);
+  const rumo = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  const avanco = () => C().pos.clone().sub(a.p).dot(rumo);
+  for (const v of ['olhos', 'volante'] as const) {
+    troca();
+    expect(g.set.camera).toBe(v);
+    expect(a.v.speed).toBeGreaterThan(5);
+    expect(avanco()).toBeGreaterThan(v === 'olhos' ? 0 : .45);
+    for (const p of a.who) {
+      const h = p!.headPos();
+      expect(new Vector3(h.x, h.y, h.z).sub(C().pos).dot(C().dir)).toBeLessThan(0);
+    }
+    // The chassis can tilt back under power. Compare against the street.
+    expect(C().dir.dot(rumo)).toBeGreaterThan(.95);
+    for (const d of [2, 60]) {
+      const pista = pistaMoto(a, d);
+      expect(Math.abs(pista.y), v).toBeLessThan(1);
+    }
+  }
+  I().down.clear();
+  I().down.add('KeyB');
+  run(g, .1);
+  expect(avanco()).toBeLessThan(-.85);
+  expect(C().dir.dot(rumo)).toBeLessThan(-.95);
+  I().down.clear();
+  X = X0;
+});
+
+it('ao frear sem garupa a cabeça não atravessa a câmera do guidão', () => {
+  const X0 = X, yaw = reta();
+  g.set.camera = 'olhos';
+  const a = senta('ferrao', yaw);
+  I().down.add('KeyW');
+  run(g, 1.3);
+  const velocidade = a.v.speed;
+  I().down.clear();
+  I().down.add('KeyS');
+  for (let i = 0; i < 36; i++) {
+    run(g, 1 / 60);
+    const h = P().me.headPos();
+    const distancia = new Vector3(h.x, h.y, h.z).sub(C().pos).dot(C().dir);
+    expect(distancia).toBeLessThan(C().c.near);
+  }
+  expect(velocidade - a.v.speed).toBeGreaterThan(3);
+  I().down.clear();
+  X = X0;
+});
+
+it('a câmera livre recupera a pista ao sair do mapa e respeita o mouse com o ajuste automático desligado', () => {
+  const { fov, autoCam } = g.set;
+  g.set.autoCam = false;
+  g.set.fov = 50;
+  const a = senta('ferrao', .8);
+  usa('mapa', 2);
+  usa('livre', 1);
+  expect(C().dir.dot(a.v.b.f)).toBeGreaterThan(.85);
+  expect(C().pitch).toBeLessThan(-.35);
+  expect(new Vector3(0, 0, MODEL.ferrao.wheels![1][2]).applyMatrix4(a.M).project(C().c).y).toBeGreaterThan(-1);
+  const yaw = C().yaw;
+  g.input.dx = 120;
+  run(g, 1);
+  expect(Math.abs(C().yaw - yaw)).toBeCloseTo(.264, 2);
+  g.set.autoCam = autoCam;
+  g.set.fov = fov;
 });
 
 it('nenhuma treme com o carro andando', () => {

@@ -3,6 +3,7 @@ import type { RigidBody } from '@dimforge/rapier3d-compat';
 import { BOARD } from '../actors/motion.ts';
 import { Vector3, type PerspectiveCamera } from 'three';
 import { approach, clamp, damp, lerp, sat, smooth, wrapPi } from '../core/math.ts';
+import type { Bike } from '../physics/bike.ts';
 import { Plane } from '../physics/air.ts';
 import { LAYER, mask, type Vec } from '../physics/world.ts';
 import { U } from '../gfx/materials.ts';
@@ -38,20 +39,58 @@ export class Cam {
   /** How much the mouse has been asking for a turn that a fixed camera does not give, in radians. */ teima = 0;
   private lado = 0; /** speed, evened out: how high the views from above climb */ private ritmo = 0;
   private moto: Auto | null = null;
-  private alinhando = false;
-  // A passenger sits higher and farther back than the rider. Frame the
-  // road above both helmets, with the wheels still inside the lower edge.
+  private vistaMoto: Vista | null = null;
+  private inclinacao = 0;
+  private nivel = 0;
+  // Follow the road under the tyres, not the frame pitching under acceleration.
+  private pisoMoto(a: Auto, dt: number, mudou: boolean) {
+    const [frente, tras] = (a.v as Bike).wheels;
+    const roda = tras.touch ? tras : frente;
+    const slope = roda.touch ? clamp(roda.t.y, -.25, .25) : 0;
+    const nivel = roda.touch ? clamp(roda.p.y - a.p.y - slope * roda.d.z, -.4, .25) : 0;
+    const q = mudou ? 1 : damp(8, dt);
+    this.inclinacao += (slope - this.inclinacao) * q;
+    this.nivel += (nivel - this.nivel) * q;
+  }
+  // Keep the horizon and the back wheel in frame while looking over both riders.
   private distanciaMoto(v: Vista | null) {
-    return v === 'traseira' ? 4.3 : v === 'perto' ? 4.7 : v === 'longe' ? 7.5 : 5.45 * this.zoom;
+    return v === 'traseira' ? 4.3 : v === 'perto' ? 4.8 : v === 'longe' ? 7.5 : 5.45;
   }
   private alturaMoto(v: Vista | null) {
-    return v === 'traseira' ? 2.08 : v === 'perto' ? 2.2 : 2.32;
+    return v === 'traseira' ? 2.8 : v === 'perto' ? 2.95 : v === 'longe' ? 3.6 : 3.14;
+  }
+  // The animated torso leans past the seat. Anchor both views to the bike
+  // instead, either just above the bars or out over the front wheel.
+  private naMoto(a: Auto, heading: number, dt: number, look: { x: number; y: number }, mudou: boolean) {
+    const b = a.v.b, frente = this.volante;
+    if (mudou) this.vy = this.vp = 0;
+    // When the fork dives under braking the rider moves forward with it.
+    // Only follow the dive relative to the road, never pull back on a wheelie.
+    const mergulho = clamp((this.inclinacao - a.M.elements[9]) * 1.63, 0, .48);
+    const z = this.back ? -1.12 : frente ? .58 : .1 + mergulho;
+    const y = this.nivel + (frente ? 1.46 : 1.63) + z * this.inclinacao;
+    this.pos.set(a.p.x + Math.sin(heading) * z, a.p.y + y, a.p.z + Math.cos(heading) * z);
+    if (!this.g.player.aiming) {
+      this.vy = clamp(this.vy - look.x, -2.3, 2.3);
+      this.vp = clamp(this.vp - look.y, -.7, .7);
+      if (this.idle > 1 && (frente || this.g.set.autoCam)) {
+        const q = damp(4, dt);
+        this.vy -= this.vy * q;
+        this.vp -= this.vp * q;
+      }
+      this.yaw = wrapPi(heading + this.vy);
+      this.pitch = this.vp - (frente ? .22 : .24) + this.inclinacao * (this.back ? -.8 : .8);
+    }
+    this.aimAt(this.yaw + (this.back ? Math.PI : 0), this.pitch);
+    this.rollA = clamp(Math.atan2(-b.l.y, b.u.y) * (frente ? .06 : .15), -.12, .12);
+    this.fov = clamp(this.g.set.fov + (frente ? 16 : 20), 76, 90);
+    this.apply(this.fov, this.rollA, dt);
   }
   /** Follows a heading; `slow` = how reluctantly it swings round when somebody walks towards it. */
   private segue(want: number, pitch: number, rate: number, dt: number) { this.yaw = wrapPi(this.yaw + wrapPi(want - this.yaw) * damp(rate, dt)); this.pitch += (pitch - this.pitch) * damp(3.2, dt); this.idle = 9; }
   shake(k: number, at?: Vec) { if (at) k *= sat(1 - Math.hypot(at.x - this.pos.x, at.y - this.pos.y, at.z - this.pos.z) / 90); this.sh = Math.min(1.6, this.sh + k * this.g.set.shake); }
   /** Places the camera behind the player at once. */
-  snap(yaw?: number) { if (yaw !== undefined) this.yaw = yaw; this.pitch = -0.1; this.snapT = 0.05; this.idle = 9; }
+  snap(yaw?: number) { this.moto = null; if (yaw !== undefined) this.yaw = yaw; this.pitch = -0.1; this.snapT = 0.05; this.idle = 9; }
   /** Flies over to wherever the next picture is taken from. */
   glide(secs: number) { this.gp.copy(this.pos); this.gd.copy(this.dir); this.gT = this.gt = secs; }
   private gp = new Vector3(); private gd = new Vector3(); private gt = 0; private gT = 1;
@@ -80,26 +119,36 @@ export class Cam {
     const moved = Math.abs(look.x) + Math.abs(look.y) > 0.0015; this.idle = moved ? 0 : this.idle + dt; const olho = pl.luneta, slow = olho ? 0.62 * (pl.scopeFov / 46) : pl.aiming ? 0.62 / Math.max(1, this.zoom * 0.8) : 1; this.yaw = wrapPi(this.yaw - look.x * slow); this.pitch = clamp(this.pitch - look.y * slow, fixa ? -1.56 : -1.25, 1.05); this.back = I.held('atras') && !pl.aiming; this.aimK = approach(this.aimK, pl.aiming ? 1 : 0, dt * 6);
 
     const moto = a?.kind === 'moto' && !a.v.model.crank && !me.down ? a : null;
-    if (moto !== this.moto) { this.moto = moto; this.alinhando = !!moto; }
-    if (moved || pl.aiming || this.dentro || !g.set.autoCam) this.alinhando = false;
+    const mudou = moto !== this.moto || g.set.camera !== this.vistaMoto;
+    // A glide from behind the pillion to the handlebars passes through both bodies.
+    if (moto && mudou && (this.dentro || this.vistaMoto === 'olhos' || this.vistaMoto === 'volante')) this.gt = 0;
+    if (moto) this.pisoMoto(moto, dt, mudou);
+    this.moto = moto;
+    this.vistaMoto = moto ? g.set.camera : null;
     const estrada = moto && !this.dentro && !pl.aiming && fixa !== 'cima' && fixa !== 'mapa';
     if (a && !me.down) {
       const v = a.v, b = v.b, k = a.kind, m = v.model, air = k === 'aviao' || k === 'heli', sp = v.speedAbs, L = m.L; const heading = Math.atan2(b.v.x * 0.0 + b.f.x, b.f.z), course = sp > 5 && !air ? Math.atan2(b.v.x, b.v.z) : heading;
       this.ritmo += (sp - this.ritmo) * damp(0.9, dt); const flyAim = pl.mouseFly && !fixa, /* buses and lorries: the picture is taken over the roof */ alta = air || k === 'barco' ? 0 : sat((m.H - 1.75) / 0.9);
       if (estrada) {
-        // Leave manual orbit alone until the rider sets off again. Filter
-        // the course so a drift or a kerb doesn't jerk the view sideways.
-        if (fixa || (g.set.autoCam && (this.alinhando || (this.idle > .42 && sp > 1.4 && v.speed > -1.5)))) {
+        const pitch = (fixa === 'longe' ? -.45 : -.41) + this.inclinacao * (this.back ? -.7 : .7);
+        // Restore a useful angle even at rest, e.g. on leaving the map.
+        if (mudou && !moved) {
+          this.yaw = heading;
+          this.pitch = pitch;
+        }
+        if (fixa || (g.set.autoCam && this.idle > .42 && sp > 1.4 && v.speed > -1.5)) {
           const drift = v.speed > 5 ? wrapPi(course - heading) : 0;
-          const pitch = (fixa === 'longe' ? -.37 : -.28) + clamp(b.f.y * .48, -.14, .1);
           this.segue(heading + this.desvio(drift, dt) * .28, pitch, fixa === 'traseira' ? 10 : 7, dt);
         }
+      } else if (moto && this.dentro) {
+        this.naMoto(moto, heading, dt, look, mudou);
+        return;
       } else if (fixa) { const s = Math.asin(clamp(b.f.y, -1, 1)); if (fixa === 'cima') this.segue(NORTE, -1.36, 4, dt); else if (fixa === 'mapa') this.segue(NORTE, -1.53, 6, dt); else if (fixa === 'traseira') this.segue(heading + (v.speed < -1.5 || sp < 5 || air ? 0 : this.desvio(wrapPi(course - heading), dt) * 0.2), air ? clamp(s * 0.85 - 0.05, -0.95, 0.8) : clamp(s * 0.75 - 0.09 - 0.13 * alta, -0.7, 0.35), air ? 5 : 10, dt); else this.segue(heading + (v.speed < -1.5 || sp < 5 || air ? 0 : this.desvio(wrapPi(course - heading), dt) * 0.35), air ? clamp(s * 0.8 - (fixa === 'longe' ? 0.24 : 0.1), -0.9, 0.7) : clamp(s * 0.6 - (fixa === 'longe' ? 0.36 : 0.15), -0.7, 0.3), air ? 3.4 : 5.5, dt); } else if (flyAim && !this.back) { /* the mouse points where to fly: the camera leads and the aircraft follows */ } else if (g.set.autoCam && this.idle > (I.device === 'toque' ? 0.35 : k === 'moto' ? 0.4 : 0.9) && (sp > 2.5 || air) && v.speed > -1.5) { const want = lerp(0, wrapPi(course - heading), 0.55), dy = wrapPi(heading + want - this.yaw); this.yaw = wrapPi(this.yaw + dy * damp(k === 'moto' ? lerp(2.6, 5.2, sat(sp / 24)) : lerp(1.6, 3.4, sat(sp / 30)), dt)); const goal = air ? clamp(Math.asin(clamp(b.f.y, -1, 1)) * 0.75 - 0.08, -0.8, 0.7) : clamp(Math.asin(clamp(b.f.y, -1, 1)) * 0.6 - 0.13, -0.5, 0.3); this.pitch += (goal - this.pitch) * damp(1.8, dt); }
       if (this.volante) { this.aoVolante(a, dt, look, !!flyAim, heading, air); return; } this.doVolante = null;
       if (this.first) { const s = a.seats[me.seat].p, stand = a.id === 'traineira' ? 0.75 : 0; a.at(s[0], s[1] + 0.66 + stand, s[2] + 0.1, v3 as unknown as Vec); this.pos.copy(v3); const y = this.back ? this.yaw + Math.PI : this.yaw; e.set(b.f.x, b.f.y, b.f.z); const rel = wrapPi(y - heading); if (flyAim) { this.aimAt(y, this.pitch); } else { const p = this.pitch + 0.1, cp = Math.cos(p), lx = Math.sin(rel) * cp, ly = Math.sin(p), lz = Math.cos(rel) * cp; this.dir.set(b.l.x * lx + b.u.x * ly + b.f.x * lz, b.l.y * lx + b.u.y * ly + b.f.y * lz, b.l.z * lx + b.u.z * ly + b.f.z * lz).normalize(); this.look.copy(this.pos).add(this.dir); } roll = Math.atan2(-b.l.y, b.u.y) * (air ? 0.85 : 0.6); this.fov += (g.set.fov + 8 - this.fov) * damp(6, dt); this.rollA = roll; this.apply(this.fov, roll, dt); return; }
       const big = Math.max(1, L / 4.5), base = k === 'moto' ? 4.1 : k === 'barco' ? 5.2 + L * 0.55 : k === 'aviao' ? 7 + L * 0.75 : k === 'heli' ? 7 + L * 0.7 : 3.2 + L * 0.66, D = estrada ? this.distanciaMoto(fixa) * (1 + .1 * sat(sp / 35)) : fixa === 'mapa' ? 200 + L * 3 + this.ritmo * 3.4 + (air ? 110 : 0) : fixa === 'cima' ? 19 + L * 1.7 + this.ritmo * 0.45 : fixa === 'traseira' ? (k === 'moto' ? 2.7 : L * 0.5 + (air ? 3.6 : k === 'barco' ? 2.7 : 2.15 + 2.2 * alta)) * (1 + 0.1 * sat(sp / 45)) : base * (1 + 0.16 * sat(sp / 45)) * (fixa === 'perto' ? 0.84 : fixa === 'longe' ? 1.8 : this.zoom), H = estrada ? this.alturaMoto(fixa) : fixa === 'traseira' ? (k === 'moto' ? 1.12 : k === 'barco' ? 1.35 + (a.id === 'traineira' ? 2 : 0) : air ? 1.5 : lerp(m.H * 0.62 + 0.3, m.H + 0.55, alta)) : k === 'moto' ? 1.25 : k === 'barco' ? 1.7 + (a.id === 'traineira' ? 2 : 0) : air ? 2.1 : m.H * 0.8 + 0.42 * big;
       tgt.set(a.p.x, a.p.y + H, a.p.z); const y = this.back && fixa !== 'cima' && fixa !== 'mapa' ? this.yaw + Math.PI : this.yaw; if (pl.aiming) { this.side = 1; tgt.x += Math.cos(y) * -0.55; tgt.z -= Math.sin(y) * -0.55; }
-      this.aimAt(y, this.pitch); this.hd = lerp(this.hd, clamp(0, -1, 1), damp(3, dt)); const back = this.dir; let far = fixa === 'mapa' || fixa === 'cima' ? D : this.espera(this.block(tgt.x, tgt.y, tgt.z, -back.x, -back.y, -back.z, D * (pl.aiming ? 0.7 : 1)), dt); this.recua(far / D, dt); far = this.far * D; this.pos.set(tgt.x - back.x * far, tgt.y - back.y * far, tgt.z - back.z * far); const gy = g.phys.ter.y(this.pos.x, this.pos.z) + 0.35; if (this.pos.y < gy) this.pos.y = gy; const wy = g.sea.isWater(this.pos.x, this.pos.z) ? g.sea.height(this.pos.x, this.pos.z) + 0.35 : -99; if (this.pos.y < wy) this.pos.y = wy; this.look.copy(this.pos).add(this.dir); fov = fixa === 'mapa' ? LENTE : g.set.fov + 16 * smooth(12, 62, sp) - (pl.aiming ? 14 : 0) + (fixa === 'traseira' ? 5 : 0); if (fixa === 'mapa') roll = 0; else if (air) roll = clamp((v as Plane).kind === 'aviao' ? (v as Plane).bank * 0.3 : 0, -0.4, 0.4); else if (k === 'moto') roll = clamp(Math.atan2(-b.l.y, b.u.y) * (estrada ? .07 : .16), -.16, .16); this.rollA = lerp(this.rollA, roll, damp(4, dt)); roll = this.rollA; if (!air && sp > 38) this.sh = Math.max(this.sh, (sp - 38) * 0.0025 * g.set.shake);
+      this.aimAt(y, this.pitch); this.hd = lerp(this.hd, clamp(0, -1, 1), damp(3, dt)); const back = this.dir; let far = fixa === 'mapa' || fixa === 'cima' ? D : this.espera(this.block(tgt.x, tgt.y, tgt.z, -back.x, -back.y, -back.z, D * (pl.aiming ? 0.7 : 1)), dt); this.recua(far / D, dt); far = this.far * D; this.pos.set(tgt.x - back.x * far, tgt.y - back.y * far, tgt.z - back.z * far); const gy = g.phys.ter.y(this.pos.x, this.pos.z) + 0.35; if (this.pos.y < gy) this.pos.y = gy; const wy = g.sea.isWater(this.pos.x, this.pos.z) ? g.sea.height(this.pos.x, this.pos.z) + 0.35 : -99; if (this.pos.y < wy) this.pos.y = wy; this.look.copy(this.pos).add(this.dir); fov = estrada ? Math.max(g.set.fov, fixa === 'traseira' ? 72 : fixa === 'perto' ? 69 : 66) + 6 * smooth(12, 62, sp) : fixa === 'mapa' ? LENTE : g.set.fov + 16 * smooth(12, 62, sp) - (pl.aiming ? 14 : 0) + (fixa === 'traseira' ? 5 : 0); if (fixa === 'mapa') roll = 0; else if (air) roll = clamp((v as Plane).kind === 'aviao' ? (v as Plane).bank * 0.3 : 0, -0.4, 0.4); else if (k === 'moto') roll = clamp(Math.atan2(-b.l.y, b.u.y) * (estrada ? .07 : .16), -.16, .16); this.rollA = lerp(this.rollA, roll, damp(4, dt)); roll = this.rollA; if (!air && sp > 38) this.sh = Math.max(this.sh, (sp - 38) * 0.0025 * g.set.shake);
     } else {
       const w = pl.walker; this.passo += (w.speed - this.passo) * damp(2.8, dt); const mode = w.mode, fly = mode === 'queda' || mode === 'paraquedas', p = me.p, cr = me.an.crouch, dn = me.down; let D = dn ? 4 : fly ? (mode === 'paraquedas' ? 8.5 : 5) : mode === 'agua' ? 3.6 : lerp(3.05, 3.7, smooth(3, 7, this.passo)), H = dn ? 0.75 : fly ? 1.4 : mode === 'agua' ? 1.55 : lerp(1.58, 1.02, cr), S = fly || dn ? 0 : 0.42; const cab = g.predios.cabine, k = this.aimK; this.livre = cab ? g.predios.corpo ?? undefined : undefined; if (cab) { D = 2; H = 1.5; S = 0.12; } else if (mode === 'preso' && g.brinquedos?.vou) { D = 7.4; H = 0.9; S = 0; } /* the whole gondola and what lies behind it */ if (fixa && !cab && !dn && !fly) { D = fixa === 'perto' ? 2.45 : fixa === 'traseira' ? 1.75 : fixa === 'longe' ? 7.4 : fixa === 'mapa' ? 150 : 18; S = fixa === 'traseira' ? 0.34 : 0; } D = lerp(D, 1.35, k) * (k > 0.3 || fixa ? 1 : this.zoom); if (fixa) { const t = wrapPi(w.yaw - this.yaw); if ((fixa === 'cima' || fixa === 'mapa') && !cab && !fly) this.segue(NORTE, fixa === 'mapa' ? -1.53 : -1.36, 4, dt); else this.segue(w.speed > 0.4 || fly ? w.yaw : this.yaw, fixa === 'longe' && !cab ? -0.44 : -0.13, (1.5 + 1.3 * sat(w.speed / 5)) * (0.12 + 0.44 * (1 + Math.cos(t))), dt); } H = lerp(H, lerp(1.6, 1.16, cr), k); S = lerp(S, 0.56, k); const pk = g.empina.S?.k; if (pk) { /* the kite stays in the upper part of the picture; the mouse may look elsewhere for a while */ if (this.idle > 1.1 && !this.back) { const dx = pk.p.x - p.x, dz = pk.p.z - p.z; this.yaw = wrapPi(this.yaw + wrapPi(Math.atan2(dx, dz) - this.yaw) * damp(2.4, dt)); this.pitch += (clamp(Math.atan2(pk.p.y - p.y - 1.4, Math.hypot(dx, dz)) - 0.31, -0.15, 1.02) - this.pitch) * damp(2.2, dt); } D = 3.5; H = lerp(1.45, 0.62, sat(this.pitch)); S = 0.5; } H *= me.def.h; const bd = me.boarding; let bk = 0; if (bd) { const m = bd.a.v.model; bk = smooth(0.08, 0.95, bd.into.t / BOARD[bd.into.kind]); D = lerp(D, bd.a.kind === 'moto' && !m.crank ? this.distanciaMoto(fixa) : (bd.a.kind === 'moto' ? 4.1 : 3.2 + m.L * 0.66) * this.zoom, bk); S *= 1 - bk; }
       if (this.first && bd) { me.headPos(v3 as unknown as Vec); this.pos.set(v3.x, v3.y + 0.04, v3.z); this.aimAt(this.back ? this.yaw + Math.PI : this.yaw, this.pitch); this.pos.addScaledVector(this.dir, 0.12); this.fov += (g.set.fov + 6 - this.fov) * damp(10, dt); this.apply(this.fov, 0, dt); return; }
