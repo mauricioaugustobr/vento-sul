@@ -7,11 +7,14 @@ import { Wheel } from './wheel.ts';
 import type { Phys, Vec } from './world.ts';
 
 const comOf = (id: string): Vec => { const s = SPEC[id], a = MODEL[id].axles!; return { x: 0, y: s.h, z: a[1] + s.wf * (a[0] - a[1]) }; };
+const HEAVY = 5000;
 
 export class Car extends Vehicle {
+  /** True while the player controls the driver's seat. */
+  playerDriving = false;
   wheels: Wheel[] = []; wb: number; box: Gearbox; st = 0; delta = 0; /** three rays per wheel instead of one */ fine = false; tcs = 1; esp = 1; braking = 0; reversing = false; slip = 0; flipT = 0; air = 0; com: Vec; private lift: number;
   constructor(P: Phys, id: string, x: number, y: number, z: number, yaw: number, sea: SeaLike | null = null, asleep = false) {
-    super(P, id, x, y, z, yaw, sea, comOf(id), asleep); const s = this.spec, m = this.model, r = m.wr!, [zf, zr] = m.axles!, big = s.m > 5000; this.com = comOf(id); this.wb = zf - zr;
+    super(P, id, x, y, z, yaw, sea, comOf(id), asleep); const s = this.spec, m = this.model, r = m.wr!, [zf, zr] = m.axles!, big = s.m > HEAVY; this.com = comOf(id); this.wb = zf - zr;
     for (const [i, zz] of [[0, zf], [1, zf], [2, zr], [3, zr]]) this.wheels.push(new Wheel({ x: i % 2 ? -m.track! : m.track!, y: r, z: zz, r, w: m.ww!, load: (s.m * (i < 2 ? s.wf : 1 - s.wf)) / 2, freq: s.freq * (i < 2 ? 1 : 1.08), zeta: s.zeta, up: s.travel, mu: s.mu, off: s.off, inertia: (big ? 78 : 17) * r * r * 0.62 }));
     this.box = new Gearbox(s, r); this.lift = s.h * (big ? 0.5 : 0.36);
   }
@@ -28,8 +31,21 @@ export class Car extends Vehicle {
     const box = this.box, pedal = Math.max(gas, rev); let T = box.step(h, { om, v, r: W[0].d.r, gas, rev, on, burn, grounded: this.ground > 1, weak: this.hp < 300 ? 0.62 : 1 }); this.rpm = box.rpm; this.load = box.load;
     if (this.tcs > 0 && pedal > 0 && !burn && spin > 0.3) T /= 1 + (spin - 0.3) * 1.15 * this.tcs * (0.35 + 0.65 * this.assist); const Ie = box.inertia;
 
-    // brakes; an empty car stays put
-    const idle = !gas && !rev && !brake && av < 0.7, r = W[0].d.r, BT = s.m * 9.81 * 1.3 * r * s.mu * brake, hold = idle || !this.occupied; for (let i = 0; i < 4; i++) { const w = W[i], f = i < 2; w.drive = 0; w.extraI = 0; w.brake = (BT * (f ? 0.62 : 0.38)) / 2; w.lock = hold || (c.hand && !f) || (burn && s.drv !== 'f' && f); w.grip = c.hand && !f ? 0.86 : 1; w.abs = this.assist > 0; }
+    // Torque sets the response to a light pedal. At full pressure, ABS
+    // limits it to the grip available at each contact patch.
+    const boost = this.playerDriving && s.m <= HEAVY && !c.hand && brake > 0;
+    const pressure = boost ? brake * 1.23 : brake, grip = boost ? 1 + 0.16 * brake : 1;
+    const idle = !gas && !rev && !brake && av < 0.7, r = W[0].d.r, BT = s.m * 9.81 * 1.3 * r * s.mu * pressure, hold = idle || !this.occupied;
+    for (let i = 0; i < 4; i++) {
+      const w = W[i], f = i < 2; w.drive = 0; w.extraI = 0; w.brake = (BT * (f ? 0.62 : 0.38)) / 2;
+      w.lock = hold || (c.hand && !f) || (burn && s.drv !== 'f' && f); w.grip = c.hand && !f ? 0.86 : grip; w.abs = this.assist > 0;
+      // The torque limit alone can't prevent a driven wheel from locking
+      // under engine drag. Release pressure progressively from 12% to 25% slip.
+      if (boost && w.abs && Math.abs(w.vx) > 3) {
+        const slip = 1 - w.om * w.d.r / w.vx;
+        w.brake *= sat((0.25 - slip) / 0.13);
+      }
+    }
     // limited-slip differentials share the torque of each driven axle
     for (let a = 0; a < nd; a += 2) { const l = W[dr[a]], q = W[dr[a + 1]], share = (T * (nd === 4 ? (a === 0 ? 0.42 : 0.58) : 1)) / 2, k = clamp((l.om - q.om) * 26, -1, 1) * (Math.abs(share) * 0.42 + 25); l.drive = share - k; q.drive = share + k; l.extraI = q.extraI = Ie / nd; }
 

@@ -2,7 +2,7 @@
 import { url } from '../core/assets.ts';
 import { B, type Arr } from './rig.ts';
 
-export interface Clip { name: string; n: number; fps: number; loop: boolean; /** walks and runs: speed (m/s, reference leg) and seconds per cycle */ v: number; t: number; /** rotations: frames x 21 bones x 4 */ q: Float32Array; /** shift of the hips from the rest pose, metres of the reference body */ h: Float32Array; /** bit 0: left foot on the ground, bit 1: right */ c: Uint8Array; /** walks: where in the cycle the left and the right foot leave the ground */ off: [number, number] }
+export interface Clip { name: string; n: number; fps: number; loop: boolean; /** walks and runs: speed (m/s, reference leg) and seconds per cycle */ v: number; t: number; /** rotations: frames x 21 bones x 4 */ q: Float32Array; /** shift of the hips from the rest pose, metres of the reference body */ h: Float32Array; /** bit 0: left foot on the ground, bit 1: right */ c: Uint8Array; /** gait phases of touchdown and toe-off, left and right */ on: [number, number]; off: [number, number] }
 /** Bones the recordings drive, in the order of the file; `MIR` is the same list seen in a mirror. */
 export let DRIVEN: number[] = []; let MIR: number[] = [], K = 0;
 /** Height of the hips and length of the legs of the body the recordings were fitted to. */
@@ -19,7 +19,18 @@ export async function readMoves(buf: ArrayBuffer): Promise<void> {
     const n = e.n, q = new Float32Array(n * K * 4), h = new Float32Array(n * 3), c = new Uint8Array(n), W = K * 3 + 4; let at = e.at;
     for (let k = 0; k < W; k++) { let a = 0; for (let i = 0; i < n; i++, at++) { const u = lo[at] | (hi[at] << 8); a = ((a + ((u >>> 1) ^ -(u & 1))) << 16) >> 16; if (k < K * 3) q[(i * K + ((k / 3) | 0)) * 4 + (k % 3)] = a / 32767; else if (k < K * 3 + 3) h[i * 3 + k - K * 3] = a / 10000; else c[i] = a; } }
     for (let i = 0; i < q.length; i += 4) q[i + 3] = Math.sqrt(Math.max(0, 1 - q[i] * q[i] - q[i + 1] * q[i + 1] - q[i + 2] * q[i + 2]));
-    const gait = e.v !== undefined, off: [number, number] = [0.6, 0.1]; if (gait) for (let s = 0; s < 2; s++) for (let i = 0; i < n; i++) if ((c[i] >> s) & 1 && !((c[(i + 1) % n] >> s) & 1)) off[s] = (i + 1) / n; all.set(name, { name, n, fps: e.fps ?? n / e.t!, loop: gait || !!e.loop, v: e.v ?? 0, t: e.t ?? n / e.fps!, q, h, c, off });
+    const gait = e.v !== undefined, on: [number, number] = [0, .5], off: [number, number] = [.6, .1];
+    // The recordings all start near the left heel strike. Keep each foot's
+    // contact interval continuous across frame zero so it can be interpolated.
+    if (gait) for (let s = 0; s < 2; s++) for (let i = 0; i < n; i++) {
+      const bit = 1 << s;
+      if (!((c[i] ^ c[(i + n - 1) % n]) & bit)) continue;
+      const phase = (i - .5) / n;
+      if (c[i] & bit) on[s] = phase;
+      else off[s] = phase;
+    }
+    if (gait) for (let s = 0; s < 2; s++) if (off[s] < on[s]) off[s]++;
+    all.set(name, { name, n, fps: e.fps ?? n / e.t!, loop: gait || !!e.loop, v: e.v ?? 0, t: e.t ?? n / e.fps!, q, h, c, on, off });
   }
 }
 export async function loadMoves(): Promise<void> { const r = await fetch(url('mov.bin')); if (!r.ok) throw new Error('mov.bin: ' + r.status); await readMoves(await r.arrayBuffer()); }

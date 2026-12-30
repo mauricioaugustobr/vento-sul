@@ -1,20 +1,21 @@
 # As vozes
 
-O jogo tem 924 falas gravadas, sempre em português do Brasil. Nenhuma voz imita uma pessoa conhecida.
+O jogo tem 1.093 falas gravadas em português do Brasil. As vozes são fictícias.
 
-- **São Telmo**: 714 falas geradas na [ElevenLabs](https://elevenlabs.io) com o modelo `eleven_v4` e vozes brasileiras da biblioteca deles.
-- **As outras cidades e o supermercado**: 210 falas de Seu Tião, Dona Lourdes, Tati, Mestre Didi, Comandante Raimunda, Otto, Mestra Socorro, Chico Pantaneiro, Dona Mundica, dos capangas, dos ambulantes, do locutor, das caixas e da freguesia do Guanabelo, gravadas com o [VoxCPM2](https://github.com/OpenBMB/VoxCPM), um modelo aberto. Cada voz foi inventada a partir de uma descrição escrita.
+- A dublagem original de São Telmo usa vozes brasileiras da [ElevenLabs](https://elevenlabs.io).
+- As cidades visitadas, os ambulantes, o Guanabelo e a UPA usam também o [VoxCPM2](https://github.com/OpenBMB/VoxCPM). Cada voz foi criada a partir de uma descrição.
+- As 126 gravações complementares das viagens, dos desafios e da UPA foram geradas com o Sound do ChatGPT. As vozes da Téo, do Nando, da Zefa, do Kenji, da Iara e da plateia podem variar em relação às cenas originais.
 
 - **Quem fala com que voz**: `tools/voz/elenco.json` (São Telmo) e `tools/voz/elenco-aberto.json` (as outras cidades). O Nando tem voz de Alagoas, e as barracas de comida do Nordeste também usam essa voz.
 - **O tom de cada fala**: no mesmo arquivo, em `direcao`. "Mataram o meu pai." sai com a voz embargada; "Eu prefiro o chão!" sai gritado e em pânico.
 - **O que o jogo baixa**: pacotes em `public/vozes`, um por capítulo e um por cidade, só quando precisa.
-- **O que ainda não tem voz**: 125 falas da turma de São Telmo, nas viagens e nos desafios do Guanabelo. Nelas aparece só a legenda.
+- Uma fala do Brito em Candangópolis aparece apenas em legenda. A chave fica em `semVoz` no catálogo. O teste de cobertura exige áudio para as demais falas.
 
 O jogo não precisa de nada disto para rodar. Este guia serve para quem quer mudar ou acrescentar falas.
 
 ## Licença das gravações
 
-As gravações da turma de São Telmo seguem os termos da ElevenLabs, e não a licença MIT do resto do projeto. As dos amigos das outras cidades (pacotes `c_*.bin` e as oito falas do rádio no capítulo 9) saíram de um modelo com licença Apache 2.0, que libera o uso do que ele gera. Se você for usar o jogo como base de outro, gere as suas próprias vozes por um dos caminhos abaixo.
+Os pacotes podem combinar gravações de várias origens. A licença MIT do código não cobre automaticamente os áudios. Para redistribuir vozes, confira os termos da fonte de cada gravação ou gere suas próprias versões.
 
 ## Caminho 1: ElevenLabs
 

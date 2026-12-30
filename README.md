@@ -211,7 +211,7 @@ TypeScript, [three.js](https://threejs.org) para desenhar e [Rapier](https://rap
 - **Modelos 3D**: criados por código em Python com o Blender. Dá para abrir todos em Blender, Unity ou Godot com `node tools/unpack.mjs`. Detalhes em [docs/ASSETS.md](docs/ASSETS.md).
 - **Física**: suspensão, pneus que escorregam, câmbio, lataria que amassa, asa e leme, rotor, casco que flutua, corpo que cai de verdade.
 - **Som**: motores, tiros, chuva e passos são calculados na hora, sem gravações. Das 93 faixas, 74 são instrumentais gerados com o Sound e 19 foram gravadas com a ElevenLabs. As dez canções têm letras escritas para o jogo.
-- **Vozes**: 924 falas em português do Brasil. A turma de São Telmo tem vozes brasileiras geradas na ElevenLabs (714 falas). Os amigos das outras cidades, os ambulantes e o povo do supermercado foram gravados com o VoxCPM2, um modelo aberto (210 falas). Veja [docs/VOZES.md](docs/VOZES.md).
+- **Vozes** — 1.093 falas em português do Brasil, com gravações da ElevenLabs, do VoxCPM2 e do Sound do ChatGPT. Veja [como funciona a dublagem](docs/VOZES.md).
 
 | Pasta | O que tem |
 | --- | --- |

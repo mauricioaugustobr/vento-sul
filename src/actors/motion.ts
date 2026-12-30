@@ -120,27 +120,139 @@ export class Anim {
     for (let i = 0; i < NB * 4; i += 4) { if (i === jaw * 4) continue; const x = o[i] * w, y = o[i + 1] * w, z = o[i + 2] * w, c = 1 - w + o[i + 3] * w, l = 1 / Math.hypot(x, y, z, c); tmp[0] = x * l; tmp[1] = y * l; tmp[2] = z * l; tmp[3] = c * l; qMul(q, i, tmp, 0, q, i); } for (let i = 0; i < 3; i++) r.hip[i] += this.offH[i] * w;
   }
   private blend = 1; private gw = 0; private legs = false;
+  private strideScale = 1;
+  private sideStep = false;
+  private sideReach = [0, 0];
+  private breath = 0;
+  private effort = 0;
 
   // ---- on foot
   private stand(dt: number) {
-    const r = this.r, d = r.d, q = r.q, H = r.hip, s = Math.hypot(this.vx, this.vz), go = s > 0.14, kk = d.hipY / REF.hip, leg = (d.L1 + d.L2) / REF.leg; this.mw = approach(this.mw, go ? 1 : 0, dt * (go ? 6.5 : 4.5)); const mv = smooth(0, 1, this.mw), cr = this.cr; this.g = smooth(2.2, 3, s); this.still = go || this.loop || this.act || this.hold || cr > 0 || this.guard > 0 ? 0 : this.still + dt;
+    const r = this.r, d = r.d, q = r.q, H = r.hip, s = Math.hypot(this.vx, this.vz), go = s > 0.14, kk = d.hipY / REF.hip, leg = (d.L1 + d.L2) / REF.leg; this.mw = approach(this.mw, go ? 1 : 0, dt * (go ? 6.5 : 4.5)); const mv = smooth(0, 1, this.mw), cr = this.cr; this.g = approach(this.g, smooth(2.05, 2.85, s), dt * 6); this.still = go || this.loop || this.act || this.hold || cr > 0 || this.guard > 0 ? 0 : this.still + dt;
     // standing: each person has a few ways of waiting
     this.idleT += dt; let ic = clip(this.idle); const papear = this.vez > 0 || this.fala > 0 || PAPO.has(this.loop); if (this.idleT > ic.n / ic.fps || (papear && this.style.fuss.includes(this.idle))) { this.idleT -= ic.n / ic.fps; const S = this.style, f = S.fuss, set = mv === 0 && !papear && f.length && !f.includes(this.idle) && Math.random() < 0.3 ? f : S.idle, n = set[(Math.random() * set.length) | 0]; if (n !== this.idle) { this.idle = n; this.idleT = 0; if (mv < 1) this.ease(0.7); ic = clip(n); } }
     let fc: Clip = ic, ff = this.idleT * ic.fps, fm = false; if (mv < 1) { lay(ic, ff, 1, q, H); const a = this.aimW * 0.85; if (a > 0) { const c = clip('pronto'); lay(c, this.t * c.fps, a, q, H); } if (this.gd > 0) { const c = clip('guarda'); lay(c, this.t * c.fps, this.gd * (1 - a), q, H); } if (cr > 0) { const c = clip('agachado'), e = clip('pronto'); lay(c, this.t * c.fps, cr, q, H); lay(e, this.t * e.fps, cr * 0.7, q, null, ARMS); } if (cr > 0.5) { fc = clip('agachado'); ff = this.t * fc.fps; } else if (a > 0.5) { fc = clip('pronto'); ff = this.t * fc.fps; } else if (this.gd > 0.5) { fc = clip('guarda'); ff = this.t * fc.fps; } }
     const lc = this.pick(dt), lw = lc ? this.lw : 0; if (lc && mv < 1) { lay(lc, this.loopT * lc.fps, smooth(0, 1, lw), q, H); if (lw > 0.5) { fc = lc; ff = this.loopT * lc.fps; } }
-    this.papo(dt, mv); this.warp = 1; let turn = 0; if (mv > 0) {
+    this.papo(dt, mv); this.sideStep = false; this.warp = 1; let turn = 0; if (mv > 0) {
       // which way: 0 forwards, 1 backwards, 2 to the left, 3 to the right
-      const an = Math.atan2(this.vx, this.vz), aa = Math.abs(an), fast = s > 2.7, side = fast ? 9 : this.way >= 2 ? 0.95 : 1.2, back = fast ? 1.9 : this.way === 1 ? 1.95 : 2.2, w = aa < side && aa < back ? 0 : aa > back ? 1 : an > 0 ? 2 : 3; if (go && w !== this.way) { this.way = w; if (this.mw > 0.3) this.ease(0.24); } const way = this.way;
-      const M: [Clip, number][] = []; const add = (n: string, w: number) => { if (w > 0.002) M.push([clip(n), w]); }; fm = way === 2; if (way === 0) { const w0 = this.limp ? 'manca' : this.style.walk, v0 = clip(w0).v * leg, mid = 'anda2', v1 = clip(mid).v * leg, v2 = clip('pressa').v * leg, old = this.style.stoop ? 0.45 : 0, a = v0 < v1 * 0.8 ? sat((s - v0) / (v1 - v0)) : sat((s - v0) / (v2 - v0)), A = v0 < v1 * 0.8 ? sat((s - v1) / (v2 - v1)) : 0, b = smooth(2.15, 2.75, s), c = sat((s - 3.27 * leg) / (1.73 * leg)); add(w0, (1 - a) * (1 - b) * (1 - old)); add('passeia', (1 - a) * (1 - b) * old); if (v0 < v1 * 0.8) { add(mid, a * (1 - A) * (1 - b)); add('pressa', A * (1 - b)); } else add('pressa', a * (1 - b)); add('trote', b * (1 - c)); add('corre', b * c); turn = clamp(an, -1, 1) * mv; } else if (way === 1) { add('tras', 1); turn = clamp(wrapPi(an - Math.PI), -0.9, 0.9) * mv; } else { add('lado', 1); turn = clamp(wrapPi(an - (way === 2 ? 1 : -1) * 1.5708), -0.6, 0.6) * mv; }
-      let v = 0, L = 0; for (const [c, w] of M) { v += c.v * leg * w; L += c.v * c.t * leg * w; } const cw = cr > 0 ? clip(way === 1 ? 'agacha_tras' : 'agacha') : null; if (cw) { v = lerp(v, cw.v * leg, cr); L = lerp(L, cw.v * cw.t * leg, cr); }
-      const k = clamp(Math.pow(Math.max(s, 0.1) / v, s > v ? 0.5 : 0.62), 0.34, 1.42); if (this.mw < 0.2 && go && this.pz === 0) { /* the first step is taken by the foot that is further behind */ const a = this.pins[0], b = this.pins[1], lead = a.Z * this.vz + a.X * this.vx > b.Z * this.vz + b.X * this.vx ? 1 : 0, c = M[0][0]; this.phase = fr(c.off[lead] - 0.03 + (fm ? 0.5 : 0)); } this.pz = go ? 1 : 0; this.phase = fr(this.phase + (dt * s) / (L * k)); const p = this.phase; let top = M[0], t = 0; gh[0] = gh[1] = gh[2] = 0; for (const m of M) { const [c, w] = m; t += w; lay(c, p * c.n, w / t, gq, gh, null, fm); if (w > top[1]) top = m; } if (cw && way < 2) lay(cw, p * cw.n, cr, gq, gh); else if (cw) { gh[1] -= 0.27 * cr; }
-      // slow steps are small steps: the trunk and the arms calm down with them
-      const calm = mv * lerp(0.25, 1, sat((k - 0.34) / 0.6)); fade(q, gq, mv, calm, TOP); for (let i = 0; i < 3; i++) H[i] += (gh[i] - H[i]) * mv; if (mv > 0.5) { fc = top[0]; ff = p * fc.n; if (cw && cr > 0.5 && way < 2) { fc = cw; ff = p * cw.n; fm = false; } } else fm = false; this.warp = lerp(1, k, mv); this.wx = s > 0.05 ? this.vx / s : 0; this.wz = s > 0.05 ? this.vz / s : 1;
+      const an = Math.atan2(this.vx, this.vz), aa = Math.abs(an), fast = s > 2.7;
+      const side = fast ? 9 : this.way >= 2 ? .95 : 1.2, back = fast ? 1.9 : this.way === 1 ? 1.95 : 2.2;
+      const w = aa < side && aa < back ? 0 : aa > back ? 1 : an > 0 ? 2 : 3;
+      if (go && w !== this.way) {
+        // Keep the supporting leg when entering or leaving a mirrored cycle.
+        if ((w === 3) !== (this.way === 3)) this.phase = fr(this.phase + .5);
+        this.way = w;
+        if (this.mw > .3) this.ease(.16);
+      }
+      const way = this.way;
+      const M: [Clip, number][] = [], add = (n: string, w: number) => { if (w > .002) M.push([clip(n), w]); };
+      // The recorded sidestep leads with the left foot (+X).
+      fm = way === 3;
+      if (way === 0) {
+        const w0 = this.limp ? 'manca' : this.style.walk, v0 = clip(w0).v * leg, v1 = clip('anda2').v * leg, v2 = clip('pressa').v * leg;
+        const old = this.style.stoop ? .45 : 0, mid = v0 < v1 * .8;
+        const a = sat((s - v0) / ((mid ? v1 : v2) - v0)), b = mid ? sat((s - v1) / (v2 - v1)) : a;
+        const run = this.g, sprint = sat((s - 3.27 * leg) / (1.73 * leg));
+        add(w0, (1 - a) * (1 - run) * (1 - old));
+        add('passeia', (1 - a) * (1 - run) * old);
+        if (mid) add('anda2', a * (1 - b) * (1 - run));
+        add('pressa', b * (1 - run));
+        add('trote', run * (1 - sprint));
+        add('corre', run * sprint);
+        turn = clamp(an, -1.55, 1.55) * mv;
+      } else if (way === 1) {
+        add('tras', 1);
+        turn = clamp(wrapPi(an - Math.PI), -.9, .9) * mv;
+      } else {
+        add('lado', 1);
+        turn = clamp(wrapPi(an - (way === 2 ? 1 : -1) * Math.PI / 2), -.7, .7) * mv;
+      }
+      const cw = cr > 0 ? clip(way === 1 ? 'agacha_tras' : way >= 2 ? 'agacha_lado' : 'agacha') : null;
+      let v = 0, L = 0;
+      for (const [c, w] of M) { v += c.v * leg * w; L += c.v * c.t * leg * w; }
+      if (cw) { v = lerp(v, cw.v * leg, cr); L = lerp(L, cw.v * cw.t * leg, cr); }
+      // Shorter lateral strides keep the trailing foot from crossing the other.
+      if (way >= 2) L *= .71;
+      // Take shorter steps when the direction of travel changes relative to
+      // the torso. A long planted leg would pull the hips down in a tight arc.
+      const angular = this.pz && s > .55 ? Math.abs(this.vx * this.wz - this.vz * this.wx) / (s * Math.max(.001, dt)) : 0;
+      const pivot = smooth(.6, 2.9, angular) * smooth(3.2, 2.5, s);
+      const target = (1 - pivot * (way >= 2 ? .1 : .3)) * clamp(Math.pow(Math.max(s, .1) / v, s > v ? .5 : .62), .34, 1.42);
+      const start = !this.pz && this.mw < .4;
+      const k = this.strideScale = start ? target : approach(this.strideScale, target, dt * 5);
+      if (go && start) {
+        // Step out with the leading foot sideways, the trailing one otherwise.
+        const [a, b] = this.pins, lead = (a.Z - b.Z) * this.vz + (a.X - b.X) * this.vx > 0 ? 1 : 0;
+        this.phase = fr(M[0][0].off[way >= 2 ? 0 : lead] - .03);
+      }
+      this.pz = go ? 1 : 0;
+      // Speed is filtered for the pose, but use the distance actually travelled
+      // to time the next landing. Ignore teleports and external pushes.
+      const m = this.moved, travel = m ? Math.hypot(m[0], m[1]) : s * dt;
+      const distance = clamp(travel, s * dt * .65, s * dt * 1.45);
+      this.phase = fr(this.phase + distance / (L * k));
+      const p = this.phase;
+      let total = 0;
+      for (const [c, w] of M) { total += w; lay(c, p * c.n, w / total, gq, gh, null, fm); }
+      if (cw) lay(cw, p * cw.n, cr, gq, gh, null, fm);
+
+      // Ease the arm swing towards a relaxed pose, even when the walk has
+      // fully replaced the idle clip and the source pose is the bind pose.
+      const calm = lerp(.25, 1, sat((k - .34) / .6));
+      if (calm < 1) lay(clip(d.female ? 'parado_f' : 'parado'), 0, 1 - calm, gq, null, ARMS);
+      fade(q, gq, mv, mv, TOP);
+      for (let i = 0; i < 3; i++) H[i] += (gh[i] - H[i]) * mv;
+      // A running foot leaves the floor much sooner than a walking one.
+      // Blend the contact times using the same weights as the leg rotations.
+      if (mv > .5) for (let i = 0; i < 2; i++) {
+        const side = fm ? 1 - i : i;
+        let on = 0, off = 0;
+        for (const [c, w] of M) { on += c.on[side] * w / total; off += c.off[side] * w / total; }
+        if (cw) { on = lerp(on, cw.on[side], cr); off = lerp(off, cw.off[side], cr); }
+        // At sprint speed the foot rolls off earlier to avoid pulling the
+        // pelvis down after the leg has reached its full extension.
+        if (way === 0) off -= .0625 * smooth(4.9 * leg, 7.1 * leg, s) * (1 - cr);
+        const t = fr(p - on), stance = off - on;
+        this.con[i] = t < stance;
+        if (way >= 2) {
+          // Travel back at ground speed during support, catch up on the
+          // swing. The leading foot opens the stance, the other closes it.
+          this.sideStep = true;
+          this.sideReach[i] = L * k * ((side ? 0 : stance) - t + smooth(stance, 1, t)) + (side ? -.068 : .068) * d.h;
+        }
+      }
+      if (!go) turn = 0; // the direction is undefined as velocity passes through zero
+      this.warp = lerp(1, k, mv);
+      if (s > .05) { this.wx = this.vx / s; this.wz = this.vz / s; }
       if (lc) lay(lc, this.loopT * lc.fps, lw * mv * 0.85, q, null, TOP);
     } else this.pz = 0;
-    for (let i = 0; i < 2; i++) this.con[i] = planted(fc, ff, i, fm); for (let i = 0; i < 3; i++) H[i] *= kk;
-    // legs that point where the body goes while the chest keeps facing ahead; leaning into turns, starts and stops
-    if (turn) { r.add(hips, 0, turn * 0.86, 0); r.add(spine, 0, -turn * 0.4, 0); r.add(chest, 0, -turn * 0.4, 0); } this.bank += (clamp(this.yr * s * 0.045, -0.26, 0.26) - this.bank) * damp(6, dt); const lean = clamp(this.acc * (this.acc > 0 ? 0.014 : 0.012), -0.15, 0.15) * smooth(0.4, 2.5, s + Math.abs(this.acc) * 0.1); r.add(hips, lean, 0, -this.bank); r.add(head, -lean * 0.6, 0, this.bank * 0.6); if (!go) r.add(chest, 0, clamp(this.yr * 0.05, -0.2, 0.2), 0); const sp = this.style.stoop; if (sp) { r.add(spine, sp * 0.45); r.add(chest, sp * 0.65); r.add(neck, -sp * 0.3); r.add(head, -sp * 0.55); } const dip = this.land * smooth(0, 0.07, this.lt) * (this.act === 'pouso' ? 0.05 : 0.2); H[1] -= dip; if (dip > 0.02) r.add(spine, dip * 0.8);
+    if (mv <= .5) for (let i = 0; i < 2; i++) this.con[i] = planted(fc, ff, i);
+    for (let i = 0; i < 3; i++) H[i] *= kk;
+    // The pelvis follows the stride. Most of the lean belongs above the
+    // waist, otherwise both legs swing backwards as the runner accelerates.
+    if (turn) { r.add(hips, 0, turn * .94); r.add(spine, 0, -turn * .42); r.add(chest, 0, -turn * .42); }
+    this.bank += (clamp(this.yr * this.vz * .045, -.26, .26) - this.bank) * damp(8, dt);
+    const lean = clamp(this.acc * (this.acc > 0 ? .014 : .012), -.15, .15) * smooth(.4, 2.5, s + Math.abs(this.acc) * .1);
+    r.add(hips, lean * .22, 0, -this.bank * .3);
+    r.add(spine, lean * .46, 0, -this.bank * .4);
+    r.add(chest, lean * .32, clamp(this.yr * .045, -.16, .16) * (1 - this.aimW), -this.bank * .3);
+    r.add(neck, -lean * .32, 0, this.bank * .35);
+    r.add(head, -lean * .4, 0, this.bank * .45);
+    // After a sprint, breathing takes longer to settle than the stride.
+    this.effort += (this.g - this.effort) * damp(this.g > this.effort ? .8 : .4, dt);
+    this.breath = fr(this.breath + dt * (.23 + .25 * this.effort));
+    const rest = (1 - mv) * (1 - this.lw) * (1 - this.aimW) * (1 - this.gd);
+    if (rest > 0) {
+      const inhale = Math.sin(this.breath * TAU + this.wob) * (.012 + .022 * this.effort) * rest;
+      r.add(chest, -inhale);
+      r.add(neck, inhale * .7);
+      r.add(clavL, 0, 0, inhale * 1.6);
+      r.add(clavR, 0, 0, -inhale * 1.6);
+    }
+    H[1] -= kk * (.12 * Math.abs(lean) + .08 * Math.abs(this.bank));
+    const sp = this.style.stoop; if (sp) { r.add(spine, sp * .45); r.add(chest, sp * .65); r.add(neck, -sp * .3); r.add(head, -sp * .55); }
+    const dip = this.land * smooth(0, .07, this.lt) * (this.act === 'pouso' ? .05 : .2);
+    H[1] -= dip; if (dip > .02) r.add(spine, dip * .8);
     for (let i = 0; i < 2; i++) r.grip(i, lerp(lerp(0.34, 0.72, this.g) + this.gd * 0.6 * (1 - this.g), 0.17, this.ps)); this.legs = true; this.gw = this.lw * (1 - mv); if (this.loop && !lc && this.lw > 0) this.gesture(this.lw * (this.loop === 'sentado' || this.loop === 'deitado' ? 1 : 1 - mv * 0.8)); this.action(mv);
     if (this.conviva?.(r, dt)) this.legs = false;
   }
@@ -158,15 +270,24 @@ export class Anim {
   private feet(dt: number) {
     const r = this.r, d = r.d, P = r.P, W = r.W, mv = this.mw, H = d.h, m = this.moved, a = m ? m[2] : this.yr * dt, ca = Math.cos(a), sa = Math.sin(a), mx = m ? m[0] : this.vx * dt, mz = m ? m[1] : this.vz * dt, cx = P[hips * 3], cz = P[hips * 3 + 2], L = (d.L1 + d.L2) * 0.9985; let need = 0; if (mx * mx + mz * mz > 1) for (const p of this.pins) { p.on = false; p.ox = p.oz = p.oy = 0; }
     for (let i = 0; i < 2; i++) {
-      const F = this.pins[i], up = i ? thighR : thighL, o = (up + 2) * 3, e = (up + 2) * 4, gy = i ? this.gr : this.gl, down = this.con[i]; let x = P[o], z = P[o + 2], lift = 0; if (this.warp !== 1) { const u = ((x - cx) * this.wx + (z - cz) * this.wz) * (this.warp - 1); x += this.wx * u; z += this.wz * u; } const fy = Math.atan2(2 * (W[e] * W[e + 2] + W[e + 3] * W[e + 1]), 1 - 2 * (W[e] * W[e] + W[e + 1] * W[e + 1]));
+      const F = this.pins[i], up = i ? thighR : thighL, o = (up + 2) * 3, e = (up + 2) * 4, gy = i ? this.gr : this.gl, down = this.con[i]; let x = P[o], z = P[o + 2], lift = 0;
+      if (this.sideStep || this.warp !== 1) {
+        const along = (x - cx) * this.wx + (z - cz) * this.wz;
+        const u = this.sideStep ? (this.sideReach[i] - along) * .86 * this.blend * smooth(.5, 1, mv) : along * (this.warp - 1);
+        x += this.wx * u; z += this.wz * u;
+      }
+      const fy = Math.atan2(2 * (W[e] * W[e + 2] + W[e + 3] * W[e + 1]), 1 - 2 * (W[e] * W[e] + W[e + 1] * W[e + 1]));
       if (F.on) { const qx = F.x - mx, qz = F.z - mz; F.x = qx * ca - qz * sa; F.z = qx * sa + qz * ca; F.yaw -= a; F.oy = clamp(wrapPi(F.yaw - fy), -0.8, 0.8); F.yaw = fy + F.oy; } if (!down) F.oy *= Math.exp(-dt * 9);
       if (F.oy) { const h = F.oy / 2; tmp[0] = 0; tmp[1] = Math.sin(h); tmp[2] = 0; tmp[3] = Math.cos(h); qMul(W, e, tmp, 0, W, e); } qRot(va, 0, W, e, 0, -d.ank, -0.045 * H); qRot(vb, 0, W, e, 0, -d.ank, 0.128 * H);
       // the point that rolls on the ground: heel or ball, whichever is lower
       const ball = F.ball ? vb[1] < va[1] + 0.006 : vb[1] < va[1] - 0.006, c = ball ? vb : va, q = ball ? va : vb; if (F.on && ball !== F.ball) { F.x += c[0] - q[0]; F.z += c[2] - q[2]; } F.ball = ball; x += c[0]; z += c[2];
       if (mv < 0.35 && down && F.on) { /* standing: a foot that ended up in a bad place takes a small step */ const G = this.pins[1 - i], er = Math.hypot(F.x - x, F.z - z) + Math.abs(F.oy) * 0.22, eg = G.on ? Math.hypot(G.ox, G.oz) + Math.abs(G.oy) * 0.22 : 0; if (F.st < 0 && G.st < 0 && er > 0.07 && er >= eg) F.st = 0; if (F.st >= 0) { F.st += dt / 0.28; const k = F.st >= 1 ? 1 : damp(5 + 26 * F.st, dt); F.x += (x - F.x) * k; F.z += (z - F.z) * k; F.yaw += wrapPi(fy - F.yaw) * k; lift = 0.05 * Math.sin(Math.PI * Math.min(1, F.st)); if (F.st >= 1) { F.st = -1; this.steps?.(i, 0.4); } } } else if (mv >= 0.35) F.st = -1;
-      if (down) { if (!F.on) { F.on = true; F.x = x + F.ox; F.z = z + F.oz; F.yaw = fy + F.oy; if (mv > 0.4 && !F.down) this.steps?.(i, Math.hypot(this.vx, this.vz)); } let dx = F.x - x, dz = F.z - z; const l = Math.hypot(dx, dz), lim = (mv > 0.35 ? 0.24 : 0.42) * H; if (l > lim) { dx *= lim / l; dz *= lim / l; F.x = x + dx; F.z = z + dz; } F.ox = dx; F.oz = dz; } else { F.on = false; const k = Math.exp(-dt * 9); F.ox *= k; F.oz *= k; } F.down = down; F.X = x; F.Z = z;
+      if (down) { if (!F.on) { F.on = true; F.x = x + F.ox; F.z = z + F.oz; F.yaw = fy + F.oy; if (mv > 0.4 && !F.down) this.steps?.(i, Math.hypot(this.vx, this.vz)); } let dx = F.x - x, dz = F.z - z; const l = Math.hypot(dx, dz), lim = (mv > 0.35 ? 0.24 : 0.42) * H; if (l > lim) { dx *= lim / l; dz *= lim / l; F.x = x + dx; F.z = z + dz; } F.ox = dx; F.oz = dz; } else { F.on = false; const k = Math.exp(-dt * 14); F.ox *= k; F.oz *= k; } F.down = down; F.X = x; F.Z = z;
       // the sole touches the ground and never goes through it
-      const g = gy - c[1]; let y = P[o + 1] + gy + lift; y = down && !lift ? g : Math.max(y, g + 0.004); F.y = F.y === 0 ? y : y + (F.y - y) * Math.exp(-dt * 34); y = Math.max(F.y, g - 0.004); x += F.ox - c[0]; z += F.oz - c[2]; this.tx[i * 3] = x; this.tx[i * 3 + 1] = y; this.tx[i * 3 + 2] = z;
+      const g = gy - Math.min(c[1], q[1]), clearance = this.sideStep ? .012 : .004 + .006 * this.g;
+      const swing = Math.max(clearance, (P[o + 1] + gy - g) * Math.min(1, this.warp));
+      let y = g + (down ? lift : swing);
+      F.y = F.y === 0 ? y : y + (F.y - y) * Math.exp(-dt * 34); y = Math.max(F.y, g + (down ? -.004 : .005)); x += F.ox - c[0]; z += F.oz - c[2]; this.tx[i * 3] = x; this.tx[i * 3 + 1] = y; this.tx[i * 3 + 2] = z;
       if (down) { const u = up * 3, hx = P[u] - x, hz = P[u + 2] - z, q = L * L - hx * hx - hz * hz; need = Math.max(need, P[u + 1] - y - Math.sqrt(Math.max(q, 0.04))); }
     }
     this.drop += (need - this.drop) * (need > this.drop ? damp(30, dt) : damp(10, dt)); if (this.drop > 1e-4) for (let i = 1; i < NB * 3; i += 3) P[i] -= this.drop;
@@ -475,7 +596,7 @@ export class Anim {
   private headLook(dt: number) {
     this.tel += ((this.hold === 'ligar' ? this.hw : 0) - this.tel) * damp(5, dt); if (this.tel > 0.01) { this.r.add(neck, 0.02 * this.tel, 0, 0.05 * this.tel); this.r.add(head, 0.03 * this.tel, 0, 0.08 * this.tel); }
     if (this.pm === 'ouve' && (this.simT -= dt) < 0) { this.simT = 2.4 + Math.random() * 5; this.sim = 0.95; } if (this.sim > 0) { /* yes, yes, go on */ this.sim = Math.max(0, this.sim - dt); const u = 1 - this.sim / 0.95; this.r.add(head, 0.13 * Math.sin(Math.PI * u) * Math.sin(Math.PI * 2 * u) ** 2, 0, 0); }
-    const L = this.look; let y = 0, p = 0; if (this.aimW > 0.3 && this.hold) { y = Math.atan2(this.aim[0], this.aim[2]); p = -Math.asin(clamp(this.aim[1], -1, 1)); } else if (L) { y = Math.atan2(L[0], L[2]); p = -Math.atan2(L[1] - this.r.d.hipY * 1.72, Math.hypot(L[0], L[2])); if (Math.abs(y) > 2.1) y = 0; } else if (this.body === 'entra') { p = 0; } else if (this.hold === 'celular') { /* eyes on the screen; whoever walks looks up now and then */ const up = this.mw > 0.5 && Math.sin(this.t * 0.9 + this.wob) > 0.72; y = up ? 0 : -0.07; p = up ? 0.02 : 0.46; } else if (this.body === 'pe' && !this.loop) { y = 0.18 * Math.sin(this.t * 0.31 + this.wob) * Math.sin(this.t * 0.17); } if (this.gole > 0) { y *= 1 - 0.85 * this.gole; p *= 1 - 0.7 * this.gole; } this.wy = y; this.wp = p; const k = damp(6, dt); this.lx += (clamp(y, -1.25, 1.25) - this.lx) * k; this.ly += (clamp(p, -0.6, 0.6) - this.ly) * k; const r = this.r, a = this.aimW; if (a > 0 && this.hold && this.body === 'pe') { const off = this.hold === 'fuzil' ? -0.35 : -0.05; r.add(spine, this.ly * 0.25 * a, (this.lx + off) * 0.45 * a, 0); r.add(chest, this.ly * 0.3 * a, (this.lx + off) * 0.5 * a, 0); r.add(neck, this.ly * 0.2 * a, -off * 0.5 * a, 0); r.add(head, this.ly * 0.25 * a, -off * 0.45 * a, 0); if (a >= 1) return; } const w = 1 - a; r.add(chest, 0, this.lx * 0.12 * w, 0); r.add(neck, this.ly * 0.35 * w, this.lx * 0.36 * w, 0); r.add(head, this.ly * 0.5 * w, this.lx * 0.46 * w, 0);
+    const L = this.look; let y = 0, p = 0; if (this.aimW > 0.3 && this.hold) { y = Math.atan2(this.aim[0], this.aim[2]); p = -Math.asin(clamp(this.aim[1], -1, 1)); } else if (L) { y = Math.atan2(L[0], L[2]); p = -Math.atan2(L[1] - this.r.d.hipY * 1.72, Math.hypot(L[0], L[2])); if (Math.abs(y) > 2.1) y = 0; } else if (this.body === 'entra') { p = 0; } else if (this.hold === 'celular') { /* eyes on the screen; whoever walks looks up now and then */ const up = this.mw > 0.5 && Math.sin(this.t * 0.9 + this.wob) > 0.72; y = up ? 0 : -0.07; p = up ? 0.02 : 0.46; } else if (this.body === 'pe' && !this.loop) { y = clamp(this.yr * .095, -.32, .32) + .18 * (1 - .8 * this.mw) * Math.sin(this.t * .31 + this.wob) * Math.sin(this.t * .17); } if (this.gole > 0) { y *= 1 - 0.85 * this.gole; p *= 1 - 0.7 * this.gole; } this.wy = y; this.wp = p; const k = damp(6, dt); this.lx += (clamp(y, -1.25, 1.25) - this.lx) * k; this.ly += (clamp(p, -0.6, 0.6) - this.ly) * k; const r = this.r, a = this.aimW; if (a > 0 && this.hold && this.body === 'pe') { const off = this.hold === 'fuzil' ? -0.35 : -0.05; r.add(spine, this.ly * 0.25 * a, (this.lx + off) * 0.45 * a, 0); r.add(chest, this.ly * 0.3 * a, (this.lx + off) * 0.5 * a, 0); r.add(neck, this.ly * 0.2 * a, -off * 0.5 * a, 0); r.add(head, this.ly * 0.25 * a, -off * 0.45 * a, 0); if (a >= 1) return; } const w = 1 - a; r.add(chest, 0, this.lx * 0.12 * w, 0); r.add(neck, this.ly * 0.35 * w, this.lx * 0.36 * w, 0); r.add(head, this.ly * 0.5 * w, this.lx * 0.46 * w, 0);
   }
   /** Blinking, glances, speech and mood: smile above zero, frown below. */
   private face(dt: number) {

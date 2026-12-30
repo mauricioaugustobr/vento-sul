@@ -28,6 +28,7 @@ export const MEDICA: Record<'senta' | 'raiox' | 'quebrado' | 'alta' | 'atestado'
   atestado: ['Você não tem nada. Mas já que esperou tanto, leva um atestado de um dia.', 'There’s nothing wrong with you. But since you waited so long, here’s a sick note for one day.', 'No tienes nada. Pero ya que esperaste tanto, llévate un justificante de un día.'],
 };
 export const FARMACIA: Txt = ['Dipirona acabou. Soro acabou. Curativo eu tenho: é a última caixa.', 'We’re out of painkillers. We’re out of saline. Bandages I do have: it’s the last box.', 'Se acabó la dipirona. Se acabó el suero. Curitas sí tengo: es la última caja.'];
+export const RAIO_X: Txt = ['Quebrado. Desde março. E nem diz de que ano.', 'Broken. Since March. It doesn’t even say which year.', 'Rota. Desde marzo. Y ni dice de qué año.'];
 /** Those who wait: women, then men. */
 export const ESPERA: [Voz, Txt][] = [
   ['freguesa', ['Cheguei aqui ainda era de noite. A noite de ontem.', 'It was still dark when I got here. Yesterday’s dark.', 'Cuando llegué todavía era de noche. La noche de ayer.']],

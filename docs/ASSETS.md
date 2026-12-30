@@ -161,6 +161,20 @@ Cada personagem tem uma receita de rosto em `LOOK`, dentro de `tools/people/cast
 
 O cabelo guarda na textura a direção de cada mecha, e o brilho corre por ela (`gT` em `src/gfx/glsl.ts`).
 
+### Acabamento dos nove rostos no Blender
+
+Para reproduzir o elenco atual, execute na raiz do projeto com Node 22 ou superior e Blender 5. A revisão `1e0307d` fornece as malhas e a textura anteriores à escultura. Usar os modelos já acabados como entrada aplica as alterações duas vezes.
+
+```bash
+node tools/people/rostos.mjs prepare 1e0307d
+blender -b -t 4 -noaudio --factory-startup --python-exit-code 1 -P tools/people/rostos.py
+node tools/people/rostos.mjs pack
+```
+
+Em uma geração do zero, execute `prepare` sem a revisão logo depois de `lod.mjs` e `dico.mjs`, antes de fechar as costuras. O comando `pack` já executa `costura.mjs` nos nove modelos do elenco.
+
+Os valores de `PROFILES` em `rostos.py` estão em milímetros. A escultura usa as posições do nariz e da boca de cada personagem nos três níveis de detalhe. Só a malha de perto recebe subdivisões. Para inspecionar as malhas e os pesos, abra `tools/people/.cache/rostos/Rostos.blend`. O jogo ajusta os lábios e adiciona os incisivos ao carregar os modelos.
+
 ## A UPA 24h
 
 O prédio inteiro, por fora e por dentro, sai de `tools/blender/upa.py` (grupo `upa`), conferido com fotos livres de UPAs do Gama (DF), de Campos Belos (GO), de Olinda (PE) e de Caetité (BA): pórtico azul-celeste, rodapé de azulejo, letreiro pintado com UPA em verde e 24h em azul. Dentro há salão com 52 cadeiras de plástico viradas para o painel, recepção com vidro, triagem, corredor com linhas coloridas no chão, dois consultórios (um fechado), observação com cinco macas, farmácia e a sala do raio X, com a máquina quebrada. As fotos serviram só de referência; nenhuma entra no jogo.

@@ -11,7 +11,7 @@ import type { Person } from '../actors/person.ts';
 import { B, type Rig } from '../actors/rig.ts';
 import type { Assento } from '../actors/motion.ts';
 import type { Placa } from '../world/obra.ts';
-import { ESPERA, FARMACIA, MEDICA, PAINEL, RECEPCAO, TRIAGEM, type Cor, type Voz } from './plantao.ts';
+import { ESPERA, FARMACIA, MEDICA, PAINEL, RAIO_X, RECEPCAO, TRIAGEM, type Cor, type Voz } from './plantao.ts';
 import { reach } from './convivas.ts';
 import type { Game } from './game.ts';
 
@@ -114,7 +114,14 @@ export class Upa {
     this.diga(t, () => { this.levanta(); if (L[1] === MEDICA.raiox) { this.passo = 'raiox'; this.alvo(); } else this.alta(L[1] === MEDICA.atestado); });
   }
   /** Out of order. Since March. It does not say of which year. */
-  private raioX() { const g = this.g, p = g.player.me; p.an.play('nao'); g.audio?.ui('erro'); const l = T('Quebrado. Desde março. E nem diz de que ano.', 'Broken. Since March. It doesn’t even say which year.', 'Rota. Desde marzo. Y ni dice de qué año.'), t = 1.4 + tr(l).length * 0.052; p.say(t, l[0]); g.hud?.line(p.id === 'nando' ? 'Nando' : 'Téo', tr(l), '#ffd34d', t + 0.4); this.passo = 'medica2'; this.alvo(); }
+  private raioX() {
+    const g = this.g, p = g.player.me, who = p.id === 'nando' ? 'nando' : 'teo';
+    const t = max(1.4 + tr(RAIO_X).length * 0.052, g.audio?.dub.secs(who, RAIO_X[0]) ?? 0);
+    p.an.play('nao'); g.audio?.ui('erro');
+    p.say(t, RAIO_X[0]); g.audio?.speak(who, RAIO_X[0], p, t);
+    g.hud?.line(who === 'nando' ? 'Nando' : 'Téo', tr(RAIO_X), '#ffd34d', t + 0.4);
+    this.passo = 'medica2'; this.alvo();
+  }
   private alta(atestado: boolean) { const g = this.g, n = max(1, Math.round(this.horas)); this.passo = ''; this.alvo(); g.dir?.store(false); if (atestado) g.hud?.toast(T('Atestado de um dia', 'Sick note for one day', 'Justificante de un día'), T('Vale no país inteiro. Com a polícia, não.', 'Good all over the country. Not with the police.', 'Vale en todo el país. Con la policía, no.'), 'hospital'); g.hud?.toast(T('Atendimento: R$ 0', 'Treatment: R$ 0', 'Atención: R$ 0'), fmt(T('Tempo de fila: {n} h. O SUS não cobra, só demora.', 'Time in the queue: {n} h. Public health care is free, it just takes a while.', 'Tiempo de fila: {n} h. La salud pública no cobra, solo tarda.'), { n }), 'hospital'); }
   /** Whoever walks out loses their turn. */
   private perde() { const g = this.g; this.cala(); this.passo = ''; this.falta = 0; this.alvo(); g.hud?.toast(T('Perdeu a vez', 'You missed your turn', 'Perdiste el turno'), T('Chamaram a G-147 e ninguém apareceu.', 'They called G-147 and nobody came.', 'Llamaron al G-147 y no apareció nadie.'), 'hospital'); }

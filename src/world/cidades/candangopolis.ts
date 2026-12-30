@@ -31,7 +31,21 @@ const T: Partial<Record<Zone, Mix>> = { centro: [['tor_a', 1.2], ['tor_b', 1], [
 function superquadra(L: Layout, b: Block) {
   const r = L.rng, order = b.f.loop.slice().sort((p, q) => L.net.edges[q >> 1].len - L.net.edges[p >> 1].len); let n = 0; for (const he of order) { const e = L.net.edges[he >> 1]; for (const f of ['sqs_a', 'sqs_b']) { const m = PREFABS[f]; for (let s = m.w / 2 + 8; s < e.len - m.w / 2 - 6; s += m.w + 14) { const p = L.pose(he, s, m.d, 9); if (L.fits(b, f, p[0], p[1], p[2], 1, 9)) { assenta(L, f, p[0], p[1], p[2] + (r.chance(0.5) ? Math.PI : 0), 1, false); n++; } } } }
   const d = L.net.dir(b.f.loop[0], 20), a = Math.atan2(-d[1], d[0]); for (let u = -70; u <= 70; u += 34) for (let v = -70; v <= 70; v += 34) { const p = L.local({ x: b.cx, z: b.cz, r: a }, u, v); if (n < 6 && L.fits(b, 'sqs_b', p[0], p[1], a, 1, 11)) { assenta(L, 'sqs_b', p[0], p[1], a, 1, false); n++; } }
-  const X = b.inner.map((p) => p[0]), Z = b.inner.map((p) => p[1]); for (let k = 0; k < 74; k++) { const x = r.range(Math.min(...X), Math.max(...X)), z = r.range(Math.min(...Z), Math.max(...Z)); const w = r.weighted([['arv_a', 3], ['arv_b', 0.6], ['arv_c', 1.4], ['arv_e', 3], ['arv_d', 0.7], ['arv_f', 1.2], ['palm_a', 0.6], ['flor_a', 1], ['banco', 1.4], ['mesa', 0.4], ['cesta', 0.15]] as const); if (!L.blockAt(x, z) || L.blockAt(x, z) !== b) continue; if (w === 'banco' || w === 'mesa' || w === 'cesta') L.tryPut(w, x, z, r.next() * TAU, 0.5); else L.tryPut(w, x, z, r.next() * TAU, w === 'flor_a' ? 0.2 : 1.6, { list: L.plants, s: r.range(0.85, 1.2) }); }
+  const X = b.inner.map((p) => p[0]), Z = b.inner.map((p) => p[1]);
+  for (let k = 0; k < 74; k++) {
+    const x = r.range(Math.min(...X), Math.max(...X)), z = r.range(Math.min(...Z), Math.max(...Z));
+    const w = r.weighted([['arv_a', 3], ['arv_b', 0.6], ['arv_c', 1.4], ['arv_e', 3], ['arv_d', 0.7], ['arv_f', 1.2], ['palm_a', 0.6], ['flor_a', 1], ['banco', 1.4], ['mesa', 0.4], ['cesta', 0.15]] as const);
+    if (L.blockAt(x, z) !== b) continue;
+    if (w === 'banco' || w === 'mesa' || w === 'cesta') {
+      const yaw = r.next() * TAU, d = w === 'banco' ? L.roadDist(x, z, false) : Infinity;
+      // A bench centred just inside the block can still overhang a curved
+      // road. Follow the kerb normal and leave foot room on the pavement.
+      if (d < 1.2) {
+        const angle = Math.atan2(d - L.roadDist(x + .1, z, false), d - L.roadDist(x, z + .1, false));
+        L.tryPut(w, x - (2.15 - d) * Math.sin(angle), z - (2.15 - d) * Math.cos(angle), angle, .5);
+      } else L.tryPut(w, x, z, yaw, .5);
+    } else L.tryPut(w, x, z, r.next() * TAU, w === 'flor_a' ? 0.2 : 1.6, { list: L.plants, s: r.range(0.85, 1.2) });
+  }
 }
 /** Lawn with a tree here and there, in rows along the avenues. */
 function gramado(L: Layout, b: Block, dens = 0.5) { const r = L.rng; for (const he of b.f.loop) { const e = L.net.edges[he >> 1]; for (let s = 12; s < e.len - 8; s += 15) { const p = L.pose(he, s, 0, 5); if (r.chance(dens)) L.tryPut(r.weighted([['arv_c', 1.4], ['arv_b', 0.4], ['palm_a', 1.2], ['arv_e', 2], ['arv_f', 0.9], ['arv_a', 1.4]]), p[0], p[1], r.next() * TAU, 1.4, { list: L.plants, s: r.range(0.9, 1.2) }); } } }

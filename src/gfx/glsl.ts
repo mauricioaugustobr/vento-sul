@@ -239,6 +239,16 @@ void main(){
     pos+=d*mix(sin(uTime*4.+dot(pos,vec3(2.1,.7,1.7))+o.x)*.05*_pbr.w,sin(uTime*6.5-abs(pos.x)*3.1+pos.y*.9+o.x)*.085*clamp(abs(pos.x)*.6,0.,1.4),fl)*w; }
 #endif
   vec4 w=M*vec4(pos,1.); vP=w.xyz; vN=R*nor; vLp=position; vLn=normal; vLv=pos-(transpose(R)*(uCam-M[3].xyz))/s2; vR=R/sqrt(s2);
+#ifdef SKIN
+  // The crowd's model matrix carries only translation. Iris parallax and
+  // lighting need the rotation of the eye itself, including head and gaze.
+  if(vK==16.){
+    vec4 q=normalize(skQ);
+    mat3 K=mat3(0.,q.z,-q.y, -q.z,0.,q.x, q.y,-q.x,0.);
+    vR=mat3(1.)+2.*K*(K+mat3(q.w));
+    if(st>.5) vR=(mat3(1.)-2.*outerProduct(uEsp.xyz,uEsp.xyz))*vR;
+  }
+#endif
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
 
@@ -538,7 +548,7 @@ void main(){
     vec2 p=(CI-vU).yx/RI; float r0=length(p); vec3 vl=V*vR, sl=uSun*vR;
     // It lies behind the cornea: looked at from the side, it moves away under the dome.
     vec2 q=p-vl.xy/max(vl.z,.45)*.30*max(1.-.85*r0*r0,0.);
-    vec4 ti=mix(tc,texture(uTA,vec3(CI-q.yx*RI,vL)),smoothstep(1.06,.96,r0));
+    vec4 ti=mix(tc,texture(uTA,vec3(CI-q.yx*RI,vL)),1.-smoothstep(.96,1.06,r0));
     float rq=length(q), perto=1.-smoothstep(1.1,3.2,dist), pr=mix(.29,.47,max(uAtm.w,inside(vP)*.6)), borda=fwidth(rq)+.03, pupila=smoothstep(pr-borda,pr+borda,rq), an=atan(q.y,q.x+1e-5);
     s.a=ti.rgb*mix(vec3(1.),2.*vC1,ti.a);
     // fibres, a dark rim, light gathered on the side away from the sun, the pupil wider at night

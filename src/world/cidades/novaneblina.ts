@@ -46,7 +46,20 @@ function monta(L: Layout) {
   /** A paved way across a block, from one point to the other. */
   const passeio = (x0: number, z0: number, x1: number, z1: number, w: number, k: 'patio' | 'pedra' = 'pedra') => { const l = hypot(x1 - x0, z1 - z0), o = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.atan2(x1 - x0, z1 - z0) }; L.patches.push({ poly: ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]) => L.local(o, (a * w) / 2, (b * l) / 2)), k, x: o.x, z: o.z, r: o.r, tint: 0xffffff }); };
   // the cathedral of stone looks down its square to the avenue
-  passeio(75, 60, 75, 136, 12); passeio(50, 127, 100, 127, 17); for (const s of [-1, 1]) { passeio(75 + s * 6, 90, 75 + s * 82, 90, 5.5, 'patio'); passeio(75 + s * 21.5, 118, 75 + s * 21.5, 194, 5, 'patio'); for (let q = 14; q < 76; q += 1.75) for (const e of [-3.7, 3.7]) horts(75 + s * q, 90 + e, 0.9); for (let q = 22; q < 76; q += 17) { L.tryPut('lanterna', 75 + s * q, 86.6, 0, 0.1); L.tryPut('banco', 75 + s * (q + 8), 93.2, Math.PI, 0.1); L.tryPut('platano', 75 + s * (q + 4), 82, r.next() * TAU, 0.5, { list: L.plants }); L.tryPut(q > 40 ? 'platano' : 'cipreste', 75 + s * (q + 12), 101, r.next() * TAU, 0.5, { list: L.plants }); } }
+  passeio(75, 60, 75, 136, 12); passeio(50, 127, 100, 127, 17);
+  for (const s of [-1, 1]) {
+    passeio(75 + s * 6, 90, 75 + s * 82, 90, 5.5, 'patio'); passeio(75 + s * 21.5, 118, 75 + s * 21.5, 194, 5, 'patio');
+    for (let q = 14; q < 76; q += 1.75) for (const e of [-3.7, 3.7]) horts(75 + s * q, 90 + e, 0.9);
+    for (let q = 22; q < 76; q += 17) {
+      L.tryPut('lanterna', 75 + s * q, 86.6, 0, 0.1);
+      // The last bay on either side opens onto a street. Turn the bench
+      // parallel to the kerb, facing the cathedral across the road.
+      if (q === 73) L.tryPut('banco', s < 0 ? -10.45 : 157.9, 93.2, -s * H, 0.1);
+      else L.tryPut('banco', 75 + s * (q + 8), 93.2, Math.PI, 0.1);
+      L.tryPut('platano', 75 + s * (q + 4), 82, r.next() * TAU, 0.5, { list: L.plants });
+      L.tryPut(q > 40 ? 'platano' : 'cipreste', 75 + s * (q + 12), 101, r.next() * TAU, 0.5, { list: L.plants });
+    }
+  }
   const ca = put('cat_p', 75, 161, N, 0); L.door('catedral', ca, 7); L.spots.matriz = { x: 75, y: y(75, 100), z: 100, r: 0 }; for (const z of [84, 98, 112]) for (const s of [-1, 1]) { L.tryPut('banco', 75 + s * 7.4, z, -s * H, 0.2); L.tryPut('lanterna', 75 + s * 9.6, z + 7, 0, 0.2); for (let k = 0; k < 7; k++) horts(75 + s * (11.4 + (k % 2) * 1.2), z - 5 + k * 1.7); L.tryPut('platano', 75 + s * 24, z, r.next() * TAU, 0.6, { list: L.plants }); } for (const s of [-1, 1]) L.tryPut('cipreste', 75 + s * 19, 124, 0, 0.5, { list: L.plants, s: 1.1 });
   // the covered street, between two rows of houses that look at each other over the tables
   { const x = -216; for (let k = 0; k < 14; k++) L.put('rua_cob', x, 86 + k * 8, 0, { y: y(x, 86 + k * 8) }); passeio(x, 60, x, 206, 25); let q = 0; for (const s of [-1, 1]) { let z = 80; const F = s < 0 ? ['enx_b', 'enx_a', 'enx_c', 'enx_d', 'enx_e', 'enx_a', 'enx_b', 'enx_c', 'enx_e', 'enx_a'] : ['enx_c', 'enx_d', 'enx_a', 'enx_e', 'enx_b', 'enx_c', 'enx_a', 'enx_d', 'enx_e', 'enx_c']; for (const n of F) { const w = L.meias(n)[0] * 2, d = L.meias(n)[1]; if (z + w > 192) break; const a = -s * H; assenta(L, n, x + s * (8.2 + d), z + w / 2, a, 1, true); z += w + 0.3; q++; } } void q; for (let k = 0; k < 13; k++) for (const s of [-1, 1]) if ((k + (s > 0 ? 1 : 0)) % 2 === 0) L.put('mesa', x + s * 4.1, 88 + k * 7.8, r.next(), { y: y(x + s * 4.1, 88 + k * 7.8) }); for (const z of [84, 118, 152, 186]) for (const s of [-1, 1]) L.put('banco', x + s * 5.9, z, -s * H, { y: y(x + s * 5.9, z) }); L.spots.coberta = { x, y: y(x, 80), z: 80, r: 0 }; L.spots.quentao = { x: x - 3.4, y: y(x - 3.4, 121), z: 121, r: H }; }
@@ -60,7 +73,19 @@ function monta(L: Layout) {
   predio(L, 'zefa', 'bar', 225, 16, [0, 1], 0.3, 3); predio(L, 'roupa1', 'enx_b', 80, 18, [0, 1], 0.2, 3); predio(L, 'roupa2', 'enx_c', -80, 18, [0, 1], 0.2, 3); predio(L, 'armas', 'enx_a', 370, -66, [0, -1], 0.2, 3); rodoviaria(L, 175, -622, 0, y(175, -622) + 0.02);
   casario(L, T, { fim: { velha: 'enx_e', centro: 'enx_e', vila: 'colono_b' }, junto: ['velha', 'centro'], salta: (b) => b.zone === 'praca' || b.zone === 'parque' });
   // a walk round the lake, with benches that look at the water
-  { const V = VOLTA; L.strips.push({ kind: 'calcada', p: [...V, V[0]], w: 3.2 }); V.forEach((p, i) => { const q = V[(i + 1) % V.length], x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2, a = Math.atan2(-728 - x, 288 - z), c = Math.sin(a), s = Math.cos(a); L.reserve([x, z, hypot(q[0] - p[0], q[1] - p[1]) / 2, 1.8, -Math.atan2(q[1] - p[1], q[0] - p[0])]); L.tryPut(i % 2 ? 'banco' : 'lanterna', x - c * 2.6, z - s * 2.6, a, 0); }); }
+  {
+    const V = VOLTA; L.strips.push({ kind: 'calcada', p: [...V, V[0]], w: 3.2 });
+    V.forEach((p, i) => {
+      const q = V[(i + 1) % V.length], x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2, a = Math.atan2(-728 - x, 288 - z), c = Math.sin(a), s = Math.cos(a);
+      L.reserve([x, z, hypot(q[0] - p[0], q[1] - p[1]) / 2, 1.8, -Math.atan2(q[1] - p[1], q[0] - p[0])]);
+      // At these bends the path meets the road. Use the lake-side pavement
+      // on its raised slab, outside the park blocks.
+      if (i === 15 || i === 25) {
+        const [bx, bz, yaw] = i === 15 ? [-835.62, 233.92, .89] : [-602, 266.4, -1.35];
+        L.tryPut('banco', bx, bz, yaw, 0, { y: L.ter.y(bx, bz) + .15 });
+      } else L.tryPut(i % 2 ? 'banco' : 'lanterna', x - c * 2.6, z - s * 2.6, a, 0);
+    });
+  }
   // round the lake: pines, hydrangeas to the water, white swans at their pier
   for (let i = 0; i < 150; i++) { const t = (i / 150) * TAU, k = r.range(1.03, 1.07), p = LAGO[Math.floor((i / 150) * LAGO.length)], q = LAGO[(Math.floor((i / 150) * LAGO.length) + 1) % LAGO.length], f = ((i / 150) * LAGO.length) % 1, x = -728 + (lerp(p[0], q[0], f) + 728) * k, z = 288 + (lerp(p[1], q[1], f) - 288) * k; void t; if (L.ter.shore(x, z) > 1.6) horts(x, z, 1.15); }
   L.piers.push({ x: -640, z: 236, r: -2.2, len: 24, w: 3, y: 0.8 }); for (const [x, z, a] of [[-664, 238, 1.1], [-668, 243, 1.0], [-655, 252, 2.4], [-700, 270, 0.4], [-742, 300, 2.1], [-770, 262, 3.6], [-716, 324, 5.2]] as const) L.put('cisne', x, z, a, { y: 0, solid: false }); { let x = -604, z = 262; while (L.ter.shore(x, z) > 9) x -= 1; L.spots.lago = { x, y: L.ter.y(x, z), z, r: -H }; }

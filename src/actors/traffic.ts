@@ -28,11 +28,33 @@ export class Traffic {
   /** Keeps a parking spot free for somebody who always parks there. */
   reserve(i: number) { this.used.set(i, 1e9); }
   private drop(a: Auto) { this.J.free(a.n); const i = this.cars.indexOf(a); if (i >= 0) this.cars.splice(i, 1); this.g.scrap(a); }
+  /** On an open road leave time to accelerate between encounters, even when
+   * the entire neighbourhood's traffic budget would fit on this one road. */
+  private roadGap(q: Pt, v: { x: number; z: number }) {
+    const net = this.g.net, lane = net.lanes[q.lane], [, , , tx, tz] = net.laneAt(q.lane, q.s);
+    const speed = tx * v.x + tz * v.z;
+    const gap = Math.max(7.5 * lane.speed, 5.5 * speed) / Math.sqrt(clamp(this.density, .25, 1));
+    for (const a of this.cars) {
+      const d = a.brain;
+      if (a.gone || !(d instanceof Driver)) continue;
+      if (d.lane === q.lane && Math.abs(d.s - q.s) < gap) return false;
+      const other = net.lanes[d.lane];
+      if (!other || other.edge < 0 || other.edge === lane.edge) continue;
+      const cls = net.edges[other.edge].cls;
+      if (cls !== 'rod' && cls !== 'est') continue;
+      // Preserve the gap across road segments and leave oncoming traffic independent.
+      const b = a.v.b, dx = b.p.x - q.x, dz = b.p.z - q.z;
+      if (tx * b.f.x + tz * b.f.z > .75 && dx * dx + dz * dz < gap * gap && Math.abs(dx * tz - dz * tx) < 8) return false;
+    }
+    return true;
+  }
   /** Empty stretch of street, out of sight. */
   private spawn(P: { x: number; z: number }, v: { x: number; z: number }, fast: boolean, high: boolean) {
     const g = this.g, L = this.near, r0 = high ? 190 : 72, r1 = high ? 300 : 185; L.length = 0; let sum = 0; this.pts.near(P.x, P.z, r1, (q) => { const dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz); if (d < r0 || d > r1) return; if (fast && dx * v.x + dz * v.z < 0) return; L.push(q); sum += q.w; }); if (!L.length) return;
     for (let t = 0; t < 7; t++) {
       let u = g.rnd() * sum, q = L[0]; for (const c of L) if ((u -= c.w) <= 0) { q = c; break; } const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < 165 && !g.unseen(q.x, q.y + 0.4, q.z, 4)) continue; if (g.autos.some((a) => !a.gone && Math.abs(a.v.b.p.x - q.x) < 13 && Math.abs(a.v.b.p.z - q.z) < 13 && Math.hypot(a.v.b.p.x - q.x, a.v.b.p.z - q.z) < 7 + a.v.model.L * 0.6)) continue;
+      // Skip this arrival instead of redirecting it onto nearby streets.
+      if ((q.cls === 'rod' || q.cls === 'est') && !this.roadGap(q, v)) return;
       const zone = zoneOf(district(q.x, q.z)); let id = model(zone, q.cls, g.rnd), kit = ''; if (id === 'taxi') { id = 'marujo'; kit = 'taxi'; } if (id === 'hum') kit = 'escada'; if (MODEL[id].L > 7 && g.net.lanes[q.lane].len < 40) continue; this.put(id, kit, q.lane, q.s); return;
     }
   }

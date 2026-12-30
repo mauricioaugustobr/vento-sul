@@ -173,7 +173,13 @@ export class Mercado {
   solta1(b: Banca, cai: boolean) { const q = b.dono, P = this.g.player; b.dono = null; if (!q || q.p.gone) return; q.r.length = 0; q.t = 0; q.vel = 2.9 + this.g.rnd(); q.de = [q.u, q.v]; if (cai && !q.p.down) { this.leva(q, ''); const [u, v] = this.local(P.x, P.z), l = hypot(q.u - u, q.v - v) || 1; this.cai(q, ((q.u - u) / l) * 2.2, ((q.v - v) / l) * 2.2); } }
   /** To another offer: along the tills, up an aisle when it lies at the back. */
   private busca(q: Fregues, para?: Banca) {
-    const g = this.g, L = this.festa!.filter((b) => b.resta > 0 && !b.dono), b = para ?? L[(g.rnd() * L.length) | 0]; let v = q.v; q.de = [q.u, q.v]; if (!b) { q.t = 1.5; return; } if (q.r.length) v = FRENTE; if (q.p.an.hold === 'caixa') this.leva(q, '');
+    const g = this.g, L = this.festa!.filter((b) => b.resta > 0 && !b.dono), b = para ?? L[(g.rnd() * L.length) | 0]; let v = q.v; q.de = [q.u, q.v]; if (!b) { q.t = 1.5; return; }
+    // Clear the ends of the tills before cutting across to a distant offer.
+    if (q.r.length || v < -6.1) {
+      q.r.push([q.r.at(-1)?.[0] ?? q.u, FRENTE, 0, 'reto']);
+      v = FRENTE;
+    }
+    if (q.p.an.hold === 'caixa') this.leva(q, '');
     const perto = (u: number) => CORREDOR.reduce((a, c) => (abs(c - u) < abs(a - u) ? c : a)); if (v > 9) { if (b.v > 9) { /* along the meat and the bread */ } else { const w = perto(q.u); q.r.push([w, ATRAS, 0], [w, FRENTE, 0]); } } else if (v > -4.4) q.r.push([q.u, FRENTE, 0]); if (b.v > 9 && v <= 9) { const w = perto(b.u); q.r.push([w, FRENTE, 0], [w, ATRAS, 0]); } else if (b.v <= 9) q.r.push([b.u, FRENTE, 0]);
     q.r.push(para ? [b.u, b.v, 1e9, 'segura'] : [b.u + (g.rnd() - 0.5) * 0.9, b.v + (g.rnd() - 0.5) * 0.4, 0.7 + g.rnd() * 0.6, 'pega']); q.alvo = para ? null : b;
   }
@@ -188,9 +194,9 @@ export class Mercado {
 
   // ---- what is said
   /** The man with the microphone. */
-  diz(l: Txt) { const g = this.g, i = POSTOS.length - 1, p = this.equipe[i].p, voz = g.audio?.dub.secs('locutor', l[0]) ?? 0, t = Math.max(1.4 + tr(l).length * 0.052, voz + 0.2); this.dizendo = t; this.fala = t + 20 + g.rnd() * 18; const [x, z] = this.mundo(-13.6, -12.6); if (!this.correndo) g.audio?.at('dingdong', x, this.L.y + 2.6, z, 0.5, 1, 60); p?.say(t, l[0]); g.hud?.line(tr(T('Locutor', 'Announcer', 'Locutor')), tr(l), '#ffe100', t + 0.4); if (voz) g.audio?.speak('locutor', l[0], p, t); }
+  diz(l: Txt) { const g = this.g, i = POSTOS.length - 1, p = this.equipe[i].p, voz = g.audio?.dub.secs('locutor', l[0]) ?? 0, t = Math.max(1.4 + tr(l).length * 0.052, voz + 0.2); this.dizendo = t; this.fala = t + 20 + g.rnd() * 18; const [x, z] = this.mundo(-13.6, -12.6); if (!this.correndo) g.audio?.at('dingdong', x, this.L.y + 2.6, z, 0.5, 1, 60); p?.say(t, l[0]); g.hud?.line(tr(T('Locutor', 'Announcer', 'Locutor')), tr(l), '#ffe100', t + 0.4); g.audio?.speak('locutor', l[0], p, t); return t; }
   /** The clerk at the till where the player is. */
-  atende(k = -1) { const g = this.g; if (g.time - this.dito < 7) return; const e = this.equipe[this.atendido >= 0 ? ABERTOS.indexOf(this.atendido) : 2], p = e?.p; if (!p || p.gone || p.down) return; this.dito = g.time; const l = CAIXA[k >= 0 ? k : (g.rnd() * CAIXA.length) | 0], voz = g.audio?.dub.secs('caixa', l[0]) ?? 0, t = Math.max(1.2 + tr(l).length * 0.05, voz); p.say(t, l[0]); g.hud?.line(tr(T('Caixa', 'Till', 'Caja')), tr(l), '#ffe100', t + 0.3); if (voz) g.audio?.speak('caixa', l[0], p, t); }
+  atende(k = -1) { const g = this.g; if (g.time - this.dito < 7) return; const e = this.equipe[this.atendido >= 0 ? ABERTOS.indexOf(this.atendido) : 2], p = e?.p; if (!p || p.gone || p.down) return; this.dito = g.time; const l = CAIXA[k >= 0 ? k : (g.rnd() * CAIXA.length) | 0], voz = g.audio?.dub.secs('caixa', l[0]) ?? 0, t = Math.max(1.2 + tr(l).length * 0.05, voz); p.say(t, l[0]); g.hud?.line(tr(T('Caixa', 'Till', 'Caja')), tr(l), '#ffe100', t + 0.3); g.audio?.speak('caixa', l[0], p, t); return t; }
 
   update(dt: number) {
     const g = this.g, L = this.L, P = g.player; const d = hypot(P.x - L.x, P.z - L.z), na = g.dir?.run?.def === ANIVERSARIO || g.dir?.run?.def === BELEZA; if (this.festa && !na) this.termina(); this.barulho = 0; if (this.sofa) { if (na) this.noSofa(); else this.levanta(); } this.luz(d < 130); if (P.carrinho && (P.auto || P.me.down || P.walker.mode !== 'chao')) this.solta();

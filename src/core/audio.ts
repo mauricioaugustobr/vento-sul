@@ -93,15 +93,25 @@ export class Audio {
 
   constructor(g: Game) {
     this.g = g; try { this.station = +(localStorage.getItem('vento-sul.radio') ?? 0); } catch { this.station = 0; } if (!Number.isInteger(this.station) || this.station < -1 || this.station >= STATIONS.length) this.station = 0; if (typeof window === 'undefined') return; void this.dub.load();
-    const go = () => { this.unlock(); this.acorda(); if (this.ctx?.state === 'running' && this.fitas.every((f) => f.acordada)) for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) removeEventListener(e, go, true); }; for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(e, go, true); document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) void this.ctx.suspend(); else void this.ctx.resume(); for (const f of this.fitas) if (f.usada) { if (document.hidden) f.el.pause(); else void f.el.play().catch(() => {}); } }); /* a call, an alarm or the lock screen stops the sound of a phone: the next touch brings it back */ if (APARELHO.movel) addEventListener('touchend', () => { if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume(); }, true);
+    const go = () => { this.unlock(); this.acorda(); if (this.ctx?.state === 'running' && this.fitas.every((f) => f.acordada)) for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) removeEventListener(e, go, true); }; for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(e, go, true); document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) void this.ctx.suspend(); else this.wake(this.ctx); for (const f of this.fitas) if (f.usada) { if (document.hidden) f.el.pause(); else void f.el.play().catch(() => {}); } }); /* a call, an alarm or the lock screen stops the sound of a phone: the next touch brings it back */ if (APARELHO.movel) addEventListener('touchend', () => { if (this.ctx && this.ctx.state !== 'running') this.wake(this.ctx); }, true);
     try { this.worker = new Worker(new URL('../audio/worker.ts', import.meta.url), { type: 'module' }); this.worker.onmessage = (e: MessageEvent<{ id: number; rate: number; out: Float32Array[] }>) => this.done(e.data.id, e.data.rate, e.data.out); this.worker.onerror = () => { this.worker = null; const left = [...this.jobs.keys()]; this.line = [...this.sent.filter((j) => left.includes(j.id)), ...this.line]; this.sent = []; void this.chew(); }; } catch { this.worker = null; }
     setTimeout(() => void this.sons.ready.then(() => { for (const n of FIRST) this.need({ kind: 'sfx', name: n }); for (const n of AMB) this.need({ kind: 'loop', name: n }); }), 600);
   }
   /** Starts the sound system. Browsers only allow it after the first touch, click or key. */
   unlock() {
-    if (this.ctx) { if (this.ctx.state !== 'running') void this.ctx.resume(); return; } const C = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (!C) return; const c = (this.ctx = new C({ latencyHint: 'interactive' })), G = (to: AudioNode, v = 1) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
+    if (this.ctx) { this.wake(this.ctx); return; } const C = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (!C) return; const c = (this.ctx = new C({ latencyHint: 'interactive' })), G = (to: AudioNode, v = 1) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = 0.003; lim.release.value = 0.2; lim.connect(c.destination); this.out = lim; this.master = G(lim); this.outside = c.createBiquadFilter(); this.outside.type = 'lowpass'; this.outside.frequency.value = 18000; this.outside.Q.value = 0.5; const sfx = (this.sfx = G(this.master)); this.outside.connect(sfx); this.world = G(this.outside); this.inside = G(sfx); const verb = c.createConvolver(); this.wet = G(verb, 0.1); this.world.connect(this.wet); verb.connect(this.outside); this.need({ kind: 'rua', name: 'rua' }, (b) => { verb.buffer = streetImpulse(c, b); });
-    this.uiBus = G(this.master); this.vox = G(this.master); this.duck = G(this.master); this.mus = G(this.duck); this.rad = G(this.mus); this.kWorld = new Knob(this.world.gain, 1); this.kOut = new Knob(this.outside.frequency, 18000); this.kWet = new Knob(this.wet.gain, 0.1); this.kDuck = new Knob(this.duck.gain, 1); this.kMus = new Knob(this.mus.gain, 0.5); this.levels(); if (APARELHO.movel) for (let i = 0; i < 4; i++) this.fitas.push(this.nova()); if (c.state !== 'running') void c.resume();
+    this.uiBus = G(this.master); this.vox = G(this.master); this.duck = G(this.master); this.mus = G(this.duck); this.rad = G(this.mus); this.kWorld = new Knob(this.world.gain, 1); this.kOut = new Knob(this.outside.frequency, 18000); this.kWet = new Knob(this.wet.gain, 0.1); this.kDuck = new Knob(this.duck.gain, 1); this.kMus = new Knob(this.mus.gain, 0.5); this.levels(); if (APARELHO.movel) for (let i = 0; i < 4; i++) this.fitas.push(this.nova()); this.wake(c);
+  }
+  private wake(c: AudioContext) {
+    const ready = () => {
+      if (c.state !== 'running') return;
+      const start = this.onUnlock;
+      this.onUnlock = null;
+      start?.(c);
+    };
+    if (c.state === 'running') ready();
+    else if (c.state !== 'closed') void c.resume().then(ready, () => { /* try on the next interaction */ });
   }
   // ---- players of the page: they stream a long recording instead of unpacking it whole (a song takes 40 MB). A phone lets a player speak only after a finger has set it going once, so its players are woken at the first touch and used again and again
   private fitas: Fita[] = [];
@@ -190,11 +200,11 @@ export class Audio {
     const clip = this.dub.clip(c, who, pt);
     if (!clip) return;
     const t0 = c.currentTime, fala = p.fala;
-    fala?.aguardar(0.6);
+    fala?.aguardar(1.5);
     void clip.then((b) => {
       if (p.gone || p.dead || p.fala !== fala || fala && !fala.ativa) return;
       fala?.texto();
-      if (!b || c.currentTime - t0 > 0.6) return;
+      if (!b || c.currentTime - t0 > 1.5 || c.state !== 'running' || g.set.speech !== 'dublagem') return;
       const h = p.headPos(), far = kind === 'ordem' ? 24 : 9, q = this.where(h.x, h.y, h.z);
       const k = (kind === 'ordem' ? 0.95 : 0.8) / (1 + (q.d / far) * (q.d / far));
       if (k > 0.012) this.shoot(b, k, q.pan, 0.95 + ((p.n * 7) % 11) * 0.01, 14000 / (1 + q.d / 50), 0, this.vox, fala);
@@ -214,23 +224,55 @@ export class Audio {
   dub = new Dub();
   private falando: Fala | null = null;
   private lendo = false;
+  private onUnlock: ((ctx: AudioContext) => void) | null = null;
+  private dialogue: { who: string; text: string; until: number } | null = null;
+  /** The next line waits for this particular recording, even if the pack took
+   * a moment to load. A failed download or a lost audio device cannot block a scene. */
+  dialoguePlaying(who: string, text: string) {
+    const d = this.dialogue;
+    return !!d && d.who === who && d.text === text && this.g.time < d.until;
+  }
   /** Lines are always spoken in Brazilian Portuguese; the subtitle follows the language of the menus. */
   speak(who: string, text: string, p: Person | null, secs: number) {
     this.hush();
     this.talk = secs + 0.1;
-    const g = this.g, n = ++this.sayN, fala = this.falando = p?.fala ?? null;
-    if (g.set.speech === 'aparelho' && this.device(who, text, secs)) return;
-    const c = this.ctx;
-    if (!c || c.state !== 'running' || g.set.speech === 'nenhuma') return;
-    const clip = g.set.speech === 'dublagem' ? this.dub.clip(c, who, text) : null, t0 = c.currentTime;
-    fala?.aguardar(1.2);
-    const pronto = (b: AudioBuffer | null, ganho: number) => {
-      if (n !== this.sayN || fala && !fala.ativa) return;
-      if (!b || c.currentTime - t0 >= 1.2) { fala?.texto(); return; }
-      this.utter(b, p, ganho);
+    const g = this.g, fala = this.falando = p?.fala ?? null;
+    if (g.set.speech === 'nenhuma' || g.set.voice === 0 || g.set.master === 0) return;
+    const recorded = () => this.recorded(who, text, p, secs, fala);
+    if (g.set.speech === 'aparelho' && this.device(who, text, secs, recorded)) return;
+    recorded();
+  }
+  private recorded(who: string, text: string, p: Person | null, secs: number, fala: Fala | null) {
+    const g = this.g;
+    // While autoplay is locked, keep only the current line until the first tap.
+    const wait = this.ctx ? 4 : Math.min(secs, 4);
+    const d = this.dialogue = { who, text, until: g.time + wait };
+    const start = (c: AudioContext) => {
+      const current = () => {
+        if (this.dialogue !== d || g.time >= d.until || g.set.speech === 'nenhuma') return false;
+        return !p?.gone && !p?.dead && (!fala || (fala.ativa && p?.fala === fala));
+      };
+      if (!current()) return;
+      const clip = this.dub.clip(c, who, text);
+      if (!clip) { this.dialogue = null; return; }
+      fala?.aguardar(wait);
+      void clip.then(b => {
+        if (this.dialogue !== d) return;
+        if (!b || !current() || c.state !== 'running') {
+          this.dialogue = null;
+          fala?.texto();
+          return;
+        }
+        d.until = g.time + b.duration + 0.15;
+        this.talk = Math.max(this.talk, b.duration + 0.1);
+        this.utter(b, p, 0.95);
+      });
     };
-    if (clip) { void clip.then(b => pronto(b, 0.95)); return; }
-    fala?.texto(); // not recorded yet: the lips move, the subtitle tells, and no machine pretends to be a person
+    if (this.ctx?.state === 'running') start(this.ctx);
+    else {
+      this.onUnlock = start;
+      if (this.ctx && !globalThis.document?.hidden) this.wake(this.ctx);
+    }
   }
   /** Puts a spoken line in the room, or in a loudspeaker when nobody is there to say it. */
   private utter(b: AudioBuffer, p: Person | null, k: number) {
@@ -239,23 +281,32 @@ export class Audio {
     fala?.gravacao(b, c, inicio);
     s.start(inicio);
     this.said = { s, g: a };
-    s.onended = () => { pn.disconnect(); fala?.parar(); if (this.said?.s === s) this.said = null; };
+    s.onended = () => { pn.disconnect(); fala?.parar(); if (this.said?.s === s) { this.said = null; this.dialogue = null; } };
   }
   /** Reads the line with a voice of the player's own device. */
-  private device(who: string, text: string, secs: number): boolean {
+  private device(who: string, text: string, secs: number, fallback: () => void): boolean {
     const Y = typeof speechSynthesis === 'undefined' ? null : speechSynthesis; if (!Y) return false; const pts = Y.getVoices().filter((v) => v.lang.toLowerCase().startsWith('pt')), br = pts.filter((v) => /br/i.test(v.lang)), all = br.length ? br : pts; if (!all.length) return false; const own = all.filter((v) => v.localService), L = own.length ? own : all, S = CAST[who], pitch = S?.pitch ?? 140, woman = pitch > 160, fem = L.filter((v) => /female|maria|luciana|francisca|vit[oó]ria|helo[ií]sa|let[ií]cia|zira|samantha|joana|helena|sabina|paulina|m[oó]nica|thalita/i.test(v.name)), men = L.filter((v) => !fem.includes(v)), P = woman ? (fem.length ? fem : L) : men.length ? men : L; let h = 0; for (const c of who) h += c.charCodeAt(0); const u = new SpeechSynthesisUtterance(text); u.voice = P[h % P.length]; u.lang = u.voice.lang; u.pitch = clamp(pitch / (woman ? 190 : 125), 0.55, 1.5); u.rate = clamp((text.length / Math.max(0.6, secs - 0.3) / 14.5) * (S?.speed ?? 1), 0.9, 1.55); u.volume = sat(this.g.set.voice * this.g.set.master);
-    const fala = this.falando, n = this.sayN;
+    const fala = this.falando, n = this.sayN, asked = this.g.time;
+    let started = false;
     Y.cancel();
     this.lendo = true;
     fala?.aguardar(1.2);
-    u.onstart = () => { if (this.sayN === n) fala?.palavra(0); };
+    u.onstart = () => { started = true; if (this.sayN === n) fala?.palavra(0); };
     u.onboundary = (e) => { if (this.sayN === n && e.name !== 'sentence') fala?.palavra(e.charIndex); };
     u.onend = () => { if (this.sayN === n) { this.lendo = false; fala?.parar(); } };
-    u.onerror = () => { if (this.sayN === n) { this.lendo = false; fala?.texto(); } };
-    Y.speak(u); return true;
+    u.onerror = e => {
+      if (this.sayN !== n || !this.lendo) return;
+      this.lendo = false;
+      fala?.texto();
+      // Some browsers advertise an uninstalled voice. Never replay a line
+      // that already started or one the player deliberately cancelled.
+      if (!started && e.error !== 'canceled' && e.error !== 'interrupted' && this.g.time < asked + secs) fallback();
+    };
+    try { Y.speak(u); return true; } catch { this.lendo = false; fala?.texto(); return false; }
   }
   hush() {
     this.sayN++;
+    this.onUnlock = null; this.dialogue = null;
     this.falando?.parar(); this.falando = null;
     this.talk = Math.min(this.talk, 0.2);
     const q = this.said; this.said = null;

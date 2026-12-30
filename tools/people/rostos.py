@@ -24,32 +24,109 @@ def smooth(a, b, x):
     return t*t*(3-2*t)
 
 
-def sculpt(p, female):
-    """Broad planes of the face, then the smaller folds. No change to the
-    eyeballs, socket margins, lip closure, or the back of the head."""
+# Strengths in mm. The last two columns raise the left and right corners
+# independently. Asymmetry belongs to the resting face, not the animation.
+#               cheek  hollow   jaw  chin  bridge  tip  brow   lip   L    R
+PROFILES = {
+    'teo':       (3.5,   1.2,  -3.8,  2.2,  -.9,  -2.3,  1.4,  1.4, 1.9,  .8),
+    'nando':     (2.9,   2.6,   3.6,  3.1,  1.5,   -.8,  2.7,   .9,  .7, 1.7),
+    'binho':     (2.5,   1.8,  -1.2,  1.6,   .3,    .6,  1.3,  1.3, 1.8, 2.5),
+    'zefa':      (3.8,   -.9,    .7,  1.0,  -.6,    .4,   .9,  1.0, 2.1, 1.4),
+    'kenji':     (2.7,   1.5,    .8,  2.9,   .8,   1.5,  1.6,   .9,  .5, 1.1),
+    'iara':      (3.7,   2.0,  -2.4,  2.4,  1.0,   -.5,  1.9,  1.1,  .7,  .1),
+    'valadares': (1.8,   2.9,   2.1,  2.6,  1.8,  -1.3,  2.5,   .5, -.6,  .2),
+    'brito':     (2.2,   1.7,   3.7,  3.0,  1.1,   1.2,  3.2,   .6, -.8, -.4),
+    'dico':      (2.3,   2.2,   1.3,  2.0,   .6,    .4,  2.1,  1.0, 2.3,  .4),
+}
+
+
+def landmarks(doc, origin):
+    """Locate the lip seal and nose tip once, before simplification. Use the
+    same brushes for every LOD, including the one used on mobile."""
+    mesh = next(g for g in doc['meshes'] if g['lod'] == 0)
+    p = (np.array(mesh['pos']).reshape(-1, 3) - origin) * 1000
+    pb = np.array(mesh['pbr']).reshape(-1, 4)
+    j = np.array(mesh['joints']).reshape(-1, 4)
+    w = np.array(mesh['weights']).reshape(-1, 4)
+    face = (pb[:, 2] == 10) & (pb[:, 3] >= 15)
+    lip = doc['extras']['bones'].index('lipU')
+    seal = face & (np.abs(p[:, 0]) < 7) & ((w * (j == lip)).sum(1) > 20)
+    nose = p[face & (np.abs(p[:, 0]) < 10) & (p[:, 1] < -15)]
+    return p[seal, 1].min(), nose[nose[:, 2].argmax(), 1]
+
+
+def sculpt(p, name, marks):
+    """Deform skin, brows and lashes together. Leave the globe and the
+    eyelid rim in place, and move both sides of the lip seal as one."""
+    cheek, hollow, jaw, chin, bridge, tip, brow, lip, left, right = PROFILES[name]
+    mouth, nose = marks
     x, y, z = p.T
     u = np.abs(x)
     def g(cx, cy, sx, sy):
         return np.exp(-((u-cx)/sx)**2-((y-cy)/sy)**2)
-    mask = smooth(-32, 8, z)
-    dx = -1.8*g(59,-60,16,28) if female else 1.7*g(54,-68,16,24)
-    dz = (2.4 if female else 1.9)*g(39,-21,20,14) - 1.05*g(46,-48,17,15)
-    dz += 1.15*g(29,18,21,8) - .85*g(26,10,18,4) + .72*g(30,-10,17,4)
-    dz += .80*g(10,-21,6,12) - .72*g(16,-38,4,8)
-    dz -= (1.7 if female else .9)*g(0,-34,10,13)*smooth(22,36,z)
-    dz += .72*g(4,-52,3,7) - .33*g(0,-53,2,8)
-    dz += 1.60*g(0,-93,19,12) - 1.*g(0,-78,16,5)
-    if not female:
-        dz -= .75*g(0,-97,4,7)
-    # Slight lift at the mouth corners and the outer brow.
-    dy = 1.12*g(23,-65,10,9) + .85*g(44,18,13,8)
-    return np.column_stack((dx*np.sign(x),dy,dz)) * mask[:,None]
+
+    # The cheek turns from a high plane under the orbit down to the masseter.
+    # Wider at the jaw for Brito, tapering below the cheekbone for Téo.
+    mask = smooth(-45, 5, z) * smooth(-137, -108, y)
+    ridge = g(38, -23 + .24*(u-38), 23, 15)
+    dx = .48*cheek*ridge + jaw*g(57, mouth-4, 17, 27)
+    dx -= .6*hollow*g(56, mouth+19, 16, 17)
+    dz = cheek*ridge - hollow*g(45, mouth+20, 18, 18)
+    dz += chin*g(0, mouth-29, 21, 14) - 1.2*g(0, mouth-16, 16, 5)
+    if name in ('nando', 'valadares'):
+        dz -= 1.25*g(0, mouth-30, 4, 8)
+
+    # The outer arch sweeps towards the temple. Protect the lid edge during
+    # blinks while rounding the lower lid into the cheek.
+    orbit = smooth(5, 11, np.hypot((u-30)*.37, y))
+    arch = 18 + 3*g(41, 18, 13, 24)
+    dz += orbit*(brow*g(27, arch, 23, 9) - 1.25*g(30, 10, 18, 5)
+                 + .95*g(30, -10, 16, 4) - .7*g(25, -14, 13, 4))
+    dy = (1.6 if name in ('teo', 'iara') else .8)*g(42, 19, 14, 8)
+    dy += .65*np.tanh(x/12)*g(30, 20, 23, 10)
+
+    # Separate the bridge, rounded tip and wings. Keep the cartilage visible
+    # in profile under the tip instead of narrowing the whole nose.
+    dz += bridge*g(0, nose*.45, 8, 15) + tip*g(0, nose, 11, 10)
+    dz += .95*g(12, nose-3, 5, 6) - 1.05*g(18, nose-2, 4, 8)
+    dx -= 1.15*g(10, nose*.48, 6, 16)
+    dy += (1.45 if name == 'teo' else .55)*g(0, nose, 9, 8)
+
+    # Philtrum, cupid's bow, lower lip and a small indentation at each corner.
+    dz += .82*g(4.5, mouth+13, 3, 6) - .35*g(0, mouth+13, 2.6, 6)
+    dz += lip*(g(0, mouth-5, 16, 4.7) + .8*g(6, mouth+5, 10, 4))
+    corners = g(24, mouth+1, 11, 9)
+    dy += corners*np.where(x > 0, left, right)
+    dz -= 1.1*g(26, mouth+1, 5, 6)
+    return np.column_stack((dx*np.tanh(x/4), dy, dz)) * mask[:, None]
 
 
-def normals_after_sculpt(p, n, female):
+def normals_after_sculpt(p, n, name, marks):
     # Transform each split normal with the inverse transpose of the brush field.
-    J = np.stack([(sculpt(p+d,female)-sculpt(p-d,female)) for d in np.eye(3)*.5], axis=-1)
+    J = np.stack([sculpt(p+d, name, marks)-sculpt(p-d, name, marks) for d in np.eye(3)*.5], axis=-1)
     return unit(np.linalg.solve((np.eye(3)+J).transpose(0,2,1), n[...,None])[...,0])
+
+
+def complexion(p, n, col, pb, face, marks):
+    """Vertex tints in the existing skin material. Transitions follow the
+    individual features, even on faces sharing a sheet or wearing a beard."""
+    mouth, nose = marks
+    x, y, z = p[face].T
+    u = np.abs(x)
+    def g(cx, cy, sx, sy):
+        return np.exp(-((u-cx)/sx)**2-((y-cy)/sy)**2) * smooth(-4, 12, z)
+
+    lip = g(0, mouth, 21, 8)
+    wing = g(10, nose-6, 6, 4) * smooth(.1, -.7, n[face, 1])
+    orbit = g(29, 6, 17, 6)
+    corner = g(24, mouth+1, 5, 4)
+    tint = np.ones((len(x), 3))
+    tint -= wing[:, None]*[.40, .47, .48] + orbit[:, None]*[.12, .16, .16]
+    tint -= lip[:, None]*[.015, .105, .085] + corner[:, None]*[.12, .17, .16]
+    col[face, :3] *= tint
+    # Keep highlights broad over the forehead and nose, with a narrower
+    # crescent of moisture on the lower lip.
+    pb[face, 0] = np.maximum(pb[face, 0], 111 - 15*g(0, mouth-5, 17, 4))
 
 
 def occlusion(p, n, f, skin):
@@ -70,7 +147,7 @@ def occlusion(p, n, f, skin):
     return ao
 
 
-def refine(data, face):
+def refine(data, face, lead):
     """Resolve the curved outline in the close mesh. Interpolate all rig data
     and leave the open boundary edges and tiny eyelid triangles alone."""
     f, p, n = (data[k] for k in ('idx','pos','nor'))
@@ -78,7 +155,12 @@ def refine(data, face):
     unique, inv, counts = np.unique(edges,axis=0,return_inverse=True,return_counts=True)
     a,b = unique.T
     d = p[b]-p[a]
-    split = face[a] & face[b] & (counts == 2) & (np.linalg.norm(d,axis=1)>5.7) & ((n[a]*n[b]).sum(1)>.63)
+    # Preserve the silhouettes on the leads. Concentrate the extra samples
+    # of the supporting cast around small, curved features.
+    mid = (p[a]+p[b])*.5
+    detail = (abs(mid[:,0]) < 26) & (mid[:,1] < -18) & (mid[:,1] > -91)
+    size = np.where(detail, 4.4, 5.7 if lead else 8.5)
+    split = face[a] & face[b] & (counts == 2) & (np.linalg.norm(d,axis=1)>size) & ((n[a]*n[b]).sum(1)>.63)
     mids = np.full(len(a),-1)
     mids[split] = len(p)+np.arange(split.sum())
     a,b = unique[split].T
@@ -120,16 +202,25 @@ def refine(data, face):
     data['idx'] = np.array(tris,dtype=int)
 
 
-def finish(mesh, origin, female, label):
+def finish(mesh, origin, label, marks, slot):
     data = {k:np.asarray(mesh[k],dtype=int if k in ('idx','weights','joints') else float).reshape(-1,n) for k,n in FIELDS.items()}
     p = data['pos'] = (data['pos']-origin)*1000
     n = data['nor'] = unit(data['nor'])
+    lead = label in ('teo', 'nando')
+    if mesh['lod']==0:
+        pb = data['pbr']
+        refine(data, (pb[:,2]==10) & (pb[:,3]>=15) & (p[:,1]>-140), lead)
+        p, n = data['pos'], data['nor']
     faces, pb, col = data['idx'], data['pbr'], data['col']
     skin = (pb[:,2]==10)&(p[:,1]>-140)
-    face = skin & (pb[:,3]==15)
+    face = skin & (pb[:,3]>=15)
     select = skin | (pb[:,2]==31) | ((pb[:,2]==11)&(pb[:,0]>155))
-    n[select] = normals_after_sculpt(p[select],n[select],female)
-    p[select] += sculpt(p[select], female)
+    n[select] = normals_after_sculpt(p[select], n[select], label, marks)
+    p[select] += sculpt(p[select], label, marks)
+    # Keep the inside of the cheek behind the skin at the moustache.
+    throat = skin & (col[:,0] < 100)
+    p[throat,2] -= 4*smooth(6, 15, p[throat,1]-marks[0])
+    complexion(p, n, col, pb, face, marks)
     # The sparse cornea triangles can have opposing normals on the same iris.
     # Use the fitted eyeball centre so highlights travel smoothly with the gaze.
     for side in (-1,1):
@@ -138,14 +229,25 @@ def finish(mesh, origin, female, label):
         if len(ball)<6: continue
         center = np.linalg.lstsq(np.column_stack((2*ball,np.ones(len(ball)))),
                                  (ball*ball).sum(1),rcond=None)[0][:3]
-        n[eye] = unit(ball-center)
+        normal = unit(ball-center)
+        # The cornea bulges in front of the iris. Locate its optical axis
+        # from the shared atlas (CI and RI in glsl.ts), even on narrow lids.
+        q = ((np.array([.0864,.4034])-data['uv'][eye])[:,::-1])/.0345
+        radius = np.linalg.norm(q,axis=1)
+        inside = radius < 1.1
+        if inside.sum() >= 5:
+            basis = np.column_stack((q[inside], np.ones(inside.sum())))
+            iris = np.linalg.lstsq(basis, ball[inside], rcond=None)[0][2]
+            cornea = iris - np.array([0.,0.,10.5])
+            k = smooth(1.42,.65,radius)[:,None]
+            normal = unit(normal*(1-k)+unit(ball-cornea)*k)
+        n[eye] = normal
     # Use a single high resolution mesh for the baked contact shadows.
     hair = (pb[:,2]==11)&(pb[:,0]<155)
     if mesh['lod']==0:
         occ = occlusion(p,n,faces[(skin|hair|(pb[:,2]==16))[faces].all(axis=1)],face|((pb[:,2]==10)&(p[:,1]>-110)&(np.abs(p[:,0])>65)))
         col[skin,3] *= (.48 + .52*occ[skin])
-        refine(data,face)
-        groom(data, female)
+        if lead: groom(data, label=='teo')
     # Inspectable Blender object with the final in-game topology and skin weights.
     data['pos'] = data['pos']*.001+origin
     if mesh['lod']==0:
@@ -156,7 +258,7 @@ def finish(mesh, origin, female, label):
         obj = bpy.data.objects.new(label,model)
         bpy.context.collection.objects.link(obj)
         obj.rotation_euler.x = math.pi/2
-        obj.location.x = -.18 if female else .18
+        obj.location.x = (slot-4)*.85
         uv = model.uv_layers.new(name='Atlas')
         ids = np.empty(len(model.loops),dtype=np.int32)
         model.loops.foreach_get('vertex_index', ids)
@@ -241,10 +343,11 @@ def groom(data, female):
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-for name in ['teo','nando']:
+for slot, name in enumerate(json.loads((CACHE / 'cast.json').read_text('utf-8'))):
     doc = json.loads((CACHE / (name+'.json')).read_text('utf-8'))
     origin = np.array(doc['extras']['joints']['lids'])
+    marks = landmarks(doc, origin)
     for mesh in doc['meshes']:
-        finish(mesh, origin, name=='teo',name)
+        finish(mesh, origin, name, marks, slot)
     (CACHE / (name+'-final.json')).write_text(json.dumps(doc,separators=(',',':'),allow_nan=False),'utf-8')
 bpy.ops.wm.save_as_mainfile(filepath=str(CACHE / 'Rostos.blend'), compress=True)

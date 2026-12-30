@@ -3,7 +3,7 @@
 //   node tools/people/rostos.mjs prepare 1e0307d
 //   blender -b -t 4 -noaudio --factory-startup --python-exit-code 1 -P tools/people/rostos.py
 //   node tools/people/rostos.mjs pack
-// Omit the revision to use a clean export from lod.mjs.
+// Omit the revision to use clean exports from lod.mjs and dico.mjs.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
@@ -13,20 +13,25 @@ import { Document, NodeIO, Logger, Verbosity } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { parseGLB } from '../../src/gfx/glb.ts';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..');
 const cache = join(here, '.cache/rostos'), assets = 'public/assets/p/';
+const cast = ['teo','nando','binho','zefa','kenji','iara','valadares','brito','dico'];
 const [, , action, ref] = process.argv;
 const source = file => ref ? execFileSync('git', ['show', ref + ':' + assets + file], { cwd: root, maxBuffer: 5000000 }) : readFileSync(join(root, assets, file));
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
 mkdirSync(cache, { recursive: true });
 
-function unpack(g) {
-  const nor = [];
-  for (let k = 0; k < g.nv * 4; k++) if ((k & 3) !== 3) nor.push(Math.max(-1, g.nor[k] / 127));
-  return { lod:g.lod, pos:[...g.pos], nor, uv:Array.from(g.uv, v => v/65535), idx:[...g.idx], col:[...g.col], pbr:[...g.pbr], joints:[...g.joints], weights:[...g.weights] };
+// Read the stored attributes directly. The runtime loader adjusts lip weights
+// and creates incisors on decode. Neither belongs in the exported mesh.
+function unpack(node) {
+  const p = node.getMesh().listPrimitives()[0], raw = name => [...p.getAttribute(name).getArray()];
+  const scale = node.getScale(), offset = node.getTranslation();
+  const pos = raw('POSITION').map((v,i) => Math.max(-1,v/32767)*scale[i%3]+offset[i%3]);
+  return { lod:Number(node.getName().split('.')[1]), pos, nor:raw('NORMAL').map(v=>Math.max(-1,v/127)),
+    uv:raw('TEXCOORD_0').map(v=>v/65535), idx:[...p.getIndices().getArray()], col:raw('COLOR_0'),
+    pbr:raw('_PBR'), joints:raw('JOINTS_0'), weights:raw('WEIGHTS_0') };
 }
 async function pack(id, { extras, meshes }) {
   const doc = new Document().setLogger(new Logger(Verbosity.WARN)), buffer = doc.createBuffer(), scene = doc.createScene();
@@ -98,15 +103,20 @@ async function complexion() {
       .toFile(join(root,assets,'t'+width,'15c.webp'));
   }
 }
-if (action==='prepare') writeFileSync(join(cache,'15c.webp'),source('t1024/15c.webp'));
+if (action==='prepare') {
+  writeFileSync(join(cache,'15c.webp'),source('t1024/15c.webp'));
+  writeFileSync(join(cache,'cast.json'),JSON.stringify(cast));
+}
 if (action==='pack' || action==='texture') await complexion();
-for (const id of action==='texture' ? [] : ['teo','nando']) {
+for (const id of action==='texture' ? [] : cast) {
   const path = join(cache, id);
   if (action === 'prepare') {
     const buf = source(id + '.glb');
-    const model = await parseGLB(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
-    const extras = model.find(g => !g.lod).ex;
+    const doc = await io.readBinary(buf);
+    const model = doc.getRoot().listNodes().filter(node => node.getName().startsWith('body.'));
+    const extras = model.find(node => node.getName()==='body.0').getExtras();
     writeFileSync(path + '.json', JSON.stringify({ extras, meshes:model.map(unpack) }));
   } else if (action === 'pack') await pack(id, JSON.parse(readFileSync(path + '-final.json', 'utf8')));
   else throw Error('Expected prepare or pack');
 }
+if (action==='pack') execFileSync(process.execPath, [join(here,'costura.mjs'), ...cast.map(id=>id+'.glb')], {stdio:'inherit'});

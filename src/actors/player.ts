@@ -7,6 +7,7 @@ import type { Txt } from '../core/i18n.ts';
 import type { Input } from '../core/input.ts';
 import { Heli, Plane } from '../physics/air.ts';
 import { Bike } from '../physics/bike.ts';
+import { Car } from '../physics/car.ts';
 import { LAYER, mask, type Vec } from '../physics/world.ts';
 import { VELAMES, RUN, Walker } from '../physics/walker.ts';
 import type { Auto } from './auto.ts';
@@ -221,6 +222,7 @@ export class Player {
     if (this.enter) { this.entering(dt, free && I.hits('veiculo')); return; }
     if (m.riseT > 0) { w.wish.x = w.wish.z = 0; this.aiming = m.an.aiming = false; m.an.hold = ''; m.item = ''; if (m.riseT < 0.55 && this.stick > 0.5) { m.riseT = 0; m.an.act = ''; m.an.ease(0.3); } else return; }
     if (this.auto) {
+      if (this.auto.v instanceof Car) this.auto.v.playerDriving = free && m.seat === 0;
       this.drive(dt, free);
       // Both keys may arrive in the same frame at a low frame rate.
       if (free && !this.auto && w.mode === 'queda' && I.hits('pular')) w.press();

@@ -41,6 +41,8 @@ export class Layout {
   /** The three public pontoons, separate from the mission and delivery berth. */
   cais: Pier[] = [];
   imoveis: Imovel[] = [];
+  /** Reserved for Binho's deliveries in São Telmo. Other towns have no such stop. */
+  bancoBinho: Inst | null = null;
   /** Cold drinks: kiosks, people with a cooler, fridges at the doors of bars. */
   quiosques: Spot[] = []; isopores: Spot[] = []; geladeiras: Spot[] = [];
 
@@ -51,7 +53,13 @@ export class Layout {
     this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre(); this.navio(); this.saidas();
     // Last so that adding the signs does not move the procedurally placed buildings.
     for (const p of this.cais) this.put('placa_obra', p.x + 4.8, p.z - 5.8, Math.PI, { s: 0.84 });
-    this.imoveis = apartamentos(this); bebidas(this); midia(this); this.passeios();
+    this.imoveis = apartamentos(this); bebidas(this); midia(this);
+    // The church marker is out in the street. Keep the bench against the
+    // inside edge of its pavement, clear of the doorway and the lamp post.
+    const s = this.spots.igreja, c = Math.cos(s.r), q = Math.sin(s.r);
+    this.bancoBinho = this.put('banco', s.x - 2.9 * c - 4.45 * q, s.z + 2.9 * q - 4.45 * c, s.r);
+    this.bancoBinho.firme = true;
+    this.passeios();
   }
   /** The way of the people on foot past everything that stands on the pavements. */ calcadas!: Calcadas; private bancas: { i: Inst; he: number; s: number }[] = []; /** This stands on a pavement and goes again if nobody gets past it. */ estreita(i: Inst, he: number, s: number) { this.bancas.push({ i, he, s }); } /** what carries advertising */ midia: Inst[] = [];
   /** A newsstand that leaves no room to get past goes, and nobody parks inside of a wall or a fence. */

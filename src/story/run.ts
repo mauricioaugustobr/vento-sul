@@ -27,7 +27,7 @@ export type Flow = Generator<Wait, void, void>;
 /** Speaker, then the line in Portuguese, English and Spanish. */
 export type Line = readonly [who: string, pt: string, en: string, es: string];
 export type MarkKind = 'lugar' | 'carro' | 'pessoa' | 'inimigo' | 'item' | 'foto' | 'anel' | 'ajuda' | 'missao' | 'loja' | 'corrida' | 'entrega' | 'pipa';
-export interface Mark { at: () => Vec; kind: MarkKind; r: number; beam: boolean; yaw?: number; tilt?: number; /** the gate after the current one */ next?: boolean; /** photographed from where one stands */ aqui?: boolean }
+export interface Mark { seguir?: boolean; at: () => Vec; kind: MarkKind; r: number; beam: boolean; yaw?: number; tilt?: number; /** the gate after the current one */ next?: boolean; /** photographed from where one stands */ aqui?: boolean }
 export interface Def { id: string; /** chapter */ n: number; /** where it is played, when that is not São Telmo */ cidade?: string; title: Txt; who: string; /** story spot or coordinates of the starting point */ at: string | readonly [number, number]; brief: Txt; reward: number; need: string[]; hour?: number; weather?: Weather; stages: ((m: Run) => Flow)[]; /** seconds for the gold medal */ par: number; side?: boolean; /** what the player gets besides money */ gift?: Txt; onPass?: (m: Run) => void }
 interface Snap { x: number; y: number; z: number; yaw: number; car: { key: string; id: string; c1: number; c2: number; kit: string; box: boolean; x: number; y: number; z: number; yaw: number; v: number; air: boolean; hp: number } | null; carga: Carga; armor: number; time: number; weather: Weather; bag: Record<string, number>; t: number }
 
@@ -154,15 +154,19 @@ export class Run {
   get talking() { return !!this.cur || this.queue.length > 0; }
   /** Lines spoken while the game goes on. */
   chat(...l: Line[]) { for (const q of l) this.queue.push({ l: q, p: null }); }
+  /** The role in the recording can belong to a different actor on each delivery or ride. */
+  chatAs(p: Person | null, l: Line) { this.queue.push({ l, p }); }
+  *sayAs(p: Person, l: Line): Flow { this.chatAs(p, l); yield () => !this.talking; }
   /** Lines the script waits for. */
   *say(...l: Line[]): Flow { this.chat(...l); yield () => !this.talking; }
   private speech(dt: number) {
-    const c = this.cur, g = this.g; if (c) { c.t -= dt; if (c.t <= 0) { this.cur = null; this.hush = 0.14; if (!this.queue.length) g.hud?.line(null); } return; } if ((this.hush -= dt) > 0 || !this.queue.length) return; const q = this.queue.shift()!, l = q.l, S = CAST[l[0]], s = tr([l[1], l[2], l[3]]), p = this.who(l[0]), t = Math.max((1.05 + s.length * 0.052) / (S?.speed ? 0.5 + S.speed * 0.5 : 1), (g.audio?.dub.secs(l[0], l[1]) ?? 0) + 0.12); this.cur = { l, p, t }; p?.say(t - 0.15, l[1]); if (this.film && p) for (const a of [...this.cast.values()]) if (a.p !== p && !a.goal) a.eyes = p; if (this.film && p && p !== this.me) this.me.watch(p.headPos(E1)); g.hud?.line(S ? tr(S.name) : l[0], s, S?.col ?? '#fff', t, l[0]); g.audio?.speak(l[0], l[1], p, t);
+    const c = this.cur, g = this.g; if (c) { c.t -= dt; if (c.t <= 0 && !g.audio?.dialoguePlaying(c.l[0], c.l[1])) { this.cur = null; this.hush = 0.14; if (!this.queue.length) g.hud?.line(null); } return; } if ((this.hush -= dt) > 0 || !this.queue.length) return; const q = this.queue.shift()!, l = q.l, S = CAST[l[0]], s = tr([l[1], l[2], l[3]]), p = q.p && !q.p.gone ? q.p : this.who(l[0]), t = Math.max((1.05 + s.length * 0.052) / (S?.speed ? 0.5 + S.speed * 0.5 : 1), (g.audio?.dub.secs(l[0], l[1]) ?? 0) + 0.12); this.cur = { l, p, t }; p?.say(t - 0.15, l[1]); if (this.film && p) for (const a of [...this.cast.values()]) if (a.p !== p && !a.goal) a.eyes = p; if (this.film && p && p !== this.me) this.me.watch(p.headPos(E1)); g.hud?.line(S ? tr(S.name) : l[0], s, S?.col ?? '#fff', t, l[0]); g.audio?.speak(l[0], l[1], p, t);
   }
 
   // ---- film
   calar() {
-    if (this.cur) { this.cur.p?.fala?.parar(); this.g.audio?.hush(); }
+    this.cur?.p?.fala?.parar();
+    if (this.cur || this.film) this.g.audio?.hush();
     this.queue = []; this.cur = null;
   }
   private skip() { this.skipping = true; this.calar(); this.g.hud?.line(null); }

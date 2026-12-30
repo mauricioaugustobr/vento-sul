@@ -1,4 +1,4 @@
-"""Recorded takes (<key>.mp3 from eleven.py, or <key>.npy at 24 kHz from gravar.py) → public/vozes: one pack of small mp3 files per chapter and index.json
+"""Recorded takes (<key>.wav, <key>.mp3 from eleven.py, or <key>.npy at 24 kHz from gravar.py) → public/vozes: one pack of small mp3 files per chapter and index.json
    python pacotes.py lines.json takes-dir ../../public/vozes"""
 import json, os, subprocess, sys, tempfile
 import numpy as np
@@ -14,11 +14,12 @@ FEITO = {}
 if os.path.exists(OUT + '/index.json'):
     J = json.load(open(OUT + '/index.json')); BIN = [open(f'{OUT}/{p}', 'rb').read() for p in J['packs']]; QUANDO = os.path.getmtime(OUT + '/index.json'); FEITO = {k: (BIN[i][o:o + n], ms) for k, (i, o, n, ms) in J['l'].items()}
 def one(l):
-    p = f"{D}/{l['k']}.mp3"; sr = 44100
-    if l['k'] in FEITO and not any(os.path.exists(q) and os.path.getmtime(q) > QUANDO for q in (p, p[:-3] + 'npy')): return FEITO[l['k']]
-    if os.path.exists(p): a = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-af', 'highpass=f=60', '-f', 'f32le', '-ac', '1', '-ar', str(sr), '-'], capture_output=True, check=True).stdout, np.float32)
-    elif os.path.exists(p[:-3] + 'npy'): a = np.load(p[:-3] + 'npy'); sr = SR
-    else: return None
+    stem = f"{D}/{l['k']}"; sr = 44100
+    p = next((stem + ext for ext in ('.wav', '.mp3', '.npy') if os.path.exists(stem + ext)), None)
+    if l['k'] in FEITO and (not p or os.path.getmtime(p) <= QUANDO): return FEITO[l['k']]
+    if not p: return None
+    if not p.endswith('.npy'): a = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-af', 'highpass=f=60', '-f', 'f32le', '-ac', '1', '-ar', str(sr), '-'], capture_output=True, check=True).stdout, np.float32)
+    else: a = np.load(p); sr = SR
     a = level(a, sr); r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '48k' if l['pack'] == 'rua' or sr < 30000 else '64k', '-compression_level', '2', '-write_xing', '1', '-id3v2_version', '0', '-map_metadata', '-1', '-f', 'mp3', '-'], input=a.astype(np.float32).tobytes(), capture_output=True, check=True); return r.stdout, round(len(a) / sr * 1000)
 with ThreadPoolExecutor(4) as T: R = list(T.map(one, L))
 PACKS = [p for p in PACKS if any(r and l['pack'] == p for l, r in zip(L, R))]

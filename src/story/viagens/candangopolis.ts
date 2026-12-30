@@ -5,7 +5,7 @@ import type { Def, Flow, Run } from '../run.ts';
 import { amigo, ataca, caca, capangas, conversa, encontro, espera, livre, pagina, perdeu, perto } from './comum.ts';
 
 const CARRO: Txt = ['O carro ficou destruído.', 'The car was destroyed.', 'El coche quedó destruido.'];
-const carro = (m: Run, x: number, z: number, tx: number, tz: number) => espera(m, 'carro', 'pipoca', x, z, [tx, tz], { c1: 0xe9e4d6, c2: 0x2f5f8f, must: CARRO });
+const carro = (m: Run, x: number, z: number, tx: number, tz: number, right?: number) => espera(m, 'carro', 'pipoca', x, z, [tx, tz], { c1: 0xe9e4d6, c2: 0x2f5f8f, must: CARRO, right });
 
 function* protocolo(m: Run): Flow {
   const c = m.spot('catedral'), at = perto(m, c, 0, 2.2);
@@ -23,12 +23,53 @@ function* protocolo(m: Run): Flow {
 }
 /** Behind the black car along the great avenue: near enough to see it, far enough not to be seen. */
 function* rabo(m: Run): Flow {
-  const d = m.spot('congresso'), t = m.spot('torre'), c = m.spot('catedral'), k = carro(m, c.x, c.z, t.x, t.z), a = espera(m, 'alvo', 'vendaval', d.x - 40, d.z + 30, [t.x, t.z], { c1: 0x0d0f12, c2: 0x20242a, must: false }); const D = m.driver(a, 'assessor', 'p_suit'); D.set('parar'); a.v.engineOn = true;
+  const d = m.spot('congresso'), t = m.spot('torre'), c = m.spot('catedral');
+  const k = carro(m, c.x, c.z, d.x, d.z, 0.5);
+  const a = espera(m, 'alvo', 'vendaval', d.x - 40, d.z + 30, [t.x, t.z], { c1: 0x0d0f12, c2: 0x20242a, must: CARRO });
+  const D = m.driver(a, 'assessor', 'p_suit'), assessor = a.driver;
+  D.set('parar');
   yield* m.ride(k, ['Entre no carro, ao lado da catedral', 'Get in the car beside the cathedral', 'Sube al coche junto a la catedral']);
   yield* m.scene(function* () { const b = a.v.b.p; m.cam(V(b.x + 9, b.y + 3.2, b.z + 9), V(b.x, b.y + 1, b.z), 5, V(b.x + 6, b.y + 2.4, b.z + 8), undefined, 44); yield* m.say(['nando', 'Carro preto, chapa fria. É esse. Eu dirigi atrás de gente assim muito tempo.', 'Black car, fake plates. That’s the one. I spent a long time driving behind people like that.', 'Coche negro, placa falsa. Es ese. Pasé mucho tiempo manejando detrás de gente así.']); });
-  perdeu(m, k); D.goTo(t.x, t.z, null, 'rota'); D.top = 12; let longe = 0, colado = 0; const mk = m.mark(() => a.v.b.p, m.auto ? 'lugar' : 'pessoa', 24, false); m.goal(['Siga o carro preto sem chegar perto demais', 'Follow the black car without getting too close', 'Sigue al coche negro sin acercarte demasiado']); m.bar(['Desconfiança', 'Suspicion', 'Sospecha'], () => Math.min(1, colado / 5)); tips(m, [[0.5, ['Fique a uns 30 metros. Se a barra encher, ele percebe. Se o carro sumir, perdeu.', 'Stay about 30 metres behind. If the bar fills up, he notices. If the car gets away, you lose it.', 'Quédate a unos 30 metros. Si la barra se llena, se da cuenta. Si el coche se pierde, fallaste.'], 9]]);
-  m.each((dt) => { if (m.film) return; const l = m.dist(a.v.b.p); colado = Math.max(0, colado + (l < 13 && !m.auto ? dt : -dt * 0.7)); longe = l > 170 && !m.auto ? longe + dt : 0; if (D.mode !== 'rota') D.goTo(t.x, t.z, null, 'rota'); D.top = l > 95 ? 8.5 : 12.5; }); m.never(() => colado > 5, ['O motorista percebeu e foi embora.', 'The driver noticed and left.', 'El conductor se dio cuenta y se fue.']); m.never(() => longe > 7, ['Você perdeu o carro preto de vista.', 'You lost sight of the black car.', 'Perdiste de vista el coche negro.']);
-  let parado = 0, tempo = 0; yield () => { tempo += m.dt; const b = a.v.b.p, l = Math.hypot(b.x - t.x, b.z - t.z); parado = a.v.speedAbs < 0.6 ? parado + m.dt : 0; return l < 46 || (l < 130 && parado > 6) || (m.auto && tempo > 9); }; m.unmark(mk); D.set('parar');
+  perdeu(m, k);
+  const mk = m.mark(() => a.v.b.p, 'pessoa', 24, false);
+  mk.seguir = true;
+  m.goal(['Siga o carro preto sem chegar perto demais', 'Follow the black car without getting too close', 'Sigue al coche negro sin acercarte demasiado']);
+  let longe = 0, colado = 0;
+  m.bar(['Desconfiança', 'Suspicion', 'Sospecha'], () => Math.min(1, colado / 5));
+  m.never(() => colado > 5 || a.driver !== assessor || !!assessor?.dead, ['O motorista percebeu e foi embora.', 'The driver noticed and left.', 'El conductor se dio cuenta y se fue.']);
+  m.never(() => longe > 12, ['Você perdeu o carro preto de vista.', 'You lost sight of the black car.', 'Perdiste de vista el coche negro.']);
+  // The cathedral is over 300 m from Congress. The meeting can't start
+  // until the player has had time to drive there and identify the car.
+  yield () => m.auto || (!!m.g.player.auto && m.dist(a.v.b.p) <= 70);
+  tips(m, [[0.5, ['Fique a uns 30 metros. Se a barra encher, ele percebe. Se o carro sumir, perdeu.', 'Stay about 30 metres behind. If the bar fills up, he notices. If the car gets away, you lose it.', 'Quédate a unos 30 metros. Si la barra se llena, se da cuenta. Si el coche se pierde, fallaste.'], 9]]);
+
+  // The tower sits in a park more than 50 m from the westbound avenue.
+  // Both routing and arrival must use the same point on the road.
+  const fim = street(m, t.x, t.z, [t.x - 40, t.z]);
+  D.goTo(fim.x, fim.z);
+  let parado = 0, tempo = 0;
+  yield () => {
+    const p = a.v.b.p, l = m.dist(p), falta = Math.hypot(p.x - fim.x, p.z - fim.z), dt = m.dt;
+    tempo += dt;
+    if (m.auto && tempo > 9) return true;
+    const fila = a.v.speedAbs < 0.6 && (D.why === 'sinal' || D.why === 'cruz' || D.why === 'carro');
+    colado = Math.max(0, colado + (l < (fila ? 6 : 13) && !m.auto ? dt : -dt * 0.7));
+    longe = l > 170 && !m.auto ? longe + dt : 0;
+    D.top = l > 95 ? 6.5 : l > 60 ? 9 : 12.5;
+    parado = a.v.speedAbs < 0.6 ? parado + dt : 0;
+    if (falta < 16 || (falta < 45 && parado > 6)) {
+      if (D.mode !== 'parar') D.set('parar');
+      return l < 95;
+    }
+    if (D.mode !== 'rota' || (parado > 14 && D.why !== 'sinal')) {
+      D.locate();
+      D.goTo(fim.x, fim.z);
+      parado = 0;
+    }
+    return false;
+  };
+  m.unmark(mk);
+  D.set('parar');
 }
 function* flagra(m: Run): Flow {
   const g = m.g, t = m.spot('torre'), a = perto(m, t, 7, 7), [x, z] = livre(m, a.x, a.z, a.y), h = head(x, z, t.x, t.z), b = m.actor('brito', x, z, h + 0.6, { y: a.y, loop: 'conversa' }), q = perto(m, { x, z, r: h + 0.6, y: a.y }, 0, 1.6), [ax, az] = livre(m, q.x, q.z, a.y), s = m.actor('assessor2', ax, az, head(ax, az, x, z), { id: 'p_suit', y: a.y, loop: 'ouve' }); b.eyes = s.p; s.eyes = b.p;

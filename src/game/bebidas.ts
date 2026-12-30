@@ -29,7 +29,7 @@ export class Ambulantes {
   }
   private agradece(q: Ponto) { const g = this.g, p = q.who; if (!p || g.time - q.gritou < 9) return; q.gritou = g.time; g.combat.after(0.5, () => { if (this.atende(q)) { this.fala(q, VALEU[(q.vez++) % VALEU.length]); p.an.play('sim'); } }); }
   /** Until a line is recorded it is only read. */
-  private fala(q: Ponto, l: Txt) { const g = this.g, p = q.who!, s = tr(l), voz = g.audio?.dub.secs(q.voz, l[0]) ?? 0, t = Math.max(1.2 + s.length * 0.05, voz); p.say(t, l[0]); g.hud?.line(tr(q.voz === 'vendedor' ? T('Vendedor', 'Vendor', 'Vendedor') : T('Vendedora', 'Vendor', 'Vendedora')), s, '#f7b733', t + 0.3); if (voz) g.audio?.speak(q.voz, l[0], p, t); }
+  private fala(q: Ponto, l: Txt) { const g = this.g, p = q.who!, s = tr(l), voz = g.audio?.dub.secs(q.voz, l[0]) ?? 0, t = Math.max(1.2 + s.length * 0.05, voz); p.say(t, l[0]); g.hud?.line(tr(q.voz === 'vendedor' ? T('Vendedor', 'Vendor', 'Vendedor') : T('Vendedora', 'Vendor', 'Vendedora')), s, '#f7b733', t + 0.3); g.audio?.speak(q.voz, l[0], p, t); }
   reset() { for (const q of this.pontos) { if (q.who && !q.who.gone) this.g.dismiss(q.who); q.who = null; q.volta = 0; q.gritou = -999; } }
 
   update(dt: number) {

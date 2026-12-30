@@ -1,4 +1,5 @@
 // The eight cameras: each one shows what its name promises, changes with the same key and never shakes.
+import { Vector3 } from 'three';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Auto } from '../src/actors/auto.ts';
 import { seatsOf } from '../src/actors/auto.ts';
@@ -47,6 +48,35 @@ const reta = (): number => { const L = g.net.lanes.map((l, i) => ({ i, l })).fil
 
 it('mapa: lá do alto, reto para baixo e com o norte em cima, a pé e de carro', () => {
   const alto = () => C().pos.y - P().y, reto = () => { expect(C().dir.y).toBeLessThan(-0.99); expect(Math.cos(C().yaw)).toBeLessThan(-0.99); expect(Math.hypot(C().pos.x - P().x, C().pos.z - P().z)).toBeLessThan(alto() * 0.12); }; P().leave(true); run(g, 0.5); usa('mapa', 4); expect(alto()).toBeGreaterThan(50); reto(); const X0 = X, yaw = reta(), a = senta('marujo', yaw); usa('mapa', 4); expect(alto()).toBeGreaterThan(75); reto(); const antes = alto(); I().down.add('KeyW'); run(g, 4); expect(a.v.speedAbs).toBeGreaterThan(6); expect(alto()).toBeGreaterThan(antes + 8); I().down.clear(); run(g, 1); X = X0;
+});
+
+it('a pista seis metros à frente aparece acima da piloto e do garupa, sem cortar a roda traseira', () => {
+  const X0 = X, yaw = reta();
+  g.set.camera = 'livre';
+  const a = senta('ferrao', yaw), nando = g.person('nando', ...X);
+  a.board(nando, 1);
+  const confere = (v: Vista) => {
+    const tela = (z: number) => new Vector3(0, 0, z).applyMatrix4(a.M).project(C().c);
+    const pista = tela(6);
+    expect(Math.abs(pista.x), v).toBeLessThan(0.1);
+    expect(Math.abs(pista.y), v).toBeLessThan(0.5);
+    for (const p of [P().me, nando]) {
+      const h = p.headPos();
+      const topo = new Vector3(h.x, h.y + 0.14, h.z).project(C().c);
+      expect(topo.y, v + ' ' + p.id).toBeLessThan(pista.y - 0.02);
+    }
+    expect(tela(MODEL.ferrao.wheels![1][2]).y, v).toBeGreaterThan(-1);
+  };
+  for (const v of ['livre', 'traseira', 'perto', 'longe'] as const) {
+    usa(v, 1.5);
+    confere(v);
+  }
+  I().down.add('KeyW');
+  usa('livre', 2);
+  expect(a.v.speed).toBeGreaterThan(6);
+  confere('livre');
+  I().down.clear();
+  X = X0;
 });
 
 it('nenhuma treme com o carro andando', () => {

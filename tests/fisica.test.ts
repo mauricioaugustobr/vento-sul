@@ -23,6 +23,31 @@ describe('cars', () => {
 });
 
 describe('motorbike', () => {
+  it.each([14, 22])('soltar ou inverter a direção encerra a curva sem arrastar a moto a %i m/s', async speed => {
+    for (const steer of [0, -1]) {
+      const P = await Phys.flat(), b = new Bike(P, 'ferrao', 0, 0.05, 0, 0);
+      b.occupied = b.engineOn = b.fine = true;
+      P.one();
+      b.place(0, 0, 0, 0);
+      b.b.b.setLinvel({ x: 0, y: 0, z: speed }, true);
+      for (const w of b.wheels) w.om = speed / w.d.r;
+      b.b.read(); b.box.gear = 3;
+      const turn = (s: number, direction: number) => {
+        b.ctl.steer = direction;
+        for (let i = 0; i < Math.round(s / P.h); i++) { b.ctl.gas = b.speed < speed ? 0.7 : 0; P.one(); }
+      };
+      turn(0.6, 1);
+      const yaw = b.b.yaw();
+      expect(yaw * deg).toBeGreaterThan(12);
+      turn(0.65, steer);
+      const extra = (b.b.yaw() - yaw) * deg;
+      if (steer === 0) expect(Math.abs(extra)).toBeLessThan(7);
+      else expect(extra).toBeLessThan(-8);
+      expect(b.fallen).toBe(false);
+      P.ev.free(); P.w.free();
+    }
+  });
+
   it('leans into corners, stays up in a slalom and does not fall when parked', async () => {
     const P = await Phys.flat(), H = P.h, b = new Bike(P, 'ferrao', 0, 0.05, 0, 0); b.occupied = true; b.engineOn = true; b.fine = true; const go = (s: number, f?: (t: number) => void) => { for (let t = 0; t < s; t += H) { f?.(t); P.one(); } };
     const set = (v: number) => { b.place(0, 0, 0, 0); b.b.b.setLinvel({ x: 0, y: 0, z: v }, true); for (const w of b.wheels) w.om = v / w.d.r; b.b.read(); b.box.gear = 3; Object.assign(b.ctl, { gas: 0, rev: 0, steer: 0, hand: false, pitch: 0 }); };

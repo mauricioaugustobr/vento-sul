@@ -2,6 +2,7 @@
 import { Buckets, clamp, sat, wrapPi } from '../core/math.ts';
 import { tr } from '../core/i18n.ts';
 import type { Game } from '../game/game.ts';
+import type { Loose } from '../physics/world.ts';
 import type { WalkEdge } from '../world/roads.ts';
 import { district } from '../world/map.ts';
 import type { Auto } from './auto.ts';
@@ -16,7 +17,7 @@ import type { Person } from './person.ts';
 
 type State = 'anda' | 'parado' | 'agrada' | 'foge' | 'medo' | 'olha' | 'briga' | 'espera' | 'desvia' | 'liga' | 'volta';
 type Pt = { e: number; k: number; x: number; z: number };
-type Stand = { x: number; y: number; z: number; r: number; loop: Loop; zone: string; /** both ends of a conversation carry the same number: nobody talks to thin air */ duo?: number; id?: string; hold?: 'celular' | 'sombrinha' | ''; day?: boolean; /** what the seat is like, when it is no bench of the street */ assento?: Assento; /** something cold in the hand */ bebida?: Bebida; /** part of a dance in the open: these places fill first */ festa?: boolean; /** worn on the head */ chapeu?: string; /** worn over the body */ veste?: string; /** spins while it dances */ gira?: number };
+type Stand = { x: number; y: number; z: number; r: number; loop: Loop; zone: string; /** both ends of a conversation carry the same number: nobody talks to thin air */ duo?: number; id?: string; hold?: 'celular' | 'sombrinha' | ''; day?: boolean; /** what the seat is like, when it is no bench of the street */ assento?: Assento; /** street furniture that a vehicle can knock down */ apoio?: Loose; /** something cold in the hand */ bebida?: Bebida; /** part of a dance in the open: these places fill first */ festa?: boolean; /** worn on the head */ chapeu?: string; /** worn over the body */ veste?: string; /** spins while it dances */ gira?: number };
 /** The folding chairs of the bars. */
 const CADEIRA: Assento = { y: 0.455, z: -0.05, tras: 0.1 };
 class Ped {
@@ -28,11 +29,20 @@ export class Peds {
   constructor(g: Game) {
     this.g = g; const n = g.net; n.walks.forEach((w, e) => { if (w.cross >= 0) return; for (let i = 0; i + 1 < w.p.length; i++) { const [ax, az] = w.p[i], [bx, bz] = w.p[i + 1], l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.round(l / 9)); for (let j = 0; j < m; j++) { const k = (j + 0.5) / m; this.pts.add(ax + (bx - ax) * k, az + (bz - az) * k, { e, k: i + k, x: ax + (bx - ax) * k, z: az + (bz - az) * k }); } } });
     const add = (x: number, z: number, r: number, loop: Loop, zone: string, o: Partial<Stand> = {}) => this.stands.add(x, z, { x, y: o.y ?? g.lay.ground(x, z), z, r, loop, zone, ...o }); let s = 0; const rnd = () => (s = (s * 16807 + 12345) % 2147483647) / 2147483647; s = 9271; /* two out of three have something to drink */ const copo = (v: number): Bebida | undefined => [undefined, 'guaravila', 'jesuino'][Math.abs(Math.round(v * 7)) % 3] as Bebida | undefined;
-    for (const i of g.lay.inst) {
+    for (const [index, i] of g.lay.inst.entries()) {
+      if (i === g.lay.bancoBinho) continue;
       const c = Math.cos(i.r), q = Math.sin(i.r), at = (a: number, b: number): [number, number] => [i.x + a * c + b * q, i.z - a * q + b * c]; const zone = zoneOf(district(i.x, i.z));
-      if (i.n === 'banco' && rnd() < 0.5) { const [x, z] = at(rnd() < 0.5 ? 0.42 : -0.42, 0.06); add(x, z, i.r, 'sentado', zone, { y: i.y }); }
+      if (i.n === 'banco' && rnd() < 0.5) { const [x, z] = at(rnd() < 0.5 ? 0.42 : -0.42, 0.06); add(x, z, i.r, 'sentado', zone, { y: i.y, apoio: g.phys.loose[index] ?? undefined }); }
       if (i.n === 'guardasol' && rnd() < 0.55) { const [x, z] = at(1.1 + rnd() * 0.6, 0.6 - rnd()); add(x, z, i.r + rnd() * 0.8, rnd() < 0.55 ? 'deitado' : 'bracos', 'praia', { y: i.y, day: true }); if (rnd() < 0.5) { const [u, w] = at(-1.4, 0.4 + rnd()); add(u, w, i.r + 1.6 + rnd(), rnd() < 0.5 ? 'cintura' : 'deitado', 'praia', { y: i.y, day: true }); } }
-      if (i.n === 'mesa') { /* one or two at a table, across from each other */ const k = (rnd() * 4) | 0, n = rnd() < 0.36 ? 0 : rnd() < 0.6 ? 2 : 1; for (let j = 0; j < n; j++) { const f = ((k + j * 2) * Math.PI) / 2, [x, z] = at(Math.sin(f) * 0.76, Math.cos(f) * 0.76); add(x, z, i.r + f + Math.PI, 'sentado', zone, { y: i.y, assento: CADEIRA, bebida: copo(x + z) }); } }
+      if (i.n === 'mesa') {
+        // Each folding chair has its own angle and distance from the tabletop (props.py, mesa).
+        const k = (rnd() * 4) | 0, n = rnd() < 0.36 ? 0 : rnd() < 0.6 ? 2 : 1;
+        for (let j = 0; j < n; j++) {
+          const seat = (k + j * 2) % 4, f = (seat * 90 + [6, -8, 3, 11][seat]) * Math.PI / 180;
+          const radius = [0.70, 0.80, 0.72, 0.86][seat], [x, z] = at(Math.sin(f) * radius, Math.cos(f) * radius);
+          add(x, z, i.r + f + Math.PI, 'sentado', zone, { y: i.y, apoio: g.phys.loose[index] ?? undefined, assento: CADEIRA, bebida: copo(x + z) });
+        }
+      }
       if (i.n === 'volei') for (const [a, b] of [[-2, 3], [2, 4], [-1.6, -3.4], [2.2, -3.8]]) { const [x, z] = at(a, b); add(x, z, i.r + (b > 0 ? Math.PI : 0), 'bracos', 'praia', { y: i.y, day: true }); }
       if (i.n === 'kiosk' || i.n === 'banca') { const f = i.n === 'kiosk' ? 3.6 : 1.7; for (const a of i.n === 'kiosk' ? [-1.8, 0.2, 2.3] : [0.3]) { const [x, z] = at(a, f + rnd() * 0.5); if (a > 0.3) { /* two friends in front of the counter */ const [u, w] = at(a - 1.12, f + 0.35), [X, Z] = at(a, f + 0.35), duo = 1e5 + this.duos++; add(u, w, i.r + Math.PI / 2, 'conversa', zone, { duo }); add(X, Z, i.r - Math.PI / 2, 'conversa', zone, { duo }); continue; } if (a > 0 && i.n === 'kiosk') continue; const b = i.n === 'kiosk' ? copo(x - z) : undefined; add(x, z, i.r + Math.PI + (rnd() - 0.5), rnd() < 0.5 && !b ? 'bracos' : 'cintura', zone, { bebida: b }); } }
       if (i.n === 'ponto') for (const a of [-1.3, 0.6]) if (rnd() < 0.7) { const [x, z] = at(a, 0.75); add(x, z, i.r + (rnd() - 0.5) * 0.7, rnd() < 0.5 ? 'bracos' : 'cintura', zone, { hold: rnd() < 0.5 ? 'celular' : '' }); }
@@ -51,16 +61,16 @@ export class Peds {
   add(p: Person): Ped { let d = this.map.get(p); if (!d) this.map.set(p, (d = new Ped(this.g, p))); return d; }
   /** Civilians only; mission characters keep their own brains. */
   update(dt: number) {
-    const g = this.g; this.t -= dt; if (this.t <= 0) { this.t = 0.2; this.populate(); } for (const [p, d] of this.map) { if (p.gone) { this.map.delete(p); if (d.home) this.usedStand.delete(d.home); continue; } if (p.tag !== 'civil') { this.map.delete(p); continue; } if (p.auto) continue; this.think(p, d, dt); } if (!this.paused) this.greet(); void g;
+    const g = this.g; this.t -= dt; if (this.t <= 0) { this.t = 0.2; this.populate(); } for (const [p, d] of this.map) { if (p.gone || p.tag !== 'civil') { this.map.delete(p); this.vacate(d); continue; } if ((p.down || p.auto) && d.home?.loop === 'sentado') this.vacate(d); if (p.auto) continue; this.think(p, d, dt); } if (!this.paused) this.greet(); void g;
   }
   private populate() {
-    const g = this.g, P = g.player.pos, v = g.player.auto?.v.b.v ?? g.player.walker.v, sp = Math.hypot(v.x, v.z); let n = 0; for (const [p, d] of this.map) { const l = between(p.p, P), away = l > 62 && !g.onScreen(p.p.x, p.p.y + 1, p.p.z, 1); if (l > 125 || (away && (l > 95 || p.dead || (sp > 12 && (p.p.x - P.x) * v.x + (p.p.z - P.z) * v.z < 0))) || (p.dead && l > 25 && p.downT > 60 && away)) { if (d.owner && !d.owner.gone && d.owner.role === 'parado') g.traffic?.loose.add(d.owner); if (d.home) this.usedStand.delete(d.home); g.dismiss(p); this.map.delete(p); } else if (!d.stay) n++; }
+    const g = this.g, P = g.player.pos, v = g.player.auto?.v.b.v ?? g.player.walker.v, sp = Math.hypot(v.x, v.z); let n = 0; for (const [p, d] of this.map) { const l = between(p.p, P), away = l > 62 && !g.onScreen(p.p.x, p.p.y + 1, p.p.z, 1); if (l > 125 || (away && (l > 95 || p.dead || (sp > 12 && (p.p.x - P.x) * v.x + (p.p.z - P.z) * v.z < 0))) || (p.dead && l > 25 && p.downT > 60 && away)) { if (d.owner && !d.owner.gone && d.owner.role === 'parado') g.traffic?.loose.add(d.owner); this.vacate(d); g.dismiss(p); this.map.delete(p); } else if (!d.stay) n++; }
     if (this.paused || P.y - Math.max(0, g.ter.y(P.x, P.z)) > 60 || sp > 34) return; this.festa = g.lay.figuras.some((f) => Math.abs(f.x - P.x) < 98 && Math.abs(f.z - P.z) < 98); const w = this.want() + (this.festa ? Math.min(14, Math.round(g.preset.crowd * 0.4)) : 0); for (let k = 0; k < 2 && n < w && g.crowd.left > 10; k++) if (this.spawn(P, v, sp)) n++;
   }
   private spawn(P: { x: number; z: number }, v: { x: number; z: number }, sp: number): boolean {
     const g = this.g, first = g.time < 3, ok = (x: number, z: number) => { const d = Math.hypot(x - P.x, z - P.z); if (d > 108 || d < (first ? 9 : 26)) return false; if (sp > 9 && (x - P.x) * v.x + (z - P.z) * v.z < 0) return false; return first || d > 82 || g.unseen(x, g.lay.ground(x, z) + 0.6, z, 1.5); };
     /* of two places the nearer one: there are many more far away than close by, and those are the ones one sees */ const perto = <T extends { x: number; z: number }>(L: T[]): T => { const a = L[(g.rnd() * L.length) | 0], b = L[(g.rnd() * L.length) | 0]; return Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b; };
-    if (g.rnd() < (this.festa ? 0.82 : 0.46)) { let L: Stand[] = []; const day = g.env.time > 6.5 && g.env.time < 18.3 && g.env.rain < 0.2; this.stands.near(P.x, P.z, 105, (s) => { if (!this.usedStand.has(s) && (!s.day || day) && (ok(s.x, s.z) || (s.festa && sp < 9 && Math.hypot(s.x - P.x, s.z - P.z) > 58))) L.push(s); }); if (this.festa && g.rnd() < 0.85) { const F = L.filter((s) => s.festa); if (F.length) L = F; } if (L.length) { const D = L.filter((s) => s.duo !== undefined), Q = D.length > 1 && g.rnd() < 0.42 ? D : L, s = perto(Q), two = s.duo === undefined ? null : L.find((q) => q !== s && q.duo === s.duo); if (two === undefined) return false; let t = 0, par: Ped | null = null; for (const q of two ? [s, two] : [s]) { if (g.phys.floor(q.x, q.z, q.y + 2.2) > q.y + (q.loop === 'sentado' ? 1 : 0.45)) { this.usedStand.set(s, g.player.me); if (two) this.usedStand.set(two, g.player.me); return false; } } for (const q of two ? [s, two] : [s]) { const id = q.id ?? someone(q.zone, g.rnd), p = g.person(id, q.x, q.y, q.z, q.r, outfit(id, g.rnd)), d = this.add(p); d.st = 'parado'; d.home = q; d.loop = q.loop; t ||= q.festa ? 110 + g.rnd() * 160 : 25 + g.rnd() * 60; d.t = q.loop === 'sentado' || q.loop === 'deitado' ? 200 : t; if (q.hold && q.loop !== 'sentado') p.an.hold = q.hold; if (q.chapeu) p.chapeu = q.chapeu; if (q.veste) p.veste = q.veste; if (q.bebida && id !== 'p_moto') { p.an.hold = 'copo'; p.an.copo = COPOS[q.bebida]; p.an.mesa = q.assento ? 0.73 : 0; p.an.goleT = -g.rnd() * 9; } p.an.loop = q.loop; p.an.assento = q.assento ?? null; p.an.ease(0); this.usedStand.set(q, p); if (par) { d.par = par; par.par = d; } par = d; } return true; } }
+    if (g.rnd() < (this.festa ? 0.82 : 0.46)) { let L: Stand[] = []; const day = g.env.time > 6.5 && g.env.time < 18.3 && g.env.rain < 0.2; this.stands.near(P.x, P.z, 105, (s) => { if (!s.apoio?.down && !this.usedStand.has(s) && (!s.day || day) && (ok(s.x, s.z) || (s.festa && sp < 9 && Math.hypot(s.x - P.x, s.z - P.z) > 58))) L.push(s); }); if (this.festa && g.rnd() < 0.85) { const F = L.filter((s) => s.festa); if (F.length) L = F; } if (L.length) { const D = L.filter((s) => s.duo !== undefined), Q = D.length > 1 && g.rnd() < 0.42 ? D : L, s = perto(Q), two = s.duo === undefined ? null : L.find((q) => q !== s && q.duo === s.duo); if (two === undefined) return false; let t = 0, par: Ped | null = null; for (const q of two ? [s, two] : [s]) { if (g.phys.floor(q.x, q.z, q.y + 2.2) > q.y + (q.loop === 'sentado' ? 1 : 0.45)) { this.usedStand.set(s, g.player.me); if (two) this.usedStand.set(two, g.player.me); return false; } } for (const q of two ? [s, two] : [s]) { const id = q.id ?? someone(q.zone, g.rnd), p = g.person(id, q.x, q.y, q.z, q.r, outfit(id, g.rnd)), d = this.add(p); d.st = 'parado'; d.home = q; d.loop = q.loop; if (q.loop === 'sentado') p.andar = q.y; t ||= q.festa ? 110 + g.rnd() * 160 : 25 + g.rnd() * 60; d.t = q.loop === 'sentado' || q.loop === 'deitado' ? 200 : t; if (q.hold && q.loop !== 'sentado') p.an.hold = q.hold; if (q.chapeu) p.chapeu = q.chapeu; if (q.veste) p.veste = q.veste; if (q.bebida && id !== 'p_moto') { p.an.hold = 'copo'; p.an.copo = COPOS[q.bebida]; p.an.mesa = q.assento ? 0.73 : 0; p.an.goleT = -g.rnd() * 9; } p.an.loop = q.loop; p.an.assento = q.assento ?? null; p.an.ease(0); this.usedStand.set(q, p); if (par) { d.par = par; par.par = d; } par = d; } return true; } }
     const L: Pt[] = []; this.pts.near(P.x, P.z, 108, (q) => { if (ok(q.x, q.z)) L.push(q); }); if (!L.length) return false; const q = perto(L); for (const p of g.people) if (Math.abs(p.p.x - q.x) < 1.4 && Math.abs(p.p.z - q.z) < 1.4) return false; const gy = g.lay.ground(q.x, q.z); if (Math.abs(g.phys.floor(q.x, q.z, gy + 2.2) - gy) > 0.7) return false; const [x, z] = this.noCaminho(q), zone = zoneOf(district(x, z)), id = someone(zone, g.rnd), p = g.person(id, x, g.lay.ground(x, z), z, 0, outfit(id, g.rnd)), d = this.add(p); this.onto(d, { ...q, x, z }); return true;
   }
   /** Where a path passes closest to a point, and between which two of its corners. */
@@ -69,16 +79,33 @@ export class Peds {
   /** A place on a pavement: the closest one, or any one between two distances that pleases. */
   trilha(x: number, z: number, r0 = 0, r1 = 0, bom?: (x: number, z: number) => boolean): Pt | null { let b: Pt | null = null, bd = 1e9; if (r1) { const L: Pt[] = []; this.pts.near(x, z, r1, (q) => { const d = Math.hypot(q.x - x, q.z - z); if (d > r0 && d < r1) L.push(q); }); for (let i = 0; i < 6 && L.length; i++) { const q = L[(this.g.rnd() * L.length) | 0]; if (!bom || bom(q.x, q.z)) { b = q; break; } } } else for (const r of [20, 60, 130]) { this.pts.near(x, z, r, (q) => { const l = (q.x - x) ** 2 + (q.z - z) ** 2; if (l < bd) { bd = l; b = q; } }); if (b) break; } if (!b) return null; const [px, pz, k] = this.noCaminho(b); return { ...(b as Pt), x: px, z: pz, k }; }
   /** Somebody close by with time for a dog. */
-  amigavel(x: number, z: number, r: number): Person | null { for (const [p, d] of this.map) { if ((d.st !== 'anda' && d.st !== 'parado') || d.loop === 'sentado' || d.loop === 'deitado' || d.loop === 'toca' || d.home?.festa || d.stay || p.auto || p.down || p.dist > 45 || p.id === 'p_run' || p.an.conviva || Math.hypot(p.p.x - x, p.p.z - z) > r) continue; if (d.home) { this.usedStand.delete(d.home); d.home = null; } d.loop = ''; d.st = 'agrada'; d.t = 14; return p; } return null; }
+  amigavel(x: number, z: number, r: number): Person | null { for (const [p, d] of this.map) { if ((d.st !== 'anda' && d.st !== 'parado') || d.loop === 'sentado' || d.loop === 'deitado' || d.loop === 'toca' || d.home?.festa || d.stay || p.auto || p.down || p.dist > 45 || p.id === 'p_run' || p.an.conviva || Math.hypot(p.p.x - x, p.p.z - z) > r) continue; this.vacate(d); d.loop = ''; d.st = 'agrada'; d.t = 14; return p; } return null; }
   /** The dog has had enough. */
   soltou(p: Person) { const d = this.map.get(p); if (d?.st === 'agrada') this.calm(d); }
   /** Steps back onto the closest pavement. */
   private rejoin(d: Ped) { let b: Pt | null = null, bd = 1e9; const p = d.p.p; for (const r of [20, 60, 120]) { this.pts.near(p.x, p.z, r, (q) => { const l = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (l < bd) { bd = l; b = q; } }); if (b) break; } if (b) { const yaw = d.p.yaw; this.onto(d, b); d.p.yaw = yaw; d.p.an.hold = ''; } else { d.st = 'parado'; d.t = 20; d.loop = 'cintura'; } }
-  private calm(d: Ped) { if (d.par) { /* the other one leaves soon after */ const o = d.par; d.par = o.par = null; if (o.st === 'parado') o.t = Math.min(o.t, 0.4 + this.g.rnd() * 1.6); } d.p.an.vez = 0; d.p.an.loop = ''; d.p.an.hold = ''; d.from = null; if (d.eye) { d.eye = null; d.p.watch(null); } if (d.home) { this.usedStand.delete(d.home); d.home = null; } this.rejoin(d); }
+  /** Only street seats own the floor here. Indoor characters manage their own floor. */
+  private vacate(d: Ped) {
+    if (!d.home) return;
+    if (d.home.loop === 'sentado') {
+      d.p.andar = null;
+      d.p.an.assento = null;
+      d.p.an.mesa = 0;
+      if (d.p.an.loop === 'sentado') d.p.an.loop = '';
+      d.loop = '';
+    }
+    this.usedStand.delete(d.home);
+    d.home = null;
+  }
+  private calm(d: Ped) { if (d.par) { /* the other one leaves soon after */ const o = d.par; d.par = o.par = null; if (o.st === 'parado') o.t = Math.min(o.t, 0.4 + this.g.rnd() * 1.6); } d.p.an.vez = 0; d.p.an.loop = ''; d.p.an.hold = ''; d.from = null; if (d.eye) { d.eye = null; d.p.watch(null); } this.vacate(d); this.rejoin(d); }
 
   private think(p: Person, d: Ped, dt: number) {
     const g = this.g, L = d.legs, me = g.player.me, an = p.an; d.t -= dt; d.cool -= dt; d.hitT -= dt; if (p.dead) return; if (p.down) { if (p.rag && p.rag.still > 0.8 && p.downT > 1.6 + d.brave * 1.6) { p.rise(); if (d.st !== 'briga') { d.st = 'foge'; d.t = 8 + d.brave * 6; if (!d.from) { d.tx = me.p.x; d.tz = me.p.z; } } } else if (p.frozen && p.downT > 6) p.rise(); p.downT += p.frozen ? dt : 0; return; } if (p.riseT > 0.3) return;
     const scared = d.st === 'foge' || d.st === 'medo' || d.st === 'briga'; p.mood(scared ? -0.8 : d.st === 'olha' ? -0.2 : 0.15, dt); if (d.st !== 'briga' && d.st !== 'desvia') this.dodge(p, d);
+    if (d.home?.loop === 'sentado') {
+      if (d.st !== 'parado') this.vacate(d);
+      else if (d.home.apoio?.down || between(p.p, d.home) > 0.12) this.calm(d);
+    }
     switch (d.st) {
       case 'anda': this.stroll(p, d, dt); break;
       case 'parado': L.stop(); an.loop = d.loop; if (d.home?.gira) { /* like a screw: a few turns one way, a few the other */ p.yaw += d.home.gira * Math.tanh(3 * Math.sin(g.time * 0.62 + d.home.x * 1.7)) * dt; if (p.an.look) p.watch(null); if (d.t < 0 && !d.stay) this.calm(d); break; } if (d.eye) { if (d.eye.gone || between(d.eye.p, p.p) > 26) { d.eye = null; p.watch(null); } else { p.watch(d.eye.headPos(VT)); break; } } if (d.t < 0 && d.loop !== 'deitado' && d.loop !== 'sentado' && !d.stay) this.calm(d); if (p.dist < 7 && !g.player.auto && d.loop !== 'deitado') p.watch(me.headPos(VT)); else if (p.an.look) p.watch(null); break;
@@ -120,16 +147,16 @@ export class Peds {
   private greet() { const g = this.g, P = g.player; if (P.auto || P.me.down || g.time - this.sayAt < 9 || g.police!?.level > 0) return; for (const [p, d] of this.map) if (p.dist < 9 && between(p.p, P.pos) < 2.6 && (d.st === 'parado' || d.st === 'anda') && d.loop !== 'deitado' && !P.aiming) { if (g.rnd() < 0.02) this.speak(p, g.env.weather === 'temporal' || g.env.weather === 'chuva' ? 'chuva' : 'oi'); } }
   noise(x: number, z: number, r: number, by: Person | null) {
     this.g.mercado?.susto(x, z, r); this.g.upa?.susto(x, z, r);
-    const g = this.g; for (const [p, d] of this.map) { if (p.auto || p.down || d.st === 'briga') continue; const l = Math.hypot(p.p.x - x, p.p.z - z); if (l > r) continue; if (d.st === 'foge' || d.st === 'medo') { d.t = Math.max(d.t, 6); continue; } const u = g.rnd(); d.tx = x; d.tz = z; d.from = by; if (l > 22 && u < 0.22) { d.st = 'olha'; d.t = 5 + g.rnd() * 6; this.speak(p, 'filma', 0.5); } else if (l < 14 && u > 0.76) { d.st = 'medo'; d.t = 4 + g.rnd() * 5; } else { d.st = 'foge'; d.t = 7 + g.rnd() * 9; this.speak(p, 'foge', 0.5); if (l < 20) g.audio?.voice(p, 'grito'); } if (d.home) { this.usedStand.delete(d.home); d.home = null; } } g.traffic?.panic(x, z, r * 0.55);
+    const g = this.g; for (const [p, d] of this.map) { if (p.auto || p.down || d.st === 'briga') continue; const l = Math.hypot(p.p.x - x, p.p.z - z); if (l > r) continue; if (d.st === 'foge' || d.st === 'medo') { d.t = Math.max(d.t, 6); continue; } const u = g.rnd(); d.tx = x; d.tz = z; d.from = by; if (l > 22 && u < 0.22) { d.st = 'olha'; d.t = 5 + g.rnd() * 6; this.speak(p, 'filma', 0.5); } else if (l < 14 && u > 0.76) { d.st = 'medo'; d.t = 4 + g.rnd() * 5; } else { d.st = 'foge'; d.t = 7 + g.rnd() * 9; this.speak(p, 'foge', 0.5); if (l < 20) g.audio?.voice(p, 'grito'); } this.vacate(d); } g.traffic?.panic(x, z, r * 0.55);
   }
   /** Something nobody expects goes by: heads turn, phones come out, somebody has to say something. */
   gawk(who: Person, r: number, line: string) {
-    const g = this.g; for (const [p, d] of this.map) { if (d.saw === who.n || p.auto || p.down || (d.st !== 'anda' && d.st !== 'parado')) continue; const l = between(p.p, who.p); if (l > r || !g.sees(p.p, who.p)) continue; d.saw = who.n; if (g.rnd() < 0.12) continue; d.eye = who; if (d.loop !== 'sentado' && d.loop !== 'deitado' && !d.stay) { if (d.home) { this.usedStand.delete(d.home); d.home = null; } d.st = 'olha'; d.film = g.rnd() < 0.5; d.t = 4 + g.rnd() * 5; } this.speak(p, line, 0.85); }
+    const g = this.g; for (const [p, d] of this.map) { if (d.saw === who.n || p.auto || p.down || (d.st !== 'anda' && d.st !== 'parado')) continue; const l = between(p.p, who.p); if (l > r || !g.sees(p.p, who.p)) continue; d.saw = who.n; if (g.rnd() < 0.12) continue; d.eye = who; if (d.loop !== 'sentado' && d.loop !== 'deitado' && !d.stay) { this.vacate(d); d.st = 'olha'; d.film = g.rnd() < 0.5; d.t = 4 + g.rnd() * 5; } this.speak(p, line, 0.85); }
   }
-  hurt(p: Person, by: Person | null, how: string) { const d = this.map.get(p); if (!d || p.dead || !by) return; const fist = how === 'soco'; d.from = by; if (d.home) { this.usedStand.delete(d.home); d.home = null; } if (fist && d.brave > 0.55 && p.hp > 35) { if (d.st !== 'briga') { d.st = 'briga'; d.t = 26; this.speak(p, 'briga'); } } else { d.st = 'foge'; d.t = 12; } for (const [q, e] of this.map) if (q !== p && (e.st === 'anda' || e.st === 'parado') && between(q.p, p.p) < 13 && !q.auto) { const u = this.g.rnd(); e.tx = p.p.x; e.tz = p.p.z; e.from = by; if (u < 0.3) { e.st = 'olha'; e.t = 7; this.speak(q, 'filma', 0.4); } else if (u < 0.75) { e.st = 'foge'; e.t = 8; } else { e.st = 'liga'; e.t = 6; } } }
-  died(p: Person, by: Person | null) { const d = this.map.get(p); if (d?.home) { this.usedStand.delete(d.home); d.home = null; } this.noise(p.p.x, p.p.z, 18, by); }
+  hurt(p: Person, by: Person | null, how: string) { const d = this.map.get(p); if (!d || p.dead || !by) return; const fist = how === 'soco'; d.from = by; this.vacate(d); if (fist && d.brave > 0.55 && p.hp > 35) { if (d.st !== 'briga') { d.st = 'briga'; d.t = 26; this.speak(p, 'briga'); } } else { d.st = 'foge'; d.t = 12; } for (const [q, e] of this.map) if (q !== p && (e.st === 'anda' || e.st === 'parado') && between(q.p, p.p) < 13 && !q.auto) { const u = this.g.rnd(); e.tx = p.p.x; e.tz = p.p.z; e.from = by; if (u < 0.3) { e.st = 'olha'; e.t = 7; this.speak(q, 'filma', 0.4); } else if (u < 0.75) { e.st = 'foge'; e.t = 8; } else { e.st = 'liga'; e.t = 6; } } }
+  died(p: Person, by: Person | null) { const d = this.map.get(p); if (d) this.vacate(d); this.noise(p.p.x, p.p.z, 18, by); }
   angry(p: Person) { return this.map.get(p)?.st === 'briga'; }
-  threat(p: Person, dt: number) { const d = this.map.get(p); if (!d || d.st === 'briga' || p.dist > 22) return; d.aimed = 0.6; if (d.st !== 'medo') { d.st = 'medo'; d.t = 3.5 + this.g.rnd() * 3; p.an.hold = ''; this.speak(p, 'medo'); if (d.home) { this.usedStand.delete(d.home); d.home = null; } } else d.t = Math.max(d.t, 1.5); void dt; }
+  threat(p: Person, dt: number) { const d = this.map.get(p); if (!d || d.st === 'briga' || p.dist > 22) return; d.aimed = 0.6; if (d.st !== 'medo') { d.st = 'medo'; d.t = 3.5 + this.g.rnd() * 3; p.an.hold = ''; this.speak(p, 'medo'); this.vacate(d); } else d.t = Math.max(d.t, 1.5); void dt; }
   /** Somebody thrown out of a car or caught up in events becomes a passer-by. */
   adopt(p: Person, by: Person) { p.tag = 'civil'; const d = this.add(p); d.from = by; d.st = d.brave > 0.7 && !by.armed ? 'briga' : 'foge'; d.t = d.st === 'briga' ? 14 : 10; this.speak(p, 'roubo'); }
   /** A driver gets out to complain about a crash. */
@@ -138,10 +165,10 @@ export class Peds {
   /** Bumped into on foot. */
   shove(p: Person) { const d = this.map.get(p); if (!d || d.cool > 0) return; d.cool = 3; this.speak(p, 'empurra', 0.8); }
   /** Phones the police. */
-  phone(p: Person, t: number) { const d = this.map.get(p); if (!d || p.auto || d.st === 'briga') return; if (d.home) { this.usedStand.delete(d.home); d.home = null; } if (d.st === 'foge' || d.st === 'medo') return; d.st = 'liga'; d.t = t; d.legs.stop(); p.an.loop = ''; }
+  phone(p: Person, t: number) { const d = this.map.get(p); if (!d || p.auto || d.st === 'briga') return; this.vacate(d); if (d.st === 'foge' || d.st === 'medo') return; d.st = 'liga'; d.t = t; d.legs.stop(); p.an.loop = ''; }
   /** Being threatened makes a witness hang up. */
   scaredBy(p: Person) { return this.map.get(p)?.st === 'medo'; }
-  clear(x: number, z: number, r: number) { for (const [p, d] of [...this.map]) if (Math.hypot(p.p.x - x, p.p.z - z) < r) { if (d.home) this.usedStand.delete(d.home); this.g.dismiss(p); this.map.delete(p); } }
+  clear(x: number, z: number, r: number) { for (const [p, d] of [...this.map]) if (Math.hypot(p.p.x - x, p.p.z - z) < r) { this.vacate(d); this.g.dismiss(p); this.map.delete(p); } }
   reset() { this.clear(this.g.player.x, this.g.player.z, 1e9); void sat; void wrapPi; }
 }
 const VT = { x: 0, y: 0, z: 0 };

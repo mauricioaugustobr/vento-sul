@@ -55,6 +55,7 @@ export class Auto {
     if (p.auto === this) { p.auto = null; p.an.body = 'pe'; }
     if (i === 0 || (i < 0 && p.seat === 0 && !this.who[0])) {
       this.v.occupied = false;
+      if (this.v instanceof Car) this.v.playerDriving = false;
       const c = this.v.ctl;
       c.gas = c.rev = c.steer = c.pitch = c.roll = c.yaw = c.lift = 0;
       c.hand = false;
