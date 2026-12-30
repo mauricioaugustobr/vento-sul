@@ -6,7 +6,7 @@ import { Chart } from './chart.ts';
 import { button, cap, h, icon } from './dom.ts';
 import type { Hud } from './hud.ts';
 import { sprite } from './icons.ts';
-import { COL, LOOK } from './minimap.ts';
+import { COL, LOOK, prefeituraPin } from './minimap.ts';
 import type { Page } from './pages.ts';
 
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
@@ -15,7 +15,11 @@ export function mapPage(H: Hud): Page {
   const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; HH = cv.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(HH * dpr); if (!ready) { ready = true; k = clamp(Math.min(W, HH) / 900, 0.35, 1.1); } dirty = true; }; let ready = false; const min = () => Math.min(W, HH) / 2700; const to = (X: number, Z: number): [number, number] => [(X - x) * k + W / 2, (Z - z) * k + HH / 2], from = (X: number, Y: number): [number, number] => [(X - W / 2) / k + x, (Y - HH / 2) / k + z]; const zoom = (f: number, X = W / 2, Y = HH / 2) => { const [u, v] = from(X, Y); k = clamp(k * f, min(), 3.2); x = u - (X - W / 2) / k; z = v - (Y - HH / 2) / k; dirty = true; };
   type Pin = { x: number; z: number; n: string; back: string; ink: string; name: string; big?: boolean }; const pins = (): Pin[] => {
     const o: Pin[] = [], S = D.save; if (!D.run) { for (const q of D.places) { if (hid.has(q.kind === 'garagem' ? 'garagem' : q.sabor === undefined ? 'lojas' : 'sabores')) continue; if (q.sabor !== undefined) { const got = D.sabores.has(q.sabor); o.push({ x: q.x, z: q.z, n: 'sabor', back: got ? COL.good : COL.way, ink: got ? '#fff' : COL.deep, name: tr(q.name) }); continue; } if (o.some((e) => e.x === q.x && e.z === q.z)) continue; if (q.imovel) { const own = !!S.imoveis[q.imovel.id]; o.push({ x: q.x, z: q.z, n: own ? 'garagem' : 'casa', back: own ? COL.good : COL.way, ink: own ? '#fff' : COL.deep, name: tr(q.name) + ' · ' + district(q.x, q.z) }); } else o.push({ x: q.x, z: q.z, n: q.kind, back: COL.foam, ink: COL.deep, name: tr(q.name) }); } if (!hid.has('lojas')) for (const q of g.escadas.pins()) o.push({ x: q.x, z: q.z, n: 'escada', back: q.mine ? COL.way : COL.foam, ink: COL.deep, name: tr(T('Carro com escada', 'Car with a ladder', 'Coche con escalera')) }); if (!hid.has('pipas')) for (const i of S.pipas) { const q = D.pipas.list[i]; if (q) o.push({ x: q[0], z: q[1], n: 'pipa', back: '#7d8d86', ink: '#fff', name: tr(T('Pipa encontrada', 'Kite found', 'Cometa encontrada')) }); } for (const [i, q] of D.owned) if (!q.gone && !S.garage[i]?.vaga && !hid.has('garagem')) o.push({ x: q.v.b.p.x, z: q.v.b.p.z, n: q.kind === 'moto' ? 'moto' : q.kind === 'barco' ? 'barco' : q.kind === 'aviao' ? 'aereo' : q.kind === 'heli' ? 'heli' : 'carro', back: COL.good, ink: '#fff', name: tr(T('Seu veículo', 'Your vehicle', 'Tu vehículo')) }); }
-    for (const m of D.marks()) { if ((m.kind === 'corrida' || m.kind === 'entrega') && !D.run && hid.has('atividades')) continue; const l = LOOK[m.kind]; o.push({ x: m.x, z: m.z, n: l[0], back: l[1], ink: l[2], name: m.name ? tr(m.name) : tr(T('Objetivo', 'Objective', 'Objetivo')), big: m.kind === 'missao' || !!D.run }); } return o;
+    for (const m of D.marks()) { if ((m.kind === 'corrida' || m.kind === 'entrega') && !D.run && hid.has('atividades')) continue; const l = LOOK[m.kind]; o.push({ x: m.x, z: m.z, n: l[0], back: l[1], ink: l[2], name: m.name ? tr(m.name) : tr(T('Objetivo', 'Objective', 'Objetivo')), big: m.kind === 'missao' || !!D.run }); }
+    const cityHall = !D.run && !hid.has('lojas') ? prefeituraPin(g.lay.spots) : null;
+    // At distant zoom levels, keep existing destinations visible and selectable.
+    if (cityHall && !o.some((q) => Math.hypot(q.x - cityHall.x, q.z - cityHall.z) * k < (q.big ? 30 : 25))) o.push(cityHall);
+    return o;
   };
   const near = (X: number, Y: number): Pin | null => { let b: Pin | null = null, bd = 20; for (const q of pins()) { const [u, v] = to(q.x, q.z), d = Math.hypot(u - X, v - Y); if (d < bd) { bd = d; b = q; } } return b; };
   const choose = (X: number, Y: number) => { const q = near(X, Y), [u, v] = q ? [q.x, q.z] : from(X, Y); if (D.way && Math.hypot((D.way.x - u) * k, (D.way.z - v) * k) < 18) { D.way = null; g.audio?.ui('volta'); } else if (outOfMap(u, v) <= 0) { D.way = { x: u, z: v }; g.audio?.ui('clica'); } dirty = true; };
