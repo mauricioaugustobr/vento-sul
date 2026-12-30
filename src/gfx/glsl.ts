@@ -183,6 +183,24 @@ float wetness(vec3 N,vec3 P,float ao){ return uAtm.z*clamp(N.y*1.3+.25,0.,1.)*sm
 `;
 
 /** Vertex head shared by batched, skinned and plain objects. Produces mat4 M and vec3 pos, nor in local space. */
+// The hair fibres have real geometry. Apply the same bending in the colour
+// and shadow passes before reflecting a character in a mirror.
+const FIOS = /* glsl */ `
+vec3 looseHair(vec4 q) {
+  // U = distance along this strand, V = phase shared by its cross sections.
+  float t=uv.x, phase=uv.y*6.283185;
+  float wind=clamp((uWind.z-.35)*(.68+.32*uWind.w),0.,1.6);
+  float wave=sin(uTime*(6.+uv.y*2.)+phase-3.1*t);
+  float flutter=sin(uTime*14.7+phase*3.-t*4.3);
+  float flex=t*t*_pbr.x*wind;
+  vec3 n=normalize((position-vec3(0.,1.69,.05))*vec3(1.36,1.,1.08));
+  n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);
+  vec2 push=uWind.xy*(.009+.004*wave)+vec2(-uWind.y,uWind.x)*(.006*wave+.002*flutter);
+  vec3 flow=vec3(push.x,0.,push.y);
+  return flex*(flow+n*(.0045+.0035*wave+.0013*flutter-dot(flow,n)));
+}
+`;
+
 export const OBJ_VERT = /* glsl */ `
 
 #include <batching_pars_vertex>
@@ -200,11 +218,14 @@ uniform vec3 uC1,uC2; uniform float uState;
 uniform highp sampler2D uBones; uniform vec4 uEsp,uSemC; attribute vec4 skinIndex, skinWeight;
 bool naCabeca(float j){ return j>3.5&&j<7.5||j>29.5&&j<36.5; } // head, jaw, eyes, brows, lips and hair
 vec4 skQ,skD;
+${FIOS}
 void bone(float j,float w,int r){ int x=int(j+.5)*2; vec4 a=texelFetch(uBones,ivec2(x,r),0),b=texelFetch(uBones,ivec2(x+1,r),0); if(dot(a,skQ)<0.) w=-w; skQ+=a*w; skD+=b*w; }
 /** Dual quaternion skinning: joints keep their volume when they twist or bend. Returns the root of the person and the model size. */
 vec4 skin(int r,inout vec3 p,inout vec3 n){
   skQ=vec4(0.); skD=vec4(0.); bone(skinIndex.x,skinWeight.x,r); if(skinWeight.y>0.) bone(skinIndex.y,skinWeight.y,r); if(skinWeight.z>0.) bone(skinIndex.z,skinWeight.z,r); if(skinWeight.w>0.) bone(skinIndex.w,skinWeight.w,r);
-  vec4 o=texelFetch(uBones,ivec2(97,r),0); bool mi=o.w<0.; o.w=abs(o.w); float l=1./length(skQ); vec4 q=skQ*l,d=skD*l; p*=o.w; p+=2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz)); n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n); if(mi){ /* somebody in a mirror */ vec3 e=uEsp.xyz; p-=2.*(dot(p+o.xyz,e)-uEsp.w)*e; n-=2.*dot(n,e)*e; o.w=-o.w; } return o;
+  vec4 o=texelFetch(uBones,ivec2(97,r),0); bool mi=o.w<0.; o.w=abs(o.w); float l=1./length(skQ); vec4 q=skQ*l,d=skD*l; p*=o.w; p+=2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz)); n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);
+  if(abs(_pbr.z*255.-47.)<.5) p+=looseHair(q);
+  if(mi){ /* somebody in a mirror */ vec3 e=uEsp.xyz; p-=2.*(dot(p+o.xyz,e)-uEsp.w)*e; n-=2.*dot(n,e)*e; o.w=-o.w; } return o;
 }
 #endif
 #ifdef DENT
@@ -463,12 +484,16 @@ void main(){
   float al=1.; vec4 tc=texture(uTA,vec3(vU,vL)), tn=texture(uTB,vec3(vU,vL)); vec2 nt=tn.rg*2.-1.; s.ao*=tn.b; bool hair=vK>10.5&&vK<11.5, eye=vK>15.5&&vK<16.5;
   bool bicho=vK>39.5; /* animals: 40 a short coat, 41 what is wet (eyes, nose), 42 anything else; their colour is in the corners */
   if(abs(vK-43.)<.5){
-    s.a=tc.rgb; s.trans=.58; s.r=.74;
+    // The green plane separates skin from hair, beard and iris.
+    float skin=tn.g;
+    s.a=tc.rgb; s.trans=.76*skin; s.r=mix(.80,.65,skin);
+    gC=skin*clamp(length(fwidth(N))/max(length(fwidth(vP)),1e-5)*.0125-.12,0.,1.);
+    gO=skin*step(.68,vU.y)*step(.425,vU.x)*.54;
     // A lid closes over the iris using the skin just below the brow.
     if(tn.a>.01){
       float lid=smoothstep(.02,.65,vB.w)*tn.a;
       s.a=mix(s.a,texture(uTA,vec3(vU-vec2(0.,.019),vL)).rgb,lid);
-      s.cc=.015*tn.a*(1.-lid);
+      // The iris already carries its catchlight in the portrait.
     }
   } else if(abs(vK-44.)<.5){
     vec3 d=det(cube(vLp,ln,T,B).xy*19.,15.);
@@ -479,6 +504,9 @@ void main(){
   } else if(abs(vK-45.)<.5){
     if(tc.a<.42) discard;
     s.a=tc.rgb; s.r=.58;
+  } else if(abs(vK-47.)<.5){
+    // Pigment is per fibre. Avoid the sheet's fabric normal and metal channels.
+    s.a=vec3(1.); s.ao=mix(.68,1.,vU.x); s.r=.76;
   } else if(bicho){
     s.a=vec3(1.); s.ao=clamp(vC.a,0.,1.); nt=vec2(0.); if(vK<40.5) pelagem(s,ln,dist); else if(vK<41.5) s.cc=1.;
   }
@@ -584,9 +612,9 @@ void main(){
 #endif
   vec3 c=shade(s,vP);
 #ifdef SKIN
-  // The portrait already carries soft key lighting. Balance the relief with
-  // diffuse skylight while keeping the same exposure, weather and night cycle.
-  if(abs(vK-43.)<.5) c=mix(c,s.a*(uAmbS*1.15+uSunC*.125),.53);
+  // Skylight softens the portrait without baking sunlight into shaded skin,
+  // hair or the night scene. Direct light and its shadows come from shade().
+  if(abs(vK-43.)<.5) c=mix(c,s.a*uAmbS*s.ao,.27);
 #endif
   c=mix(c,uFlash.rgb,uFlash.a);
 #ifdef SKIN
@@ -656,11 +684,14 @@ attribute vec4 _pbr, acol; varying vec2 vU; varying float vK; flat varying float
 #ifdef SKIN
 uniform highp sampler2D uBones; attribute vec4 skinIndex, skinWeight;
 vec4 skQ,skD;
+${FIOS}
 void bone(float j,float w,int r){ int x=int(j+.5)*2; vec4 a=texelFetch(uBones,ivec2(x,r),0),b=texelFetch(uBones,ivec2(x+1,r),0); if(dot(a,skQ)<0.) w=-w; skQ+=a*w; skD+=b*w; }
 /** Dual quaternion skinning: joints keep their volume when they twist or bend. Returns the root of the person and the model size. */
 vec4 skin(int r,inout vec3 p,inout vec3 n){
   skQ=vec4(0.); skD=vec4(0.); bone(skinIndex.x,skinWeight.x,r); if(skinWeight.y>0.) bone(skinIndex.y,skinWeight.y,r); if(skinWeight.z>0.) bone(skinIndex.z,skinWeight.z,r); if(skinWeight.w>0.) bone(skinIndex.w,skinWeight.w,r);
-  vec4 o=texelFetch(uBones,ivec2(97,r),0); bool mi=o.w<0.; o.w=abs(o.w); float l=1./length(skQ); vec4 q=skQ*l,d=skD*l; p*=o.w; p+=2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz)); n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n); return o;
+  vec4 o=texelFetch(uBones,ivec2(97,r),0); bool mi=o.w<0.; o.w=abs(o.w); float l=1./length(skQ); vec4 q=skQ*l,d=skD*l; p*=o.w; p+=2.*cross(q.xyz,cross(q.xyz,p)+q.w*p)+2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz)); n+=2.*cross(q.xyz,cross(q.xyz,n)+q.w*n);
+  if(abs(_pbr.z*255.-47.)<.5) p+=looseHair(q);
+  return o;
 }
 #endif
 void main(){ mat4 M=modelMatrix; vec3 pos=position; vU=vec2(0.); vK=0.; vL=0.;

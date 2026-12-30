@@ -1,6 +1,7 @@
 // The five references are registered in the pixel coordinates of portrait 5.
 // Shape and UV baking share the same cross sections. No camera-facing planes.
 import sharp from 'sharp';
+import { fios } from './prefeito-fios.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import atlas from '../../src/gfx/atlas.json' with { type:'json' };
@@ -116,7 +117,8 @@ function faceWeights(x,y,z,lower){
   return {ids,ws};
 }
 
-export function rosto({lod,vertex,panel,uv,pbr,tri}){
+export function rosto(context){
+  const {lod,vertex,panel,uv,pbr,tri}=context;
   function skin(p,n,t,weight){
     const i=vertex({p,normal:n,...weight},0xffffff);
     uv[2*i]=t[0]; uv[2*i+1]=t[1];
@@ -147,6 +149,10 @@ export function rosto({lod,vertex,panel,uv,pbr,tri}){
       prev=row;
     }
   }
+  fios(context,(u,y)=>{
+    const q=point(u,y);
+    return {p:xyz(q),...faceWeights(...q,false)};
+  });
   // Recessed oral cavity. At rest it lies entirely behind the sculpted lips.
   panel(12,4,(u,v)=>{
     const t=u*2-1;
@@ -210,18 +216,27 @@ function project(refs,u,y,row){
   const [x,,z]=referencePoint(u,y,row), a=Math.abs(angle(u)), X=Math.abs(x);
   const scalp=y<184 || (y<310 && z<1080);
   const fill=scalp ? hair : y>287 ? beard : [180,123,95];
-  const front=edge(colour(face,231+x*.988,y),fill);
+  // The front photograph includes a stripe of silver hair at the temple.
+  // Draw that boundary from the profile only, with skin under its edge.
+  const templeInset=smooth(47,67,X)*smooth(166,191,y)*smooth(237,214,y);
+  const front=edge(colour(face,231+x*(.988-.16*templeInset),y),fill);
   // Register the profiles at the tragus. Ears have their own separate islands.
-  let Z=z;
+  // At the temples the profile photo sees the hairline further back
+  // than a frontal projection. Register the sideburn before blending.
+  const hairline=smooth(143,176,y)*smooth(258,223,y);
+  let Z=z-16*hairline*smooth(1070,1113,z);
   if(y>228&&y<312)Z+=smooth(228,246,y)*smooth(312,298,y)*smooth(1079,1064,z)*smooth(1010,1030,z)*(z<1045?1019-z:1073-z);
   const side=edge(colour(face,Z,y),fill);
   const other=edge(x<0?colour(right,465+(Z-1046)*.69,y*.687):colour(left,490-(Z-1046)*.69,y*.687),fill);
   const temple=blend(side,other,.21*smooth(1155,1080,z)*smooth(344,280,y));
   // Use the back plate for the nape. Fade behind the ear, never over the eyes.
   const nape=edge(colour(back,480-x*.67,Math.min(219,y*.676)),fill);
-  const towardSide=smooth(.59,1.01,a)*smooth(32,49,X)+smooth(1.25,1.7,a)*(1-smooth(32,49,X));
+  const towardSide=mix(smooth(1.25,1.7,a),smooth(.59,1.01+.12*hairline,a),smooth(32,49,X));
   let rgb=blend(front,temple,towardSide);
   if(y<165) rgb=blend(rgb,temple,smooth(.44,1.4,a)*.5);
+  // All longitudes meet at the crown. Don't project the pale studio
+  // backdrop into this small cap when the profile is tangent to the camera.
+  rgb=blend(rgb,hair,smooth(117,104,y)*smooth(81,150,rgb[1]));
   rgb=blend(rgb,nape,smooth(1.94,2.56,a)*smooth(350,314,y));
   if(y>326) rgb=blend(rgb,beard,smooth(327,360,y)*smooth(1.35,2.8,a)*.66);
   // Retain small iris highlights, and store a lid mask for the blink shader.
@@ -289,6 +304,31 @@ async function shield(size){
   </g></svg>`;
   return sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
 }
+// Remove broad changes in photographic exposure before applying game lights.
+// A skin-weighted neighbourhood keeps the eye sockets and the beard out of
+// the colour estimate. Preserve local detail (pores, lines, lips and stubble).
+async function diffuse(data,skin,S){
+  const sums=Buffer.alloc(S*S*3);
+  for(let i=0;i<skin.length;i++){
+    const k=i*3;
+    sums[k]=Math.round(data[k+1]*skin[i]/255);
+    sums[k+1]=skin[i];
+  }
+  const low=await sharp(sums,{raw:{width:S,height:S,channels:3}}).blur(16).raw().toBuffer();
+  for(let i=0;i<skin.length;i++){
+    const k=i*3, w=skin[i]/255;
+    if(!w)continue;
+    const mean=low[k]*255/Math.max(low[k+1],1);
+    const g=data[k+1], amount=w*smooth(12,90,low[k+1]);
+    const correction=Math.max(-36,Math.min(36,(129-mean)*.51))+(129-g)*.09;
+    // Rein in the orange cast of highlights and the red of shaded temples.
+    const tone=[g+52,g,g-26];
+    for(let c=0;c<3;c++){
+      const value=mix(data[k+c],tone[c],.30*w)+amount*correction;
+      data[k+c]=Math.round(Math.min(255,Math.max(0,value)));
+    }
+  }
+}
 export async function preparar(dir){
   const refs=await Promise.all([1,2,3,4,5].map(async n=>{
     const pic=await sharp(join(dir,n+'-Foto-'+n+'.jpg')).removeAlpha().raw().toBuffer({resolveWithObject:true});
@@ -298,6 +338,7 @@ export async function preparar(dir){
   }));
   const S=1024, L=S*S, data=Buffer.alloc(L*3), mask=Buffer.alloc(L), alpha=Buffer.alloc(L,255);
   const crest=await shield(320), folds=Buffer.alloc(L,128);
+  const skin=Buffer.alloc(L), ao=Buffer.alloc(L,255);
   for(let j=0;j<S;j++){
     const v=(j+.5)/S, y=Math.min(388,Math.max(104,104+284*(v-.012)/.625)), row=section(y);
     for(let i=0;i<S;i++){
@@ -307,6 +348,9 @@ export async function preparar(dir){
       if(v<.655){
         rgb=project(refs,u,y,row);
         mask[k]=Math.round(rgb[3]*255);
+        const warm=smooth(14,53,rgb[0]-rgb[2])*smooth(54,109,rgb[0]);
+        skin[k]=Math.round(255*warm*(1-rgb[3]));
+        ao[k]=Math.round(255-17*rgb[3]);
       } else if(u<.344){
         const x=i-16,Y=j-688;
         const p=4*(x+Y*320);
@@ -317,22 +361,32 @@ export async function preparar(dir){
         const vNeck=sat((v-.746)/.168);
         const col=colour(refs[4],177+110*(.5+.5*s),393+45*vNeck);
         const side=edge(colour(refs[4],1031+c*19+7*vNeck,325+40*vNeck),[149,94,68]);
-        const rgbNeck=blend(side,col,smooth(-.15,.71,c));
-        rgb=blend(rgbNeck,[182,120,84],.24);
+        // The collar and beard on the plates are not neck albedo. Keep
+        // only skin detail and let the jaw cast a graded contact shadow.
+        const neck=blend(side,col,smooth(-.15,.71,c));
+        const detail=smooth(22,53,neck[0]-neck[2])*smooth(75,139,neck[0]);
+        const tendon=bell((Math.abs(s)-.67+.34*vNeck)/.145);
+        const throat=bell(s/.19,(vNeck-.54)/.22)*smooth(.33,.9,c);
+        const form=6*tendon+5*throat-6*bell((Math.abs(s)-.77+.34*vNeck)/.09);
+        rgb=blend([182,132,105],neck,.40*detail).map(q=>q+form);
+        skin[k]=255;
+        const chin=smooth(.882,.802,v+.041*(1-c));
+        ao[k]=Math.round(253-77*chin-24*smooth(.86,.94,v));
       } else {
         const a=u>.69, z=1015+66*(u-(a?.71:.43))/.24, yy=238+84*(v-.687)/.28;
         const side=a ? colour(refs[0],465+(z-1045)*.69,yy*.685) : colour(refs[3],489-(z-1045)*.69,yy*.685);
         rgb=blend(edge(colour(refs[4],z,yy),[165,100,78]),edge(side,[165,100,78]),.32);
+        skin[k]=Math.round(255*smooth(11,41,rgb[0]-rgb[2]));
       }
       for(let d=0;d<3;d++)data[k*3+d]=Math.min(255,Math.round(rgb[d]));
     }
   }
-  // Same packed colour/normal/AO/opacity format as the cast's array texture.
+  await diffuse(data,skin,S);
+  // Red is reserved for cloth folds. Green holds the portrait's skin mask.
   for(const size of [1024,512,256]){
     const folder=fileURLToPath(new URL('../../public/assets/p/t'+size+'/',import.meta.url));
     const channel=src=>sharp(src,{raw:{width:S,height:S,channels:1}}).resize(size,size).greyscale().raw().toBuffer();
-    const plane=v=>Buffer.alloc(size*size,v);
-    const maps=Buffer.concat([await channel(folds),plane(128),plane(255),await channel(alpha),await channel(mask)]);
+    const maps=Buffer.concat([await channel(folds),await channel(skin),await channel(ao),await channel(alpha),await channel(mask)]);
     await sharp(data,{raw:{width:S,height:S,channels:3}}).resize(size,size).sharpen({sigma:.8,m1:.55,m2:1.15}).webp({quality:97,smartSubsample:true}).toFile(join(folder,'prefeitoc.webp'));
     await sharp(maps,{raw:{width:size,height:size*5,channels:1}}).webp({lossless:true}).toFile(join(folder,'prefeiton.webp'));
   }

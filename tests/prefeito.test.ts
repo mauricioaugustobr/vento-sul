@@ -68,6 +68,10 @@ it('move o topete de forma gradual sem arrastar a raiz nem o rosto nos três ní
       }
       const y = pos[v * 3 + 1], z = pos[v * 3 + 2];
       // Allow 0.1 mm for GLB position quantization at the hairline.
+      if (pbr[v * 4 + 2] === 47) {
+        if (y < 1.6879 || head + hair !== 255) leaks++;
+        continue;
+      }
       if (hair && (pbr[v * 4 + 2] !== 43 || y < 1.7239 || head + hair !== 255)) leaks++;
       if (pbr[v * 4 + 2] !== 43 || z < .08) continue;
       if (y > 1.71 && y < 1.724 && head === 255) roots++;
@@ -78,6 +82,49 @@ it('move o topete de forma gradual sem arrastar a raiz nem o rosto nos três ní
     expect(roots, 'raiz, nível ' + lod).toBeGreaterThan(0);
     expect(partial.size, 'gradação, nível ' + lod).toBeGreaterThan(2);
     expect(peak, 'topete, nível ' + lod).toBeGreaterThan(63);
+  }
+});
+
+it('mantém cada fio do prefeito conectado da raiz à ponta e separado dos vizinhos', async () => {
+  const minimum = [320, 100, 30];
+  for (const { idx, nv, uv, pbr, lod } of await unpack(file('prefeito.glb'))) {
+    // Meshopt reorders vertices. Follow triangle edges, never vertex order or
+    // seed alone (two seeds can coincide after 14-bit UV quantization).
+    const links = new Map<number, number[]>();
+    for (let v = 0; v < nv; v++) if (pbr[v * 4 + 2] === 47) links.set(v, []);
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+      if (!links.has(a) && !links.has(b) && !links.has(c)) continue;
+      if (!links.has(a) || !links.has(b) || !links.has(c)) throw Error('Fio soldado ao corpo, nível ' + lod);
+      links.get(a)!.push(b, c);
+      links.get(b)!.push(c, a);
+      links.get(c)!.push(a, b);
+    }
+    const seeds = new Set<number>(), visited = new Set<number>();
+    let strands = 0, broken = 0;
+    for (const first of links.keys()) {
+      if (visited.has(first)) continue;
+      const seed = uv![first * 2 + 1], pending = [first], rings = new Map<number, number>();
+      seeds.add(seed);
+      strands++;
+      while (pending.length) {
+        const v = pending.pop()!;
+        if (visited.has(v)) continue;
+        visited.add(v);
+        const u = uv![v * 2];
+        rings.set(u, (rings.get(u) ?? 0) + 1);
+        if (uv![v * 2 + 1] !== seed) broken++;
+        for (const n of links.get(v)!) if (!visited.has(n)) pending.push(n);
+      }
+      // Each tube needs its own triangular root and tip. A loose segment
+      // cannot borrow either end from another component of the same seed.
+      const levels = [...rings.keys()];
+      if (Math.min(...levels) > 4 || Math.max(...levels) < 65531 ||
+          [...rings.values()].some(count => count !== 3)) broken++;
+    }
+    expect(broken, 'continuidade dos fios, nível ' + lod).toBe(0);
+    expect(strands, 'quantidade de fios, nível ' + lod).toBeGreaterThanOrEqual(minimum[lod]);
+    expect(seeds.size, 'variação dos fios, nível ' + lod).toBeGreaterThanOrEqual(.9 * strands);
   }
 });
 
@@ -145,7 +192,16 @@ it.each([256, 512, 1024])('carrega o retrato e o brasão com máscara na resolu�
   expect(await colour.metadata()).toMatchObject({width:s, height:s});
   expect(await maps.metadata()).toMatchObject({width:s, height:s*5});
   const data = await maps.greyscale().raw().toBuffer();
-  const alpha = (u: number, v: number) => data[(s*3 + Math.floor(v*s))*s+Math.floor(u*s)];
+  const sample = (layer: number, u: number, v: number) => data[(s*layer + Math.floor(v*s))*s+Math.floor(u*s)];
+  // The forehead and ears receive soft skin lighting. Keep hair and iris
+  // out of it, preserving the independent mask for blinking.
+  expect(sample(1,.5,.21)).toBeGreaterThan(225);
+  expect(sample(1,.51,.79)).toBeGreaterThan(225);
+  expect(sample(1,.5,.06)).toBeLessThan(20);
+  expect(sample(1,.606,.32)).toBeLessThan(20);
+  expect(sample(4,.606,.32)).toBeGreaterThan(230);
+  expect(sample(2,.36,.79)).toBeLessThan(sample(2,.382,.78)-30);
+  const alpha = (u: number, v: number) => sample(3,u,v);
   expect(alpha(.17,.84)).toBeGreaterThan(235);
   expect(alpha(.027,.69)).toBeLessThan(20);
 });
