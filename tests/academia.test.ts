@@ -1,0 +1,150 @@
+import { beforeAll, describe, it, expect } from 'vitest';
+import { fresh, importGame } from '../src/core/save.ts';
+import type { Game } from '../src/game/game.ts';
+import { Director } from '../src/game/director.ts';
+import { VIVA } from '../src/world/lares.ts';
+import { CONVES } from '../src/world/casco.ts';
+import type { Acao } from '../src/world/plantas.ts';
+import { newGame, run } from './headless.ts';
+
+let g: Game, d: Director;
+beforeAll(async () => {
+  g = await newGame(); g.spawnPlayer('teo', 0, 20, 0, 0);
+  d = g.dir = new Director(g);
+});
+function usar(a: Acao) {
+  const P = g.player, E = g.predios;
+  const ponto = E.nivel.pontos.find(e => e.a === a)!;
+  expect(ponto, a).toBeDefined();
+  const p = E.W(ponto.x, ponto.y + .05, ponto.z);
+  P.warp(p.x, p.y, p.z, ponto.r + E.casa!.i.r);
+  run(g, .28);
+  return E.offer();
+}
+describe('Treinos na rua e a bordo', () => {
+  it('entra no Viva, treina, acelera e sai sem perder o controle', () => {
+    d.load({ ...fresh(), done: ['m1'] }); d.couple('teo');
+    g.police?.clear(true);
+    const E = g.predios, P = g.player, loja = d.places.find(e => e.kind === 'academia')!;
+    expect(loja).toBeDefined();
+    P.warp(loja.x, loja.y + .05, loja.z, 0); run(g, .45);
+    expect(loja.when?.()).toBe(true);
+    loja.use(); expect(P.control).toBe(false);
+    expect(run(g, 4, () => P.control)).toBe(true);
+    expect(E.dentro).toBe(true); expect(E.casa?.lar?.id).toBe(VIVA);
+    for (const a of ['roupas', 'compras', 'cabelo', 'manicure'] as const) expect(usar(a), a).toBeTruthy();
+    for (const a of ['esteira', 'bici_e', 'halteres'] as const) {
+      const oferta = usar(a);
+      expect(oferta, a).toBeTruthy();
+      oferta!.use(); run(g, .2);
+      expect(E.treino.serie?.modo, a).toBe(a);
+      expect(P.control).toBe(false);
+      E.offer()!.use(); run(g, .5);
+      expect(E.treino.serie!.tempo).toBeGreaterThan(.85);
+      expect(P.me.an.r.hip.every(Number.isFinite)).toBe(true);
+      E.offer()!.alt!.use(); run(g, .15);
+      expect(P.control).toBe(true); expect(P.me.an.conviva).toBeUndefined();
+      expect(d.save.treinos).toBeUndefined(); expect(g.cam.shot).toBeFalsy();
+    }
+    usar('halteres')!.use();
+    expect(run(g, 14, () => !E.treino.serie, 1 / 15)).toBe(true);
+    expect(d.save.treinos).toEqual({ teo: 1 });
+    expect(P.control).toBe(true); expect(P.me.an.conviva).toBeUndefined();
+    expect(E.props.faltou.size).toBe(0);
+  });
+  for (const hero of ['teo', 'nando'] as const) it(hero + ' passa pelo vestiário, escolhe o uniforme e recupera as roupas da rua', () => {
+    const E = g.predios, P = g.player, loja = d.places.find(e => e.kind === 'academia')!;
+    const s = fresh(); s.hero = hero;
+    s.veste[hero] = { blusa: 'regata.3', calca: 'jeans.0', pe: 'chinelo.0' };
+    d.load(s); d.couple(hero); g.police?.clear(true);
+    const antes = [...P.me.pecas], cores = { ...P.me.outfit };
+    P.warp(loja.x, loja.y + .05, loja.z, 0); run(g, .5); loja.use(); run(g, 2.4);
+    expect(E.dentro).toBe(true);
+    expect(P.me.pecas).toEqual(antes);
+    const a = E.nivel.pontos.find(q => q.a === 'vestiario')!;
+    const ir = (x: number, z: number) => {
+      const w = E.W(x, a.y, z);
+      P.control = false; P.script = { x: w.x, z: w.z, speed: 2.2 };
+      const ok = run(g, 4.1, () => !P.script);
+      P.control = true; P.script = null;
+      expect(ok, JSON.stringify(E.L(P.pos))).toBe(true);
+    };
+    ir(0, a.z); run(g, .16);
+    const uniforme = [...P.me.pecas];
+    expect(uniforme).toContain(hero === 'teo' ? 'teo.legging' : 'nando.bermuda');
+    expect(uniforme.some(n => n.includes('.tenis'))).toBe(true);
+    E.offer()!.use(); run(g, .16);
+    expect(d.save.uniformes?.[hero]).toBe(1);
+    const segundo = { ...P.me.outfit };
+    ir(0, a.z - 2.02); run(g, .2);
+    expect(P.me.outfit).toEqual(segundo);
+    const salvo = structuredClone(d.snapshot());
+    expect(salvo.veste[hero]).toEqual(s.veste[hero]);
+    E.fecha(); expect(P.me.pecas).toEqual(antes); expect(P.me.outfit).toEqual(cores);
+    d.load(salvo); run(g, .5);
+    expect(P.me.outfit).toEqual(segundo);
+    ir(0, a.z + 1.56); run(g, .15);
+    expect(P.me.pecas).toEqual(antes); expect(P.me.outfit).toEqual(cores);
+    ir(0, a.z - 2.02); run(g, .2);
+    d.couple(hero === 'teo' ? 'nando' : 'teo'); run(g, .4);
+    expect(P.me.pecas).toContain(hero === 'teo' ? 'nando.bermuda' : 'teo.legging');
+    ir(0, a.z + 1.56); run(g, .15);
+    expect(P.me.pecas).toContain(P.me.id + '.jaqueta');
+  });
+  it('prévia não cobra, corte segue o dono e só Téo pinta as unhas', () => {
+    const E = g.predios, P = g.player;
+    d.load({ ...fresh(), money: 100, done: ['m1'] }); d.couple('teo');
+    g.police?.clear(true);
+    const prev = E.salao.catalogo('cabelo')!, item = prev.items()[1];
+    item.peek?.(); expect(P.me.corte).toBe(1); prev.leave?.();
+    expect(P.money).toBe(100); expect(P.me.corte).toBe(0);
+    expect(item.buy()).toBe(false);
+    const cabelo = E.salao.catalogo('cabelo')!, novo = cabelo.items()[2];
+    expect(novo.buy()).toBe(true); expect(novo.buy()).toBe(false);
+    cabelo.leave?.(); expect(P.me.corte).toBe(2);
+    const unha = E.salao.catalogo('manicure')!;
+    expect(unha.items()[3].buy()).toBe(true); unha.leave?.();
+    expect(P.me.esmalte).toBe(3); expect(P.money).toBe(33);
+    const salvo = importGame(JSON.stringify(d.save))!;
+    expect(salvo.cortes).toEqual({ teo: 2 });
+    d.load(salvo); expect(P.me.esmalte).toBe(3); expect(P.me.corte).toBe(2);
+    d.couple('nando');
+    expect(P.me.corte).toBe(0); expect(P.me.esmalte).toBe(0);
+    expect(E.salao.catalogo('manicure')).toBeNull();
+    const loja = E.salao.catalogo('cabelo')!;
+    expect(loja.items()[3].buy()).toBe(false);
+    P.money += 20; expect(loja.items()[3].buy()).toBe(true); loja.leave?.();
+    expect(P.me.corte).toBe(3); d.couple('teo');
+    expect(P.me.corte).toBe(2); expect(P.me.esmalte).toBe(3);
+    expect(importGame(JSON.stringify({ ...salvo, esmalte: 7 }))).toBeNull();
+    expect(importGame(JSON.stringify({ ...salvo, treinos: { nando: -2 } }))).toBeNull();
+  });
+  it('reserva só as estações livres no quinto convés e separa a resistência dos dois', () => {
+    d.load({ ...fresh(), done: ['m1'], hero: 'nando', treinos: { teo: 2 } }); d.couple('nando');
+    g.police?.clear(true);
+    const E = g.predios, P = g.player, s = g.lay.spots.navio;
+    P.warp(s.x, g.phys.floor(s.x, s.z, 8) + .05, s.z, s.r); run(g, 1);
+    expect(E.casa === E.navio).toBe(true);
+    const q = E.W(-49, CONVES[4] + .04, -5);
+    P.warp(q.x, q.y, q.z, 0); E.monta(4); run(g, .4);
+    expect(E.nivel.k).toBe(4);
+    expect(E.nivel.pontos.filter(t => t.a === 'vestiario')).toHaveLength(2);
+    expect(P.me.pecas).toContain('nando.bermuda');
+    for (const [a, n] of [['halteres', 2], ['esteira', 3], ['bici_e', 5]] as const) {
+      expect(E.nivel.pontos.filter(p => p.a === a)).toHaveLength(n);
+      const oferta = usar(a);
+      expect(oferta, a).toBeTruthy(); oferta!.use(); run(g, .24);
+      expect(E.treino.serie?.modo).toBe(a);
+      if (a !== 'bici_e') E.treino.parar();
+    }
+    expect(run(g, 17, () => !E.treino.serie, 1 / 15)).toBe(true);
+    expect(d.save.treinos).toEqual({ teo: 2, nando: 1 });
+    expect(P.control).toBe(true);
+    usar('esteira')!.use(); P.me.hp -= 2; run(g, .16);
+    expect(E.treino.serie).toBeNull(); expect(P.control).toBe(true);
+    expect(d.save.treinos?.nando).toBe(1);
+    const fora = E.W(-27.8, CONVES[4] + .04, -9.4);
+    P.warp(fora.x, fora.y, fora.z, 0); run(g, .2);
+    expect(P.me.pecas).toContain('nando.jaqueta');
+  });
+});

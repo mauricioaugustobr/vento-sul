@@ -14,6 +14,11 @@ export interface SavedCar { id: string; c1: number; c2: number; kit: string; box
 export interface Carona extends SavedCar { hp: number; dirt: number; dono: number }
 export interface Save {
   /** Interior to stream before restoring a saved position. */ moradia?: string;
+  /** Séries completas e aparência são individuais. A carteira continua compartilhada. */
+  uniformes?: Partial<Record<Quem, number>>;
+  treinos?: Partial<Record<Quem, number>>;
+  cortes?: Partial<Record<Quem, number>>;
+  esmalte?: number;
   v: 1; /** who is being played */ hero: Quem; /** every garment in the wardrobe, and what each of the two is wearing */ armario: string[]; veste: Record<Quem, Look>; /** fan shirt worn as the top */ camisas: Record<Quem, string>; /** missions passed, in order */ done: string[]; /** best time and medal (3 gold, 2 silver, 1 bronze) */ best: Record<string, { t: number; medal: number }>; money: number; guns: Partial<Record<Gun, Own>>; gun: Gun; /** vests owned with what each still takes, the one being worn, and the things in the bag */ coletes: Partial<Record<Colete, number>>; colete: Colete | ''; coisas: Partial<Record<Coisa, number>>; garage: SavedCar[]; /** who bought each apartment; both heroes have the keys */ imoveis: Record<string, Quem>; pipas: number[]; /** states whose dish has been tasted */ sabores: string[]; races: Record<string, number>; flags: Record<string, number>; stats: Record<string, number>; mail: { from: string; key: string; seen: boolean }[]; x: number; y: number; z: number; yaw: number; time: number; weather: Weather; armor: number; chute: boolean; played: number;
   /** city where the game goes on, how one is arriving there (empty once arrived), and in which car */ cidade: string; chega: '' | 'estrada' | 'onibus' | 'aviao' | 'navio'; carona: Carona | null; /** cities seen, and sights stamped in the passport as city.sight */ visitadas: string[]; postais: string[]; /** paid for on the telephone and not here yet */ pedidos?: Pedido[];
 }
@@ -42,6 +47,12 @@ function ok(raw: unknown): raw is Save {
     || !['limpo', 'nublado', 'neblina', 'chuva', 'temporal'].includes(s.weather)
     || destino(s.cidade).id !== s.cidade || !['', 'estrada', 'onibus', 'aviao', 'navio'].includes(s.chega)
     || !strings(s.visitadas) || !strings(s.postais) || !s.garage.every(car)) return false;
+  const individuais = (perfil: unknown, max: number) => perfil === undefined || (record(perfil)
+    && Object.entries(perfil).every(([q, n]) => (q === 'teo' || q === 'nando') && typeof n === 'number'
+      && Number.isSafeInteger(n) && n >= 0 && n <= max));
+  if (!individuais(s.uniformes, 1) || !individuais(s.treinos, Number.MAX_SAFE_INTEGER) || !individuais(s.cortes, 3)
+    || (s.esmalte !== undefined && (!Number.isInteger(s.esmalte) || s.esmalte < 0 || s.esmalte > 6))
+    || (s.moradia !== undefined && typeof s.moradia !== 'string')) return false;
   const c = s.carona;
   if (c !== null && !(car(c) && Number.isFinite(c.hp) && Number.isFinite(c.dirt) && Number.isInteger(c.dono)
     && (c.dono === -1 || s.garage[c.dono]?.id === c.id))) return false;

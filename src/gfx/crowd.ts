@@ -18,6 +18,14 @@ export class Crowd extends BatchBase {
   alloc(id: string): number { const i = this.free.pop(); if (i === undefined) return -1; const I = this.pool.ids; this.lods[i] = [0, 1, 2].map((l) => I.get(id + '/body.' + l) ?? I.get(id + '/body.1')).filter((g): g is number => g !== undefined); this.vis[i] = 1; this.top = Math.max(this.top, i + 1); this.dress(i, this.defs.get(id)!); return i; }
   /** Which painted shirt the top shows: a layer of the shirt texture, or none. Call it after dress(). */
   estampa(i: number, camada: number) { this.data[(i * ROW + COLS + 2) * 4 + 3] = 2 + camada; }
+  /** The spare alpha of hair / eyes selects a hairstyle and enamel without
+   * changing the texture layout used by garments, reflections and animation. */
+  salao(i: number, id: string, corte: number, esmalte: number) {
+    if (i < 0 || (id !== 'teo' && id !== 'nando')) return;
+    const k = (i * ROW + COLS) * 4;
+    this.data[k + 7] = corte > 0 ? corte + (id === 'teo' ? 1 : 4) : 1;
+    this.data[k + 27] = id === 'teo' ? 1 + esmalte : 1;
+  }
   /** told when a row becomes free */ solta: (i: number) => void = () => {};
   release(i: number) { if (i < 0 || !this.lods[i]) return; this.solta(i); this.lods[i] = null; this.vis[i] = 0; this.free.push(i); }
   /** Colours of skin, hair, top, bottom, shoes, accessories and eyes (kinds 10..16); `o` overrides the model's own as 0xRRGGBB. */

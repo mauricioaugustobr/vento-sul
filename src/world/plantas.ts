@@ -1,14 +1,14 @@
 // Floor plans: what lies behind the doors of the buildings. A lobby, a corridor with a furnished flat, a hotel room, an office, the way out to the roof. Everything in the coordinates of the building.
 import { Rng } from '../core/math.ts';
-import { Obra, PISO, mt, type Lado, type Mt, type Vao } from './obra.ts';
+import { Obra, PISO, mt, type Lado, type Movel, type Mt, type Vao } from './obra.ts';
 import { janelas, piso, planta, sacada, teto, type Caixa, type Predio } from './predios.ts';
 
 export type Papel = 'zefa' | 'porteiro' | 'recepcao' | 'morador' | 'hospede' | 'firma' | 'cafe' | 'marujo' | 'capitao' | 'maquinista' | 'garcom' | 'cozinheiro' | 'pianista' | 'cantora' | 'danca' | 'plateia' | 'crianca' | 'vendedor' | 'camareira' | 'atleta' | 'massagista' | 'banhista' | 'dj';
 export interface Gente { papel: Papel; x: number; y: number; z: number; r: number; loop: string }
-export type Acao = 'balcaoZefa' | 'armario' | 'televisao' | 'cafe' | 'agua' | 'cama' | 'campainha' | 'paraquedas' | 'prato' | 'drinque' | 'fliper' | 'cantar' | 'piano' | 'karaoke' | 'massagem' | 'roupas' | 'lembranca' | 'viagem' | 'leme';
-export interface Ponto { a: Acao; x: number; y: number; z: number; r: number; raio?: number }
+export type Acao = 'vestiario' | 'compras' | 'esteira' | 'bici_e' | 'halteres' | 'cabelo' | 'manicure' | 'balcaoZefa' | 'armario' | 'televisao' | 'cafe' | 'agua' | 'cama' | 'campainha' | 'paraquedas' | 'prato' | 'drinque' | 'fliper' | 'cantar' | 'piano' | 'karaoke' | 'massagem' | 'roupas' | 'lembranca' | 'viagem' | 'leme';
+export interface Ponto { a: Acao; x: number; y: number; z: number; r: number; raio?: number; aparelho?: Movel }
 /** One storey ready to be drawn, walked on and lived in. */
-export interface Nivel { k: number; o: Obra; /** floor and clear height */ y: number; h: number; /** outline of the rooms: x0 z0 x1 z1 */ sala: [number, number, number, number]; /** what is cut out of the model of the building: x0 x1 y0 y1 z0 z1 */ furos: number[][]; gente: Gente[]; pontos: Ponto[]; /** the rest of the building, as boxes */ casca: Caixa[]; /** middle of the front door */ xd: number; /** open half of a balcony door: the camera stays on the same side as the player */ vidraca: Caixa | null; /** number shown on the doors */ nome: string; /** a level with several houses, as on the ship: outline of every room (like `sala`), its floor and height */ salas?: number[][] }
+export interface Nivel { academia?: [number, number, number, number][]; k: number; o: Obra; /** floor and clear height */ y: number; h: number; /** outline of the rooms: x0 z0 x1 z1 */ sala: [number, number, number, number]; /** what is cut out of the model of the building: x0 x1 y0 y1 z0 z1 */ furos: number[][]; gente: Gente[]; pontos: Ponto[]; /** the rest of the building, as boxes */ casca: Caixa[]; /** middle of the front door */ xd: number; /** open half of a balcony door: the camera stays on the same side as the player */ vidraca: Caixa | null; /** number shown on the doors */ nome: string; /** a level with several houses, as on the ship: outline of every room (like `sala`), its floor and height */ salas?: number[][] }
 
 export const CAB = { w: 0.8, d: 0.75, h: 2.3, /** half the doorway */ v: 0.46, /** from the wall of the lift door to the middle of the cabin */ r: 0.96, porta: 2.1 };
 type Vs = (Vao & { s: Lado })[];

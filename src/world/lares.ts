@@ -8,7 +8,31 @@ export interface Lar {
   id: string; nome: string; preco: number; i: Inst; p: Predio; y0: number;
   entrada: Spot; portao?: [number, number];
 }
-export const ZEFA = 'zefa';
+export const ZEFA = 'zefa', VIVA = 'viva';
+/** A unidade fica no comércio local. A loja usa o vão central da vitrine.
+ * No sobrado antigo é o arco comercial à direita do centro se o número for par. */
+function comercio(l: Layout): Lar | undefined {
+  let melhor: Lar | undefined, custo = Infinity;
+  const enderecos = Object.values(l.spots);
+  for (const i of l.inst) {
+    if (!/^(loj_[abe]|sob_[bdfghj])$/.test(i.n) || i.s < .97 || i.s > 1.04) continue;
+    const loja = i.n.startsWith('loj'), { w, d } = PREFABS[i.n], z = d / 2;
+    const n = Math.round(w / (loja ? 3.6 : 2.35)), bay = (w - (loja ? 0 : .7)) / n;
+    const x = n % 2 ? 0 : bay / 2, vao = loja ? 1.84 : Math.min(1.8, bay * .78);
+    const niveis = [-.75, 0, .75].flatMap(dx => [.22, 1.34].map(dz => piso(l, i, x + dx, z + dz)));
+    const y0 = Math.max(.06, ...niveis.map(y => y + .04)), delta = y0 - Math.min(...niveis);
+    if (y0 > .47 || delta > .4) continue;
+    const entrada = local(i, x, y0, z + 1.43), s = entrada;
+    const valor = Math.hypot(s.x, s.z) * .2 + delta * 380 + (loja ? 0 : 35) + Math.abs(w - 11) * 3;
+    if (valor > custo || enderecos.some(q => Math.hypot(q.x - s.x, q.z - s.z) < 8)) continue;
+    if (l.inst.some(q => q !== i && Math.hypot(q.x - s.x, q.z - s.z) < 2.27) ||
+        l.plants.some(q => Math.hypot(q.x - s.x, q.z - s.z) < 1.65)) continue;
+    custo = valor;
+    melhor = { id: VIVA, i, p: planta(w, d, 0, x, vao, loja ? 4.37 : 3.89, y0 + 2.38),
+      nome: 'Viva', preco: 0, y0, entrada };
+  }
+  return melhor;
+}
 export function local(i: Inst, x: number, y: number, z: number): Spot {
   const c = Math.cos(i.r), s = Math.sin(i.r);
   return { x: i.x + (x * c + z * s) * i.s, y: i.y + y * i.s, z: i.z + (z * c - x * s) * i.s, r: i.r };
@@ -61,5 +85,14 @@ export function lares(l: Layout): Lar[] {
     const { i, p, y0, entrada, gx, gz } = lote;
     lista.push({ id: CIDADE.id + '-casa-' + (n + 1), i, p, y0, entrada, portao: [gx, gz], nome: nomes[n], preco: precos[n] });
   }
+  // Os endereços das casas adquiridas nunca mudam para dar lugar ao comércio.
+  let centro = comercio(l);
+  if (!centro) {
+    const lote = candidatos.filter(q => !lista.some(a => a.i === q.i)).sort((a, b) =>
+      Math.hypot(a.i.x, a.i.z) - Math.hypot(b.i.x, b.i.z))[0];
+    if (lote) centro = { id: VIVA, nome: 'Viva', preco: 0, i: lote.i, p: lote.p,
+      y0: lote.y0, entrada: lote.entrada, portao: [lote.gx, lote.gz] };
+  }
+  if (centro) lista.push(centro);
   return lista;
 }

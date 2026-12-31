@@ -27,9 +27,14 @@ export class Person {
   constructor(g: Game, id: string, x: number, y: number, z: number, yaw = 0, outfit: Outfit = {}) {
     this.g = g; this.id = id; this.def = g.crowd.defs.get(id)!; this.female = this.def.female; this.an = new Anim(this.def); this.slot = g.crowd.alloc(id); this.place(x, y, z, yaw); this.wear(outfit, id === 'teo' || id === 'nando' ? pecas(id, PADRAO[id]) : undefined); this.an.steps = (s, k) => g.step?.(this, s, k); this.an.stroke = (side, speed) => g.stroke?.(this, side, speed); this.age = g.rnd() * 10;
   }
-  /** The fan shirt this person has on (only the two heroes), or nothing. */ camisa = ''; /** the garments of a hero, as files */ pecas: string[] = [];
+  /** The fan shirt this person has on (only the two heroes), or nothing. */ camisa = ''; estampa = ''; /** the garments of a hero, as files */ pecas: string[] = [];
+  corte = 0; esmalte = 0;
+  visual(corte: number, esmalte: number) {
+    this.corte = corte; this.esmalte = this.id === 'teo' ? esmalte : 0;
+    this.g.crowd.salao(this.slot, this.id, this.corte, this.esmalte);
+  }
   /** Colours by clothing slot; the heroes also choose the garments (src/game/roupas.ts). */
-  wear(o: Outfit, pecas?: string[], camisa = '', estampa = camisa) { this.outfit = o; const C = this.g.crowd; if (this.slot < 0) return; C.dress(this.slot, this.def, o); this.camisa = camisa; if (pecas) { this.pecas = pecas; this.g.guarda.veste(this.slot, pecas); } if (estampa) { const n = this.id === 'nando' ? 1 : 0; pinta(n, estampa); C.estampa(this.slot, n); } }
+  wear(o: Outfit, pecas?: string[], camisa = '', estampa = camisa) { this.outfit = o; const C = this.g.crowd; if (this.slot < 0) return; C.dress(this.slot, this.def, o); if (this.corte || this.esmalte) C.salao(this.slot, this.id, this.corte, this.esmalte); this.camisa = camisa; this.estampa = estampa; if (pecas) { this.pecas = pecas; this.g.guarda.veste(this.slot, pecas); } if (estampa) { const n = this.id === 'nando' ? 1 : 0; pinta(n, estampa); C.estampa(this.slot, n); } }
   place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); this.yaw = this.pyaw = yaw; this.lx = x; this.lz = z; this.v.x = this.v.y = this.v.z = 0; this.an.r.setRoot(x, y, z, yaw); }
   get down() { return !!this.rag || this.frozen; }
   /** Chest height point, for aiming and for cameras. */

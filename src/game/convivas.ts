@@ -155,6 +155,15 @@ function work(r: Rig, role: Gente['papel'], t: number) {
 }
 
 /** The treadmill has a moving belt, so the running clip's feet must not pin to the floor. */
+/** The same articulated pedal stroke, stride and arm curl as the passengers. */
+export function exercitar(p: Person, r: Rig, e: Gente, t: number) {
+  if (e.loop === 'sentado') {
+    chair(r, e, t, t, 0, p, false);
+    return true;
+  }
+  return exercise(r, e, t);
+}
+
 function exercise(r: Rig, e: Gente, t: number) {
   if (e.loop === 'trabalha') {
     const c = clip('trote');

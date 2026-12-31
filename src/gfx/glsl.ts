@@ -375,7 +375,42 @@ uniform highp sampler2D uDent; // crash dents: xyz in local space, w = depth
 void main(){
   vec3 pos=position, nor=normal; mat4 M=modelMatrix; float st=uState; vC1=uC1; vC2=uC2;
 #ifdef SKIN
-  int row=int(indice()+.5); M=mat4(1.); if(abs(uSemC.w-float(row))<.5&&naCabeca(skinIndex.x)&&skinWeight.x>.3) pos=uSemC.xyz; vec4 ro=skin(row,pos,nor); M[3].xyz=ro.xyz; st=ro.w<0.?1.:0.; vU=uv; vL=floor(_pbr.w*255.+.5);
+  int row=int(indice()+.5); M=mat4(1.);
+  // Edit the locks in bind space. The original bone still swings the ponytail.
+  if(abs(_pbr.z*255.-11.)<.5){
+    float corte=texelFetch(uBones,ivec2(91,row),0).a;
+    if(corte>1.5&&corte<4.5){
+      // Weight the bind-space shape continuously across the two sets
+      // of skinning weights where the strands meet the nape.
+      vec3 raiz=vec3(0.,1.612,-.088);
+      float f=1.-smoothstep(1.545,1.624,pos.y);
+      if(corte>2.5&&corte<3.5) f=1.-smoothstep(1.578,1.668,pos.y);
+      if(f>0.){
+        vec3 p=pos-raiz;
+        if(corte<2.5){ p.y*=.54; p.x*=.86; p.z*=.91; }
+        else if(corte<3.5){
+          float u=clamp(-p.y/.224,0.,1.);
+          float cheio=sin(u*3.14159);
+          p.x*=1.+.97*cheio;
+          p.y=.012+.046*cos(u*3.14159);
+          p.z=p.z*.65-.059*cheio;
+        }else{
+          p.x+=.075*clamp(-p.y*5.,0.,1.); p.z+=.032; p.y*=.83;
+        }
+        pos=mix(pos,raiz+p,f);
+      }
+    }else if(corte>4.5&&skinIndex.x==4.){
+      float f=smoothstep(1.677,1.755,pos.y);
+      if(corte<5.5){
+        pos.y-=.015*f; pos.x*=1.-.061*f; pos.z=mix(pos.z,.055,.05*f);
+      }else if(corte<6.5){
+        pos.y+=f*(.028+.15*pos.x); pos.x+=.026*f;
+      }else{
+        pos.y+=f*.04*smoothstep(.024,.118,pos.z); pos.z-=.025*f; pos.x*=1.-.05*f;
+      }
+    }
+  }
+  if(abs(uSemC.w-float(row))<.5&&naCabeca(skinIndex.x)&&skinWeight.x>.3) pos=uSemC.xyz; vec4 ro=skin(row,pos,nor); M[3].xyz=ro.xyz; st=ro.w<0.?1.:0.; vU=uv; vL=floor(_pbr.w*255.+.5);
 #elif defined(USE_BATCHING)
   float bi=indice(); mat4 I=getBatchingMatrix(bi); float md=I[0].w, dr=I[1].w; I[0].w=0.; I[1].w=0.; M=M*I;
   #ifdef DENT
@@ -390,6 +425,7 @@ void main(){
   vK=floor(_pbr.z*255.+.5); vB=_pbr; vC=vec4(vK>19.5&&vK<20.5||vK>17.5&&vK<18.5?acol.rgb:toLin(acol.rgb),acol.a); vS=st;
 #ifdef SKIN
   vC1=vK<16.5?texelFetch(uBones,ivec2(90+int(vK-9.5),row),0).rgb:vec3(.5); vC2=texelFetch(uBones,ivec2(vK<10.5?91:95,row),0).rgb; // own tint; second one is the hair colour on skin and the accent colour on clothes
+  if(abs(vK-10.)<.5) vB.w=texelFetch(uBones,ivec2(96,row),0).a-1.;
   if(abs(vK-48.)<.5){
     // Shadow cast by the upper lid stays above the eye as the iris turns.
     vec4 head=texelFetch(uBones,ivec2(8,row),0);
@@ -961,6 +997,24 @@ void main(){
       nt+=(pores.rg*2.-1.)*.40*skin;
       s.r=clamp(s.r+(.60-pores.b)*.24*skin,.385,1.);
       s.a*=(1.+(pores.b-.62)*.19*skin)*(1.+blush*skin*vec3(.05,-.048,-.046));
+    }
+    // Nails in millimetres on Téo's bind mesh. vLp is mirrored for the
+    // second hand and the skinning moves the paint with each finger joint.
+    if(vB.w>.5&&abs(vLp.x)>.416&&vLp.y<.925){
+      vec3 p=vec3(abs(vLp.x),vLp.yz)*1000.;
+      float id=vB.w;
+      bool polegar=p.z>117.;
+      vec3 alvo=polegar?vec3(447.,890.,134.):p.z>92.?vec3(503.,843.,107.):
+        p.z>72.?vec3(505.,831.,83.):p.z>49.?vec3(498.,838.,61.):vec3(484.,861.,39.);
+      vec3 r=p-alvo;
+      vec2 uv=polegar?r.xy/vec2(6.7,8.1):r.zy/vec2(5.6,7.9);
+      float curva=dot(uv*uv,uv*uv);
+      float face=polegar?min(r.z+5.,vLn.z*9.):min(r.x+3.5,abs(vLn.x)*12.);
+      float esmalte=(1.-smoothstep(.68,1.05,curva))*smoothstep(.12,1.65,face);
+      vec3 cor=id<1.5?vec3(.53,.009,.044):id<2.5?vec3(.162,.016,.128):
+        id<3.5?vec3(.99,.316,.182):id<4.5?vec3(.01,.235,.252):
+        id<5.5?vec3(.93,.849,.754):vec3(.822,.048,.207);
+      s.a=mix(s.a,cor,esmalte); s.r=mix(s.r,.19,esmalte); s.trans*=1.-esmalte;
     }
   }
   else if(hair||vK>30.5){

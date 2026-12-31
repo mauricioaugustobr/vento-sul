@@ -1,6 +1,8 @@
 // The symbol set, drawn for this game on a 24 x 24 grid. Shapes use the current text colour.
 const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 export const ICONS: Record<string, string> = {
+  academia: `<path d="M2 11h20v2H2zM3 8h2v8H3zM6 6h3v12H6zM15 6h3v12h-3zM19 8h2v8h-2z" transform="rotate(-35 12 12)"/>`,
+  salao: `<path d="m7 8 13 12M7 16 20 4M8.5 6A3 3 0 1 1 2.5 6a3 3 0 0 1 6 0ZM8.5 18A3 3 0 1 1 2.5 18a3 3 0 0 1 6 0Z" ${S}/>`,
   amanha: `<path d="M2 7 12 2l10 5-4 12H6L2 7Zm0 0 10 5 10-5M12 2v10m-6 7 6-7 6 7M4 22h16" ${S}/>`,
   prefeitura: `<path d="M12 2 22 7v2H2V7zM12 4.8a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" fill-rule="evenodd"/><path d="M4 10.5h3v7H4zm6.5 0h3v7h-3zm6.5 0h3v7h-3zM3.5 19h17v1H22v2H2v-2h1.5z"/>`,
   garagem: `<path d="M2 21V8l10-5 10 5v13h-3V10H5v11zM7 15l1.7-3h6.6l1.7 3v6h-2v-2H9v2H7zm2.2 0h5.6l-.7-1.5H9.9z" fill-rule="evenodd"/>`,

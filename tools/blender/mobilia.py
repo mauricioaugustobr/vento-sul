@@ -179,6 +179,104 @@ def leme(L):
 def esteira(L): P, b = new(.86, 1.9, 1.46); b.box((0, .02, .13), (.80, 1.76, .14), INKC, B3(L, .025), 2); b.box((0, .05, .205), (.52, 1.60, .012), RUBB); [b.tube([(s * .36, -.72, .15), (s * .36, -.62, 1.16), (s * .36, -.30, 1.10)], .026, INX, N(L, 9, 6, 4)) for s in (-1, 1)]; b.box((0, -.66, 1.28), (.78, .07, .34), INKC, B3(L, .02), 2, rot=mv(rx=18)[:3, :3]); b.box((0, -.622, 1.29), (.40, .008, .22), SCREEN, 0, 1, rot=mv(rx=18)[:3, :3]); P.solid(0, .02, 0, .82, 1.8, .22); P.solid(0, -.66, .2, .8, .14, 1.2); return P
 
 
+def vest_armarios(L):
+    """Six powder-coated locker doors and a common plinth."""
+    P, b = new(1.34, .44, 2.04)
+    metal, fundo = Mat('287976', .46, .32), Mat('173e43', .53, .45)
+    b.box((0, 0, .06), (1.28, .39, .11), INKC)
+    b.box((0, 0, 1.057), (1.34, .42, 1.90), fundo, B3(L, .014), 2)
+    for j in range(2):
+        for i in range(3):
+            x, z = .439*(i - 1), .588 + .941*j
+            b.box((x, -.217, z), (.428, .036, .927), metal, B3(L, .008))
+            b.box((x + .147, -.247, z), (.047, .034, .124), INKC, B3(L, .006))
+            b.box((x, -.237, z + .19), (.135, .009, .049), CREAM)
+            if L != 2:
+                for n in range(3):
+                    b.box((x, -.238, z + .285 + n*.034), (.187, .012, .011), fundo)
+                b.tube([(x+.147, -.251, z+.019), (x+.147, -.271, z+.019)], .014, CHR, N(L, 10, 6, 4))
+    b.box((0, 0, 2.012), (1.345, .434, .04), WL, B3(L, .012))
+    P.solid(0, 0, 0, 1.34, .44, 2.04)
+    return P
+
+
+def vest_banco(L):
+    P, b = new(1.28, .39, .48)
+    for x in (-.51, .51):
+        b.tube([(x, -.15, .01), (x, -.143, .408), (x, .143, .408), (x, .15, .01)], .027, INKC, N(L, 12, 7, 5))
+    for y in (-.13, 0, .13):
+        b.box((0, y, .447), (1.28, .122, .058), WL, B3(L, .016), 3)
+    if L < 2:
+        for j in range(2):
+            towel = Mat(('ffe9cb','f39760')[j], .88)
+            cushion(b, (.397, .008, .505 + j * .05), (.34, .30, .052), towel, L, .024)
+    P.solid(0, 0, 0, 1.28, .39, .47)
+    return P
+
+
+def halter(L):
+    """Origin at the middle of the grip for the animated wrist attachment."""
+    P, b = new(.33, .19, .19)
+    n = N(L, 20, 12, 7)
+    b.tube([(-.159, 0, 0), (.159, 0, 0)], .014, CHR, n)
+    for s in (-1, 1):
+        b.revolve([(0, -.04), (.078, -.04), (.091, -.03), (.091, .03), (.078, .04), (0, .04)], RUBB, n, 'x', (.115*s, 0, 0))
+        if L < 2:
+            b.revolve([(.021, -.008), (.052, -.008), (.052, .008), (.021, .008)], Mat('f28639', .48), n, 'x', (.149*s, 0, 0))
+            b.revolve([(.014, -.01), (.03, -.01), (.03, .01), (.014, .01)], CHR, n, 'x', (.065*s, 0, 0))
+    return P
+
+
+def cadeira_salao(L):
+    P, b = new(.74, .98, 1.18)
+    n, couro = N(L, 22, 12, 7), Mat('2d4444', .52)
+    b.revolve([(0, .01), (.324, .01), (.324, .037), (.19, .06), (.078, .08), (.066, .18), (0, .18)], INX, n, 'z')
+    b.tube([(0, 0, .14), (0, 0, .45)], .047, CHR, n)
+    cushion(b, (0, 0, .49), (.58, .51, .15), couro, L, .06)
+    cushion(b, (0, .238, .824), (.56, .133, .6), couro, L, .06, mv(rx=-8)[:3, :3])
+    cushion(b, (0, .279, 1.118), (.33, .149, .178), couro, L, .05)
+    for s in (-1, 1):
+        b.tube([(.298*s, .174, .439), (.298*s, .134, .734), (.298*s, -.184, .734), (.298*s, -.207, .433)], .019, CHR, n)
+        cushion(b, (.298*s, -.015, .733), (.09, .457, .07), couro, L, .032)
+        b.tube([(.18*s, -.18, .46), (.18*s, -.43, .21), (.18*s, -.58, .21)], .016, CHR, n)
+    b.box((0, -.524, .226), (.442, .165, .026), INKC, B3(L, .009))
+    P.solid(0, -.04, 0, .67, .71, 1.08)
+    return P
+
+
+def espelho_salao(L):
+    P, b = new(1.4, .38, 2.26)
+    n, bronze = N(L, 42, 24, 16), Mat('ae7f45', .23, .85)
+    b.revolve([(0, -.054), (.56, -.054), (.582, -.04), (.582, .04), (0, .04)], bronze, n, 'y', (0, 0, 1.596))
+    b.revolve([(0, -.063), (.552, -.063), (.552, -.058), (0, -.058)], LEDW, n, 'y', (0, 0, 1.596))
+    b.revolve([(0, -.068), (.52, -.068), (.52, -.064), (0, -.064)], Mat('9dbfc2', .09, .8), n, 'y', (0, 0, 1.596))
+    b.box((0, -.116, .92), (1.4, .359, .072), WL, B3(L, .022), 2)
+    if L < 2:
+        for j, c in enumerate(('77513a', 'd1e6dc', 'ffe1c0')):
+            garrafa(b, (-.54 + .12*j, -.15, .956), L, c, .17 + .055*(j%2), .043)
+        copo(b, (.52, -.16, .956), L, .105, .052, bronze)
+        for j in range(4):
+            b.tube([(.508 + .009*j, -.16, .97), (.441 + .046*j, -.155, 1.185 + .024*(j%2))], .009, RUBB, 6)
+    P.solid(0, -.11, .89, 1.4, .33, .12)
+    return P
+
+
+def mesa_esmalte(L):
+    P, b = new(1.19, .55, 1.02)
+    legs(b, 1.13, .49, .74, .022, INX, L)
+    b.box((0, 0, .75), (1.18, .544, .069), CERA, B3(L, .026), 2)
+    cushion(b, (-.13, -.12, .818), (.544, .162, .072), Mat('e58b84', .6), L, .035)
+    n = N(L, 12, 8, 5)
+    for j, c in enumerate(('ba1239', '744165', 'f49c82', '1a7f87', 'fff4ea', 'ea466f')):
+        x = -.405 + .104*j
+        b.revolve([(0, 0), (.032, 0), (.032, .053), (.021, .06), (0, .061)], Mat(c, .14), n, 'z', (x, .113, .785))
+        b.tube([(x, .113, .84), (x, .113, .909)], .017, RUBB, n)
+    b.tube([(.46, .16, .783), (.46, .16, 1.033), (.32, .014, 1.042)], .015, CHR, n)
+    b.revolve([(0, -.023), (.078, -.023), (.078, 0), (.052, .032), (0, .032)], INX, n, 'z', (.304, -.01, 1.033))
+    P.solid(0, 0, 0, 1.18, .54, .78)
+    return P
+
+
 def halteres(L):
     P, b = new(1.9, .62, 1.06); [b.tube([(s * .86, .22, 0), (s * .86, .10, 1.02)], .028, INKC, 6) for s in (-1, 1)]; [b.box((0, y, z), (1.84, .26, .03), INKC, 0, 1, rot=mv(rx=16)[:3, :3]) for y, z in ((-.04, .30), (.02, .62), (.08, .94))]; n = N(L, 12, 7, 4)
     if L < 2:
@@ -320,5 +418,5 @@ def totem(L):
     P.solid(0, 0, 0, 1.4, .4, 4.0); P.light((0, -.5, 2.6), 'ffe6b8', 4); return P
 
 
-MOBILIA = dict(fliper=fliper, sinuca=sinuca, mesa_red=mesa_red, bufe=bufe, balcao_b=balcao_b, prat_bar=prat_bar, banqueta=banqueta, fogao_i=fogao_i, bancada_i=bancada_i, poltronas=poltronas, piano=piano, banco_p=banco_p, caixa_som=caixa_som, microfone=microfone, globo=globo, motor_n=motor_n, painel_c=painel_c, leme=leme, esteira=esteira, halteres=halteres, maca=maca, vitrine=vitrine, arara_r=arara_r, manequim=manequim, malas=malas, espreg=espreg, espreg_f=lambda L: espreg(L, True), bar_deck=bar_deck, dj=dj, bici_e=bici_e, supino=supino, puxador=puxador, jardineira=jardineira, fila=fila, tenda=tenda, totem=totem)
+MOBILIA = dict(vest_armarios=vest_armarios, vest_banco=vest_banco, halter=halter, cadeira_salao=cadeira_salao, espelho_salao=espelho_salao, mesa_esmalte=mesa_esmalte, fliper=fliper, sinuca=sinuca, mesa_red=mesa_red, bufe=bufe, balcao_b=balcao_b, prat_bar=prat_bar, banqueta=banqueta, fogao_i=fogao_i, bancada_i=bancada_i, poltronas=poltronas, piano=piano, banco_p=banco_p, caixa_som=caixa_som, microfone=microfone, globo=globo, motor_n=motor_n, painel_c=painel_c, leme=leme, esteira=esteira, halteres=halteres, maca=maca, vitrine=vitrine, arara_r=arara_r, manequim=manequim, malas=malas, espreg=espreg, espreg_f=lambda L: espreg(L, True), bar_deck=bar_deck, dj=dj, bici_e=bici_e, supino=supino, puxador=puxador, jardineira=jardineira, fila=fila, tenda=tenda, totem=totem)
 if __name__ == '__main__': run(MOBILIA)

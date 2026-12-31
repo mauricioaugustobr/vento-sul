@@ -5,7 +5,7 @@ import { SEM_ENTREGA } from '../game/shops.ts';
 import { nameOf, SPEC } from '../physics/specs.ts';
 import { CAST } from '../story/cast.ts';
 import { DESTINOS } from '../world/cidades/index.ts';
-import { ZEFA } from '../world/lares.ts';
+import { VIVA, ZEFA } from '../world/lares.ts';
 import { CIDADE, district } from '../world/map.ts';
 import { button, h, icon } from './dom.ts';
 import type { Hud } from './hud.ts';
@@ -39,7 +39,7 @@ export function garagePanel(H: Hud, go: (x: number, z: number) => void): HTMLEle
     const total = Object.keys(s.imoveis).length;
     list.append(h('b', 'bens', tr(T('Patrimônio', 'Assets', 'Patrimonio')) + ' · ' + total + ' ' + tr(IMOVEIS).toLowerCase() +
       ' · ' + s.garage.length + ' ' + tr(VEICULOS).toLowerCase()));
-    const lares = g.lay.lares.slice().sort((a, b) => Number(!!s.imoveis[b.id]) - Number(!!s.imoveis[a.id]));
+    const lares = g.lay.lares.filter(l => l.id !== VIVA).sort((a, b) => Number(!!s.imoveis[b.id]) - Number(!!s.imoveis[a.id]));
     for (const lar of lares) {
       const { x, z } = lar.entrada, owner = s.imoveis[lar.id], livre = lar.id === ZEFA;
       const title = h('div', 'titulo', icon('casa'), h('div', '', h('b', '', lar.nome), h('small', '', district(x, z) + ' · ' + Math.round(Math.hypot(p.x - x, p.z - z)) + ' m')));
