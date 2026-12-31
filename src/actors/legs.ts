@@ -24,6 +24,32 @@ export class Legs {
   /** Keeps somebody company at their own pace: walks when they walk, runs when they run, and hurries only when left far behind. `junto` walks at their side. */
   segue(q: Person, dt: number, gap: number, junto = false): number {
     const p = this.p.p, d = between(q.p, p), vl = q.auto || q.down ? 0 : Math.hypot(q.v.x, q.v.z); if (vl > 2.7 || d > 13) this.corre = true; else if (d < 5 && vl < 2.4) this.corre = false; this.ladoT -= dt;
+    // A swimmer leaves room for both people's arm strokes and a clear
+    // view behind the leader, including when treading water at rest.
+    if (this.swim && d < 7 && this.g.par?.p === this.p && this.g.player.me === q &&
+        this.g.player.walker.mode === 'agua' && !this.g.player.walker.dive) {
+      const fx = vl > .5 ? q.v.x / vl : Math.sin(q.yaw);
+      const fz = vl > .5 ? q.v.z / vl : Math.cos(q.yaw);
+      const pool = this.g.sea.tanque(q.p.x, q.p.y, q.p.z);
+      const espaco = pool ? 1.79 : 2.08;
+      const dx = q.p.x + fx * (vl * .3 - .32), dz = q.p.z + fz * (vl * .3 - .32);
+      if (this.ladoT <= 0) {
+        this.ladoT = .42;
+        const livre = (s: number) => {
+          const x = dx + fz * s * espaco, z = dz - fx * s * espaco;
+          if (pool ? this.g.sea.tanque(x, q.p.y, z) !== pool :
+              !this.g.sea.isWater(x, z) || this.g.phys.floor(x, z, q.p.y + 2.3) > q.p.y + .16) return false;
+          return !this.g.phys.ray(q.p.x, q.p.y + 1.25, q.p.z, fz * s, 0, -fx * s, espaco + .3, SOLID);
+        };
+        const offset = (p.x - q.p.x) * fz - (p.z - q.p.z) * fx;
+        const s = Math.abs(offset) > .45 ? Math.sign(offset) : this.lado || 1;
+        this.lado = livre(s) ? s : livre(-s) ? -s : 0;
+      }
+      if (this.lado) {
+        this.toward(dx + fz * espaco * this.lado, dz - fx * espaco * this.lado, clamp(vl + 1.24, 1.45, 3.85), dt, .26);
+        return d;
+      }
+    }
     if (junto && !this.corre && vl > 0.45 && d < 4.5) { // side by side, half a step behind
       const fx = q.v.x / vl, fz = q.v.z / vl, at = (s: number) => [q.p.x + fz * s * 0.95 - fx * 0.2, q.p.z - fx * s * 0.95 - fz * 0.2]; if (this.ladoT <= 0) { this.ladoT = 0.5; const now = (p.x - q.p.x) * fz - (p.z - q.p.z) * fx, s = Math.abs(now) > 0.35 ? Math.sign(now) : this.lado, free = (k: number) => !this.g.phys.ray(q.p.x, q.p.y + 0.6, q.p.z, fz * k, 0, -fx * k, 1.3, SOLID); this.lado = free(s) ? s : free(-s) ? -s : 0; }
       if (this.lado) { const [tx, tz] = at(this.lado), ex = tx - p.x, ez = tz - p.z, l = Math.hypot(ex, ez), k = Math.min(1, 1.1 / (l || 1)); let wx = q.v.x + ex * k * 1.1, wz = q.v.z + ez * k * 1.1; const w = Math.hypot(wx, wz), top = 2.12; if (w > top) { wx *= top / w; wz *= top / w; } const n = Math.hypot(wx, wz); if (n < 0.2) { this.stop(); return d; } if (!this.g.phys.ray(p.x, p.y + 0.55, p.z, wx / n, 0, wz / n, 0.8, SOLID)) { this.go(wx, wz); return d; } }

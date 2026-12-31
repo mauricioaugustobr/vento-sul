@@ -23,3 +23,19 @@ describe('casal', () => {
   it('fica no chão depois de ser levado para outro lugar', () => { const q = par(); for (const dy of [9, -9]) { q.f.legs.step(0.1); q.actor.legs.step(0.1); P().warp(X[0] + 60, g.phys.floor(X[0] + 60, X[2], 80) + 0.1, X[2] + dy, 0); q.beside(P().x + 1, P().y, P().z, 0); run(g, 2); expect(Math.abs(q.p.p.y - g.phys.floor(q.p.p.x, q.p.p.z, q.p.p.y + 1.2))).toBeLessThan(0.7); expect(q.p.p.y).toBeGreaterThan(0); } });
   it('atira de volta em quem ataca', () => { P().warp(X[0], X[1] + 0.1, X[2], 0); par().join(); run(g, 0.5); let shots = 0; const f = g.combat.shoot.bind(g.combat); g.combat.shoot = ((p: Parameters<typeof f>[0], ...r: unknown[]) => { if (p === par().p) shots++; return (f as (...q: unknown[]) => unknown)(p, ...r); }) as typeof g.combat.shoot; P().me.invincible = true; return import('../src/actors/fighter.ts').then(({ Fighter, Squad }) => { const e = g.person('guard', X[0], X[1] + 0.1, X[2] + 11, Math.PI, {}, 'inimigo'), b = new Fighter(g, e, 'pistola', 'inimigo', new Squad()); g.fighters.push(b); b.engage(P().me); run(g, 9, () => shots > 1 || e.dead); expect(shots + (e.dead ? 2 : 0)).toBeGreaterThan(1); g.combat.shoot = f; g.dismiss(e); }); });
 });
+
+it('mantém espaço para as braçadas e deixa livre a câmera de quem nada', async () => {
+  const g = await newGame();
+  g.spawnPlayer('teo', 644, -1.42, 569, Math.PI / 2, {});
+  const par = g.par = new Par(g, 'nando', 642.45, -1.42, 569, Math.PI / 2);
+  run(g, 4);
+  expect(g.player.walker.mode).toBe('agua');
+  expect(par.f.legs.swim).toBe(true);
+  expect(Math.abs(par.p.p.z - g.player.z)).toBeGreaterThan(1.55);
+  expect(Math.abs(par.p.p.x - g.player.x)).toBeLessThan(.88);
+  const z = par.p.p.z;
+  par.stay = true;
+  g.player.warp(644, -1.42, 572, 0);
+  run(g, 2);
+  expect(Math.abs(par.p.p.z - z)).toBeLessThan(.45);
+});

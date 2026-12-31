@@ -1,4 +1,4 @@
-// Sea surface: a trochoid-like sum of six waves, evaluated identically by the GPU and by the boats.
+// Sea surface: six swell components and two shorter wind waves, evaluated identically by the GPU and by the boats.
 import { BufferAttribute, BufferGeometry } from 'three';
 import { clamp, smooth } from '../core/math.ts';
 import { pisoMuseu } from './amanha.ts';
@@ -21,7 +21,17 @@ export class Sea {
   }
   /** Height of the surface; also writes the slope into `n`. */
   height(x: number, z: number, n?: { x: number; z: number }): number {
-    const t = this.time, w = this.wv, m = this.mask(x, z); let h = 0, gx = 0, gz = 0; for (let i = 0; i < 24; i += 4) { const a = x * w[i] + z * w[i + 1] - w[i + 2] * t + this.wp[i], e = Math.exp(Math.sin(a) - 1), c = w[i + 3] * e * Math.cos(a); h += w[i + 3] * (e - 0.4658); gx += c * w[i]; gz += c * w[i + 1]; } if (n) { n.x = gx * m; n.z = gz * m; } return h * m;
+    const t = this.time, w = this.wv, m = this.mask(x, z); let h = 0, gx = 0, gz = 0; for (let i = 0; i < 24; i += 4) { const a = x * w[i] + z * w[i + 1] - w[i + 2] * t + this.wp[i], e = Math.exp(Math.sin(a) - 1), c = w[i + 3] * e * Math.cos(a); h += w[i + 3] * (e - 0.4658); gx += c * w[i]; gz += c * w[i + 1]; }
+    // Same 2.10 m and 1.39 m wind waves as WAVES in the surface shader.
+    // The angular speeds follow deep-water dispersion, sqrt(g * |k|).
+    const a = x * 2.83 - z * .96 - t * 5.414, b = x * 1.42 + z * 4.29 - t * 6.658;
+    const r = .025 * m / (m + .14);
+    if (n) {
+      const u = r * Math.cos(a), v = .52 * r * Math.cos(b);
+      n.x = gx * m + 2.83 * u + 1.42 * v;
+      n.z = gz * m - .96 * u + 4.29 * v;
+    }
+    return h * m + r * (Math.sin(a) + .52 * Math.sin(b));
   }
   /** Swimming pools: centre, turn, half size, height of the water. */ tanques: { x: number; z: number; r: number; hx: number; hz: number; y: number }[] = [];
   /** The pool a body is in, if any. */
@@ -35,7 +45,7 @@ export class Sea {
 export interface Bacia { x: number; z: number; y: number; r: number; hx: number; hz: number; redonda?: boolean }
 /** Polar grid: dense near the camera, reaching the horizon. */
 export function seaGrid(rings = 110, seg = 128, far = 5200, bacias: Bacia[] = []): BufferGeometry {
-  const p: number[] = [0, 0, 0], ix: number[] = []; for (let r = 1; r <= rings; r++) { const u = r / rings, R = (.39 + .51 * smooth(0, 38, r)) * r + far * Math.pow(u, 5.2); for (let s = 0; s < seg; s++) { const a = ((s + (r & 1) * 0.5) / seg) * Math.PI * 2; p.push(Math.cos(a) * R, 0, Math.sin(a) * R); } }
+  const p: number[] = [0, 0, 0], ix: number[] = []; for (let r = 1; r <= rings; r++) { const u = r / rings, R = (.165 + .735 * smooth(14, 59, r)) * r + far * Math.pow(u, 5.2); for (let s = 0; s < seg; s++) { const a = ((s + (r & 1) * 0.5) / seg) * Math.PI * 2; p.push(Math.cos(a) * R, 0, Math.sin(a) * R); } }
   const v = (r: number, s: number) => (r === 0 ? 0 : 1 + (r - 1) * seg + (s % seg)); for (let s = 0; s < seg; s++) ix.push(0, v(1, s + 1), v(1, s)); for (let r = 1; r < rings; r++) for (let s = 0; s < seg; s++) { const o = r & 1; if (o) ix.push(v(r, s), v(r + 1, s + 1), v(r + 1, s), v(r, s), v(r, s + 1), v(r + 1, s + 1)); else ix.push(v(r, s), v(r, s + 1), v(r + 1, s), v(r, s + 1), v(r + 1, s + 1), v(r + 1, s)); }
   for (const b of bacias) {
     const i = p.length / 3, c = Math.cos(b.r), s = Math.sin(b.r);

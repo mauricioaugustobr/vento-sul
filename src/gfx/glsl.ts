@@ -1607,7 +1607,16 @@ void main(){
 export const WAVES = /* glsl */ `
 #define NW 6
 uniform vec4 uWv[NW]; uniform vec4 uWp[NW]; uniform highp sampler2D uDepth; uniform float uSeaAmp; // direction*k, omega, amplitude | phase
-vec4 waves(vec2 p,float t,float m){ float h=0.; vec2 g=vec2(0.); for(int i=0;i<NW;i++){ vec4 w=uWv[i]; float a=dot(p,w.xy)-w.z*t+uWp[i].x, e=exp(sin(a)-1.); h+=w.w*(e-.4658); g+=w.w*e*cos(a)*w.xy; } return vec4(h*m,g*m,m); }
+vec4 waves(vec2 p,float t,float m){ float h=0.; vec2 g=vec2(0.); for(int i=0;i<NW;i++){ vec4 w=uWv[i]; float a=dot(p,w.xy)-w.z*t+uWp[i].x, e=exp(sin(a)-1.); h+=w.w*(e-.4658); g+=w.w*e*cos(a)*w.xy; }
+  // Local wind waves, with a bounded height on rough days. Their slope
+  // comes from the same phases as the surface used for buoyancy.
+  vec2 A=vec2(2.83,-.96), B=vec2(1.42,4.29);
+  vec2 ang=vec2(dot(p,A),dot(p,B))-t*vec2(5.414,6.658);
+  // Fade the capillary band before single pixels cover whole wave periods.
+  float r=.025*m/(m+.14)*(1.-smoothstep(17.,61.,length(p-uCam.xz)));
+  vec2 dh=cos(ang)*vec2(r,.52*r);
+  return vec4(h*m+dot(sin(ang),vec2(r,.52*r)),g*m+A*dh.x+B*dh.y,m);
+}
 float seaDepth(vec2 p){ return -texture(uDepth,(p-uMapS.xy)*uMapS.z).r; }
 float seaMask(float d){
   float shoal=smoothstep(-.16,.62,d)*(1.-smoothstep(.62,3.6,d));
@@ -1726,7 +1735,7 @@ void main(){
   if(uNadador.z>0. && dot(delta,delta)<9.){
     float d=length(delta);
     float rings=sin(d*15.-t*8.9+1.9*b.b)+.46*sin(d*23.-t*13.4+4.6*c.b);
-    rip+=delta/max(d,.08)*rings*(.028+.032*uNadador.w)*uNadador.z*(1.-smoothstep(.29,2.6,d));
+    rip+=delta/max(d,.08)*rings*(.044+.034*uNadador.w)*uNadador.z*(1.-smoothstep(.29,2.6,d));
   }
   if(dist<26.){
     for(int i=0;i<4;i++){
@@ -1768,7 +1777,7 @@ void main(){
   if(basin){ murk=0.;clearSea=0.; }
   float clearWater=1.-.76*murk;
   float shoal=exp(-depth*mix(.20,.09,clearWater));
-  vec3 lagoon=mix(shal,vec3(.219,.411,.190),clearWater*(.92-.44*fresh));
+  vec3 lagoon=mix(shal,vec3(.247,.448,.205),clearWater*(.92-.44*fresh));
   vec3 body=(basin?vec3(.021,.278,.36):mix(deep,lagoon,shoal))*lit;
   float through=pow(max(dot(uSun,-V),0.),3.)*crest;
   body+=shal*sun*(.10*crest+.57*through)*(.35+.65*clearSea);
@@ -1790,18 +1799,34 @@ void main(){
     // the above-water part of a person into that refracted sample.
     vec3 T=refract(-V,N,.7502);
     vec3 T0=refract(-V,vec3(0.,1.,0.),.7502);
-    vec3 bend=mat3(viewMatrix)*(T-T0);
+    // The moving silhouette of a swimmer lies across two very different
+    // depth samples (body and seabed). Project a continuous plane through
+    // the swimmer so that both sides of a limb bend by the same amount.
+    float lateral=dot(V.xz,V.xz);
+    float perto=uNadador.z*(1.-smoothstep(1.45,2.78,length(delta)))
+                *(1.-smoothstep(5.6,10.2,dist))*smoothstep(.15,.58,lateral);
+    float mergulho=max(0.,dot(delta,V.xz)/max(.18,lateral));
+    vec3 desvio=T-T0+(T0+V)*(.49*perto);
+    vec3 bend=mat3(viewMatrix)*desvio;
     vec2 slope=(pixel-.5)*2./uRefr.z; slope.x*=uRefr.y/uRefr.x;
     vec2 shift=(bend.xy+bend.z*slope)*vec2(uRefr.x/uRefr.y,1.)*.5*uRefr.z;
-    shift*=min(.49,min(1.9,.105+gap*.94)/plane)*smoothstep(0.,.063,gap);
-    vec2 edge=min(pixel,1.-pixel);
-    vec4 displaced=texture(uFundoAgua,pixel+shift*smoothstep(0.,.042,min(edge.x,edge.y)));
+    float alcance=mix(gap,mergulho,perto);
+    float alvo=max(plane,.01)+perto*mergulho*.86;
+    shift*=min(.49,min(1.9,.105+alcance*.94)/alvo)*smoothstep(0.,.078,alcance);
+    // Fit the ray to the portion of the scene available in this frame.
+    // A texture clamp would repeat the bottom scanline as long streaks.
+    vec2 room=max(mix(pixel,1.-pixel,step(vec2(0.),shift))-uRefr.xy,vec2(0.));
+    vec2 extent=abs(shift);
+    vec2 safe=min(extent,room*.46);
+    vec2 excess=extent-safe;
+    shift=sign(shift)*(safe+excess*room*.36/(room*.36+excess+1e-5));
+    vec4 displaced=texture(uFundoAgua,pixel+shift);
     float warp=smoothstep(.008,.05,displaced.a-plane)*(1.-smoothstep(40.,74.,displaced.a-plane));
     // Keep both sides of depth discontinuities intact. A large wave must
     // neither duplicate a hand on the sand nor cut a hole in a moving leg.
-    warp*=1.-smoothstep(.27,.91,abs(back.a-displaced.a)*rayScale);
+    warp*=1.-(1.-perto)*smoothstep(.27,.91,abs(back.a-displaced.a)*rayScale);
     float path=mix(gap,max(0.,displaced.a-plane)*rayScale,warp);
-    path=clamp(path*(.79+.21*nv),0.,54.);
+    path=clamp(path*(.79+.21*nv+.34*perto),0.,54.);
     vec3 sampleRGB=mix(back.rgb,displaced.rgb,warp);
     // Wavelength-dependent extinction and light scattered back to the eye.
     // Keep familiar sediment colours at estuaries and in the two-tone rivers.
@@ -1817,9 +1842,12 @@ void main(){
 #endif
   vec3 col=mix(body,sky,F);
   vec3 H=normalize(uSun+V);
-  float nh=clamp(dot(N,H),0.,1.), al=mix(.052,.014,nearWave)+.024*uAtm.z;
+  // Keep the broad reflection soft, with fine sun glitter on capillary waves.
+  float nh=clamp(dot(N,H),0.,1.), al=mix(.052,.010,nearWave)+.024*uAtm.z;
+  vec3 cap=normalize(N+vec3(c.r-.5,0.,c.g-.5)*.085*nearWave);
+  float hc=clamp(dot(cap,H),0.,1.);
   float fh=.021+.979*pow(max(1.-dot(V,H),0.),5.);
-  float lobe=ggx(nh,al)*.29+ggx(nh,.108)*.027;
+  float lobe=ggx(hc,al)*.16+ggx(nh,.083)*.015;
   col+=sun*min(lobe*fh,14.)*max(uSun.y+.04,0.);
   if(uAtm.w>.01){
     vec3 l=texture(uLamp,(q+N.xz*14.-uMap.xy)*uMap.z).rgb;
