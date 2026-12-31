@@ -154,7 +154,8 @@ No celular os botões aparecem na tela e mudam conforme a situação. Você pode
 - Abra o celular com `T` e toque em **Rádio** para escolher uma das seis emissoras ou desligar o som. A escolha fica salva no navegador. Ao dirigir, pressione `R` ou o direcional direito para passar à próxima emissora. Depois da última, a rádio desliga.
 - Em São Telmo, abra **Garagem → Imóveis** no celular e marque a rota até um dos cinco apartamentos à venda. No mapa, uma casa amarela indica um imóvel à venda. Vá a pé até a entrada da garagem, pressione `E` e escolha **Comprar imóvel**. O nome de quem comprou fica registrado e os dois personagens recebem acesso.
 - Cada apartamento inclui de duas a quatro vagas próprias, sinalizadas no pátio. Pare no ícone verde, pressione `E` e escolha uma vaga. O veículo permanece ali, inclusive depois de recarregar a partida. A troca de placas de veículos roubados tem custo. Em **Garagem → Veículos**, confira o endereço e a vaga. Para sair, entre no veículo com `F` ou selecione **Retirar** na própria garagem.
-- Marque o **Cais da Marina** no mapa ou vá de táxi. Os três píeres sinalizados têm duas traineiras, duas lanchas e dois jet skis. Aproxime-se de uma embarcação e pressione `F` para entrar. Para voltar a pé, pare ao lado do píer e pressione `F` novamente.
+- Em São Telmo, marque o **Cais da Marina** no mapa ou vá de táxi. Os cinco píeres públicos têm duas traineiras, quatro lanchas e quatro jet skis. Nas outras 16 cidades com marina, há uma lancha e um jet ski disponíveis junto ao píer.
+- Aproxime-se da embarcação pelo píer e pressione `F` ou toque em **Entrar**. Para desembarcar a seco, pare ao lado de um píer e pressione `F` de novo ou toque em **Sair**.
 
 ### Chamar o Dico pelo celular
 

@@ -10,7 +10,13 @@ export class Sea {
   /** x, z wave numbers; angular speed; amplitude. Uploaded to the shader as they are. */
   wv = new Float32Array(24); wp = new Float32Array(24); amp = 0.6; time = 0; ter: Terrain;
   constructor(ter: Terrain) { this.ter = ter; const base = Math.PI - 0.5; W.forEach(([a, l, h, p], i) => { const k = (Math.PI * 2) / l; this.wv.set([Math.cos(base + a) * k, Math.sin(base + a) * k, Math.sqrt(G * k), h], i * 4); this.wp[i * 4] = p; }); }
-  mask(x: number, z: number): number { return this.amp * (0.1 + 0.9 * smooth(1, 13, -this.ter.y(x, z))); }
+  // Keep in sync with seaMask in glsl.ts. A small swell builds on a sandbar
+  // and flattens again at the beach. Never add that swell in deep water.
+  mask(x: number, z: number): number {
+    const d = -this.ter.y(x, z);
+    const shoal = smooth(-.16, .62, d) * (1 - smooth(.62, 3.6, d));
+    return this.amp * (.1 + .9 * smooth(1, 13, d) + .21 * shoal);
+  }
   /** Height of the surface; also writes the slope into `n`. */
   height(x: number, z: number, n?: { x: number; z: number }): number {
     const t = this.time, w = this.wv, m = this.mask(x, z); let h = 0, gx = 0, gz = 0; for (let i = 0; i < 24; i += 4) { const a = x * w[i] + z * w[i + 1] - w[i + 2] * t + this.wp[i], e = Math.exp(Math.sin(a) - 1), c = w[i + 3] * e * Math.cos(a); h += w[i + 3] * (e - 0.4658); gx += c * w[i]; gz += c * w[i + 1]; } if (n) { n.x = gx * m; n.z = gz * m; } return h * m;

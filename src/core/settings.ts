@@ -20,7 +20,7 @@ export function saveSettings(s: Settings) { try { localStorage.setItem(KEY, JSON
 export interface Look { q: Quality; lod: number; plants: number; crowd: number; cars: number; hz: number; grass: boolean; draw: number }
 /** What each preset means. `auto` starts from a guess and then follows the measured frame time. */
 export const PRESETS: Record<Exclude<Preset, 'auto'>, Look> = {
-  baixa: { q: { scale: 0.62, shadow: 1024, shq: 0, env: false, msaa: 0, npl: 1, nsl: 1, bloom: 0, sharp: false, ao: 0 }, lod: 0.55, plants: 0.55, crowd: 16, cars: 16, hz: 60, grass: false, draw: 0.7 },
+  baixa: { q: { scale: 0.62, shadow: 512, shq: 0, env: false, msaa: 0, npl: 1, nsl: 1, bloom: 0, sharp: false, ao: 0 }, lod: 0.55, plants: 0.55, crowd: 16, cars: 16, hz: 60, grass: false, draw: 0.7 },
   media: { q: { scale: 0.85, shadow: 1536, shq: 1, env: false, msaa: 0, npl: 3, nsl: 2, bloom: 0.045, sharp: true, ao: 0 }, lod: 0.75, plants: 0.75, crowd: 26, cars: 22, hz: 120, grass: true, draw: 0.85 },
   alta: { q: { scale: 1, shadow: 2048, shq: 2, env: true, msaa: 4, npl: 6, nsl: 4, bloom: 0.05, sharp: true, ao: 11 }, lod: 1, plants: 1, crowd: 38, cars: 30, hz: 120, grass: true, draw: 1 },
   ultra: { q: { scale: 1.5, shadow: 3072, shq: 2, env: true, msaa: 4, npl: 8, nsl: 6, bloom: 0.05, sharp: true, ao: 16 }, lod: 1.35, plants: 1.2, crowd: 48, cars: 36, hz: 120, grass: true, draw: 1.2 },

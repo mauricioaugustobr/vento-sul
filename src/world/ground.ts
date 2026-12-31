@@ -377,6 +377,33 @@ export class Ground {
     this.quad([...P(-W, b0), -W, 0], [...P(W, b0), W, 0], [...P(W, b1), W, b1 - b0], [...P(-W, b1), -W, b1 - b0], T.wood, { up: true }); for (const k of [-1, 1]) { this.cable([...P(k * W, b0, -0.07), ...P(k * W, b1, -0.07)], 0.1, 0xb8a690); for (const dy of [0.55, 1]) this.cable([...P(k * (W - 0.06), b0 + 0.1, dy), ...P(k * (W - 0.06), b1, dy)], dy > 0.9 ? 0.04 : 0.025); const n = 4; for (let i = 0; i < n; i++) { const q = P(k * (W - 0.06), lerp(b0 + 0.1, b1, i / (n - 1))); this.box(q[0], q[1] + 0.5, q[2], 0.03, 0.52, 0.03, p.r, T.concrete, { solid: false, tint: 0xf2f2ee }); } }
   }
   private piers() {
-    for (const p of this.lay.piers) { const c = Math.cos(p.r), s = Math.sin(p.r), Q = (a: number, b: number): V2 => [p.x + a * c + b * s, p.z - a * s + b * c], m = Q(0, p.len / 2); this.box(m[0], p.y - 0.12, m[1], p.w / 2, 0.12, p.len / 2, p.r, T.wood, { bottom: true }); for (let b = 2; b < p.len; b += 5.5) for (const k of [-1, 1]) { const q = Q((k * p.w) / 2 - k * 0.15, b); this.box(q[0], p.y / 2 - 3, q[1], 0.15, p.y / 2 + 3.35, 0.15, p.r, T.wood, { solid: false, tint: 0xb8a690 }); } this.gangway(p, Q); }
+    for (const p of this.lay.piers) {
+      const c = Math.cos(p.r), s = Math.sin(p.r);
+      const Q = (a: number, b: number): V2 => [p.x + a * c + b * s, p.z - a * s + b * c];
+      const m = Q(0, p.len / 2), half = p.w / 2;
+      const marina = this.lay.cais.some(dock => dock === p);
+      this.box(m[0], p.y - .12, m[1], half, .12, p.len / 2, p.r, T.wood, { bottom: true });
+      for (let b = 2; b < p.len; b += 5.5) for (const k of [-1, 1]) {
+        const [x, z] = Q(k * (half - .15), b);
+        this.box(x, p.y / 2 - 3, z, .15, p.y / 2 + 3.35, .15, p.r, T.wood, { solid: false, tint: 0xb8a690 });
+        if (!marina) continue;
+        // Painted caps and dark rubber fenders sit outside the boarding path.
+        const [fx, fz] = Q(k * (half + .052), b);
+        this.box(fx, p.y - .27, fz, .065, .27, .13, p.r, T.concrete, { solid: false, tint: 0x343e42 });
+        this.box(x, p.y + .33, z, .166, .058, .166, p.r, T.concrete, { solid: false, tint: 0xf1eee0 });
+      }
+      if (marina) {
+        // The orange end board is visible from the water even on the low preset.
+        const [x, z] = Q(0, p.len);
+        this.box(x, p.y - .12, z, half, .108, .035, p.r, T.concrete, { solid: false, tint: 0xfc651e });
+        for (const k of [-1, 1]) {
+          const [u, v] = Q(k * (half - .15), p.len - .19);
+          this.box(u, p.y + .3, v, .112, .39, .112, p.r, T.wood, { solid: false });
+          this.box(u, p.y + .58, v, .121, .092, .121, p.r, T.concrete, { solid: false, tint: 0xff6d1e });
+          this.box(u, p.y + .735, v, .128, .065, .128, p.r, T.concrete, { solid: false, tint: 0xfffaed });
+        }
+      }
+      this.gangway(p, Q);
+    }
   }
 }

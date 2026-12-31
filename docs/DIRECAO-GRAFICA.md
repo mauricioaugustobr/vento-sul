@@ -1,14 +1,26 @@
-# Como dar profundidade às ruas de São Telmo
+# Luz, ruas e água no Vento Sul
 
-A avaliação usa três quadros públicos do [vídeo enviado como referência](https://www.youtube.com/watch?v=dlZeO00B3aU). O YouTube exigiu login para reproduzir o vídeo. Os quadros permitem comparar composição, luz e materiais. Para avaliar o movimento da câmera e a estabilidade dos reflexos, é preciso ver uma sequência em movimento.
+A avaliação da referência usa três quadros públicos do [vídeo enviado](https://www.youtube.com/watch?v=dlZeO00B3aU). O YouTube exigiu login para reproduzir o vídeo. Os quadros orientam a comparação da luz e dos materiais. A avaliação em movimento foi feita no próprio jogo.
 
-## O que mudou no jogo
+## O que observar
 
-Na Praia do Coral, as avenidas do Coral e da Brisa ganharam 12 palmeiras e cinco canteiros com cercas vivas. O vento desloca as folhas e suas sombras com o mesmo cálculo. No perfil Baixo, o piso aproveita a sombra das copas já calculada para o terreno. A mudança de paisagismo fica em São Telmo.
+- Na [rua arborizada](https://i.ytimg.com/vi/dlZeO00B3aU/hq1.jpg), as árvores projetam sombras sobre a pista. Na Praia do Coral, em São Telmo, o vento move folhas e sombras no mesmo ritmo. A sombra na base de uma árvore acompanha a inclinação do solo. Se um poste cair, a marca de contato deve sumir.
+- No [cruzamento](https://i.ytimg.com/vi/dlZeO00B3aU/hq2.jpg), o contraste separa calçada, faixa e asfalto. No jogo, a via define o grão do piso, os remendos e as marcas de pneus. O relevo diminui à distância. Os vidros e o verniz refletem a rua. Na chuva, o asfalto devolve a luz da lanterna e do freio.
+- Na [estrada sob nuvens](https://i.ytimg.com/vi/dlZeO00B3aU/hq3.jpg), o horizonte continua claro sob a cobertura de nuvens. Compare o mesmo trecho no sol da manhã, ao entardecer e na neblina. Observe o contraste das placas próximas, a luz nas fachadas e o brilho dos olhos e da pele dos personagens na sombra.
 
-O restante vale para todas as cidades. O asfalto varia conforme a via e recebe marcas de rodagem, sarjetas e juntas de meio-fio. Os remendos aparecem a partir do perfil Médio. A distância suaviza o relevo do piso. Nos veículos, a rugosidade do verniz regula o brilho do sol e o reflexo do ambiente. O vidro mantém a orientação do reflexo ao acionar as luzes. Nos carros com dois eixos definidos, a sombra de contato acompanha a posição dos pneus no modelo.
+## Mar, rios e marinas
 
-O céu e a luz direta usam a mesma camada de nuvens em movimento a partir do perfil Médio. O brilho do horizonte persiste ao entardecer sob céu nublado e diminui com a chuva. A névoa mantém mais contraste nos primeiros metros da rua.
+A física em `src/world/sea.ts` e os shaders em `src/gfx/glsl.ts` usam as mesmas seis ondas. A profundidade modula a altura sobre bancos de areia. Na praia, a espuma segue o contorno da costa e a areia molhada continua visível sob a água rasa. Lagos e rios mantêm as cores de cada cidade. A câmera submersa usa a transparência da água para atenuar a luz com a distância. Passar por um túnel abaixo do nível do mar não ativa esse efeito.
+
+Em `src/gfx/mar.ts`, a projeção de raios sobre a areia gera as linhas de luz do fundo e o detalhe da espuma. Os dois padrões usam canais livres das texturas existentes. Até quatro cascos próximos alteram a superfície. O rastro se alarga com a velocidade, acompanha a curva e desaparece depois da passagem. Uma embarcação amarrada acompanha as ondas sem deslocar o ponto de embarque.
+
+São Telmo tem cinco píeres públicos, separados do píer de missão. Nas outras 16 marinas, o ponto de saída respeita a direção do píer e as posições de entrega de veículos. Para testar, caminhe até uma lancha ou um jet ski, embarque, desembarque e confira se o personagem fica sobre a madeira. Volte a embarcar, acelere até passar o fim do píer e faça uma curva. Repita sob chuva e confira o rastro em velocidade.
+
+## Orçamento gráfico por perfil
+
+- **Baixo.** Um mapa de sombras de 512 × 512 guarda prédios e vegetação. Ele acompanha o deslocamento e a direção do sol. Carros e pedestres ficam fora da sombra estática. A recuperação após falha de abertura desativa esse mapa. A superfície reutiliza a inclinação das ondas calculada nos vértices.
+- **Médio.** Duas regiões de sombra acompanham a câmera. A luz do fundo aparece nos trechos rasos. No celular, a partir deste perfil, o veículo do jogador pode receber o modelo detalhado depois do embarque. O trânsito continua com os modelos leves.
+- **Alto e Ultra.** O jogo usa a cor e a profundidade da cena para refletir objetos próximos na água e no asfalto molhado. Se o objeto sair da tela, o reflexo volta ao ambiente. O cubo de reflexão recebe seis faces no primeiro quadro e em mudanças bruscas de lugar, horário ou chuva. Durante a viagem normal, recebe uma face por quadro.
 
 ## Como repetir a comparação
 
@@ -19,19 +31,13 @@ $env:Q='q=alta&car=vendaval&turn=21&distance=5.7'
 node tools/shot.mjs assets-src/comparacao avenida:1519.9,1.65,-1244.9,-11.3,-7,16.45,limpo,52 brisa:1524.9,1.8,-1173.4,76.8,-8,12,limpo,54 litoral:1520,1.65,-1480,-111,-4,17.5,nublado,53 chuva:1504,1.7,-1150,168,-7,15,chuva,55
 ```
 
-As capturas isolam os materiais, sem trânsito ou pedestres. O veículo de teste fica estacionado sobre piso plano. As imagens não medem desempenho em aparelhos reais.
+Para comparar o litoral, tire a opção de veículo. O último parâmetro `abs` mede a altura da câmera em relação ao nível do mar.
 
-## Critérios visuais da referência
+```powershell
+$env:Q='q=alta'
+node tools/shot.mjs assets-src/comparacao praia:885,3.1,-13,5,-8,10.25,limpo,55,abs espuma:892.7,2.55,-13,72,-44,12.8,limpo,58,abs mar:859,5,280,110,-8,7.15,limpo,58,abs mergulho:939,-1.62,-78,-83,-8,13.5,limpo,59,abs
+```
 
-Posicione uma picape clara e um sedã escuro na avenida, com a câmera traseira na mesma altura e distância. Repita o percurso ao meio-dia, no fim da tarde e com céu encoberto. Grave a mesma curva e uma parada junto ao meio-fio, com os mesmos veículos estacionados. Assim dá para julgar cada ajuste isoladamente.
+As capturas isolam os materiais e o terreno. Para observar as embarcações e o trânsito, abra uma partida. Verifique o tempo de GPU, o tempo total por quadro e o consumo de memória em cada perfil, no mesmo percurso e na mesma resolução. A emulação de toque no computador não mede o desempenho de um celular físico.
 
-1. **Sombra e vegetação.** Na [rua arborizada](https://i.ytimg.com/vi/dlZeO00B3aU/hq1.jpg), as copas projetam sombras longas sobre a faixa de rodagem. O sol continua iluminando partes da carroceria e do chão. Começaria com grupos de palmeiras em alturas diferentes, cercas vivas recuadas e postes espaçados. No modo Alto, conferir a sombra das folhas na cascata próxima e a passagem para a distante em `src/gfx/pipeline.ts`. No celular, aproveitar o sombreamento do terreno calculado em `src/gfx/textures.ts`. Evitar folhagem na linha de visão dos cruzamentos.
-2. **Piso, pintura e borda.** No [cruzamento](https://i.ytimg.com/vi/dlZeO00B3aU/hq2.jpg), dá para distinguir o concreto das calçadas, a grama, a faixa colorida e o asfalto. O material atual em `GROUND_FRAG` já marca a passagem dos pneus e o desgaste da tinta. Testaria variações de rugosidade em remendos, emendas de recapeamento e sujeira junto à sarjeta. Daria um perfil diferente ao asfalto de rodovia e ao de rua residencial. Reutilizar a textura de detalhe atual e suavizar o relevo à distância para evitar cintilação.
-3. **Pintura automotiva.** Na rua arborizada, o teto e o vidro captam o ambiente enquanto a parte inferior permanece mais escura. O jogo já calcula um cubo de reflexão de 128 pixels por face nos modos Alto e Ultra. Ajustar primeiro o brilho em ângulos rasantes, a largura do reflexo no verniz e a sombra sob os pneus. Testar a atualização das faces durante a curva antes de aumentar a resolução do cubo. Nos perfis Baixo e Médio, manter o reflexo de céu já disponível.
-4. **Rodovias e horizonte.** Na [estrada sob nuvens](https://i.ytimg.com/vi/dlZeO00B3aU/hq3.jpg), o contraste entre as nuvens e a faixa de luz sobre o horizonte dá profundidade à cena. Comparar a Rodovia Transversal com tempo aberto e fechado. Sincronizar a luz que chega ao solo com o deslocamento da cobertura de nuvens. Aumentar gradualmente a névoa com a distância, mantendo placas e saídas nítidas. Usar defensas e postes como referências de escala nos trechos elevados.
-
-## Como decidir o que publicar
-
-Meça o tempo dos quadros e o uso de memória com os quatro perfis de `src/core/settings.ts`. Nas mesmas condições, compare o tempo que 95% dos quadros levam para ficar prontos. Use como metas iniciais 16,7 ms para 60 quadros por segundo no computador e 33,3 ms para 30 no celular. São metas propostas, ainda sem medições em aparelhos reais.
-
-O primeiro ensaio deve juntar sombra de copa, variação do piso e contato dos pneus com o chão. Isso permite avaliar a leitura da rua inteira antes de gastar mais memória em reflexos. Verifique o mesmo trecho em velocidade, inclusive a troca entre as versões dos carros próximas e distantes.
+Na bateria de testes, `tests/cais.test.ts` cobre o embarque em São Telmo. Os testes de cidades verificam a profundidade e a folga para entregas nas demais marinas. Os testes gráficos cobrem as texturas, o ciclo de vida da espuma, os perfis de sombra e a troca entre as versões dos carros próximas e distantes.

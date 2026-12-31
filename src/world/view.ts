@@ -3,6 +3,7 @@ import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBuf
 import { CIDADE, SIZE, X0, Z0, CELL, N } from './map.ts';
 import { horizonte } from './horizonte.ts';
 import { Ground } from './ground.ts';
+import { SceneryContacts } from './contacts.ts';
 import { PREFABS, type Inst, type Layout } from './layout.ts';
 import type { RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
@@ -24,6 +25,7 @@ export type Lib = Map<string, Geo>;
 const quad = (g: BufferGeometry) => { g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 
 export class WorldView {
+  private updateContacts?: () => void;
   ground: Ground; solid!: StaticBatch; plants!: StaticBatch; slot!: Int32Array; plantSlot!: Int32Array; plantRef: Inst[] = []; solidRef: Inst[] = []; lamps: Lamp[] = []; bio!: Uint8Array; grass: Mesh | null = null; private tlc!: InstancedBufferAttribute; private tl: { he: number; i: number }[] = []; private t = 0; net: RoadNet; ter: Terrain; lay: Layout;
   constructor(net: RoadNet, ter: Terrain, lay: Layout) { this.net = net; this.ter = ter; this.lay = lay; this.ground = new Ground(net, ter, lay); this.ground.settle(lay.inst.filter((i) => i.n === 'cacamba'), 1.25, 0.7); }
 
@@ -41,6 +43,12 @@ export class WorldView {
     const names = [...new Set(this.net.edges.map((e) => e.name))], at = await signAtlas(names, small ? 0.5 : 1, this.lay.imoveis); U.uAtlas.value = at.tex; const sm = mats.sign(), sg = new Mesh(signMesh(this.lay, at.cells, this.net, names), sm); this.signs = sg.geometry; sg.frustumCulled = false; p.add(sg, { env: env(sm) }); { const f = folhaUpa(this.lay, small ? 0.5 : 1); if (f) { const um = mats.sign({ uAtlas: { value: f.tex } }), ug = new Mesh(f.geo, um); ug.frustumCulled = false; p.add(ug, { env: env(um) }); } }
     const lf = mats.leaf(a2c); this.plants = new StaticBatch(pool(new Set(green.map((i) => i.n))), lf, green.length, true); this.plantSlot = this.plants.fill(green); p.add(this.plants, { depth: mats.depth('PLACED', 'LEAF'), env: env(lf) });
     this.grass = this.makeGrass(a2c); p.add(this.grass);
+    const contacts = new SceneryContacts(
+      { items: list, slot: this.slot, hidden: this.solid.hidden },
+      { items: green, slot: this.plantSlot, hidden: this.plants.hidden }, this.ter, small,
+    );
+    p.add(contacts.shadow.mesh);
+    this.updateContacts = () => contacts.update(p.longe ?? p.cam.position);
     const sky = mats.sky(), sk = new Mesh(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), sky); sk.frustumCulled = false; sk.onBeforeRender = (_r, _s, c: Camera) => { U.uIVP.value.copy(c.matrixWorld).multiply(c.projectionMatrixInverse); }; p.add(sk, { env: env(sky) });
     const wt = mats.water(), sea = new Mesh(seaGrid(), wt); sea.visible = !CIDADE.seca || CIDADE.rios.length > 0; sea.frustumCulled = false; p.add(sea, { env: env(wt) }, 1); this.makeSignals(p); this.makeHalos(p);
   }
@@ -74,6 +82,7 @@ export class WorldView {
     const rr = L.r * 1.5, sm = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); }, w = sm((d2 - d1) / 3.5) * (twin ? sm((dt - d1) / 1.3) : 1) * sm((rr - d1) / 5) * sm((night - 0.55) / 0.3); if (w < 0.01) return null; const h = Math.max(1.5, L.y - this.ter.y(L.x, L.z)), lin = (v: number) => Math.pow(v / 255, 2.2), g = (Math.min(1, 0.35 + h * 0.1) / 2.2) * (U.uMap.value as Vector4).w * night * (twin ? 1.7 : 1), c = U.uHC.value as Vector4; W.set(L.x, L.y, L.z, w); c.set(lin((L.c >> 16) & 255) * g, lin((L.c >> 8) & 255) * g, lin(L.c & 255) * g, rr * rr); U.uHH.value = h * h; return { x: L.x, y: L.y, z: L.z, r: Math.min(rr, 18), h };
   }
   update(time: number, dt: number, pixelAt1m: number) {
+    this.updateContacts?.();
     for (const h of this.halos) (h.uniforms.uHalo.value as Vector4).x = pixelAt1m; this.t -= dt; if (this.t > 0) return; this.t = 0.15; const a = this.tlc.array as Float32Array; this.tl.forEach((q, i) => { const o = i * 4, on = this.net.signal(q.he, time) === q.i && !(this.escuro && this.semLuz(this.tlp[o], this.tlp[o + 2])); a[o] = q.i === 2 ? 0.05 : 1; a[o + 1] = q.i === 0 ? 0.05 : q.i === 1 ? 0.55 : 1; a[o + 2] = q.i === 2 ? 0.35 : 0.02; a[o + 3] = on ? 1.6 : 0; }); this.tlc.needsUpdate = true;
   }
 }

@@ -1,5 +1,5 @@
 // GPU batches: thousands of objects of many shapes in one multi-draw call, culled and LOD-selected per pass on the CPU.
-import { INTEIROS } from './inteiros.ts';
+import { INTEIROS, PALMEIRAS } from './inteiros.ts';
 import { BufferAttribute, BufferGeometry, DataTexture, FloatType, GLBufferAttribute, Mesh, RedIntegerFormat, RGBAFormat, UnsignedIntType, type Camera, type Material, type Matrix4 } from 'three';
 import type { Dados, Geo, Malha } from './glb.ts';
 
@@ -40,18 +40,21 @@ export class Cofre {
 }
 
 export interface SlotSize { nv: number; ni: number; n: number }
+/** Equal traffic slots followed, optionally, by one larger slot for the driver. */
+export interface Slots extends SlotSize { capacity: number; driver?: SlotSize }
 export interface PoolItem { key: string; g: Geo }
 export class GeoPool {
   geometry: BufferGeometry; start: number[] = []; count: number[] = []; rad: number[] = []; mid: number[] = []; ids = new Map<string, number>();
   /** Each streaming slot holds a group of parts. Rebind its instances
    * after replacement, before submitting the next frame. */
   replace?: (slot: number, parts: PoolItem[]) => void;
-  constructor(list: PoolItem[], pele = false, slots?: SlotSize & { capacity: number }) {
+  constructor(list: PoolItem[], pele = false, slots?: Slots) {
     // where a simpler level has to do, it answers to both names
     const tem = new Set(list.map((q) => q.key)), troca: [string, string][] = [], L = list.filter(({ key, g }) => { const b = key.replace(/\.0$/, '.1'); if (b === key || !tem.has(b) || !PLACA.simples?.(g) || INTEIROS.has(key)) return true; troca.push([key, b]); return false; });
     let nv = 0, ni = 0;
     for (const { g } of L) { nv += g.nv; ni += g.ni; }
-    const c = new Cofre(nv + (slots ? slots.nv * slots.capacity : 0), ni + (slots ? slots.ni * slots.capacity : 0), pele);
+    const reserved = (field: keyof SlotSize) => slots ? slots[field] * slots.capacity + (slots.driver?.[field] ?? 0) : 0;
+    const c = new Cofre(nv + reserved('nv'), ni + reserved('ni'), pele);
     this.geometry = c.geometry;
     const put = (items: PoolItem[], i: number, v: number, k: number) => {
       const poe = (d: Dados) => { c.poe(d, v, k); this.rad[i] = d.r; this.mid[i * 3] = d.cx; this.mid[i * 3 + 1] = d.cy; this.mid[i * 3 + 2] = d.cz; };
@@ -68,10 +71,11 @@ export class GeoPool {
     if (!slots) return;
     const first = L.length, keys: string[][] = [];
     // DynBatch sizes its indirect arrays once, when it is constructed.
-    this.start.length += slots.n * slots.capacity;
+    this.start.length += reserved('n');
     this.replace = (slot, items) => {
-      if (slot < 0 || slot >= slots.capacity || items.length > slots.n ||
-          items.reduce((v, p) => v + p.g.nv, 0) > slots.nv || items.reduce((i, p) => i + p.g.ni, 0) > slots.ni) throw new Error('GPU slot overflow');
+      const limit = slot === slots.capacity ? slots.driver : slots;
+      if (!limit || slot < 0 || slot > slots.capacity || items.length > limit.n ||
+          items.reduce((v, p) => v + p.g.nv, 0) > limit.nv || items.reduce((i, p) => i + p.g.ni, 0) > limit.ni) throw new Error('GPU slot overflow');
       for (const k of keys[slot] ?? []) this.ids.delete(k);
       keys[slot] = items.map(p => p.key);
       put(items, first + slot * slots.n, nv + slot * slots.nv, ni + slot * slots.ni);
@@ -125,7 +129,12 @@ export class StaticBatch extends BatchBase {
   constructor(pool: GeoPool, material: Material, cap: number, plants: boolean) { super(pool, material, cap, cap, true); this.plants = plants; }
   shape(name: string): number {
     let k = this.byName.get(name); if (k !== undefined) return k; const p = this.pool, lods: number[] = []; for (let l = 0; l < 3; l++) { const g = p.ids.get(name + '.' + l); if (g !== undefined) lods.push(g); } if (!lods.length) throw new Error('missing model ' + name); const g = lods[0], r = p.rad[g], tree = this.plants && r > 2.2;
-    const s: Shape = { lods, r, mx: p.mid[g * 3], my: p.mid[g * 3 + 1], mz: p.mid[g * 3 + 2], max: this.plants ? (tree ? 920 : Math.min(170, 46 + r * 42)) : Math.min(4200, 42 + r * 92), l0: this.plants ? 13 + r * 3 : Math.min(72, 9 + r * 6), l1: this.plants ? 40 + r * 9 : Math.min(330, 26 + r * 22), shadow: r }; this.shapes.push(s); this.byName.set(name, this.shapes.length - 1); return this.shapes.length - 1;
+    // Palms have an open silhouette. Eight flat fronds read as disconnected
+    // triangles well before the trunks become small on the screen.
+    const fronds = this.plants && PALMEIRAS.test(name);
+    const l0 = fronds ? 25 + r * 5 : 13 + r * 3;
+    const l1 = fronds ? 65 + r * 16 : 40 + r * 9;
+    const s: Shape = { lods, r, mx: p.mid[g * 3], my: p.mid[g * 3 + 1], mz: p.mid[g * 3 + 2], max: this.plants ? (tree ? 920 : Math.min(170, 46 + r * 42)) : Math.min(4200, 42 + r * 92), l0: this.plants ? l0 : Math.min(72, 9 + r * 6), l1: this.plants ? l1 : Math.min(330, 26 + r * 22), shadow: r }; this.shapes.push(s); this.byName.set(name, this.shapes.length - 1); return this.shapes.length - 1;
   }
   fill(list: { n: string; x: number; y: number; z: number; r: number; s: number; c1: number; c2: number; seed: number; gx?: number; gz?: number }[]) {
     const n = list.length, key = list.map((i) => Math.floor((i.x + 2000) / this.cell) * 4096 + Math.floor((i.z + 2000) / this.cell)), ord = [...key.keys()].sort((a, b) => key[a] - key[b]); this.px = new Float32Array(n * 4); this.sh = new Uint16Array(n); this.hidden = new Uint8Array(n); const slot = new Int32Array(n); let cur = -1, c = this.cells[0];

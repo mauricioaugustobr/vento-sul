@@ -104,7 +104,8 @@ On a phone the buttons appear on screen and follow what you are doing. To change
 - Press `T` and open **Radio** on the phone to choose one of six stations or turn the radio off. Your browser remembers the selection. While driving, press `R` or right on the d-pad to cycle through the stations and the off position.
 - In São Telmo, open **Garage → Properties** on the phone to set a route to one of the five apartments for sale. Look for a yellow house on the map. Walk to the garage entrance, press `E` and choose **Buy property**. The game records who bought it and gives both characters access.
 - Each apartment has its own garage with two to four marked spaces. Stop at the green icon, press `E` and choose a space. Your vehicle stays there even after you reload the game. Changing the plates of a stolen vehicle costs money. Check the address and space under **Garage → Vehicles**. To leave, get in with `F` or choose **Take out** at that garage.
-- Find **Marina Docks** on the map or take a taxi there. Three marked piers have two trawlers, two speedboats and two jet skis. Walk up to a boat and press `F` to board it. Stop alongside the pier and press `F` again to step ashore.
+- In São Telmo, find **Marina Docks** on the map or take a taxi there. The five public piers have two trawlers, four speedboats and four jet skis. Each of the other 16 cities with a marina has a speedboat and a jet ski by the pier.
+- Walk along the pier and press `F` or tap **Get in** beside the boat. Stop alongside a pier and press `F` again or tap **Get out** to step ashore.
 
 ### Calling Dico for a ride
 

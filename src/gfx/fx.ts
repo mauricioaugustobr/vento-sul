@@ -63,16 +63,108 @@ const WAKE_VERT = /* glsl */ `
 ${COMMON}
 uniform vec4 uMapS;
 ${WAVES}
-attribute vec4 aC; attribute vec3 aU; varying vec3 vP; varying vec3 vU; void main(){ float age=max(uTime-aC.z,0.); vec2 q=position.xz+aC.xy*aU.x*aU.z*(1.+age*.5); float d=seaDepth(q); vec4 w=waves(q,uTime,seaMask(d)); vP=vec3(q.x,w.x+.045+length(q-uCam.xz)*.0009,q.y); vU=vec3(aU.x,aU.y,aC.w*exp(-age*.34)*smoothstep(9.,6.,age)*smoothstep(-.05,.3,d)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+attribute vec4 aC;
+attribute vec3 aU;
+varying vec3 vP, vU;
+void main(){
+  float age=max(uTime-aC.z,0.);
+  if(age>8.5||aC.w<0.){
+    gl_Position=vec4(2.,2.,2.,1.); vP=vec3(0.); vU=vec3(0.); return;
+  }
+  float width=aU.z+age*aU.y/(1.+age*.075);
+  vec2 q=position.xz+aC.xy*aU.x*width;
+  float d=seaDepth(q);
+  vec4 w=waves(q,uTime,seaMask(d));
+  vP=vec3(q.x,w.x+.036+length(q-uCam.xz)*.00088,q.y);
+  vU=vec3(aU.x,age,aC.w*exp(-age*.33)*(1.-smoothstep(5.1,7.8,age))*smoothstep(-.05,.3,d));
+  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+}`;
 const WAKE_FRAG = /* glsl */ `precision highp float;
 ${COMMON}
-uniform highp sampler2DArray uDet; varying vec3 vP; varying vec3 vU; void main(){ if(vU.z<.01) discard; float u=abs(vU.x), n=texture(uDet,vec3(vP.xz*.21,5.)).b*.6+texture(uDet,vec3(vP.zx*.53+uTime*.02,2.)).b*.5; float e=smoothstep(.52,.86,u)*smoothstep(1.,.9,u), c=smoothstep(.62,.0,u)*.75, a=clamp((e+c)*smoothstep(.32,.78,n+vU.z*.22)*vU.z,0.,.85); vec3 l=vec3(.84,.89,.9)*(uSunC*max(uSun.y,.08)*.8+uAmbT); gl_FragColor=vec4(applyFog(l,vP)*a,a); }`;
-/** Foam trails behind boats: strips that widen, ride the waves and dissolve. */
+uniform highp sampler2DArray uDet;
+varying vec3 vP, vU;
+void main(){
+  if(vU.z<.01) discard;
+  float age=vU.y;
+  vec4 coarse=texture(uDet,vec3(vP.xz*.185+uTime*vec2(.014,.027),5.));
+  vec4 fine=texture(uDet,vec3(vP.zx*.59-uTime*vec2(.057,.038),13.));
+  float chop=.52*coarse.b+.28*fine.b+.2*fine.a;
+  float u=abs(vU.x+(coarse.b-.5)*.27+(fine.b-.5)*.19);
+  float wash=1.-smoothstep(.07,.56,u);
+  float crest=1.-smoothstep(.017,.245,abs(u-.68-.16*(coarse.b-.5)));
+  float threads=smoothstep(.27,.74,chop+.13*coarse.a+.07*vU.z);
+  float edge=1.-smoothstep(.65,.99,abs(vU.x));
+  float turbulent=(.17+.63*wash+.68*crest)*(.23+.83*threads);
+  float alpha=clamp(edge*turbulent*vU.z*smoothstep(.008,.19,age),0.,.85);
+  vec3 l=vec3(.72,.85,.87)*(uSunC*max(uSun.y,.08)*.51+uAmbT);
+  gl_FragColor=vec4(applyFog(l,vP)*alpha,alpha);
+}`;
+/** A strip with a centre seam follows the curvature of the waves. */
+interface WakePoint { x: number; z: number; nx: number; nz: number; t: number; k: number; w: number; spread: number }
 class Wakes {
-  cap = 520; i = 0; pos = new Float32Array(this.cap * 12); col = new Float32Array(this.cap * 16); uv = new Float32Array(this.cap * 12); g = new BufferGeometry(); mesh: Mesh; private at: BufferAttribute[]; last = new Map<number, { x: number; z: number; nx: number; nz: number; t: number; k: number; w: number }>();
-  constructor() { const ix = new Uint16Array(this.cap * 6); for (let k = 0; k < this.cap; k++) ix.set([k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3], k * 6); this.at = [new BufferAttribute(this.pos, 3), new BufferAttribute(this.col, 4), new BufferAttribute(this.uv, 3)]; for (const a of this.at) a.setUsage(DynamicDrawUsage); this.g.setAttribute('position', this.at[0]); this.g.setAttribute('aC', this.at[1]); this.g.setAttribute('aU', this.at[2]); this.g.setIndex(new BufferAttribute(ix, 1)); this.mesh = new Mesh(this.g, make(WAKE_VERT, WAKE_FRAG, [], { ...PREMUL, side: 2 })); this.mesh.frustumCulled = false; this.col.fill(-99); }
-  add(id: number, x: number, z: number, w: number, k: number, t: number) {
-    const q = this.last.get(id); if (!q || Math.hypot(x - q.x, z - q.z) > 25 || t - q.t > 1.5) { this.last.set(id, { x, z, nx: 0, nz: 0, t, k: 0, w }); return; } const dx = x - q.x, dz = z - q.z, l = Math.hypot(dx, dz); if (l < 1.4) return; const nx = -dz / l, nz = dx / l; if (!q.nx && !q.nz) { q.nx = nx; q.nz = nz; } const i = this.i; this.i = (i + 1) % this.cap; this.pos.set([q.x, 0, q.z, q.x, 0, q.z, x, 0, z, x, 0, z], i * 12); this.uv.set([-1, 0, q.w, 1, 0, q.w, 1, 1, w, -1, 1, w], i * 12); this.col.set([q.nx, q.nz, q.t, q.k, q.nx, q.nz, q.t, q.k, nx, nz, t, k, nx, nz, t, k], i * 16); for (const [a, n] of [[this.at[0], 12], [this.at[1], 16], [this.at[2], 12]] as const) { a.addUpdateRange(i * n, n); a.needsUpdate = true; } Object.assign(q, { x, z, nx, nz, t, k, w });
+  private readonly cap = 520;
+  private i = 0;
+  private used = 0;
+  private latest = -Infinity;
+  private pos = new Float32Array(this.cap * 18);
+  private col = new Float32Array(this.cap * 24);
+  private uv = new Float32Array(this.cap * 18);
+  private g = new BufferGeometry();
+  private at: BufferAttribute[];
+  private last = new Map<number, WakePoint>();
+  readonly mesh: Mesh;
+  constructor() {
+    const ix = new Uint16Array(this.cap * 12);
+    for (let k = 0; k < this.cap; k++) {
+      const i = 6 * k;
+      ix.set([i, i+1, i+4, i, i+4, i+3, i+1, i+2, i+5, i+1, i+5, i+4], k * 12);
+    }
+    this.at = [new BufferAttribute(this.pos, 3), new BufferAttribute(this.col, 4), new BufferAttribute(this.uv, 3)];
+    for (const a of this.at) a.setUsage(DynamicDrawUsage);
+    this.g.setAttribute('position', this.at[0]); this.g.setAttribute('aC', this.at[1]); this.g.setAttribute('aU', this.at[2]);
+    this.g.setIndex(new BufferAttribute(ix, 1)); this.g.setDrawRange(0, 0);
+    this.mesh = new Mesh(this.g, make(WAKE_VERT, WAKE_FRAG, [], { ...PREMUL, side: 2 }));
+    this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  private edge(first: number, q: WakePoint) {
+    for (let j = 0; j < 3; j++) {
+      const v = 3 * (first + j), c = 4 * (first + j);
+      this.pos[v] = q.x; this.pos[v + 2] = q.z;
+      this.uv[v] = j - 1; this.uv[v + 1] = q.spread; this.uv[v + 2] = q.w;
+      this.col[c] = q.nx; this.col[c + 1] = q.nz; this.col[c + 2] = q.t; this.col[c + 3] = q.k;
+    }
+  }
+  add(id: number, x: number, z: number, w: number, k: number, t: number, speed: number) {
+    const q = this.last.get(id), spread = clamp(speed * .14, .55, 3.8);
+    if (!q || Math.hypot(x - q.x, z - q.z) > 25 || t - q.t > 1.5 || t < q.t) {
+      this.last.set(id, { x, z, nx: 0, nz: 0, t, k: 0, w, spread });
+      return;
+    }
+    const dx = x - q.x, dz = z - q.z, l = Math.hypot(dx, dz);
+    if (l < .72) return;
+    const nx = -dz / l, nz = dx / l;
+    if (!q.nx && !q.nz) { q.nx = nx; q.nz = nz; }
+    const i = this.i;
+    this.edge(i * 6, q);
+    q.x = x; q.z = z; q.nx = nx; q.nz = nz; q.w = w; q.t = t; q.k = k; q.spread = spread;
+    this.edge(i * 6 + 3, q);
+    this.i = (i + 1) % this.cap;
+    this.used = Math.min(this.cap, this.used + 1);
+    this.g.setDrawRange(0, this.used * 12);
+    this.latest = t;
+    this.mesh.visible = true;
+    for (const a of this.at) {
+      const n = a.itemSize * 6;
+      a.addUpdateRange(i * n, n); a.needsUpdate = true;
+    }
+  }
+  update(t: number) {
+    if (this.mesh.visible && (t - this.latest > 8 || t < this.latest)) {
+      this.mesh.visible = false;
+      this.i = this.used = 0;
+      this.g.setDrawRange(0, 0);
+    }
+    for (const [id, q] of this.last) if (t - q.t > 1.5 || t < q.t) this.last.delete(id);
   }
 }
 
@@ -101,6 +193,7 @@ export class Fx {
   glow(x: number, y: number, z: number, size: number, r: number, g: number, b: number, a = 1) { const h = this.halo; if (h.n >= h.cap) return; const o = h.n++ * 4, P = h.p.array as Float32Array, C = h.c.array as Float32Array; P[o] = x; P[o + 1] = y; P[o + 2] = z; P[o + 3] = size; C[o] = r; C[o + 1] = g; C[o + 2] = b; C[o + 3] = a; }
 
   update(dt: number, px: number, rain: number, camV: { x: number; y: number; z: number }) {
+    this.wakes.update(U.uTime.value);
     this.smoke.update(dt); this.spark.update(dt); this.raios.update(dt); this.marks.flush(); const h = this.halo; ((h.m.material as ShaderMaterial).uniforms.uHalo.value as Vector4).x = px; h.g.instanceCount = h.n; h.m.visible = h.n > 0; if (h.n) for (const a of [h.p, h.c]) { a.clearUpdateRanges(); a.addUpdateRange(0, h.n * 4); a.needsUpdate = true; }
     const w = rain * this.detail; this.rainM.visible = w > 0.02; const R = this.uRain.value; R.x = w; R.y = clamp(camV.x, -60, 60); R.z = clamp(camV.y, -60, 60); R.w = clamp(camV.z, -60, 60);
     for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t += dt; if (f.t >= f.life) { this.flashes.splice(i, 1); continue; } const k = (1 - f.t / f.life) ** 2; this.pl.push({ ...f, r: f.r * k, g: f.g * k, b: f.b * k }); }
@@ -110,7 +203,9 @@ export class Fx {
   }
 
   /** Trail left by a boat; `id` identifies the boat. */
-  wake(id: number, p: { x: number; z: number }, w: number, k: number, _v: { x: number; z: number }) { this.wakes.add(id, p.x, p.z, w, k, U.uTime.value as number); }
+  wake(id: number, p: { x: number; z: number }, w: number, k: number, v: { x: number; z: number }) {
+    this.wakes.add(id, p.x, p.z, w, k, U.uTime.value, Math.hypot(v.x, v.z));
+  }
 
   // ---- ready-made effects
   puff(x: number, y: number, z: number, n: number, size: number, c: [number, number, number], a = 0.5, up = 0.8, life = 1.4, v = 0.8) { for (let i = 0; i < n * this.detail; i++) this.smoke.add({ x: x + spread(size * 0.4), y: y + rnd() * size * 0.4, z: z + spread(size * 0.4), vx: spread(v), vy: up * (0.5 + rnd()), vz: spread(v), life: life * (0.6 + rnd() * 0.8), s0: size * 0.4, s1: size * (1.2 + rnd()), r: c[0], g: c[1], b: c[2], a, drag: 1.4, wind: 0.6 }); }

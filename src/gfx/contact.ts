@@ -3,7 +3,7 @@ import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedB
 import type { Model } from '../physics/specs.ts';
 import { COMMON } from './glsl.ts';
 import { make } from './materials.ts';
-import { AddEquation, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, ZeroFactor } from 'three';
+import { AddEquation, CustomBlending, OneFactor, OneMinusSrcAlphaFactor } from 'three';
 
 const VERT = /* glsl */ `
 ${COMMON}
@@ -31,7 +31,9 @@ export class Contact {
   mesh: Mesh; n = 0; cap: number; private a: InstancedBufferAttribute[]; private g = new InstancedBufferGeometry();
   constructor(cap = 220) {
     this.cap = cap; this.g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); this.g.setIndex([0, 1, 2, 0, 2, 3]); this.a = ['iP', 'iQ', 'iN', 'iTire'].map((n) => { const b = new InstancedBufferAttribute(new Float32Array(cap * 4), 4); b.setUsage(DynamicDrawUsage); this.g.setAttribute(n, b); return b; });
-    this.mesh = new Mesh(this.g, make(VERT, FRAG, [], { transparent: true, depthWrite: false, side: 2, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor })); this.mesh.frustumCulled = false; this.g.instanceCount = 0;
+    // Reduce the strength of a wet reflection together with the contact
+    // shadow. Alpha 1 stays exactly 1 on dry, opaque ground.
+    this.mesh = new Mesh(this.g, make(VERT, FRAG, [], { transparent: true, depthWrite: false, side: 2, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor })); this.mesh.frustumCulled = false; this.g.instanceCount = 0;
   }
   begin() { this.n = 0; }
   /** A soft rounded rectangle on the ground: half sizes, heading, slope of the ground (normal x and z over y). */

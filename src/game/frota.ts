@@ -24,15 +24,16 @@ export const VAGAS: Vaga[] = [
   heli('h0', 380, -770, Math.PI, 0xf28c28, 0xf4f1ea), heli('h1', 420, -770, Math.PI, 0x2a9d8f, 0xf4f1ea), heli('h2', 349, -770, Math.PI, 0xc8281c, 0xf4f1ea), heli('h3', 452, -770, Math.PI, 0x23426b, 0xf2c230),
 ];
 
-/** One craft per side, staggered so the two boarding areas never overlap. */
+/** Positions are local to the pontoon. The bow always faces the open end. */
 function marina(g: Game): Vaga[] {
-  const pares = [['traineira', 'espuma'], ['traineira', 'arraia'], ['espuma', 'arraia']];
-  const cores = [[0x217782, 0xf2b327], [0xb13b25, 0x2e919b], [0x2366b7, 0xe8532a]];
-  return g.lay.cais.flatMap((p, i) => pares[i].map((id, k) => ({
-    key: 'cais-' + i + '-' + id, id, far: 235, r: p.r, y: mooredY(id),
-    x: p.x + (k ? 1 : -1) * ((p.w + MODEL[id].W) / 2 + 0.5),
-    z: p.z + (k ? 33 : 19), c1: cores[i][k], c2: WHITE,
-  })));
+  return g.lay.cais.flatMap((p, i) => p.berths.map(([id, along, c1], k) => {
+    const side = (k ? 1 : -1) * ((p.w + MODEL[id].W) / 2 + .5);
+    const c = Math.cos(p.r), s = Math.sin(p.r);
+    return {
+      key: 'cais-' + i + '-' + id, id, far: 235, r: p.r, y: mooredY(id),
+      x: p.x + side * c + along * s, z: p.z - side * s + along * c, c1, c2: WHITE,
+    };
+  }));
 }
 
 export class Frota {

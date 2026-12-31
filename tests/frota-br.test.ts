@@ -60,6 +60,79 @@ it.each([false, true])('só baixa os detalhes de perto e reutiliza as vagas de G
   expect(details.looks.size).toBe(0);
 });
 
+it('no celular, reserva um modelo completo para o motorista sem promover o trânsito', async () => {
+  const cars = new Map<string, Geo>(), silhouettes = await frota(['br001']);
+  for (const g of await parseGLB(Uint8Array.from(silhouettes).buffer)) cars.set(g.name + '.2', g);
+  for (const g of await read('vendaval', true)) cars.set('vendaval/' + g.name + '.' + g.lod, g);
+  const load = vi.fn((id: string, full = false) => read(id, !full));
+  const details = new CarDetails(cars, true, load, 1);
+  details.reserveDriver(cars);
+  const fleet = new Fleet(cars, 6, details);
+  const sport = new Look(fleet, 'vendaval', 0xeeeeee, 0, { hero: true });
+  const parked = new Look(fleet, 'br001', 0x009944, 0);
+  parked.distance = 4;
+  fleet.touch();
+  expect(load).toHaveBeenCalledWith('vendaval', true);
+  expect(load).toHaveBeenCalledTimes(2);
+  await Promise.all(load.mock.results.map(r => r.value));
+  fleet.touch();
+  fleet.touch();
+  expect(sport.parts.some(p => p.n === 'doorL')).toBe(true);
+  expect(parked.parts.some(p => p.n === 'doorL')).toBe(false);
+  const traffic = fleet.body.pool.ids.get('br001/body.1');
+  expect(traffic).toBeDefined();
+  sport.free();
+  const driver = new Look(fleet, 'br001', 0x123456, 0, { hero: true });
+  fleet.touch();
+  expect(load).toHaveBeenLastCalledWith('br001', true);
+  await load.mock.results[2].value;
+  fleet.touch();
+  expect(load).toHaveBeenCalledTimes(3);
+  expect(driver.parts.some(p => p.n === 'doorL')).toBe(true);
+  expect(parked.parts.some(p => p.n === 'doorL')).toBe(false);
+  expect(fleet.body.pool.ids.get('br001/body.1')).toBe(traffic);
+  expect(fleet.body.pool.ids.get('@br001/body.0')).not.toBe(traffic);
+  expect(fleet.body.pool.ids.has('@vendaval/body.0')).toBe(false);
+  driver.free();
+  parked.free();
+  expect(details.looks.size).toBe(0);
+});
+
+it('descarta a entrega atrasada ao trocar de carro e usa a versão leve se a completa falhar', async () => {
+  const cars = new Map<string, Geo>(), silhouettes = await frota(['br001', 'br004']);
+  for (const g of await parseGLB(Uint8Array.from(silhouettes).buffer)) cars.set(g.name + '.2', g);
+  let finish!: (parts: Geo[]) => void;
+  const late = new Promise<Geo[]>(done => { finish = done; });
+  const load = vi.fn((id: string, full = false) =>
+    !full ? read(id, true) : id === 'br001' ? late : Promise.reject(new Error('sem conexão')));
+  const details = new CarDetails(cars, true, load, 1);
+  details.reserveDriver(cars);
+  const fleet = new Fleet(cars, 4, details);
+  const first = new Look(fleet, 'br001', 0xffffff, 0, { hero: true });
+  fleet.touch();
+  first.free();
+  const second = new Look(fleet, 'br004', 0x336699, 0, { hero: true });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    fleet.touch();
+    await expect(load.mock.results[1].value).rejects.toThrow('sem conexão');
+    finish(await read('br001'));
+    await late;
+    fleet.touch();
+    expect(load).toHaveBeenLastCalledWith('br004');
+    await load.mock.results[2].value;
+    fleet.touch();
+    expect(fleet.body.pool.ids.has('@br001/body.0')).toBe(false);
+    expect(fleet.body.pool.ids.has('br004/body.1')).toBe(true);
+    expect(second.parts.some(p => p.n === 'volante')).toBe(true);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledTimes(1);
+  } finally {
+    warn.mockRestore();
+    second.free();
+  }
+});
+
 it('mantém as especialidades de cada bairro e põe todos os novos veículos nas ruas', () => {
   const vistos = new Set<string>();
   const pesados = (zone: string, cls: string) => {

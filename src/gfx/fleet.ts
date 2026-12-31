@@ -4,7 +4,7 @@ import { MODEL } from '../physics/specs.ts';
 import { DynBatch, GeoPool, type PoolItem } from './batch.ts';
 import { CarDetails } from './carros.ts';
 import type { Geo } from './glb.ts';
-import { U, mats } from './materials.ts';
+import { Q, U, mats } from './materials.ts';
 import type { Pipeline } from './pipeline.ts';
 import { APARELHO } from '../core/aparelho.ts';
 
@@ -20,6 +20,7 @@ export class Fleet {
   details: CarDetails;
   constructor(cars: Map<string, Geo>, vehicles: number, details = new CarDetails(cars)) {
     this.geo = cars; this.details = details;
+    if (APARELHO.movel && Q.SHQ > 0) details.reserveDriver(cars);
     const solid: PoolItem[] = [], clear: PoolItem[] = [];
     for (const [key, g] of cars) {
       if (APARELHO.movel && key.includes('/door')) continue;
@@ -40,7 +41,7 @@ export class Look {
   private options: { hero?: boolean; kit?: string; box?: boolean };
   constructor(f: Fleet, id: string, c1: number, c2: number, o: { hero?: boolean; kit?: string; box?: boolean } = {}) {
     this.f = f; this.id = id; this.c1 = c1; this.c2 = c2; this.hero = !!o.hero;
-    if (f.geo.get(id + '/body.2')?.ex.perto) f.details.looks.add(this);
+    f.details.track(this, f.geo);
     this.options = o;
     this.assemble();
     const m = MODEL[id], hero = this.hero;
@@ -48,7 +49,8 @@ export class Look {
     this.paint(c1, c2);
   }
   private assemble() {
-    const { f, id, hero, options: o } = this, m = MODEL[id], big = m.L > 6;
+    const { f, hero, options: o } = this, m = MODEL[this.id], big = m.L > 6;
+    const id = f.details.modelKey(this.id, hero);
     const near = hero ? 13 : big ? 9 : 7, far = hero ? 45 : big ? 40 : 28;
     const part = (n: string, b: DynBatch, role: string, max: number, l0: number, l1: number, min = 0) => { const i = b.alloc(`${id}/${n}`, max, l0, l1, min); if (i < 0) return; const g = f.geo.get(`${id}/${n}.0`) ?? f.geo.get(`${id}/${n}.1`) ?? f.geo.get(`${id}/${n}.2`)!, p = g.ex.pivot ?? [0, 0, 0], a = g.ex.axis ?? [1, 0, 0]; this.parts.push({ i, b, role, n, piv: new Vector3(...(p as [number, number, number])), axis: new Vector3(...(a as [number, number, number])) }); };
     for (const n of m.parts) { if (n.startsWith('kit_') ? n !== 'kit_' + o.kit : n === 'box' ? !o.box : n === 'carga' ? o.kit !== 'escada' : false) continue; const cl = /glass/.test(n), main = n === 'body'; if (n === 'volante') { part(n, f.body, n, near + 0.4, near + 0.4, near + 0.4); const q = this.parts[this.parts.length - 1], t = m.helm?.[1] ?? 0.454; if (q?.n === n) q.axis.set(0, -Math.sin(t), Math.cos(t)); continue; } if (n.startsWith('door')) { /* the doors belong to the detailed body only: simpler models have them built in */ part(n, cl ? f.glass : f.body, n.slice(0, 5), near + 0.4, near + 0.4, near + 0.4); continue; } if (cl) part(n, f.glass, n.replace(/glass$/, '') || 'body', far, near, 1e6); else part(n, f.body, main || n.startsWith('kit_') || n === 'box' || n === 'carga' ? 'body' : n, main ? (big ? 700 : 460) : 260, main ? near : 18, main ? far : hero ? 45 : 60); }

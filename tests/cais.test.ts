@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { pierAt } from '../src/actors/embarque.ts';
 import { fresh } from '../src/core/save.ts';
 import { Director } from '../src/game/director.ts';
@@ -13,7 +13,7 @@ beforeAll(async () => {
   g.dir = new Director(g);
   g.dir.load({ ...fresh(), x: s.x, y: s.y, z: s.z, time: 11 });
   g.dir.couple('teo');
-  run(g, 1.5);
+  run(g, 2);
 }, 90000);
 
 function walk(x: number, z: number) {
@@ -27,24 +27,41 @@ function walk(x: number, z: number) {
 function useVehicle() { g.input.tap('veiculo', true); g.update(1 / 30); g.input.tap('veiculo', false); }
 
 describe('Cais da Marina de São Telmo', () => {
-  it('sinaliza a entrada em terra e oferece dois de cada modelo em água navegável', () => {
+  it('sinaliza a entrada e mantém dez embarcações com saídas livres dos cinco píeres', () => {
     const s = g.lay.spots.cais;
     expect(g.dir!.places.some(q => q.kind === 'marina' && q.x === s.x && q.z === s.z)).toBe(true);
     expect(g.sea.isWater(s.x, s.z)).toBe(false);
     const lots = g.frota.lots.filter(l => l.v.key.startsWith('cais-'));
-    expect(lots.map(l => l.a?.id).sort()).toEqual(['arraia', 'arraia', 'espuma', 'espuma', 'traineira', 'traineira']);
+    expect(g.lay.cais).toHaveLength(5);
+    expect(lots.map(l => l.a?.id).sort()).toEqual([
+      'arraia', 'arraia', 'arraia', 'arraia', 'espuma', 'espuma', 'espuma', 'espuma', 'traineira', 'traineira',
+    ]);
     for (const { a } of lots) {
       const v = a!.v, b = v.b.p;
       expect(b.y).toBeCloseTo(-0.34, 1);
       expect(pierAt(a!, 0)).not.toBeNull();
+      for (const { a: other } of lots) if (a !== other) {
+        expect(Math.abs(b.x - other!.v.b.p.x)).toBeGreaterThan((v.model.W + other!.v.model.W) / 2 + 1);
+      }
       for (const side of [-1, 1]) for (let dz = -v.model.L / 2; dz < 95; dz += 2) {
         const x = b.x + side * v.model.W / 2, z = b.z + dz;
         expect(g.sea.isWater(x, z) && g.ter.y(x, z) < -2).toBe(true);
       }
     }
   });
-  for (const [index, id] of [[0, 'traineira'], [0, 'espuma'], [1, 'arraia']] as const) {
-    it(id + ' permite embarcar, trocar de piloto, desembarcar a seco e navegar', () => {
+  it('acompanha a ondulação sem deixar a embarcação à deriva', () => {
+    const a = g.frota.lot('cais-3-arraia')!.a!;
+    const p = { ...a.v.b.p }, draw = vi.spyOn(a.look, 'pose');
+    run(g, .08);
+    const pose = draw.mock.calls.at(-1)![0].clone();
+    run(g, 1.13);
+    expect(draw.mock.calls.at(-1)![0].equals(pose)).toBe(false);
+    draw.mockRestore();
+    expect(a.v.b.p).toMatchObject(p);
+    expect(a.v.b.b.isSleeping()).toBe(true);
+  });
+  for (const [index, id] of [[0, 'traineira'], [0, 'espuma'], [1, 'arraia'], [3, 'arraia'], [3, 'espuma'], [4, 'espuma'], [4, 'arraia']] as const) {
+    it('píer ' + index + ' — ' + id + ' permite embarcar, trocar de piloto, desembarcar a seco e navegar', () => {
       const s = g.lay.spots.cais, p = g.player, pier = g.lay.cais[index];
       p.warp(s.x, s.y + 0.05, s.z, s.r); g.dir!.couple('teo'); run(g, 0.4);
       const a = g.frota.lot('cais-' + index + '-' + id)!.a!, start = a.v.b.p.z;

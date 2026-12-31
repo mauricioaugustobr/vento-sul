@@ -12,6 +12,37 @@ import { PREFABS } from '../src/world/layout.ts';
 import { CIDADE } from '../src/world/map.ts';
 import { PREDIOS } from '../src/world/predios.ts';
 import { newGame, run } from './headless.ts';
+import { MODEL } from '../src/physics/specs.ts';
+
+/** Check every destination, including quays that face north or east. */
+function checkMarina(g: Game) {
+  const lots = g.frota.lots.filter(l => l.v.key.startsWith('cais-'));
+  if (!g.lay.spots.marina) {
+    expect(lots).toHaveLength(0);
+    return;
+  }
+  const [pier] = g.lay.cais;
+  expect(g.lay.piers).toContain(pier);
+  expect(lots.map(l => l.v.id).sort()).toEqual(['arraia', 'espuma']);
+  const c = Math.cos(pier.r), s = Math.sin(pier.r);
+  for (const { v } of lots) {
+    const { W, L } = MODEL[v.id], dx = v.x - pier.x, dz = v.z - pier.z;
+    expect(v.r).toBe(pier.r);
+    expect(Math.abs(dx * c - dz * s) - (pier.w + W) / 2).toBeCloseTo(.5);
+    expect(dx * s + dz * c).toBeLessThan(pier.len);
+    for (const [key, spot] of Object.entries(g.lay.spots)) {
+      if (/^(jet|lancha)\d+$/.test(key)) expect(Math.hypot(v.x - spot.x, v.z - spot.z), key).toBeGreaterThan(5);
+    }
+    // Keep enough water under the entire hull and through the end of the pier.
+    let maxHeight = -Infinity;
+    for (let z = -L / 2; z <= pier.len + 7 - (dx * s + dz * c); z++) {
+      for (const x of [-W / 2, 0, W / 2]) {
+        maxHeight = Math.max(maxHeight, g.ter.y(v.x + c * x + s * z, v.z - s * x + c * z));
+      }
+    }
+    expect(maxHeight).toBeLessThan(-.7);
+  }
+}
 
 const loja = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => loja.get(k) ?? null, setItem: (k: string, v: string) => { loja.set(k, v); }, removeItem: (k: string) => { loja.delete(k); } });
 /** A game that has just arrived. */
@@ -34,6 +65,7 @@ describe.each(DESTINOS.filter((d) => d.id !== 'saotelmo' && minha(d.id)).map((d)
   }, 60000);
   it('has shops, sights and services on firm ground', async () => {
     const g = await chega(id), S = g.lay.spots; for (const k of ['hospital', 'delegacia', 'oficina', 'posto0', 'roupa1', 'armas', 'zefa', 'estrada', 'rodoviaria']) expect(S[k], k).toBeTruthy(); expect(postaisDe().length).toBeGreaterThanOrEqual(5); for (const q of postaisDe()) expect(S[q.k], q.k).toBeTruthy(); for (const p of g.dir!.places) { const y = g.phys.floor(p.x, p.z, p.y + 1.8); expect(Math.abs(y - p.y), `${p.kind} ${p.x | 0},${p.z | 0}`).toBeLessThan(0.75); }
+    checkMarina(g);
     // at least one of its largest buildings can be entered
     expect(g.lay.inst.some((i) => i.n in PREDIOS)).toBe(true); const P = g.player, d = g.dir!, saldo = P.money; for (const q of postaisDe()) { P.warp(S[q.k].x, g.phys.floor(S[q.k].x, S[q.k].z, S[q.k].y + 1.8) + 0.05, S[q.k].z, 0); run(g, 0.4); expect(P.me.down, q.k).toBe(false); carimba(g, d, q.k); run(g, 2); } expect(d.save.postais.length).toBe(postaisDe().length); expect(loadGame()!.money).toBe(saldo + 400); run(g, 6); expect(P.money).toBe(saldo + 400);
   }, 120000);

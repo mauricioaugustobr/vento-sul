@@ -56,11 +56,25 @@ export class Env {
         o[p + q] = lerp(o[p + q], y, g * 0.75) * tint * (1 + .18 * day);
       }
     }
+    // Richer zenith in clear air. A cool, broad city sky still illuminates
+    // roofs, faces and the sides of cars between the street lamps at night.
+    const blue = day * (1 - g);
+    o[0] *= 1 - .32 * blue;
+    o[1] *= 1 - .16 * blue;
+    o[2] *= 1 + .045 * blue;
+    for (let q = 0; q < 3; q++) {
+      const nightSky = [1.01, 1.13, 1.38][q];
+      o[q] *= lerp(1, nightSky, this.night);
+      o[3 + q] *= lerp(1, nightSky, this.night);
+      for (const p of [12, 15, 18]) o[p + q] *= lerp(1, [1.02, 1.18, 1.56][q], this.night);
+    }
     const f = this.flash * this.flash; for (const p of [12, 15]) for (let q = 0; q < 3; q++) o[p + q] += f * [0.7, 0.78, 1][q] * 1.2;
     U.uZen.value.set(o[0], o[1], o[2]); U.uHor.value.set(o[3], o[4], o[5]); U.uGlow.value.set(o[6], o[7], o[8]); U.uSunC.value.set(o[9], o[10], o[11]); U.uAmbT.value.set(o[12], o[13], o[14]); U.uAmbS.value.set(o[15], o[16], o[17]); U.uAmbB.value.set(o[18], o[19], o[20]);
     // at night the moon takes over as the shadow-casting light
     const moon = el < -5, ma = a + Math.PI, mx = Math.cos(ma) * 0.8, my = Math.max(0.35, Math.sin(ma)), mz = 0.45, ml = Math.hypot(mx, my, mz); U.uMoon.value.set(mx / ml, my / ml, mz / ml); if (moon) U.uSun.value.copy(U.uMoon.value); else U.uSun.value.set(sx, Math.max(sy, 0.03), sz).normalize();
-    if (moon) U.uGlow.value.set(0, 0, 0); this.exposure = ex * (1 + 0.25 * g * day + 0.3 * g * this.night); const fog = w[2] * this.fogMul * (CIDADE.ar ?? 1) * (1 + 0.5 * smooth(8, -2, Math.abs(el)) * 0.6); U.uAtm.value.set(0.00036 * fog, 0.0075 / Math.sqrt(fog), this.wet, this.night); U.uWind.value.set(-0.86, 0.5, w[4], 0.5 + 0.5 * Math.sin(gameTime * 0.31)); U.uCloud.value.set(w[0], w[1], lerp(1, 0.9, g), f); U.uTime.value = gameTime; U.uSeaAmp.value = this.sea.amp; this.tick++;
+    if (moon) U.uGlow.value.set(0, 0, 0);
+    this.exposure = ex * (.92 + .27 * g * day + (.13 + .12 * g) * this.night);
+    const fog = w[2] * this.fogMul * (CIDADE.ar ?? 1) * (1 + 0.5 * smooth(8, -2, Math.abs(el)) * 0.6); U.uAtm.value.set(0.00036 * fog, 0.0075 / Math.sqrt(fog), this.wet, this.night); U.uWind.value.set(-0.86, 0.5, w[4], 0.5 + 0.5 * Math.sin(gameTime * 0.31)); U.uCloud.value.set(w[0], w[1], lerp(1, 0.9, g), f); U.uTime.value = gameTime; U.uSeaAmp.value = this.sea.amp; this.tick++;
   }
   /** Compass-like clock for the interface. */
   clock(): string { const m = Math.floor(this.time * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }

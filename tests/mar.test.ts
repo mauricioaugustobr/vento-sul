@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import type { Auto } from '../src/actors/auto.ts';
+import { Fx } from '../src/gfx/fx.ts';
+import { U } from '../src/gfx/materials.ts';
+import { waterDetail, waterlines } from '../src/gfx/mar.ts';
+import { Sea } from '../src/world/sea.ts';
+import type { Terrain } from '../src/world/terrain.ts';
+
+describe('mar e embarcações', () => {
+  it('reforça a onda no banco de areia e conserva as amplitudes da praia e do mar aberto', () => {
+    const bed: Pick<Terrain, 'y'> = { y: x => -x };
+    const sea = new Sea(bed as Terrain);
+    sea.amp = 1;
+    expect(sea.mask(-.2, 0)).toBeCloseTo(.1);
+    expect(sea.mask(.62, 0)).toBeCloseTo(.31);
+    expect(sea.mask(13, 0)).toBeCloseTo(1);
+    const n = { x: 0, z: 0 };
+    sea.time = 7.6;
+    sea.height(30, 1, n);
+    const h = .001;
+    expect(n.x).toBeCloseTo((sea.height(30 + h, 1) - sea.height(30 - h, 1)) / (2 * h), 4);
+    expect(n.z).toBeCloseTo((sea.height(30, 1 + h) - sea.height(30, 1 - h)) / (2 * h), 4);
+  });
+
+  it('preserva cor, relevo e demais camadas ao gerar luz no fundo e espuma', () => {
+    const n = 64, pixels = n * n, data = new Uint8Array(17 * pixels * 4).fill(123);
+    waterDetail(data, n);
+    const caustic = new Set<number>(), foam = new Set<number>();
+    let changed = 0;
+    data.forEach((value, i) => {
+      const layer = Math.floor(i / (pixels * 4));
+      if (i % 4 === 3 && layer === 5) caustic.add(value);
+      else if (i % 4 === 3 && layer === 13) foam.add(value);
+      else if (value !== 123) changed++;
+    });
+    expect(changed).toBe(0);
+    expect(caustic.size).toBeGreaterThan(32);
+    expect(foam.size).toBeGreaterThan(32);
+  });
+
+  it('limita a espuma às quatro embarcações próximas e limpa a lista ao sair', () => {
+    const boat = (d: number, speed = 0, y = 0) => ({
+      kind: 'barco', dist: d, p: { x: d, y, z: 0 },
+      v: { model: { W: 2, L: 6 }, b: { f: { x: 0, z: 1 }, u: { y: 1 } }, speedAbs: speed },
+    }) as Auto;
+    waterlines([boat(15), boat(5), boat(9), boat(30), boat(3, 16), boat(7), boat(1, 0, -4)]);
+    expect(U.uBoats.value).toBe(4);
+    expect([0, 4, 8, 12].map(i => U.uHull.value[i])).toEqual([3, 5, 7, 9]);
+    expect(U.uWash.value[3]).toBe(1);
+    expect(U.uWash.value[7]).toBe(0);
+    waterlines([boat(60)]);
+    expect(U.uBoats.value).toBe(0);
+  });
+
+  it('só desenha a esteira em movimento e não liga dois trechos separados por um salto', () => {
+    const wake = new Fx(null, .25).wakes, mesh = wake.mesh;
+    const emit = (z: number, t: number) => wake.add(1, 0, z, .8, .9, t, 18);
+    emit(1, 0);
+    emit(1.1, .1);
+    expect(mesh.visible).toBe(false);
+    emit(2, .2);
+    expect(mesh.visible).toBe(true);
+    expect(mesh.geometry.drawRange.count).toBe(12);
+    emit(120, .3);
+    expect(mesh.geometry.drawRange.count).toBe(12);
+    emit(121, .4);
+    expect(mesh.geometry.drawRange.count).toBe(24);
+    wake.update(10);
+    expect(mesh.visible).toBe(false);
+    expect(mesh.geometry.drawRange.count).toBe(0);
+    emit(122, 11);
+    expect(mesh.visible).toBe(false);
+  });
+});

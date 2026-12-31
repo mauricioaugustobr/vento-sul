@@ -28,6 +28,7 @@ import { Contact } from '../gfx/contact.ts';
 import { Fx } from '../gfx/fx.ts';
 import { LOD } from '../gfx/batch.ts';
 import { U, mats } from '../gfx/materials.ts';
+import { waterlines } from '../gfx/mar.ts';
 import { Beacon } from '../gfx/beacon.ts';
 import type { Pipeline } from '../gfx/pipeline.ts';
 import { Props } from '../gfx/props.ts';
@@ -179,7 +180,11 @@ export class Game {
     }
     this.dir?.crashed(a, o, c.dv);
   }
-  foam(a: Auto, w: number) { const b = a.v.b, m = a.v.model; if (this.frame % 2 === 0) this.fx.wake(a.n, b.at(0, 0, -m.L * 0.48, A), m.W * (0.5 + w * 0.5), w, b.v); }
+  foam(a: Auto, w: number) {
+    const b = a.v.b, m = a.v.model;
+    // Start under the stern. The ribbon controls its own spacing by distance.
+    this.fx.wake(a.n, b.at(0, 0, -m.L * .29, A), m.W * (.42 + w * .27), w, b.v);
+  }
 
   private contatos = new Contatos(); private solto = new Solto();
 
@@ -215,6 +220,7 @@ export class Game {
   }
   /** Contact shadows under everyone and everything that moves, and how much the eye has got used to the shade. */
   private ground(dt: number) {
+    waterlines(this.autos);
     const C = this.contact, e = this.eye, T = this.ter, soft = 0.62 + 0.38 * this.env.night, under = 0.8 + 0.14 * this.env.night; C.begin();
     for (const p of this.people) { if (p.gone || p.hidden || p.auto || p.dist > 70) continue; const me = p === this.player.me, q = p.p; if (me && this.player.walker.mode !== 'chao') continue; let nx = 0, nz = 0; if (Math.abs(q.y - T.y(q.x, q.z)) < 0.35) { nx = (T.y(q.x - 0.5, q.z) - T.y(q.x + 0.5, q.z)); nz = (T.y(q.x, q.z - 0.5) - T.y(q.x, q.z + 0.5)); } const k = soft * sat((70 - p.dist) / 20); if (p.down || p.dead) C.add(q.x, q.y, q.z, 0.25, 0.25, 0, 0.75, 0.6 * k, nx, nz); else C.add(q.x, q.y, q.z, 0.14, 0.1, p.yaw, 0.42, 0.78 * k, nx, nz); }
     for (const a of this.autos) { if (a.gone || a.kind === 'barco' || a.dist > 130 || !a.v.ground) continue; const m = a.M.elements, u = m[5]; if (u < 0.6) continue; const M = a.v.model, k = under * sat((130 - a.dist) / 30), air = a.kind === 'aviao' || a.kind === 'heli', big = a.kind === 'moto' ? 0.1 : air ? 0.7 : M.W / 2 - 0.12; C.add(m[12], m[13], m[14], big, M.L / 2 - (air ? M.L * 0.2 : 0.16), Math.atan2(m[8], m[10]), a.kind === 'moto' ? 0.32 : 0.42, (a.kind === 'moto' ? 0.7 : 1) * k, m[4] / u, m[6] / u, M); }
