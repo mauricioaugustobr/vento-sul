@@ -1,5 +1,5 @@
 // Shared uniforms and the material factory. Every material points at the same uniform objects, so one write reaches all shaders.
-import { AddEquation, CustomBlending, DoubleSide, FrontSide, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Texture, Vector2, Vector3, Vector4, ZeroFactor, type IUniform, type ShaderMaterialParameters } from 'three';
+import { AddEquation, CustomBlending, DoubleSide, FrontSide, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Texture, Vector2, Vector3, Vector4, ZeroFactor, type IUniform, type Material, type ShaderMaterialParameters } from 'three';
 import * as G from './glsl.ts';
 
 export const MAXPL = 8, MAXSL = 6;
@@ -16,17 +16,32 @@ const iniciais = () => ({
 export const U = iniciais();
 /** Shader uniform containers are also used by the vehicle and character
  * renderers. Keep their identity, but never reuse the previous city's values. */
-export function liberaMateriais() {
-  for (const material of lit) material.dispose();
+const daSessao = new Set(['uDet','uLeaf','uTA','uTB','uTC']);
+export function liberaMateriais(materiais: Iterable<Material> = []) {
+  // Several materials bind a private canvas under the same uAtlas name as the
+  // street signs. Track texture identity, including overrides on probe passes.
+  const texturas = new Set<Texture>(), guardar = (t: unknown) => {
+    if (t instanceof Texture && !t.isRenderTargetTexture) texturas.add(t);
+  };
+  for (const m of new Set<Material>([...lit, ...materiais])) {
+    const uniforms = (m as ShaderMaterial).uniforms;
+    if (uniforms) for (const u of Object.values(uniforms)) guardar(u.value);
+    m.dispose();
+  }
   lit.clear();
   for (const [nome, u] of Object.entries(iniciais())) {
-    // These atlases belong to the session. In particular, uTC contains
-    // the three printed shirts and is painted only when a design changes.
-    if (['uDet','uLeaf','uTA','uTB','uTC'].includes(nome)) continue;
+    if (daSessao.has(nome)) continue;
     const anterior = U[nome as keyof typeof U];
-    if (anterior.value instanceof Texture && !anterior.value.isRenderTargetTexture) anterior.value.dispose();
+    guardar(anterior.value);
     anterior.value = u.value;
   }
+  // The character layers, custom shirt prints and detail maps survive a trip,
+  // including when a local sampler also happened to reference one of them.
+  for (const nome of daSessao) {
+    const t = U[nome as keyof typeof U].value;
+    if (t instanceof Texture) texturas.delete(t);
+  }
+  for (const t of texturas) t.dispose();
 }
 /** Quality-dependent defines, shared by all lit materials. */
 export const Q = { SHQ: 2, NPL: 6, NSL: 4, env: true, cached: false };

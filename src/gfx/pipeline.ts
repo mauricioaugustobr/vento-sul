@@ -1,5 +1,5 @@
 // Frame graph: near and far shadow maps, reflection probe, HDR scene, bloom and the final film pass.
-import { BufferAttribute, BufferGeometry, Camera, CubeCamera, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter, OrthographicCamera, PerspectiveCamera, RGBAFormat, RGFormat, Scene, Texture, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type Material, type ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Camera, CubeCamera, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter, OrthographicCamera, PerspectiveCamera, RGBAFormat, RGFormat, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type Material, type ShaderMaterial } from 'three';
 import { AO_BLUR, AO_FRAG, DOWN_FRAG, FINAL_FRAG, FUNDO_AGUA, UP_FRAG } from './glsl.ts';
 import { BatchBase, LOTE, PASS, PLACA, STATS, StaticBatch, juntaIguais } from './batch.ts';
 import { Q, U, applyQuality, fsMat, liberaMateriais } from './materials.ts';
@@ -52,7 +52,6 @@ export class Pipeline {
     this.r.setRenderTarget(null);
     const materiais = new Set<Material>([this.mDown, this.mUp, this.mAO, this.mBlur, this.final, this.copiarFundo]);
     const geometrias = new Set<BufferGeometry>([this.fs.geometry]);
-    const texturas = new Set<Texture>();
     for (const { m, main, p } of this.items) {
       geometrias.add(m.geometry);
       if (m instanceof BatchBase) m.liberaTexturas();
@@ -60,18 +59,10 @@ export class Pipeline {
       if (p.depth) materiais.add(p.depth);
       if (p.env) materiais.add(p.env);
     }
-    for (const m of materiais) {
-      const uniforms = (m as ShaderMaterial).uniforms;
-      if (uniforms) for (const [key, u] of Object.entries(uniforms)) {
-        if (!(key in U) && u.value instanceof Texture && !u.value.isRenderTargetTexture) texturas.add(u.value);
-      }
-      m.dispose();
-    }
+    liberaMateriais(materiais);
     for (const g of geometrias) g.dispose();
-    for (const tex of texturas) tex.dispose();
     for (const rt of [...this.down, ...this.up, ...this.ao, this.hdr, this.fundo, this.cube]) rt?.dispose();
     for (const s of this.sh) s.rt.dispose();
-    liberaMateriais();
     this.items.length = 0;
     this.scene.clear();
     this.fsScene.clear();
