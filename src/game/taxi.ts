@@ -211,7 +211,7 @@ export class Taxi {
     } else if (c.fase === 'chegando' && c.tempo > .4) {
       const { ponto: s, distancia, nome, preco } = c.destino;
       p.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.6) + .03, s.z, s.r);
-      g.env.setTime((g.env.time + distancia / 9000 + .1) % 24);
+      g.env.avanca(distancia / 9000 + .1);
       this.liberar();
       g.hud?.toast(fmt(T('Chegamos! {lugar}', 'Here we are! {lugar}', '¡Llegamos! {lugar}'), { lugar: nome }), DICO + ' · ' + money(preco), 'carro');
     }

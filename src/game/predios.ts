@@ -243,7 +243,7 @@ export class Predios implements Sim {
   /** Up or down on foot: twelve steps, a landing, twelve steps. */
   escada(k: number) {
     const g = this.g, P = g.player, C = this.casa; if (!C) return; k = clamp(Math.round(k), 0, this.planta.topo); const n = Math.abs(k - this.nivel.k); if (!n) return; P.busy = 1.9; g.hud?.fade(1, 0.45); const pas = (i: number) => g.combat.after(0.35 + i * 0.24, () => g.audio?.step('concreto', P.x, P.y, P.z, 0.7)); for (let i = 0; i < 5; i++) pas(i);
-    g.combat.after(0.7, () => { if (this.casa !== C) return; this.monta(k); const w = this.W(C.p.xk - 0.75, this.nivel.y, C.p.zk + 0.9), par = g.par; P.walker.place(w.x, w.y + 0.05, w.z, C.i.r); if (par && !par.away && !par.stay && !par.p.auto && !par.p.down) { const o = this.W(C.p.xk + 0.75, this.nivel.y, C.p.zk + 0.9); par.beside(o.x, o.y + 0.02, o.z, C.i.r); } g.env.setTime(g.env.time + n * 0.012); g.hud?.fade(0, 0.8); if (n > 5) g.hud?.toast(tr(T('{n} andares de escada', '{n} floors on foot', '{n} pisos por la escalera'), { n }), T('A academia saiu de graça.', 'Free workout.', 'Gimnasio gratis.'), 'raio'); });
+    g.combat.after(0.7, () => { if (this.casa !== C) return; this.monta(k); const w = this.W(C.p.xk - 0.75, this.nivel.y, C.p.zk + 0.9), par = g.par; P.walker.place(w.x, w.y + 0.05, w.z, C.i.r); if (par && !par.away && !par.stay && !par.p.auto && !par.p.down) { const o = this.W(C.p.xk + 0.75, this.nivel.y, C.p.zk + 0.9); par.beside(o.x, o.y + 0.02, o.z, C.i.r); } g.env.avanca(n * 0.012); g.hud?.fade(0, 0.8); if (n > 5) g.hud?.toast(tr(T('{n} andares de escada', '{n} floors on foot', '{n} pisos por la escalera'), { n }), T('A academia saiu de graça.', 'Free workout.', 'Gimnasio gratis.'), 'raio'); });
   }
 
   // ---- the lift
@@ -367,7 +367,7 @@ export class Predios implements Sim {
     if (e.a === 'televisao' || (e.a === 'cama' && this.moradia)) { this.descanso.iniciar(e); return; }
     if (abordo(g, e.a, w)) return; if (e.a === 'campainha') { g.audio?.at('campainha_casa', w.x, w.y, w.z, 0.7); m.an.play('porta'); g.combat.after(1.3, () => { if (this.casa) { const l = RESPOSTAS[Math.floor(g.rnd() * RESPOSTAS.length)]; g.papo.say([l], { [l[0]]: null }); } }); return; }
     if (e.a === 'paraquedas') { P.chute = true; g.audio?.at('pega', w.x, w.y, w.z, 0.8); g.hud?.toast(T('Paraquedas', 'Parachute', 'Paracaídas'), T('Pule do prédio e abra no ar', 'Jump off the building and open it in the air', 'Salta del edificio y ábrelo en el aire'), 'lugar'); return; }
-    if (e.a === 'cama') { g.hud?.fade(1, 0.6); P.busy = 1.6; g.combat.after(0.9, () => { g.env.setTime(g.env.time + 8); m.hp = m.max; g.dir?.store(false); g.hud?.fade(0, 1.4); }); return; }
+    if (e.a === 'cama') { g.hud?.fade(1, 0.6); P.busy = 1.6; g.combat.after(0.9, () => { g.env.avanca(8); m.hp = m.max; g.dir?.store(false); g.hud?.fade(0, 1.4); }); return; }
     m.hp = Math.min(m.max, m.hp + (e.a === 'cafe' ? 25 : 12)); m.an.play('porta'); g.audio?.at(e.a === 'cafe' ? 'cafe' : 'agua_copo', w.x, w.y, w.z, 0.8);
   }
   /** The mirror at the back of the cabin: whoever is in there stands behind the glass once more, as long as the camera is on this side of it. */

@@ -1,4 +1,5 @@
 // Progress kept in the browser. One slot, plain JSON, so that it can also be exported and imported.
+import type { Tag } from '../game/pedagio.ts';
 import type { Pedido } from '../game/compras.ts';
 import { COLETES, GUNS, MUNI, PINTURAS, type Coisa, type Colete, type Gun, type Own } from '../game/weapons.ts';
 import { DE_CASA, conjunto, doConjunto, existe, inteiro, partes, MODELOS, type Look, type Quem } from '../game/roupas.ts';
@@ -9,10 +10,12 @@ import type { Weather } from '../world/env.ts';
 
 /** Stable building id and one-based space. A vehicle on the road has no parking assignment. */
 export interface VagaSalva { garagem: string; numero: number }
-export interface SavedCar { id: string; c1: number; c2: number; kit: string; box: boolean; hp?: number; dirt?: number; vaga?: VagaSalva }
+export interface SavedCar { id: string; c1: number; c2: number; kit: string; box: boolean; hp?: number; dirt?: number; vaga?: VagaSalva; vaiParar?: Tag }
 /** The car somebody travels in: `dono` is its place in the garage, or -1. */
 export interface Carona extends SavedCar { hp: number; dirt: number; dono: number }
 export interface Save {
+  /** Dias de jogo completos, inclusive viagens e pernoites. */
+  dia?: number;
   /** Interior to stream before restoring a saved position. */ moradia?: string;
   /** Séries completas e aparência são individuais. A carteira continua compartilhada. */
   uniformes?: Partial<Record<Quem, number>>;
@@ -24,13 +27,15 @@ export interface Save {
 }
 const KEY = 'vento-sul.jogo';
 export const SAVE_ERROR = ['Não foi possível salvar. Baixe o arquivo em Jogo salvo.', 'Could not save. Download the file under Saved game.', 'No se pudo guardar. Descarga el archivo en Partida guardada.'] as const;
-export const fresh = (): Save => ({ v: 1, hero: 'teo', armario: [...DE_CASA], veste: { teo: conjunto(0, 'teo'), nando: conjunto(0, 'nando') }, done: [], best: {}, money: 350, guns: { punho: { mag: 0, ammo: 0 } }, gun: 'punho', coletes: {}, colete: '', coisas: { celular: 1, paodequeijo: 2 }, camisas: { teo: '', nando: '' }, garage: [], imoveis: {}, pipas: [], sabores: [], races: {}, flags: {}, stats: {}, mail: [], x: 185, y: 13.3, z: 354, yaw: -1.83, time: 8.5, weather: 'limpo', armor: 0, chute: false, played: 0, cidade: 'saotelmo', chega: '', carona: null, visitadas: ['saotelmo'], postais: [] });
+export const fresh = (): Save => ({ v: 1, hero: 'teo', armario: [...DE_CASA], veste: { teo: conjunto(0, 'teo'), nando: conjunto(0, 'nando') }, done: [], best: {}, money: 350, guns: { punho: { mag: 0, ammo: 0 } }, gun: 'punho', coletes: {}, colete: '', coisas: { celular: 1, paodequeijo: 2 }, camisas: { teo: '', nando: '' }, garage: [], imoveis: {}, pipas: [], sabores: [], races: {}, flags: {}, stats: {}, mail: [], x: 185, y: 13.3, z: 354, yaw: -1.83, time: 8.5, dia: 0, weather: 'limpo', armor: 0, chute: false, played: 0, cidade: 'saotelmo', chega: '', carona: null, visitadas: ['saotelmo'], postais: [] });
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((a) => typeof a === 'string');
 const numbers = (v: unknown) => record(v) && Object.values(v).every(Number.isFinite);
 const car = (v: unknown): v is SavedCar => record(v) && typeof v.id === 'string' && Object.hasOwn(SPEC, v.id)
   && Number.isFinite(v.c1) && Number.isFinite(v.c2) && typeof v.kit === 'string' && typeof v.box === 'boolean'
   && (v.hp === undefined || Number.isFinite(v.hp)) && (v.dirt === undefined || Number.isFinite(v.dirt))
+  && (v.vaiParar === undefined || (record(v.vaiParar) && SPEC[v.id]?.kind === 'carro'
+    && [v.vaiParar.vence, v.vaiParar.uso, v.vaiParar.passagens].every(k=>typeof k==='number'&&Number.isSafeInteger(k)&&k>=0)))
   && (v.vaga === undefined || (record(v.vaga) && typeof v.vaga.garagem === 'string' && Number.isInteger(v.vaga.numero)));
 
 /** Validate before replacing the only save slot. Fields added since the first version may be absent. */
@@ -50,6 +55,7 @@ function ok(raw: unknown): raw is Save {
   const individuais = (perfil: unknown, max: number) => perfil === undefined || (record(perfil)
     && Object.entries(perfil).every(([q, n]) => (q === 'teo' || q === 'nando') && typeof n === 'number'
       && Number.isSafeInteger(n) && n >= 0 && n <= max));
+  if (s.dia !== undefined && (!Number.isSafeInteger(s.dia) || s.dia<0)) return false;
   if (!individuais(s.uniformes, 1) || !individuais(s.treinos, Number.MAX_SAFE_INTEGER) || !individuais(s.cortes, 3)
     || (s.esmalte !== undefined && (!Number.isInteger(s.esmalte) || s.esmalte < 0 || s.esmalte > 6))
     || (s.moradia !== undefined && typeof s.moradia !== 'string')) return false;

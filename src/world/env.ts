@@ -35,11 +35,17 @@ export class Env {
     this.weather = w;
     if (now) { this.w = WX[w].slice(); this.rain = this.w[3]; this.wet = this.rain > 0 ? 1 : 0; this.amostra(this.sea.time); }
   }
+  /** A pose for a cutscene changes only the dial. Rest and travel advance the calendar. */
+  avanca(horas: number) {
+    const fim = this.time + Math.max(0,horas);
+    this.day += Math.floor(fim / 24);
+    this.time = fim % 24;
+  }
   setTime(h: number) { this.time = ((h % 24) + 24) % 24; }
   /** Natural weather changes: mostly good, with the occasional storm. */
   random(r: number) { const order: [Weather, number][] = CIDADE.clima ? (Object.entries(CIDADE.clima) as [Weather, number][]) : [['limpo', 0.56], ['nublado', 0.18], ['neblina', 0.07], ['chuva', 0.12], ['temporal', 0.07]]; for (const [w, p] of order) { r -= p; if (r <= 0) { this.set(w); return; } } }
   update(dt: number, gameTime: number) {
-    if (!this.frozen) { this.time += dt / this.secondsPerHour; if (this.time >= 24) { this.time -= 24; this.day++; } } const T = WX[this.weather], k = damp(0.12, dt); const w = this.w;
+    if (!this.frozen) this.avanca(dt / this.secondsPerHour); const T = WX[this.weather], k = damp(0.12, dt); const w = this.w;
     for (let i = 0; i < 7; i++) w[i] = lerp(w[i], T[i], i === 4 ? damp(0.55, dt) : k);
     // A rajada precede as primeiras gotas. Uma mudança de previsão cancela a frente.
     const inicio = Math.min(dt, this.chegada);

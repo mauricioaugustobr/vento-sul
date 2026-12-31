@@ -88,7 +88,7 @@ export class Upa {
   private anuncia() { const s = this.vez!; this.vez = null; this.onde = s === 'triagem' ? 'TRIAGEM' : 'CONSULTÓRIO 1'; this.g.audio?.at('senha', ...this.em([-3.2, 2.6], 2.5), 1, 1, 60); this.diga(0.8, () => { this.diz('painel', PAINEL[s], -1); }); this.alvo(); if (this.assento >= 0 && this.assento < 90) this.diga(1.4, () => this.levanta()); }
   /** The night in one blink: a wait slept through. */
   private cochila() { const g = this.g, k = this.falta / this.dura; g.hud?.fade(1, 0.6); this.levantou = g.time + 2.4; this.diga(0.9, () => { this.passa(this.horasDe * k); this.falta = 0.01; this.caiu = this.semSistema = 0; g.hud?.fade(0, 1); }); }
-  private passa(h: number) { const g = this.g, S = g.player.stats; this.horas += h; S.fila = (S.fila ?? 0) + h; const t = g.env.time + h; if (t >= 24) g.env.day++; g.env.setTime(t); }
+  private passa(h: number) { const g = this.g, S = g.player.stats; this.horas += h; S.fila = (S.fila ?? 0) + h; g.env.avanca(h); }
 
   // ---- sitting down
   private lugar(k: number): { u: number; v: number; du: number; dv: number; a: Assento } { if (k === 90) return { u: LOCAL.triagem[0], v: LOCAL.triagem[1], du: 0, dv: 1, a: CADEIRA }; if (k === 91) return { u: LOCAL.medica[0], v: LOCAL.medica[1], du: 0.2, dv: 0.98, a: CADEIRA }; const [u, v] = LUGARES[k]; return { u, v, du: 0, dv: 1, a: PLASTICO }; }

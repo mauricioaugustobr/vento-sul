@@ -67,9 +67,7 @@ export class Descanso {
     }
     if (s.tempo >= 1.05 && s.tempo - dt < 1.05) g.hud?.fade(1, .5);
     if (s.tempo < 1.62) return;
-    const h = g.env.time + 8;
-    g.env.day += Math.floor(h / 24);
-    g.env.setTime(h);
+    g.env.avanca(8);
     p.me.hp = p.me.max; p.stamina = 1;
     this.levantar();
     g.dir?.store(false);
