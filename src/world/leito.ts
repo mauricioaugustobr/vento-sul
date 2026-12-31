@@ -85,4 +85,3 @@ export class Leito {
     return {uf,marca:marco,bioma:bioma(uf),semente:t.via.semente};
   }
 }
-

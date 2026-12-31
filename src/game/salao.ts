@@ -25,7 +25,7 @@ const esmaltes: [Txt, string][] = [
   [T('Azul-piscina', 'Lagoon', 'Turquesa'), '#19858a'], [T('Pérola', 'Pearl', 'Perla'), '#f7ede0'],
   [T('Pitaya', 'Dragon fruit', 'Pitaya'), '#ea407e']
 ];
-const aplicado = T('Em uso', 'Current', 'En uso');
+const aplicado = T('Visual atual', 'Current style', 'Estilo actual');
 
 /** A preview only touches the two appearance slots of this actor. Closing it
  * re-applies the last paid style even after trying every colour in the shop. */

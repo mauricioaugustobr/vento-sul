@@ -77,14 +77,13 @@ export const horas=(t:number)=>{
   const min=Math.max(1,Math.round(t*60)), h=Math.floor(min/60);
   return (h?h+' h ':'')+(min%60?min%60+' min':'');
 };
-const t=(a:string,b:string,c:string)=>tr(T(a,b,c));
 const modos=['estrada','onibus','aviao'] as const;
 const acesso={estrada:'estrada',onibus:'rodoviaria',aviao:'embarque'};
 export function nacionalPage(H:Hud):Page{
   const g=H.g, de=destino(CIDADE.id), local=g.rotaBrasil;
   const todos=rotas('estrada').sort((a,b)=>caminho(de.id,a.id).metros-caminho(de.id,b.id).metros||a.nome.localeCompare(b.nome));
   const painel=h('section','plano'), nome=h('h2'), lista=h('div','locais'), f= h('img') as HTMLImageElement;
-  const ficha=h('div','destinfo',f,h('div','',h('small','',t('Destino','Destination','Destino')),nome));
+  const ficha=h('div','destinfo',f,h('div','',h('small','',tr(['Destino','Destination','Destino'])),nome));
   const detalhe=h('div','passos'), meios=h('div','meios');
   const pontos=new Map<string,HTMLButtonElement>();
   const mapa=mapaBrasil(DESTINOS,d=>{
@@ -99,7 +98,7 @@ export function nacionalPage(H:Hud):Page{
     for(const [k,q] of pontos)q.setAttribute('aria-pressed',String(k===d.id));
     meios.replaceChildren(...modos.map(m=>{
       const q=trajeto(de,d,m), a=g.lay.spots[acesso[m]];
-      const lugar=m==='estrada'?t('Saída de carro','Road exit','Salida en auto'):m==='onibus'?t('Rodoviária','Bus station','Terminal de buses'):t('Aeroporto','Airport','Aeropuerto');
+      const lugar=m==='estrada'?tr(['Saída de carro','Road exit','Salida en auto']):m==='onibus'?tr(['Rodoviária','Bus station','Terminal de buses']):tr(['Aeroporto','Airport','Aeropuerto']);
       const botao=button('',()=>{
         if(!a)return;
         g.rotaBrasil={modo:m,id:d.id};g.dir!.way={x:a.x,z:a.z};
@@ -107,7 +106,7 @@ export function nacionalPage(H:Hud):Page{
         H.toast([lugar,lugar,lugar],fmt(T('Siga o GPS para viajar até {c}.','Follow the GPS to travel to {c}.','Sigue el GPS para viajar a {c}.'),{c:d.nome}),'mapa');
       },'meio');
       botao.disabled=!a;
-      const extra=m==='estrada'?' + '+money(taxas)+' '+t('em pedágios','tolls','en peajes'):'';
+      const extra=m==='estrada'?' + '+money(taxas)+' '+tr(['em pedágios','tolls','en peajes']):'';
       botao.append(icon(MODOS[m].ic),h('div','',h('b','',lugar),h('small','',money(q.preco)+extra+' · '+horas(q.horas))),icon('mapa'));
       return botao;
     }));
@@ -121,14 +120,14 @@ export function nacionalPage(H:Hud):Page{
   const inicio=todos.find(d=>d.id===local?.id)??todos[0];
   pontos.get(inicio.id)?.setAttribute('data-first','');
   seleciona(inicio);
-  painel.append(ficha,detalhe,h('p','',t('Marcar no GPS','Set GPS route','Marcar en el GPS')),meios,lista);
+  painel.append(ficha,detalhe,h('p','',tr(['Marcar no GPS','Set GPS route','Marcar en el GPS'])),meios,lista);
   const voltar=button(icon('atras'),()=>H.pages.back(),'bk');
-  voltar.setAttribute('aria-label',t('Voltar','Back','Volver'));
+  voltar.setAttribute('aria-label',tr(['Voltar','Back','Volver']));
   const el=h('div','page nacional',
-    h('header','',voltar,h('h1','',t('Brasil','Brazil','Brasil')),h('span','',de.nome+' · '+sigla(de)),
-      button(t('Seleção direta','City select','Selección directa'),()=>H.open2('cidades'),'btn')),
-    h('section','rede',mapa.el,h('div','legenda',h('i'),t('Você está aqui','You are here','Estás aquí'),h('i','ponto'),t('Destino','Destination','Destino'),
-      h('span','','100 km '+t('por trecho','per leg','por tramo')))),painel);
+    h('header','',voltar,h('h1','',tr(['Brasil','Brazil','Brasil'])),h('span','',de.nome+' · '+sigla(de)),
+      button(tr(['Seleção direta','City select','Selección directa']),()=>H.open2('cidades'),'btn')),
+    h('section','rede',mapa.el,h('div','legenda',h('i'),tr(['Você está aqui','You are here','Estás aquí']),h('i','ponto'),tr(['Destino','Destination','Destino']),
+      h('span','','100 km '+tr(['por trecho','per leg','por tramo'])))),painel);
   return {id:'nacional',el,first:'[data-first]',key:k=>{if(k!=='KeyB')return false;H.pages.back();return true;}};
 }
 

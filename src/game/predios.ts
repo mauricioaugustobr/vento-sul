@@ -386,7 +386,7 @@ const VERBO: Record<Acao, Txt> = {
   halteres: T('Treinar com halteres', 'Lift dumbbells', 'Entrenar con mancuernas'),
   cabelo: T('Cortar o cabelo', 'Get a haircut', 'Cortarse el pelo'),
   manicure: T('Fazer as unhas', 'Get a manicure', 'Hacerse la manicura'),
-  balcaoZefa: T('Fazer o pedido', 'Order food', 'Hacer el pedido'),
+  balcaoZefa: T('Fazer o pedido', 'Order something', 'Hacer el pedido'),
   armario: T('Trocar de roupa', 'Change clothes', 'Cambiarse de ropa'),
   televisao: T('Assistir à TV', 'Watch TV', 'Ver televisión'),
   cafe: T('Tomar um cafezinho', 'Have a coffee', 'Tomar un cafecito'), agua: T('Beber água', 'Drink some water', 'Beber agua'), cama: T('Dormir um pouco', 'Get some sleep', 'Dormir un poco'), campainha: T('Tocar a campainha', 'Ring the bell', 'Tocar el timbre'), paraquedas: T('Pegar o paraquedas', 'Take the parachute', 'Tomar el paracaídas'),

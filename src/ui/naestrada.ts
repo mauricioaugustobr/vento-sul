@@ -13,11 +13,10 @@ import type { Hud } from './hud.ts';
 import { mapaBrasil } from './viagem.ts';
 import './naestrada.css';
 
-const t=(pt:string,en:string,es:string)=>tr([pt,en,es]);
 const etapa=()=>{
-  return {taxi:t('Taxiando','Taxiing','Rodaje'),decolagem:t('Decolagem','Takeoff','Despegue'),
-    subida:t('Subida','Climb','Ascenso'),cruzeiro:t('Cruzeiro','Cruise','Crucero'),
-    descida:t('Descida','Descent','Descenso'),pouso:t('Pouso','Landing','Aterrizaje')};
+  return {taxi:tr(['Taxiando','Taxiing','Rodaje']),decolagem:tr(['Decolagem','Takeoff','Despegue']),
+    subida:tr(['Subida','Climb','Ascenso']),cruzeiro:tr(['Cruzeiro','Cruise','Crucero']),
+    descida:tr(['Descida','Descent','Descenso']),pouso:tr(['Pouso','Landing','Aterrizaje'])};
 };
 const distancia=(m:number)=>m<995?Math.round(Math.max(0,m))+' m':num(m/1000,1)+' km';
 const dois=(n:number)=>String(Math.floor(n)).padStart(2,'0');
@@ -58,18 +57,18 @@ export class PainelViagem implements VistaViagem {
       const b=button(h('span','via-atalho',ic&&icon(ic),nome,cap(I,chave)),f);
       b.addEventListener('click',()=>b.blur());return b;
     };
-    const mapa=atalho('mapa',t('Mapa','Map','Mapa'),()=>tv.pausar(true),'mapa');
-    const camera=atalho('camera',t('Câmera','Camera','Cámara'),()=>tv.camera(),'camera');
-    const pausa=atalho('pausa',t('Pausa','Pause','Pausa'),()=>tv.pausar(),'pausa');
+    const mapa=atalho('mapa',tr(['Mapa','Map','Mapa']),()=>tv.pausar(true),'mapa');
+    const camera=atalho('camera',tr(['Câmera','Camera','Cámara']),()=>tv.camera(),'camera');
+    const pausa=atalho('pausa',tr(['Pausa','Pause','Pausa']),()=>tv.pausar(),'pausa');
     const ritmo=atalho('recarregar',this.avancar,()=>tv.ritmo(),'relogio');
     this.controle=atalho('veiculo',this.piloto,()=>v.alternarPiloto(),'carro');
     show(this.controle,modo==='estrada');
-    this.manual=atalho('interagir',t('Pagar na cabine','Pay at booth','Pagar en cabina'),()=>tv.cobrar());
+    this.manual=atalho('interagir',tr(['Pagar na cabine','Pay at booth','Pagar en cabina']),()=>tv.cobrar());
     this.tag=atalho('celular',this.rotina,()=>tv.quitar());
     const gestos=h('div','via-gestos');
     for(const [nome,simbolo,titulo] of [
-      ['esq','‹',t('Esquerda','Left','Izquierda')],['dir','›',t('Direita','Right','Derecha')],
-      ['freio','Ⅱ',t('Frear','Brake','Frenar')],['re','−',t('Ré','Reverse','Marcha atrás')],['gas','↑',t('Acelerar','Accelerate','Acelerar')]]){
+      ['esq','‹',tr(['Esquerda','Left','Izquierda'])],['dir','›',tr(['Direita','Right','Derecha'])],
+      ['freio','Ⅱ',tr(['Frear','Brake','Frenar'])],['re','−',tr(['Ré','Reverse','Marcha atrás'])],['gas','↑',tr(['Acelerar','Accelerate','Acelerar'])]]){
       const b=h('button','via-'+nome,simbolo);
       b.setAttribute('aria-label',titulo);
       b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);this.gestos.add(nome);});
@@ -91,7 +90,7 @@ export class PainelViagem implements VistaViagem {
       if(this.confirmar){tv.finalizar(true);return;}
       this.confirmar=true;this.atualizar(0);
     },'via-parar');
-    const voltar=button(t('Continuar viagem','Continue trip','Continuar viaje'),()=>tv.pausar(tv.mapa),'via-voltar');
+    const voltar=button(tr(['Continuar viagem','Continue trip','Continuar viaje']),()=>tv.pausar(tv.mapa),'via-voltar');
     this.ampliado.append(h('div','via-dialogo',h('div','via-brasil',this.mapa.el),
       h('div','via-coluna',
         h('div','via-rotulo',icon(MODOS[modo].ic),tr(MODOS[modo].nome)),
@@ -116,15 +115,15 @@ export class PainelViagem implements VistaViagem {
     if(!vis||!pr)return;
     this.caixa.classList.toggle('aberta',v.liberada);
     this.caixa.classList.toggle('parada',espera);
-    const titulo=t('Pedágio','Toll','Peaje')+' · '+pr.via+'  '+'km'+' '+pr.km;
-    put(this.cancela,titulo+'   /   '+(carro?money(pr.valor):t('Incluído na passagem','Included in fare','Incluido en el pasaje')));
-    let detalhe=ativa?TAG+'  ·  '+t('Pista da esquerda','Left lane','Carril izquierdo'):
-      (b.vencida?TAG+' '+t('suspensa','suspended','suspendida')+'  ·  ':'')+
-      t('Faixa manual à direita','Manual lane on the right','Carril manual a la derecha');
-    if(carro&&v.entreCancelas)detalhe=ativa?TAG+' · '+t('Passagem liberada','Proceed','Paso autorizado'):
-      (b.vencida?TAG+' '+t('suspensa','suspended','suspendida')+'  ·  ':'')+t('Pagamento na cabine','Pay at booth','Pago en cabina');
-    if(!carro)detalhe=t('Pista automática','Automatic lane','Carril automático');
-    else if(!v.liberada&&!espera&&d<250)detalhe+='  ·  '+t('Reduza e pare','Slow down and stop','Frene y deténgase');
+    const titulo=tr(['Pedágio','Toll','Peaje'])+' · '+pr.via+'  '+'km'+' '+pr.km;
+    put(this.cancela,titulo+'   /   '+(carro?money(pr.valor):tr(['Incluído na passagem','Included in fare','Incluido en el pasaje'])));
+    let detalhe=ativa?TAG+'  ·  '+tr(['Pista da esquerda','Left lane','Carril izquierdo']):
+      (b.vencida?TAG+' '+tr(['suspensa','suspended','suspendida'])+'  ·  ':'')+
+      tr(['Faixa manual à direita','Manual lane on the right','Carril manual a la derecha']);
+    if(carro&&v.entreCancelas)detalhe=ativa?TAG+' · '+tr(['Passagem liberada','Proceed','Paso autorizado']):
+      (b.vencida?TAG+' '+tr(['suspensa','suspended','suspendida'])+'  ·  ':'')+tr(['Pagamento na cabine','Pay at booth','Pago en cabina']);
+    if(!carro)detalhe=tr(['Pista automática','Automatic lane','Carril automático']);
+    else if(!v.liberada&&!espera&&d<250)detalhe+='  ·  '+tr(['Reduza e pare','Slow down and stop','Frene y deténgase']);
     put(this.tipo,detalhe+(espera?'':'   ·   '+distancia(d)));
     show(this.manual,espera);
     const pode=espera&&v.dono>=0&&SPEC[v.modelo].kind==='carro';
@@ -132,12 +131,12 @@ export class PainelViagem implements VistaViagem {
     if(espera){
       this.manual.disabled=v.s.money<pr.valor;
       this.tag.disabled=v.s.money<b.valor;
-      put(this.rotina,(b.instalada?t('Quitar boleto','Pay bill','Pagar factura'):
-        t('Instalar tag','Install tag','Instalar tag'))+'  '+money(b.valor));
-      if(this.manual.disabled&&(!pode||this.tag.disabled))put(this.tipo,t(
+      put(this.rotina,(b.instalada?tr(['Quitar boleto','Pay bill','Pagar factura']):
+        tr(['Instalar tag','Install tag','Instalar tag']))+'  '+money(b.valor));
+      if(this.manual.disabled&&(!pode||this.tag.disabled))put(this.tipo,tr([
         'Saldo insuficiente. Pause para voltar à última cidade.',
         'Insufficient funds. Pause to return to the last city.',
-        'Saldo insuficiente. Pausa para volver a la última ciudad.'));
+        'Saldo insuficiente. Pausa para volver a la última ciudad.']));
     }
   }
 
@@ -150,13 +149,13 @@ export class PainelViagem implements VistaViagem {
     const b=v.tag;
     put(this.detalhe,distancia(v.p.m)+' / '+distancia(v.rota.metros)+'   ·   '+horario(v.s.time)+
       (b.instalada?'   ·   '+TAG+' '+money(b.valor):''));
-    put(this.parar,(this.confirmar?t('Confirmar parada em','Confirm stop in','Confirmar parada en'):
-      t('Encerrar em','End in','Terminar en'))+' '+onde.nome);
+    put(this.parar,(this.confirmar?tr(['Confirmar parada em','Confirm stop in','Confirmar parada en']):
+      tr(['Encerrar em','End in','Terminar en']))+' '+onde.nome);
     show(this.confirmacao,this.confirmar||tv.erro);
-    put(this.confirmacao,tv.erro?tr(SAVE_ERROR):t(
+    put(this.confirmacao,tv.erro?tr(SAVE_ERROR):tr([
       'Você volta à última cidade alcançada. Passagens e pedágios já pagos não são devolvidos.',
       'You return to the last city reached. Tickets and tolls already paid are not refunded.',
-      'Volverás a la última ciudad alcanzada. No se reembolsan pasajes ni peajes.'));
+      'Volverás a la última ciudad alcanzada. No se reembolsan pasajes ni peajes.']));
   }
 
   atualizar(dt:number){
@@ -168,38 +167,38 @@ export class PainelViagem implements VistaViagem {
     if(emEspera){
       if(this.cena.erro){
         if(!this.espera.querySelector('button'))this.espera.replaceChildren(
-          h('p','',t('Não foi possível carregar o veículo.','Could not load the vehicle.','No se pudo cargar el vehículo.')),
-          button(t('Voltar à cidade','Return to city','Volver a la ciudad'),()=>tv.finalizar(true),'via-voltar'));
-      }else put(this.espera,tv.encerrando?t('Chegando a','Arriving in','Llegando a')+' '+(DESTINOS.find(d=>d.id===v.s.cidade)?.nome??v.s.cidade):
-        t('Preparando viagem…','Preparing your trip…','Preparando el viaje…'));
+          h('p','',tr(['Não foi possível carregar o veículo.','Could not load the vehicle.','No se pudo cargar el vehículo.'])),
+          button(tr(['Voltar à cidade','Return to city','Volver a la ciudad']),()=>tv.finalizar(true),'via-voltar'));
+      }else put(this.espera,tv.encerrando?tr(['Chegando a','Arriving in','Llegando a'])+' '+(DESTINOS.find(d=>d.id===v.s.cidade)?.nome??v.s.cidade):
+        tr(['Preparando viagem…','Preparing your trip…','Preparando el viaje…']));
     }
     this.pausa();
     if(travada)return;
     this.cena.atualizar(dt);
     const {t:pass,trecho}=v.aqui,rodando=p.modo==='estrada',arLivre=p.modo==='aviao';
-    const label=arLivre?this.fases[v.fase]:(p.modo==='onibus'?t('Ônibus','Bus','Autobús')+'   ·   ':'')+pass.via.numero;
+    const label=arLivre?this.fases[v.fase]:(p.modo==='onibus'?tr(['Ônibus','Bus','Autobús'])+'   ·   ':'')+pass.via.numero;
     put(this.trecho,label+'    /    '+pass.de.nome+' → '+pass.para.nome);
     put(this.dist,distancia(v.falta));
-    put(this.prox,t('Trecho','Leg','Tramo')+' '+(trecho+1)+' / '+v.rota.trechos.length+'    ·    '+
-      (arLivre?num(v.altura)+' m':t('Próxima cidade','Next city','Próxima ciudad')+'  '+distancia(TRECHO-v.aqui.noTrecho)));
+    put(this.prox,tr(['Trecho','Leg','Tramo'])+' '+(trecho+1)+' / '+v.rota.trechos.length+'    ·    '+
+      (arLivre?num(v.altura)+' m':tr(['Próxima cidade','Next city','Próxima ciudad'])+'  '+distancia(TRECHO-v.aqui.noTrecho)));
     this.pista.style.transform='scaleX('+Math.max(.006,p.m/v.rota.metros)+')';
     put(this.tempo,horario(v.s.time));
     put(this.clima,Math.round(ar.temperatura-v.altura*.0065)+' °C  ·  '+ar.kmh+' km/h');
     put(this.saldo,money(v.s.money));
     put(this.vel,''+(g.set.units==='mph'?Math.round(v.kmh*.62137):v.kmh));
-    put(this.estado,arLivre?this.fases[v.fase]:!rodando?t('Passageiro','Passenger','Pasajero'):
-      p.piloto?t('Piloto automático','Cruise control','Piloto automático'):p.v<-.05?t('Ré','Reverse','Reversa'):t('Manual','Manual','Manual'));
-    put(this.piloto,p.piloto?t('Dirigir','Drive','Conducir'):t('Piloto','Pilot','Piloto'));
+    put(this.estado,arLivre?this.fases[v.fase]:!rodando?tr(['Passageiro','Passenger','Pasajero']):
+      p.piloto?tr(['Piloto automático','Cruise control','Piloto automático']):p.v<-.05?tr(['Ré','Reverse','Reversa']):tr(['Manual','Manual','Manual']));
+    put(this.piloto,p.piloto?tr(['Dirigir','Drive','Conducir']):tr(['Piloto','Pilot','Piloto']));
     this.controle.classList.toggle('ativa',p.piloto);
     put(this.avancar,p.ritmo+'×');
     let dica='';
     if(tv.erro)dica=tr(SAVE_ERROR);
-    else if(v.passou>0&&rodando)dica=(v.tag.ativa?TAG:t('Pedágio pago','Toll paid','Peaje pagado'))+'  ·  '+money(v.cobrou);
-    else if(v.tocou>.01)dica=t('Impacto','Collision','Choque')+'   ·   '+t('Reduza a velocidade','Slow down','Reduce la velocidad');
-    else if(rodando&&v.tag.vencida&&this.tempoDeTela<9)dica=TAG+'   ·   '+t('Boleto vencido','Bill overdue','Factura vencida');
+    else if(v.passou>0&&rodando)dica=(v.tag.ativa?TAG:tr(['Pedágio pago','Toll paid','Peaje pagado']))+'  ·  '+money(v.cobrou);
+    else if(v.tocou>.01)dica=tr(['Impacto','Collision','Choque'])+'   ·   '+tr(['Reduza a velocidade','Slow down','Reduce la velocidad']);
+    else if(rodando&&v.tag.vencida&&this.tempoDeTela<9)dica=TAG+'   ·   '+tr(['Boleto vencido','Bill overdue','Factura vencida']);
     else if(this.tempoDeTela<7&&g.input.device!=='toque'&&g.set.hints){
-      dica=rodando&&!p.piloto?t('Acelere, freie e mude de faixa','Accelerate, brake and steer','Acelera, frena y cambia de carril'):
-        t('Use o relógio para acelerar o tempo','Use the clock to speed up time','Usa el reloj para acelerar el tiempo');
+      dica=rodando&&!p.piloto?tr(['Acelere, freie e mude de faixa','Accelerate, brake and steer','Acelera, frena y cambia de carril']):
+        tr(['Use o relógio para acelerar o tempo','Use the clock to speed up time','Usa el reloj para acelerar el tiempo']);
     }
     if(this.legenda.dataset.mensagem!==dica){
       this.legenda.dataset.mensagem=dica;

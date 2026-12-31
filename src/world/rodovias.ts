@@ -77,4 +77,3 @@ export function localNaRota(rota:Caminho,metros:number) {
   const t=rota.trechos[trecho], noTrecho=metros-trecho*TRECHO;
   return {trecho,t,noTrecho,marco:t?.volta?TRECHO-noTrecho:noTrecho};
 }
-

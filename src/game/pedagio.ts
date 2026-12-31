@@ -68,4 +68,3 @@ export function avisoDeBoleto(s:Save,dia:number){
   }
   return {atrasadas,pendentes,total,proximo};
 }
-

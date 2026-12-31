@@ -69,21 +69,24 @@ export function lares(l: Layout): Lar[] {
     const entrada = local(i, gx, niveis[0] + .04, gz + 1.15);
     return { i, p, gx, gz, y0, desnivel, entrada };
   }).filter(c => c.desnivel < .43 && c.y0 < .49);
-  const nomes = ['Casa Ipê', 'Casa Jatobá', 'Casa Jacarandá'];
-  const precos = [1600, 4800, 9600];
-  for (let n = 0; n < nomes.length; n++) {
+  const casas = [
+    { nome: 'Casa Ipê', preco: 1600, modelo: 'cas_a' },
+    { nome: 'Casa Jatobá', preco: 4800, modelo: 'cas_c' },
+    { nome: 'Casa Jacarandá', preco: 9600, modelo: 'cas_b' },
+  ];
+  for (const [n, { nome, preco, modelo }] of casas.entries()) {
     let menor = Infinity, lote: typeof candidatos[number] | undefined;
     for (const a of candidatos) {
       const { x, z } = a.entrada;
       const dist = lista.reduce((d, b) => Math.min(d, Math.hypot(x - b.entrada.x, z - b.entrada.z)), 1000);
       if (dist < 24) continue;
       const custo = a.desnivel * 1400 + Math.max(0, 300 - dist) + Math.hypot(x, z) * .08
-        + (a.i.n === ['cas_a', 'cas_c', 'cas_b'][n] ? 0 : 35);
+        + (a.i.n === modelo ? 0 : 35);
       if (custo < menor) { menor = custo; lote = a; }
     }
     if (!lote) break;
     const { i, p, y0, entrada, gx, gz } = lote;
-    lista.push({ id: CIDADE.id + '-casa-' + (n + 1), i, p, y0, entrada, portao: [gx, gz], nome: nomes[n], preco: precos[n] });
+    lista.push({ id: CIDADE.id + '-casa-' + (n + 1), i, p, y0, entrada, portao: [gx, gz], nome, preco });
   }
   // Os endereços das casas adquiridas nunca mudam para dar lugar ao comércio.
   let centro = comercio(l);
