@@ -1,13 +1,14 @@
 // Asset loading with progress. Paths are relative so that the game also works from a sub-folder (GitHub Pages) or offline.
 import { parseGLB, type Geo, type Malha } from '../gfx/glb.ts';
 import { ROSTOS } from '../gfx/inteiros.ts';
+import { arquivo } from './arquivos.ts';
 import { APARELHO } from './aparelho.ts';
 import { FROTA } from '../physics/frota.ts';
 import { loadMoves } from '../actors/clips.ts';
 import PREFABS from '../world/prefabs.json' with { type: 'json' };
 
 export const BASE = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
-export const url = (p: string) => BASE + 'assets/' + p;
+export const url = (p: string) => BASE + arquivo('assets/' + p);
 const FIXOS = ['marujo', 'pipoca', 'hum', 'jangada', 'boiadeiro', 'vendaval', 'relampago', 'trovao', 'joaninha', 'carreto', 'circular', 'estradeiro', 'apressado', 'duna', 'ferrao', 'magrela', 'arraia', 'espuma', 'traineira', 'andorinha', 'carcara', 'tuiuiu', 'beijaflor'];
 /** Complete catalog for tools and tests. In play only the original set loads in full at startup. */
 export const CARS = [...FIXOS, ...FROTA.map(v => v.id)];

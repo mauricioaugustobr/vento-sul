@@ -4,6 +4,7 @@ import '@fontsource/caveat/500.css'; import '@fontsource/lobster/400.css'; impor
 // Cyrillic letters, fetched only when a text needs them
 import '@fontsource/fira-sans/cyrillic-400.css'; import '@fontsource/fira-sans/cyrillic-500.css'; import '@fontsource/fira-sans/cyrillic-600.css'; import '@fontsource/fira-sans-condensed/cyrillic-500.css'; import '@fontsource/fira-sans-condensed/cyrillic-600.css'; import '@fontsource/fira-sans-condensed/cyrillic-700.css'; import '@fontsource/russo-one/cyrillic-400.css';
 import './ui/style.css';
+import { atualizacao } from './core/atualizacao.ts';
 import { Ritmo } from './core/ritmo.ts';
 import { APARELHO, aperto, vigia } from './core/aparelho.ts';
 import { Loader, grupos, solta, url } from './core/assets.ts';
@@ -13,7 +14,7 @@ import { firstLang, lang, setLang, tr, type Txt } from './core/i18n.ts';
 import { Input } from './core/input.ts';
 import { fresh, loadGame, SAVE_ERROR, storeGame, type Save } from './core/save.ts';
 import { PRESETS, guess, loadSettings } from './core/settings.ts';
-import { acompanha, entra, ouve } from './core/tela.ts';
+import { acompanha, entra, instalado, ouve } from './core/tela.ts';
 import type { Shot } from './game/camera.ts';
 import { Director } from './game/director.ts';
 import { Game } from './game/game.ts';
@@ -38,9 +39,8 @@ import { Terrain } from './world/terrain.ts';
 import { WorldView } from './world/view.ts';
 
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
+const verificacao = atualizacao.iniciar(instalado());
 const q = new URLSearchParams(location.search), canvas = document.getElementById('c') as HTMLCanvasElement, ui = document.getElementById('ui')!, set = loadSettings(), draw = q.get('norender') === null, direct = q.has('direto') || (q.has('manual') && !q.has('titulo')); const wish = q.get('idioma'); if (wish) set.lang = wish as typeof set.lang; if (!(await setLang(set.lang))) { set.lang = firstLang() === set.lang ? 'en' : firstLang(); if (!(await setLang(set.lang))) { set.lang = 'en'; await setLang('en'); } }
-
-visitas.abre();
 
 // ---- loading screen
 const TIPS: Txt[] = [T('A biruta no minimapa mostra o vento de verdade. Ele empurra barcos, aviões e paraquedas.', 'The windsock on the minimap shows the real wind. It pushes boats, planes and parachutes.', 'La manga de viento del minimapa muestra el viento real. Empuja barcos, aviones y paracaídas.'), T('A polícia procura pelo que as testemunhas viram. Troque de roupa ou de carro e some do mapa.', 'The police look for what witnesses saw. Change clothes or car and you vanish.', 'La policía busca lo que vieron los testigos. Cambia de ropa o de coche y desapareces.'), T('Toda missão pode ser jogada de novo pela pausa ou pelo celular.', 'Every mission can be played again from the pause menu or the phone.', 'Todas las misiones se pueden repetir desde la pausa o el celular.'), T('Há 30 pipas presas em telhados, píeres e montanhas.', 'There are 30 kites stuck on roofs, piers and mountains.', 'Hay 30 cometas atascadas en tejados, muelles y montañas.'), T('São Telmo tem uma barraca de comida para cada estado do Brasil e para o Distrito Federal. Prove as 27.', 'São Telmo has a food stall for every state of Brazil and for the Federal District. Try all 27.', 'São Telmo tiene un puesto de comida para cada estado de Brasil y para el Distrito Federal. Prueba los 27.'), T('As ruas têm nomes de estados. Se estiver perdida na Av. Goiás, siga reto até a Av. Brasil.', 'Streets are named after Brazilian states. If you get lost on Av. Goiás, go straight until Av. Brasil.', 'Las calles llevan nombres de estados. Si te pierdes en la Av. Goiás, sigue derecho hasta la Av. Brasil.'), T('Todo mundo fala português do Brasil. O idioma da legenda e dos menus se troca em Ajustes.', 'Everyone speaks Brazilian Portuguese. Change the language of subtitles and menus in Settings.', 'Todos hablan portugués de Brasil. El idioma de los subtítulos y menús se cambia en Ajustes.')];
@@ -52,16 +52,17 @@ let gpu: string | undefined;
 function carregamento(destino?: string) {
   const viajou = destino ?? recado('viagem'), novo = destino ? null : recado('novo');
   const guardado = loadGame();
+  const retomar = !destino && recado('retomar') === atualizacao.edicao && !novo && !viajou;
   const onde = abreCidade(destino ?? q.get('cidade') ?? (novo ? 'saotelmo' : guardado?.cidade ?? 'saotelmo'));
   const bar = h('i'), word = h('p', '', tr(TIPS[Math.floor(Math.random() * TIPS.length)])), load = h('div', 'load', logo(), h('p', 'casa', tr(AUTOR)), h('div', 'sockbar', bar), word); ui.replaceChildren(load); if (viajou && !novo) onde.then((d) => { const f = h('div', 'chegando'); f.style.backgroundImage = `url(${postal(d.id)})`; load.classList.add('viajando'); load.prepend(f); load.querySelector('.logo')?.replaceWith(h('div', 'bemvindo', h('small', '', d.id === 'saotelmo' ? '' : d.estado), h('h1', '', d.nome), h('p', '', tr(d.frase)))); word.hidden = true; }).catch(() => {}); const progress = (k: number) => bar.style.setProperty('--p', k.toFixed(3)), breathe = () => new Promise<void>((r) => setTimeout(r, 12));
   const stop = (t: Txt, retry = true) => { word.hidden = false; word.textContent = tr(t); load.querySelector('.sockbar')?.remove(); if (retry) load.append(h('div', 'btns', button(tr(T('Tentar de novo', 'Try again', 'Intentar de nuevo')), () => location.reload(), 'btn main'))); };
-  return { destino, viajou, novo, guardado, onde, load, progress, breathe, stop };
+  return { destino, viajou, novo, retomar, guardado, onde, load, progress, breathe, stop };
 }
 
 /** Size of the picture on the page, in points: what one really sees, also with the bars of a phone's browser. */
 const tela = (): [number, number] => [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight];
 
-async function start({ destino, viajou, novo, guardado, onde, load, progress, breathe, stop }: ReturnType<typeof carregamento>) {
+async function start({ destino, viajou, novo, retomar, guardado, onde, load, progress, breathe, stop }: ReturnType<typeof carregamento>) {
   const ciclo = new AbortController(), { signal } = ciclo;
   let perdida = false;
   if (gpu === undefined) {
@@ -99,10 +100,12 @@ async function start({ destino, viajou, novo, guardado, onde, load, progress, br
   let picking = false; const SPOT = { x: 829.2, z: 58, yaw: 0 };
   const stage = (who: Hero | null, secs: number) => { const y = g.player.y, k = who === 'teo' ? -0.34 : who === 'nando' ? 0.34 : 0, x = SPOT.x + k * 0.6, z = SPOT.z + (who ? 2.5 : 3.1); if (secs) g.cam.glide(secs); g.cam.play({ from: V(x, y + 1.4, z), to: V(SPOT.x + k * 1.6, y + 1.18, SPOT.z - 3), from2: V(x, y + 1.41, z - 0.14), to2: V(SPOT.x + k * 1.6, y + 1.2, SPOT.z - 3), fov: 36, dur: 14 }); };
   const choose = () => {
+    const inicio = hud.pages.top?.el;
+    if (inicio) inicio.dataset.escolhendo = '';
     if (CIDADE.id !== 'saotelmo') { /* the story begins in São Telmo */ hud.fade(1, 0.35); try { sessionStorage.setItem('vento-sul.novo', '1'); } catch { /* then from the title */ } setTimeout(() => { const u = new URL(location.href); u.searchParams.delete('cidade'); if (u.href === location.href) location.reload(); else location.replace(u); }, 400); return; }
     hud.fade(1, 0.35); setTimeout(() => {
       if (!title) return; picking = true; const P = g.player, y = g.phys.floor(SPOT.x, SPOT.z, ter.y(SPOT.x, SPOT.z) + 2.4) + 0.03; dir.save = fresh(); P.warp(SPOT.x, y, SPOT.z, SPOT.yaw); dir.couple('teo'); P.warp(SPOT.x - 0.5, y, SPOT.z, 0.16); const q = g.par!; q.beside(SPOT.x + 0.5, y, SPOT.z, -0.16); q.stay = true; P.me.show(true); g.env.setTime(7.1); g.env.set('limpo', true); for (const p of [...g.people]) if (p !== P.me && p !== q.p && Math.hypot(p.p.x - SPOT.x, p.p.z - SPOT.z) < 14) g.dismiss(p); stage(null, 0);
-      hud.pages.push(choicePage(hud, { look: (id) => { stage(id, 0.55); const w = id === P.me.id ? P.me : q.p, o = w === P.me ? q.p : P.me, lens = V(SPOT.x + (w === P.me ? -0.2 : 0.2), y + 1.5, SPOT.z + 2.4), h = w.headPos(V(0, 0, 0)); w.an.mood = 0.6; o.an.mood = 0.15; q.eyes = w === q.p ? lens : h; P.me.watch(w === P.me ? lens : h); }, go: (id) => { picking = false; const s = fresh(); s.hero = id; enter(s, true); }, back: () => { picking = false; q.remove(); g.par = null; view1(vi); hud.fade(0, 0.8); } })); hud.fade(0, 0.9);
+      hud.pages.push(choicePage(hud, { look: (id) => { stage(id, 0.55); const w = id === P.me.id ? P.me : q.p, o = w === P.me ? q.p : P.me, lens = V(SPOT.x + (w === P.me ? -0.2 : 0.2), y + 1.5, SPOT.z + 2.4), h = w.headPos(V(0, 0, 0)); w.an.mood = 0.6; o.an.mood = 0.15; q.eyes = w === q.p ? lens : h; P.me.watch(w === P.me ? lens : h); }, go: (id) => { picking = false; const s = fresh(); s.hero = id; enter(s, true); }, back: () => { if (inicio) delete inicio.dataset.escolhendo; picking = false; q.remove(); g.par = null; view1(vi); hud.fade(0, 0.8); } })); hud.fade(0, 0.9);
     }, 380);
   };
   const enter = (s: Save, isNew: boolean) => {
@@ -112,11 +115,12 @@ async function start({ destino, viajou, novo, guardado, onde, load, progress, br
   hud.onQuit = () => { hud.fade(1, 0.3); setTimeout(() => { if (dir.run) dir.quit(); g.police?.clear(true); showTitle(); }, 340); };
   // A region switch never visits the title or starts a new save. The
   // incoming vehicle, wallet and character are read from the same checkpoint.
-  if (destino && guardado) {
+  if ((destino || retomar) && guardado) {
     dir.load(guardado);
     g.update(1 / 60); g.draw(1 / 60);
     await breathe();
     input.enabled = input.wantLock = true;
+    if (retomar) hud.open('pausa');
     hud.fade(0, .48);
     load.classList.add('out');
     setTimeout(() => load.remove(), 700);
@@ -175,4 +179,7 @@ function abrir(destino?: string) {
   const tela = carregamento(destino);
   start(tela).catch((e: unknown) => { console.error(e); if ((window as unknown as { VSdenovo?: () => boolean }).VSdenovo?.()) return; tela.stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });
 }
-abrir();
+if (!await verificacao) {
+  visitas.abre();
+  abrir();
+}

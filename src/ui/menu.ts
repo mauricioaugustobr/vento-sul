@@ -5,6 +5,7 @@ import { LANGS, lang, money, num, setLang, tr, type Lang, type Txt } from '../co
 import { exportGame, importGame, loadGame, SAVE_ERROR, storeGame, wipeGame, type Save } from '../core/save.ts';
 import { DEFAULTS, saveSettings, VISTAS, type Settings } from '../core/settings.ts';
 import { ativa, escolhe, instalado, ouve, suporta } from '../core/tela.ts';
+import { botaoVersao } from './versao.ts';
 import { visitas } from '../core/visitas.ts';
 import { SIDES } from '../game/activities.ts';
 import { MISSIONS } from '../story/missions.ts';
@@ -145,13 +146,14 @@ export function pausePage(H: Hud): Page {
   return page;
 }
 export function titlePage(H: Hud, o: { save: Save | null; go: () => void; fresh: () => void }): Page {
-  const s = o.save; let sure = false; const items = (): Entry[] => [...(s ? [{ t: T('Continuar', 'Continue', 'Continuar'), main: true, go: o.go, note: s.done.length >= MISSIONS.length ? tr(T('História completa', 'Story complete', 'Historia completa')) : s.done.length ? tr(T('Próxima missão:', 'Next mission:', 'Próxima misión:')) + ' ' + tr((MISSIONS.find((m) => !s.done.includes(m.id)) ?? MISSIONS[0]).title) : '' }] : []), { t: sure ? T('Começar do zero? Clique de novo', 'Start from scratch? Click again', '¿Empezar de cero? Pulsa otra vez') : T('Novo jogo', 'New game', 'Nueva partida'), main: !s, go: () => { if (s && !sure) { sure = true; (page as Page & { again: () => void }).again(); (page.el.querySelectorAll('nav button')[1] as HTMLElement)?.focus(); return; } o.fresh(); } }, { t: CIDADES, ic: 'viagem', note: tr(T('{n} para explorar', '{n} to explore', '{n} para explorar'), { n: DESTINOS.length }), go: () => H.pages.push(cidadesPage(H, o)) }, { t: T('Idioma', 'Language', 'Idioma'), ic: 'globo', note: LANGS[lang()][0], panel: () => h('div', 'tb', langGrid(H, () => (page as Page & { again: () => void }).again()), h('p', 'dim', tr(T('As falas são sempre em português do Brasil. Os menus e as legendas aparecem no idioma escolhido.', 'Everyone speaks Brazilian Portuguese. Menus and subtitles appear in the language you choose.', 'Todos hablan portugués de Brasil. Los menús y subtítulos aparecen en el idioma elegido.')))) }, { t: T('Ajustes', 'Settings', 'Ajustes'), panel: () => settingsPanel(H, () => (page as Page & { again: () => void }).again()) }, { t: T('Como jogar', 'How to play', 'Cómo jugar'), panel: () => helpPanel(H) }, { t: T('Créditos', 'Credits', 'Créditos'), panel: creditsPanel }];
+  const s = o.save; let sure = false; const items = (): Entry[] => [...(s ? [{ t: T('Continuar', 'Continue', 'Continuar'), main: true, go: o.go, note: s.done.length >= MISSIONS.length ? tr(T('História completa', 'Story complete', 'Historia completa')) : s.done.length ? tr(T('Próxima missão:', 'Next mission:', 'Próxima misión:')) + ' ' + tr((MISSIONS.find((m) => !s.done.includes(m.id)) ?? MISSIONS[0]).title) : '' }] : []), { t: sure ? T('Começar do zero? Clique de novo', 'Start from scratch? Click again', '¿Empezar de cero? Pulsa otra vez') : T('Novo jogo', 'New game', 'Nueva partida'), main: !s, go: () => { if (s && !sure) { sure = true; page.el.dataset.escolhendo = ''; (page as Page & { again: () => void }).again(); (page.el.querySelectorAll('nav button')[1] as HTMLElement)?.focus(); return; } if (sure) { sure = false; (page as Page & { again: () => void }).again(); } o.fresh(); } }, { t: CIDADES, ic: 'viagem', note: tr(T('{n} para explorar', '{n} to explore', '{n} para explorar'), { n: DESTINOS.length }), go: () => H.pages.push(cidadesPage(H, o)) }, { t: T('Idioma', 'Language', 'Idioma'), ic: 'globo', note: LANGS[lang()][0], panel: () => h('div', 'tb', langGrid(H, () => (page as Page & { again: () => void }).again()), h('p', 'dim', tr(T('As falas são sempre em português do Brasil. Os menus e as legendas aparecem no idioma escolhido.', 'Everyone speaks Brazilian Portuguese. Menus and subtitles appear in the language you choose.', 'Todos hablan portugués de Brasil. Los menús y subtítulos aparecen en el idioma elegido.')))) }, { t: T('Ajustes', 'Settings', 'Ajustes'), panel: () => settingsPanel(H, () => (page as Page & { again: () => void }).again()) }, { t: T('Como jogar', 'How to play', 'Cómo jugar'), panel: () => helpPanel(H) }, { t: T('Créditos', 'Credits', 'Créditos'), panel: creditsPanel }];
   const page = listPage(H, 'inicio', logo(), items, { live: true, back: () => false }); page.el.append(assina('p', 'casa'));
   montaAvisos(H, page as Page & { again?: () => void }, true);
   return page;
 }
 /** Corner stack on the title and pause menus: visit consent and mobile full-screen choice/toggle. */
 function montaAvisos(H: Hud, page: Page & { again?: () => void }, inicio: boolean) {
+  const versao = botaoVersao(H, page, inicio);
   const box = h('div', 'avisos');
   const pinta = () => {
     const kids: HTMLElement[] = [];
@@ -161,11 +163,12 @@ function montaAvisos(H: Hud, page: Page & { again?: () => void }, inicio: boolea
       else if (suporta()) kids.push(botaoTelaCheia(H));
     }
     box.replaceChildren(...kids);
+    versao?.pintar();
   };
   pinta();
   page.el.append(box);
   const off = ouve(() => pinta());
-  const prevClosed = page.closed; page.closed = () => { off(); prevClosed?.(); };
+  const prevClosed = page.closed; page.closed = () => { off(); versao?.desligar(); prevClosed?.(); };
   const prevAgain = page.again; page.again = () => { prevAgain?.(); pinta(); };
 }
 /** Says once that visits are counted, and lets people refuse. */

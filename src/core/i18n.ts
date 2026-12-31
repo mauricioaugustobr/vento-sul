@@ -1,5 +1,6 @@
 // Portuguese, English and Spanish stand side by side in the source as a triple [pt, en, es]. Every other language is a dictionary in public/i18n,
 // keyed by the Portuguese text; see docs/IDIOMAS.md for how to add one. Spoken lines are always in Portuguese: only subtitles and menus change.
+import { arquivo } from './arquivos.ts';
 export type Txt = readonly [string, string, string];
 /** Languages on offer: the name each one gives itself, and its locale for numbers. */
 export const LANGS = {
@@ -11,7 +12,7 @@ type Dict = Record<string, string>; type Val = string | number | Txt;
 let code: Lang = 'pt', cur = 0, dict: Dict | null = null; const got = new Map<Lang, Dict>();
 /** Switches the language; the ones kept in files are fetched first. If the file cannot be read, nothing changes. */
 export async function setLang(l: Lang): Promise<boolean> {
-  let d: Dict | null = null; if (l !== 'pt' && l !== 'en' && l !== 'es') { d = got.get(l) ?? null; if (!d) try { const r = await fetch(`./i18n/${l}.json`); if (!r.ok) return false; d = (await r.json()) as Dict; got.set(l, d); } catch { return false; } }
+  let d: Dict | null = null; if (l !== 'pt' && l !== 'en' && l !== 'es') { d = got.get(l) ?? null; if (!d) try { const r = await fetch('./' + arquivo(`i18n/${l}.json`)); if (!r.ok) return false; d = (await r.json()) as Dict; got.set(l, d); } catch { return false; } }
   code = l; dict = d; cur = l === 'pt' ? 0 : l === 'es' ? 2 : 1; if (typeof document !== 'undefined') document.documentElement.lang = LANGS[l][1]; return true;
 }
 export const lang = () => code;

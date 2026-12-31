@@ -1,5 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
+import { publicacao } from './tools/publicacao.ts';
 import { faz, lista } from './tools/leves.ts';
 import { frota } from './tools/frota.ts';
 import { FROTA } from './src/physics/frota.ts';
@@ -47,7 +48,7 @@ const carrosLonge = (): Plugin => {
 // Relative base: the same build runs on GitHub Pages, on any static host or from a sub-folder.
 export default defineConfig({
   base: './',
-  plugins: [slimFonts(), fisicaFora(), modelosLeves(), carrosLonge()],
+  plugins: [slimFonts(), fisicaFora(), modelosLeves(), carrosLonge(), publicacao()],
   build: { target: 'es2022', chunkSizeWarningLimit: 6500, assetsInlineLimit: 2048, sourcemap: false },
   server: { host: '127.0.0.1' },
 });

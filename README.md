@@ -12,6 +12,12 @@ São Telmo é uma cidade litorânea inventada, com um pedaço de cada canto do B
 
 Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 
+### Atualizações no Android e no iPhone
+
+Ao abrir o jogo pelo ícone ou voltar de outro aplicativo com internet, o Vento Sul procura uma versão nova. Na tela inicial, ele atualiza sozinho. Em uma pausa segura a pé, o jogo salva antes de atualizar e volta pausado. Durante missões, viagens e outras ações, a atualização espera. Se o salvamento falhar, a partida permanece aberta.
+
+O botão **Verificar atualização** fica na tela inicial e na pausa, junto ao código da versão. Se o ícone ainda abre uma versão antiga sem esse botão, use **Pausa → Jogo salvo → Salvar agora**, feche o jogo na lista de aplicativos recentes e abra pelo mesmo ícone com internet. Preserve os dados do aplicativo para manter seu progresso.
+
 ## O que tem no jogo
 
 - **Jogue com ela ou com ele**: Téo e Nando vivem a mesma história, juntos. Escolha um ao começar e troque quando quiser; o outro anda junto, entra no carro e briga do seu lado.

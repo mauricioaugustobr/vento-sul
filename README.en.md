@@ -12,6 +12,12 @@ São Telmo is a made-up coastal city with a piece of every corner of Brazil. Té
 
 Nothing to install, no account, no download page. Open the link and play.
 
+### Updates on Android and iPhone
+
+Opening the game from its icon or returning from another app checks for a new release when online. Updates apply automatically on the title screen. During a safe pause on foot, the game saves first and returns paused. Updates wait during missions, trips and other activities. If saving fails, the game stays open.
+
+**Check for updates** and the version code are on the title and pause menus. If your icon opens an older version without this button, use **Pause → Saved game → Save now**, close the game from the recent apps list and reopen the same icon while online. Keep the app data to preserve your progress.
+
 ## What is in it
 
 - **A story in ten chapters that crosses the country**: 19 missions in São Telmo and nine other cities, with chases, flights, boats, a steam train, a fight on the stage of an opera house and a storm at the end.

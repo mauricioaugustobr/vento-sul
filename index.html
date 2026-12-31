@@ -29,7 +29,26 @@
 <style>html,body{margin:0;height:100%;background:#0d1b22;overflow:hidden;overscroll-behavior:none}#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}</style>
 <script>
 /* a new version may go online while somebody opens the old page: whatever is missing then, the page tries once more by itself */
-(function () { var k = 'vento-sul.denovo'; window.VSdenovo = function () { try { if (window.VS || navigator.onLine === false || Date.now() - (+sessionStorage.getItem(k) || 0) < 90000) return false; sessionStorage.setItem(k, String(Date.now())); setTimeout(function () { location.reload(); }, 900); return true; } catch (e) { return false; } }; addEventListener('error', function (e) { var s = e.target; if (s && s.tagName === 'SCRIPT' && !s.hasAttribute('data-visitas')) window.VSdenovo(); }, true); addEventListener('vite:preloadError', function () { window.VSdenovo(); }); })();
+(function () {
+  var k = 'vento-sul.denovo';
+  window.VSdenovo = function () {
+    if (window.VS || navigator.onLine === false) return false;
+    var u = new URL(location.href), now = Date.now();
+    if (now - Number(u.searchParams.get('vsTentativa') || 0) < 90000) return false;
+    try {
+      if (now - Number(sessionStorage.getItem(k) || 0) < 90000) return false;
+      sessionStorage.setItem(k, String(now));
+    } catch (e) { /* The URL protects against a loop even with storage disabled. */ }
+    u.searchParams.set('vsTentativa', String(now));
+    setTimeout(function () { if (!window.VS && navigator.onLine !== false) location.replace(u.href); }, 900);
+    return true;
+  };
+  addEventListener('error', function (e) {
+    var s = e.target;
+    if (s && s.tagName === 'SCRIPT' && !s.hasAttribute('data-visitas')) window.VSdenovo();
+  }, true);
+  addEventListener('vite:preloadError', function () { window.VSdenovo(); });
+})();
 </script>
 </head>
 <body>
