@@ -3127,5 +3127,17 @@
  "Sair sem salvar": "Выйти без сохранения",
  "Afaste-se": "Отдалитесь",
  "Aproxime-se": "Приблизьтесь",
- "Mantenha": "Держите дистанцию"
+ "Mantenha": "Держите дистанцию",
+ "Para abrir sempre em tela cheia no iPhone, toque em Compartilhar e escolha «Adicionar à Tela de Início».": "Чтобы всегда открывать игру на весь экран на iPhone, нажми «Поделиться» и выбери «На экран „Домой“».",
+ "Para abrir sempre em tela cheia neste navegador, adicione o jogo à tela inicial pelo menu do navegador.": "Чтобы всегда открывать игру на весь экран в этом браузере, добавь её на главный экран через меню браузера.",
+ "Tela cheia no celular": "Полный экран на телефоне",
+ "Ativa pelo atalho da tela inicial.": "Активно через ярлык на главном экране.",
+ "Perguntar": "Спрашивать",
+ "Esconde as barras do navegador no celular toda vez que você jogar.": "Скрывает панели браузера на телефоне каждый раз во время игры.",
+ "Quer jogar sempre em tela cheia neste celular?": "Всегда играть на весь экран на этом телефоне?",
+ "Sim, sempre": "Да, всегда",
+ "Agora não": "Не сейчас",
+ "Entendi": "Понятно",
+ "Sair da tela cheia": "Выйти из полного экрана",
+ "Tela cheia": "Полный экран"
 }

@@ -80,6 +80,8 @@ roupas: `<path d="M8.6 3.600a3.5 3.5 0 0 0 6.8 0l5.8 3-1.9 4.6-2.3-.8v10H7v-10l-
   'arma+': `<path d="M4 8h13M13.5 4.5 17 8l-3.5 3.500M20 16H7M10.5 12.5 7 16l3.5 3.5" ${S}/>`,
   subir: `<path d="m5 14 7-7 7 7M5 20l7-7 7 7" ${S}/>`, descer: `<path d="m5 4 7 7 7-7M5 10l7 7 7-7" ${S}/>`,
   pausa: `<rect x="5.5" y="4" width="4.5" height="16" rx="1.3"/><rect x="14" y="4" width="4.5" height="16" rx="1.3"/>`,
+  telacheia: `<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" ${S}/>`,
+  telanormal: `<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" ${S}/>`,
   andar: `<circle cx="12" cy="12" r="9" ${S}/><circle cx="12" cy="9.5" r="4"/>`, olhar: `<path d="M12 4.500v15M4.5 12h15M12 2.5 9.5 5h5zM12 21.5 9.5 19h5zM2.5 12 5 9.500v5zM21.5 12 19 9.500v5z"/><path d="M12 5v14M5 12h14" ${S}/>`,
   lemeesq: `<path d="M9.5 5 3.5 12l6 7M4 12h16" ${S}/>`, lemedir: `<path d="m14.5 5 6 7-6 7M20 12H4" ${S}/>`, atras: `<path d="M4 9.500h10.500a5 5 0 0 1 0 10H9M8 5 3.5 9.5 8 14" ${S}/>`, roda: `<circle cx="12" cy="12" r="8.5" ${S}/><circle cx="12" cy="12" r="2.5"/><path d="M12 3.500v4M12 16.500v4M3.5 12h4M16.5 12h4" ${S}/>`,
   // weather

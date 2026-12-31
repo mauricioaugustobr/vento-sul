@@ -3127,5 +3127,17 @@
  "Sair sem salvar": "セーブせずに終了",
  "Afaste-se": "離れろ",
  "Aproxime-se": "近づけ",
- "Mantenha": "距離を保て"
+ "Mantenha": "距離を保て",
+ "Para abrir sempre em tela cheia no iPhone, toque em Compartilhar e escolha «Adicionar à Tela de Início».": "iPhoneで毎回全画面で開くには、共有をタップして「ホーム画面に追加」を選んでください。",
+ "Para abrir sempre em tela cheia neste navegador, adicione o jogo à tela inicial pelo menu do navegador.": "このブラウザで毎回全画面で開くには、ブラウザのメニューからホーム画面に追加してください。",
+ "Tela cheia no celular": "スマホでの全画面表示",
+ "Ativa pelo atalho da tela inicial.": "ホーム画面のショートカットから有効です。",
+ "Perguntar": "毎回確認",
+ "Esconde as barras do navegador no celular toda vez que você jogar.": "スマホで遊ぶたびにブラウザのバーを隠します。",
+ "Quer jogar sempre em tela cheia neste celular?": "このスマホでは毎回全画面で遊びますか？",
+ "Sim, sempre": "はい、毎回",
+ "Agora não": "今はしない",
+ "Entendi": "了解",
+ "Sair da tela cheia": "全画面を終了",
+ "Tela cheia": "全画面"
 }

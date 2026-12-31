@@ -3127,5 +3127,17 @@
  "Sair sem salvar": "不保存并退出",
  "Afaste-se": "拉开距离",
  "Aproxime-se": "靠近",
- "Mantenha": "保持距离"
+ "Mantenha": "保持距离",
+ "Para abrir sempre em tela cheia no iPhone, toque em Compartilhar e escolha «Adicionar à Tela de Início».": "要在 iPhone 上每次以全屏打开，请轻点共享并选择“添加到主屏幕”。",
+ "Para abrir sempre em tela cheia neste navegador, adicione o jogo à tela inicial pelo menu do navegador.": "要在此浏览器中每次以全屏打开，请通过浏览器菜单将游戏添加到主屏幕。",
+ "Tela cheia no celular": "手机全屏显示",
+ "Ativa pelo atalho da tela inicial.": "已通过主屏幕快捷方式启用。",
+ "Perguntar": "询问",
+ "Esconde as barras do navegador no celular toda vez que você jogar.": "每次在手机上游玩时自动隐藏浏览器栏。",
+ "Quer jogar sempre em tela cheia neste celular?": "要在此手机上始终全屏游玩吗？",
+ "Sim, sempre": "是的，始终",
+ "Agora não": "暂不",
+ "Entendi": "知道了",
+ "Sair da tela cheia": "退出全屏",
+ "Tela cheia": "全屏"
 }

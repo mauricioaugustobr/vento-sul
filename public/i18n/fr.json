@@ -3127,5 +3127,17 @@
  "Sair sem salvar": "Quitter sans sauvegarder",
  "Afaste-se": "Éloignez-vous",
  "Aproxime-se": "Rapprochez-vous",
- "Mantenha": "Gardez la distance"
+ "Mantenha": "Gardez la distance",
+ "Para abrir sempre em tela cheia no iPhone, toque em Compartilhar e escolha «Adicionar à Tela de Início».": "Pour toujours ouvrir en plein écran sur iPhone, touche Partager puis « Sur l’écran d’accueil ».",
+ "Para abrir sempre em tela cheia neste navegador, adicione o jogo à tela inicial pelo menu do navegador.": "Pour toujours ouvrir en plein écran dans ce navigateur, ajoute le jeu à l’écran d’accueil depuis le menu du navigateur.",
+ "Tela cheia no celular": "Plein écran sur mobile",
+ "Ativa pelo atalho da tela inicial.": "Actif via le raccourci de l’écran d’accueil.",
+ "Perguntar": "Demander",
+ "Esconde as barras do navegador no celular toda vez que você jogar.": "Masque les barres du navigateur sur mobile à chaque partie.",
+ "Quer jogar sempre em tela cheia neste celular?": "Toujours jouer en plein écran sur ce téléphone ?",
+ "Sim, sempre": "Oui, toujours",
+ "Agora não": "Pas maintenant",
+ "Entendi": "Compris",
+ "Sair da tela cheia": "Quitter le plein écran",
+ "Tela cheia": "Plein écran"
 }

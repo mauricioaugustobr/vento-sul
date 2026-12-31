@@ -1,8 +1,10 @@
 // Title screen, pause, settings, controls, missions, records and the screen shown when a mission fails.
+import { APARELHO } from '../core/aparelho.ts';
 import { KEYS, keyName, type Action } from '../core/input.ts';
 import { LANGS, lang, money, num, setLang, tr, type Lang, type Txt } from '../core/i18n.ts';
 import { exportGame, importGame, loadGame, SAVE_ERROR, storeGame, wipeGame, type Save } from '../core/save.ts';
 import { DEFAULTS, saveSettings, VISTAS, type Settings } from '../core/settings.ts';
+import { ativa, escolhe, instalado, ouve, suporta } from '../core/tela.ts';
 import { visitas } from '../core/visitas.ts';
 import { SIDES } from '../game/activities.ts';
 import { MISSIONS } from '../story/missions.ts';
@@ -14,6 +16,8 @@ import { CIDADE } from '../world/map.ts';
 import { CIDADES, cidadesPage } from './cidades.ts';
 
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
+const DICA_IOS = T('Para abrir sempre em tela cheia no iPhone, toque em Compartilhar e escolha «Adicionar à Tela de Início».', 'To always open full screen on iPhone, tap Share and choose “Add to Home Screen”.', 'Para abrir siempre en pantalla completa en iPhone, toca Compartir y elige «Añadir a pantalla de inicio».');
+const DICA_ATALHO = T('Para abrir sempre em tela cheia neste navegador, adicione o jogo à tela inicial pelo menu do navegador.', 'To always open full screen in this browser, add the game to your home screen from the browser menu.', 'Para abrir siempre en pantalla completa en este navegador, añade el juego a la pantalla de inicio desde el menú del navegador.');
 export const logo = (small = false) => { const e = h('div', 'logo' + (small ? ' sm' : '')); e.innerHTML = `<svg viewBox="0 0 640 210" role="img" aria-label="Vento Sul"><defs><clipPath id="sock"><path id="sockp" d="M46 30 C130 18 196 44 268 34 S400 22 470 48 L462 78 C396 62 338 82 272 88 S140 74 46 104Z"/></clipPath></defs><path d="M34 14v190" stroke="#eef5f0" stroke-width="9" stroke-linecap="round"/><g clip-path="url(#sock)"><rect x="40" y="0" width="440" height="130" fill="#eef5f0"/><g fill="#ff6f2c"><path d="M40 0h72l-8 130H40zM184 0h72l-6 130h-72zM326 0h66l-6 130h-68zM444 0h50v130h-56z"/></g></g></svg><h1>Vento Sul</h1>`; return e; };
 
 // ---- building blocks
@@ -46,8 +50,9 @@ export function settingsPanel(H: Hud, again: () => void): HTMLElement {
       row(T('Sensibilidade do mouse', 'Mouse sensitivity', 'Sensibilidad del ratón'), range(0.2, 3, 0.05, () => s.sens, flip('sens'), (v) => v.toFixed(2))), row(T('Sensibilidade do controle', 'Gamepad sensitivity', 'Sensibilidad del mando'), range(0.3, 2.5, 0.05, () => s.padSens, flip('padSens'), (v) => v.toFixed(2))), row(T('Inverter eixo vertical', 'Invert vertical axis', 'Invertir eje vertical'), pick(YES, () => s.invertY, flip('invertY'))),
       row(T('Mirar', 'Aim', 'Apuntar'), pick([[false, T('Segurar', 'Hold', 'Mantener')], [true, T('Alternar', 'Toggle', 'Alternar')]] as [boolean, Txt][], () => s.toggleAim, flip('toggleAim'))), row(T('Correr', 'Run', 'Correr'), pick([[false, T('Segurar', 'Hold', 'Mantener')], [true, T('Alternar', 'Toggle', 'Alternar')]] as [boolean, Txt][], () => s.toggleRun, flip('toggleRun'))),
       row(T('Botões na tela', 'On-screen buttons', 'Botones en pantalla'), pick([['auto', T('Automático', 'Automatic', 'Automático')], ['sim', T('Sempre', 'Always', 'Siempre')], ['nao', T('Nunca', 'Never', 'Nunca')]] as [Settings['touch'], Txt][], () => s.touch, flip('touch'))), h('h3', '', tr(T('Teclas', 'Keys', 'Teclas'))), keyList(H, save)]],
-    [T('Imagem', 'Picture', 'Imagen'), () => { const warn = h('div', 'warn'); const chk = () => { warn.replaceChildren(); if (s.quality !== q0) add(warn, [h('span', '', tr(T('A nova qualidade vale depois de recarregar o jogo.', 'The new quality applies after reloading the game.', 'La nueva calidad se aplica al recargar el juego.'))), button(tr(T('Recarregar agora', 'Reload now', 'Recargar ahora')), () => { if (g.dir && !g.dir.quiet && !g.dir.store()) { warn.textContent = tr(SAVE_ERROR); return; } location.reload(); }, 'btn')]); }; return [
+    [T('Imagem', 'Picture', 'Imagen'), () => { const warn = h('div', 'warn'); const chk = () => { warn.replaceChildren(); if (s.quality !== q0) add(warn, [h('span', '', tr(T('A nova qualidade vale depois de recarregar o jogo.', 'The new quality applies after reloading the game.', 'La nueva calidad se aplica al recargar el juego.'))), button(tr(T('Recarregar agora', 'Reload now', 'Recargar ahora')), () => { if (g.dir && !g.dir.quiet && !g.dir.store()) { warn.textContent = tr(SAVE_ERROR); return; } location.reload(); }, 'btn')]); }; const telaRow = () => { const label = T('Tela cheia no celular', 'Full screen on mobile', 'Pantalla completa en el celular'); if (instalado()) return row(label, h('span', 'tela-st', tr(T('Sempre', 'Always', 'Siempre'))), T('Ativa pelo atalho da tela inicial.', 'Active from the Home Screen shortcut.', 'Activa desde el acceso directo de la pantalla de inicio.')); if (APARELHO.movel && !suporta()) return row(label, h('span', ''), APARELHO.ios ? DICA_IOS : DICA_ATALHO); const ctl = pick([['perguntar', T('Perguntar', 'Ask', 'Preguntar')], ['sim', T('Sempre', 'Always', 'Siempre')], ['nao', T('Nunca', 'Never', 'Nunca')]] as [Settings['fullscreen'], Txt][], () => s.fullscreen, (v) => { void escolhe(s, v, APARELHO.movel || g.input.device === 'toque'); }); ctl.dataset.tela = ''; return row(label, ctl, T('Esconde as barras do navegador no celular toda vez que você jogar.', 'Hides the browser bars on mobile every time you play.', 'Oculta las barras del navegador en el celular cada vez que juegas.')); }; return [
       row(T('Qualidade', 'Quality', 'Calidad'), pick([['auto', T('Automática', 'Automatic', 'Automática')], ['baixa', T('Baixa', 'Low', 'Baja')], ['media', T('Média', 'Medium', 'Media')], ['alta', T('Alta', 'High', 'Alta')], ['ultra', T('Ultra', 'Ultra', 'Ultra')]] as [Settings['quality'], Txt][], () => s.quality, (v) => { s.quality = v; save(); chk(); })), warn,
+      telaRow(),
       row(T('Campo de visão', 'Field of view', 'Campo de visión'), range(50, 85, 1, () => s.fov, flip('fov'), (v) => v + '°')), row(T('Tremor da câmera', 'Camera shake', 'Temblor de cámara'), range(0, 1, 0.1, () => s.shake, flip('shake'), pc)), row(T('Mostrar quadros por segundo', 'Show frames per second', 'Mostrar fotogramas por segundo'), pick(YES, () => s.fps, flip('fps')))]; }],
     [T('Som', 'Sound', 'Sonido'), () => [row(T('Volume geral', 'Master volume', 'Volumen general'), range(0, 1, 0.05, () => s.master, flip('master'), pc)), row(T('Música e rádio', 'Music and radio', 'Música y radio'), range(0, 1, 0.05, () => s.music, flip('music'), pc)), row(T('Efeitos', 'Effects', 'Efectos'), range(0, 1, 0.05, () => s.sfx, flip('sfx'), pc)), row(T('Vozes', 'Voices', 'Voces'), range(0, 1, 0.05, () => s.voice, flip('voice'), pc)),
       row(T('Falas', 'Spoken lines', 'Voces'), pick([['dublagem', T('Dublagem em português', 'Portuguese voices', 'Voces en portugués')], ['aparelho', T('Voz do aparelho', 'Device voice', 'Voz del dispositivo')], ['nenhuma', T('Só legenda', 'Subtitles only', 'Solo subtítulos')]] as [Settings['speech'], Txt][], () => s.speech, flip('speech'))), h('p', 'dim', tr(T('As falas são sempre em português do Brasil. A legenda aparece no idioma escolhido em Jogo.', 'Everyone speaks Brazilian Portuguese. Subtitles appear in the language chosen under Game.', 'Todos hablan portugués de Brasil. Los subtítulos aparecen en el idioma elegido en Juego.')))]],
@@ -135,14 +140,62 @@ function returnToTitle(H: Hud) {
 }
 export function pausePage(H: Hud): Page {
   const g = H.g, D = g.dir!, r = D.run, items = (): Entry[] => [{ t: T('Continuar', 'Continue', 'Continuar'), main: true, go: () => H.pages.clear() }, { t: T('Mapa', 'Map', 'Mapa'), go: () => H.open2('mapa') }, { t: CIDADES, go: () => H.open2('cidades') }, ...(r && !r.film ? [{ t: T('Voltar ao último ponto', 'Back to the last checkpoint', 'Volver al último punto'), go: () => { H.pages.clear(); r.retry(); } }, { t: r.def.side ? T('Sair da atividade', 'Leave the activity', 'Dejar la actividad') : T('Sair da missão', 'Leave the mission', 'Dejar la misión'), go: () => { H.pages.clear(); D.quit(); g.player.control = true; } }] : []), { t: T('Missões', 'Missions', 'Misiones'), panel: () => missionPanel(H) }, { t: T('Progresso', 'Progress', 'Progreso'), panel: () => statsPanel(H) }, { t: T('Ajustes', 'Settings', 'Ajustes'), panel: () => settingsPanel(H, again(H)) }, { t: T('Controles', 'Controls', 'Controles'), panel: () => helpPanel(H) }, { t: T('Modo foto', 'Photo mode', 'Modo foto'), go: () => { H.pages.clear(); H.open('foto'); } }, { t: T('Jogo salvo', 'Saved game', 'Partida guardada'), panel: () => savePanel(H, () => location.reload()) }, { t: T('Tela inicial', 'Title screen', 'Pantalla inicial'), go: () => returnToTitle(H) }];
-  return listPage(H, 'pausa', h('h1', 'ph', tr(T('Pausa', 'Paused', 'Pausa'))), items);
+  const page = listPage(H, 'pausa', h('h1', 'ph', tr(T('Pausa', 'Paused', 'Pausa'))), items);
+  montaAvisos(H, page as Page & { again?: () => void }, false);
+  return page;
 }
 export function titlePage(H: Hud, o: { save: Save | null; go: () => void; fresh: () => void }): Page {
   const s = o.save; let sure = false; const items = (): Entry[] => [...(s ? [{ t: T('Continuar', 'Continue', 'Continuar'), main: true, go: o.go, note: s.done.length >= MISSIONS.length ? tr(T('História completa', 'Story complete', 'Historia completa')) : s.done.length ? tr(T('Próxima missão:', 'Next mission:', 'Próxima misión:')) + ' ' + tr((MISSIONS.find((m) => !s.done.includes(m.id)) ?? MISSIONS[0]).title) : '' }] : []), { t: sure ? T('Começar do zero? Clique de novo', 'Start from scratch? Click again', '¿Empezar de cero? Pulsa otra vez') : T('Novo jogo', 'New game', 'Nueva partida'), main: !s, go: () => { if (s && !sure) { sure = true; (page as Page & { again: () => void }).again(); (page.el.querySelectorAll('nav button')[1] as HTMLElement)?.focus(); return; } o.fresh(); } }, { t: CIDADES, ic: 'viagem', note: tr(T('{n} para explorar', '{n} to explore', '{n} para explorar'), { n: DESTINOS.length }), go: () => H.pages.push(cidadesPage(H, o)) }, { t: T('Idioma', 'Language', 'Idioma'), ic: 'globo', note: LANGS[lang()][0], panel: () => h('div', 'tb', langGrid(H, () => (page as Page & { again: () => void }).again()), h('p', 'dim', tr(T('As falas são sempre em português do Brasil. Os menus e as legendas aparecem no idioma escolhido.', 'Everyone speaks Brazilian Portuguese. Menus and subtitles appear in the language you choose.', 'Todos hablan portugués de Brasil. Los menús y subtítulos aparecen en el idioma elegido.')))) }, { t: T('Ajustes', 'Settings', 'Ajustes'), panel: () => settingsPanel(H, () => (page as Page & { again: () => void }).again()) }, { t: T('Como jogar', 'How to play', 'Cómo jugar'), panel: () => helpPanel(H) }, { t: T('Créditos', 'Credits', 'Créditos'), panel: creditsPanel }];
-  const page = listPage(H, 'inicio', logo(), items, { live: true, back: () => false }); page.el.append(assina('p', 'casa')); if (visitas.pergunta) page.el.append(avisoVisitas()); return page;
+  const page = listPage(H, 'inicio', logo(), items, { live: true, back: () => false }); page.el.append(assina('p', 'casa'));
+  montaAvisos(H, page as Page & { again?: () => void }, true);
+  return page;
+}
+/** Corner stack on the title and pause menus: visit consent and mobile full-screen choice/toggle. */
+function montaAvisos(H: Hud, page: Page & { again?: () => void }, inicio: boolean) {
+  const box = h('div', 'avisos');
+  const pinta = () => {
+    const kids: HTMLElement[] = [];
+    if (inicio && visitas.pergunta) kids.push(avisoVisitas(pinta));
+    if ((APARELHO.movel || H.g.input.device === 'toque') && !instalado()) {
+      if (inicio && H.g.set.fullscreen === 'perguntar') kids.push(avisoTelaCheia(H));
+      else if (suporta()) kids.push(botaoTelaCheia(H));
+    }
+    box.replaceChildren(...kids);
+  };
+  pinta();
+  page.el.append(box);
+  const off = ouve(() => pinta());
+  const prevClosed = page.closed; page.closed = () => { off(); prevClosed?.(); };
+  const prevAgain = page.again; page.again = () => { prevAgain?.(); pinta(); };
 }
 /** Says once that visits are counted, and lets people refuse. */
-function avisoVisitas(): HTMLElement { const e = h('div', 'visitas'), fim = (sim: boolean) => () => { visitas.escolhe(sim); e.remove(); }; e.append(h('p', '', tr(T('Podemos usar cookies do Google Analytics para contar sua visita?', 'May we use Google Analytics cookies to count your visit?', '¿Podemos usar cookies de Google Analytics para contar tu visita?'))), button(tr(T('Tudo bem', 'That’s fine', 'Está bien')), fim(true), 'btn'), button(tr(T('Não contar', 'Don’t count me', 'No contarme')), fim(false), 'btn')); return e; }
+function avisoVisitas(atualiza: () => void): HTMLElement { const e = h('div', 'visitas'), fim = (sim: boolean) => () => { visitas.escolhe(sim); atualiza(); }; e.append(h('p', '', tr(T('Podemos usar cookies do Google Analytics para contar sua visita?', 'May we use Google Analytics cookies to count your visit?', '¿Podemos usar cookies de Google Analytics para contar tu visita?'))), button(tr(T('Tudo bem', 'That’s fine', 'Está bien')), fim(true), 'btn'), button(tr(T('Não contar', 'Don’t count me', 'No contarme')), fim(false), 'btn')); return e; }
+/** Lets mobile players choose once whether every session should open in full screen. */
+function avisoTelaCheia(H: Hud): HTMLElement {
+  const s = H.g.set, pode = suporta(), e = h('div', 'aviso-tela' + (pode ? '' : ' dica')); e.dataset.tela = '';
+  if (pode) {
+    e.append(
+      h('p', '', tr(T('Quer jogar sempre em tela cheia neste celular?', 'Always play in full screen on this phone?', '¿Quieres jugar siempre en pantalla completa en este celular?'))),
+      button(tr(T('Sim, sempre', 'Yes, always', 'Sí, siempre')), () => { void escolhe(s, 'sim', true); }, 'btn main'),
+      button(tr(T('Agora não', 'Not now', 'Ahora no')), () => { void escolhe(s, 'nao', true); }, 'btn'),
+    );
+  } else {
+    e.append(
+      h('p', '', tr(APARELHO.ios ? DICA_IOS : DICA_ATALHO)),
+      button(tr(T('Entendi', 'Got it', 'Entendido')), () => { void escolhe(s, 'nao', true); }, 'btn'),
+    );
+  }
+  return e;
+}
+/** Compact mobile toggle to switch full screen on or off right from the title or pause menu. */
+function botaoTelaCheia(H: Hud): HTMLElement {
+  const s = H.g.set, on = ativa(), label = tr(on ? T('Sair da tela cheia', 'Exit full screen', 'Salir de pantalla completa') : T('Tela cheia', 'Full screen', 'Pantalla completa'));
+  const b = button('', () => { void escolhe(s, on ? 'nao' : 'sim', true); }, 'tela-btn' + (on ? ' on' : ''));
+  b.dataset.tela = '';
+  b.setAttribute('aria-pressed', String(on));
+  b.replaceChildren(icon(on ? 'telanormal' : 'telacheia'), h('span', '', label));
+  return b;
+}
 /** Who made the game, on the loading screen, the title and the credits. */
 export const AUTOR = T('Feito por x.com/mauriciouser', 'Made by x.com/mauriciouser', 'Hecho por x.com/mauriciouser');
 /** The same as a link that opens beside the game. */
