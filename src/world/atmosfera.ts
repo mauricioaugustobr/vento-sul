@@ -9,6 +9,7 @@ export const FAIXAS: Record<string, [number, number]> = {
   nazarem: [24, 34], fozdopinhao: [11, 24], blumenopolis: [13, 28], pequinopolis: [18, 33],
   cuiabrasa: [24, 40], penhadomar: [21, 32], tresreis: [16, 29], pontadoseixo: [22, 32],
   barradoscorais: [23, 32], cajuacu: [23, 33], deltadaspedras: [23, 34],
+  samauma: [21, 33], linhadosol: [24, 33], portodostrilhos: [23, 35], boaserra: [24, 37], lagodourado: [22, 38],
 };
 
 /** Uma amostra por quadro. A mesma massa de ar alimenta o céu, o vento e a física. */
