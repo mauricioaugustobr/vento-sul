@@ -42,10 +42,11 @@
 .via-praca button:first-child:hover,.via-voltar:hover{background:#ffe8a4;color:#102627}
 .via-fundo,.via-espera{pointer-events:auto;position:absolute;inset:0;display:grid;place-items:center;background:#031c27b8;backdrop-filter:blur(8px);padding:calc(var(--st) + 18px) calc(var(--sr) + 18px) calc(var(--sb) + 18px) calc(var(--sl) + 18px);overflow:auto}
 .via-espera{background:#042532;align-content:center;gap:20px;font:400 1.45em var(--big)}
-.via-dialogo{max-width:100%;width:63em;display:grid;grid-template-columns:1.08fr 1fr;gap:1.4em;background:linear-gradient(120deg,#174f55,#0a2935 67%);border:1px solid #acd4cc44;box-shadow:0 26px 60px #09151f50;border-radius:21px;overflow:hidden}
+.via-fundo{grid-template-columns:minmax(0,1fr)}
+.via-dialogo{width:min(100%,63em);display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:1.4em;background:linear-gradient(120deg,#174f55,#0a2935 67%);border:1px solid #acd4cc44;box-shadow:0 26px 60px #09151f50;border-radius:21px;overflow:hidden}
 .via-brasil{position:relative;min-height:22em}
 .via-brasil .brasil .pino{cursor:default}
-.via-coluna{display:grid;align-content:center;gap:.83em;padding:2em 2em 2em 0}
+.via-coluna{display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;align-content:center;gap:.83em;padding:2em 2em 2em 0}
 .via-rotulo{font-size:.92em;color:var(--verde);text-transform:uppercase;letter-spacing:.11em}
 .via-coluna h2{font:400 1.87em/1.22 var(--big)}
 .via-escala{color:#cce5df;line-height:1.45}
@@ -53,7 +54,7 @@
 .via-detalhe{padding:.71em 0;font:650 1.27em var(--num);border-top:1px solid #e4fff52d}
 .via-gestos{display:none}
 .dedo .via-gestos{display:flex;gap:.48em;width:100%;position:absolute;bottom:calc(var(--sb) + var(--g) + 4.6em);left:0;padding:0 calc(var(--sr) + var(--g)) 0 calc(var(--sl) + var(--g))}
-.via-gestos button{width:clamp(48px,6.8vw,94px);aspect-ratio:1;border-radius:50%;background:#061b23b8;border:1px solid #fff7;font:600 2em var(--num);touch-action:none}
+.via-gestos button{display:grid;place-items:center;padding:0;text-align:center;width:clamp(48px,6.8vw,94px);aspect-ratio:1;border-radius:50%;background:#061b23b8;border:1px solid #fff7;font:600 2em var(--num);touch-action:none}
 .via-gestos .via-freio{margin-left:auto;color:#ffa989}
 .via-gestos .via-gas{color:var(--verde)}
 .dedo .via-vel{padding:.48em .74em;min-width:6.2em}
@@ -103,7 +104,15 @@
   .dedo .via-praca.parada{min-width:60vw;left:50%;bottom:calc(var(--sb) + 6.8em)}
   .dedo .via-gestos:has(+.parada:not([hidden])){visibility:hidden}
 }
-
+@media(min-width:535px) and (max-height:490px){
+  .dedo .via-praca,.dedo .via-praca.parada{left:calc(var(--sl) + var(--g));transform:none;top:calc(var(--st) + var(--g) + 7.6em);bottom:auto;min-width:0;max-width:35vw;width:23em;align-items:flex-start;text-align:left;padding:.66em .9em}
+  .dedo .via-praca.parada>div{justify-content:flex-start;gap:.4em;margin-top:.34em}
+  .dedo .via-praca.parada button{padding:.63em .88em}
+  .dedo .via-info{left:auto;right:calc(var(--sr) + var(--g));max-width:33vw;bottom:auto;top:calc(var(--st) + var(--g) + 7.6em);transform:none}
+  .via-coluna h2{font-size:1.56em}
+  .via-coluna{padding:.94em .94em .94em 0}
+  .via-fundo{padding-left:calc(var(--sl) + 10px);padding-right:calc(var(--sr) + 10px)}
+}
 
 @media(min-width:800px) and (min-height:540px){
   .via-praca,.via-info{transform:none;bottom:calc(var(--sb) + var(--g) + 5.5em);width:clamp(238px,27vw,410px);min-width:auto}

@@ -24,7 +24,9 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
 - **134 veículos com física própria** incluem carros, moto, bicicleta, van, ônibus, caminhão, buggy, lancha, jet ski, traineira, avião, jato, avião de passageiros e helicóptero. A moto deita 45° na curva, empina, aguenta salto e leva garupa: o par sobe pelo outro lado e a moto espera. Avião e helicóptero voam com ajuda: seguram a altura, viram para onde você olha, decolam e pousam sem drama e desviam de prédios e do chão (dá para desligar nas opções).
 - **Aeroporto que funciona**: jatos de três companhias pousam, taxiam até o portão, são empurrados de volta e decolam. Aviões e helicópteros ficam no pátio, prontos para você pilotar.
 - **Prédios de verdade por dentro**: 374 prédios têm porta que abre. Fale com o porteiro, chame o elevador, escolha o andar, entre no apartamento, no quarto de hotel ou no escritório, deite os olhos no mar pela varanda e suba até a cobertura. De lá dá para pular de paraquedas.
-- **Viagens pelo Brasil**: de avião, de ônibus ou pela estrada, levando o carro e o casal. Cada cidade tem cinco cartões-postais para fotografar e carimbar no passaporte. Já dá para visitar:
+- **Água e tempo**. Na água rasa dá para ver os pés, a areia e as faixas de luz que se movem com as ondas. Abaixo da superfície, olhe para cima para ver o céu. Perto de uma lancha, repare na sombra do casco e no rastro da hélice. Quando se aproxima uma frente de chuva, as rajadas podem deslocar objetos soltos e levantar barracas. O calor e o frio afetam a corrida, e a chuva muda a aderência dos pneus.
+- **Vida em São Telmo**. Téo e Nando podem entrar no Bar da Zefa, dormir por oito horas, trocar de roupa e assistir à TV. O elevador muda para a visão em primeira pessoa enquanto você está na cabine e devolve a câmera anterior quando você sai.
+- **Viagens pelo Brasil**. São 28 destinos, incluindo São Telmo, os 26 estados e o Distrito Federal. As 49 ligações do mapa nacional têm 100 km cada. Viaje com o casal e fotografe os cartões-postais para carimbar o passaporte.
   - **Ouro Alto (MG)**: ladeiras de pedra, igrejas barrocas, o Grande Hotel Solar aberto por dentro, a mina do conde falido e uma maria-fumaça que anda de verdade e leva passageiro.
   - **Candangópolis (DF)**: a capital em forma de avião, com o Congresso dos Dois Pratos e suas torres abertas até a cobertura, a catedral de vitrais, os ministérios (o da Fila, o do Carimbo, o da Segunda Via), a torre de TV com mirante, superquadras, cerrado e a Ponte dos Três Saltos sobre o lago.
   - **São Garoa (SP)**: a metrópole com 700 prédios que abrem, a Avenida Garoista, o Museu do Vão com os quadros em placas de vidro, o Mercadão de vitrais (suba para o sanduíche de mortadela), o Minhocão fechado para os carros, o Beco do Morcego todo grafitado, a Liberdade, a torre com mirante e a Ponte Xis.
@@ -47,6 +49,11 @@ Não precisa instalar nada, criar conta nem baixar nada. Abra o link e jogue.
   - **Barra dos Corais (AL)**: o mar de dois azuis onde a praia continua no meio da água: dá para ir de jangada com o casal até as piscinas naturais, cercadas de recife; o farol listrado que fica dentro do mar; a Estátua da Liberdade em frente ao museu branco; o Guerreiro dançado com uma igreja na cabeça; o Gogó da Ema, a rua das rendeiras, as falésias de sete cores debaixo do coqueiral; e, rio acima, o casario colorido de Piranhinha na boca do cânion. No alto da serra fica o Memorial dos Palmares.
   - **Cajuaçu (SE)**: a cidade desenhada como um tabuleiro de xadrez entre dois rios: de barco, com o casal, dá para atravessar a Gruta do Talhado, no cânion vermelho do Velho Chico; na Orla ficam o caranguejo gigante, os arcos de luz com a fonte e o Oceanário em forma de tartaruga, com tubarão, arraia, mero e tartarugas; na praça de junho o barco de fogo corre por um arame soltando fagulhas; na Praça São Francisco, diante do convento e do cruzeiro, os Parafusos giram de anágua; e ainda há o tototó, a Croa do Gorezinho, a ponte de mastros soltos, o farol xadrez e a Grota do Angico.
   - **Delta das Pedras (PI)**: uma cidade em tabuleiro de xadrez entre dois rios: do outro lado da ponte de ferro fica o cânion da Serra da Capivara, com a Pedra Furada, uma escada até a janela da rocha e o paredão pintado há milhares de anos, visto de uma passarela; o Museu da Natureza, em forma de caracol, guarda uma preguiça-gigante; a ponte estaiada tem elevador até o mirante e porta para saltar de paraquedas; do Porto das Barcas sai o barco que passeia pelos igarapés do Delta até as dunas, com os guarás voltando para casa no fim da tarde; e ainda há o Palácio de Karnak com seu espelho d’água, a estação amarela, o Cabeça de Cuia no Encontro dos Rios, a Floresta Fóssil, Sete Cidades, a Lagoa do Portinho e o campo da Batalha do Jenipapo.
+  - **Rio da Samaúma (AC)**. Conheça o Palácio da Borracha, o Mercado das Castanhas e o Parque da Poronga.
+  - **Linha do Sol (AP)**. Passe pelo Marco do Equinócio, suba ao Forte da Estrela e siga até a Feira do Trapiche.
+  - **Porto dos Trilhos (RO)**. Da Praça das Três Caixas, visite a estação e o ramal da ferrovia junto ao Rio dos Cedros.
+  - **Boa Serra (RR)**. Visite as Asas do Lavrado e percorra a trilha ao redor da Mesa da Serra.
+  - **Lago Dourado (TO)**. Siga do Palácio dos Girassóis ao Jardim do Capim-dourado e veja o entardecer no lago.
 - No **navio de cruzeiro** *Rainha do Atlântico*, de 186 metros, dá para tocar piano no saguão de dois andares e cantar no karaokê do bar. Explore os seis conveses de escada ou elevador. Há teatro com show, fliperama, cozinha, casa de máquinas, lojas, restaurante, corredores de cabines (a sua tem varanda), piscina para nadar, academia, spa e a ponte de comando, onde dá para tocar a buzina.
 - **Mercado Liso e Xepee**: os caminhões das duas lojas rodam a cidade com entregadores que tocam, contam até três e jogam o pacote por cima do muro. Dá para perguntar pela sua encomenda (não tem), abrir os pacotes e levar o caminhão: eles agradecem.
 - **Compras pelo celular**: no aplicativo Compras, roupas, coletes, lanche, paraquedas e munição com o dinheiro do jogo, e só com ele: nada aqui custa dinheiro de verdade. O Mercado Liso cobra mais e chega em um minuto; a Xepee é mais barata, chega quando chegar e manda um brinde inútil. O entregador corre até você e arremessa o pacote. Se não achar ninguém, deixa na portaria.
@@ -150,6 +157,26 @@ As falas são sempre em português do Brasil. Menus e legendas aparecem em **11 
 
 No celular os botões aparecem na tela e mudam conforme a situação. Você pode trocar as teclas da tabela em *Ajustes*.
 
+### Mapa nacional e viagens
+
+Abra o mapa com `M` e escolha **Brasil** ou pressione `B`. Selecione a cidade e o transporte para marcar no GPS a saída da estrada, a rodoviária ou o aeroporto. O trajeto pode incluir várias cidades. A cada chegada o jogo carrega a região seguinte na mesma aba. A seleção direta em **Cidades** continua disponível.
+
+- Na estrada, use `W` e `S` para acelerar e frear, `A` e `D` para dirigir e `F` para alternar o piloto automático.
+- Na rodoviária e no aeroporto compre a passagem e acompanhe a viagem como passageiro. No avião há táxi na pista, decolagem, subida, cruzeiro, descida e pouso.
+- Durante a viagem, `V` muda a câmera, `R` alterna a velocidade do tempo e `M` mostra a posição na rota. Acelerar o tempo no carro liga o piloto automático. Ao retomar o volante, o tempo volta ao normal. A pausa permite encerrar na última cidade alcançada.
+
+### Pedágios e VAI PARAR
+
+Há duas praças por trecho, nos quilômetros 25 e 75. Sem tag, pare na faixa manual da direita e pague com `E`. O bilhete de ônibus já inclui a travessia.
+
+Abra **VAI PARAR** no celular para instalar a tag em um carro próprio. A primeira mensalidade custa R$ 20 do jogo. Com a tag ativa, siga pela esquerda sem parar. As passagens vão para o próximo boleto junto com a mensalidade. O ciclo dura 30 dias no calendário do jogo. O aviso aparece três dias antes do vencimento. Se o prazo passar, pague no celular ou na cabine para reativar a tag daquele carro.
+
+### Academia, compras e patrimônio
+
+Treine na academia da cidade ou no convés 5 do navio. O vestiário guarda o conjunto de cada personagem ao entrar e devolve a roupa anterior ao sair, inclusive a estampa e o colete. Use o armário para escolher entre dois conjuntos esportivos. Na esteira, na bicicleta e nos halteres use `E` para começar a série e para aumentar o ritmo. O condicionamento de Téo e Nando evolui separadamente.
+
+No salão, os dois podem escolher um corte de cabelo. Com a Téo também é possível escolher o esmalte. Visite as lojas para fazer compras e use **Imóveis** no celular para acompanhar o patrimônio do casal. Casas, apartamentos, carros e lanchas ficam registrados na partida.
+
 ### Rádio, garagens e cais
 
 - Abra o celular com `T` e toque em **Rádio** para escolher uma das seis emissoras ou desligar o som. A escolha fica salva no navegador. Ao dirigir, pressione `R` ou o direcional direito para passar à próxima emissora. Depois da última, a rádio desliga.
@@ -237,7 +264,6 @@ Correções, traduções, missões, veículos e ideias são bem-vindos. Comece p
 - Shopping de dois andares, com lojas de roupa, calçado e equipamento, praça de alimentação e escada rolante
 - Abertura e diário que deixem a história mais clara
 - Mais leveza em computadores e celulares simples
-- As outras cidades do mapa, até haver uma para cada estado, além de São Telmo
 
 ## Licença e créditos
 
