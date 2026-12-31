@@ -18,7 +18,7 @@ export class Gearbox {
   step(h: number, d: Demand): number {
     const s = this.s, { om, v, r, gas, rev, on, burn } = d; this.wait -= h;
     if (rev > 0 && v < 0.8) { if (this.gear !== 0) { this.gear = 0; this.shift = 0.12; } } else if (this.gear === 0 && (gas > 0 || v > 1)) { this.gear = 1; this.shift = 0.12; }
-    if (s.kind === 'carro' && s.cyl === 0 && s.gears === 1) {
+    if (s.evBase) {
       // A single reduction drives both directions. Rotor speed follows
       // the wheels even at full pedal, with no clutch or idle speed.
       if (this.gear > 0) this.gear = 1;
@@ -30,7 +30,7 @@ export class Gearbox {
       if (!on || this.shift > 0) return 0;
       const n = speed / s.red;
       const torque = this.tmax * .806 * this.ratio[1] * .95;
-      const drive = pedal * Math.min(1, Math.max(0, (limit - n) * 24)) / Math.max(.37, n);
+      const drive = pedal * Math.min(1, Math.max(0, (limit - n) * 24)) / Math.max(s.evBase, n);
       const regen = (1 - pedal) * Math.min(.43, n * 4);
       return torque * ((reverse ? -drive : drive) * d.weak - Math.sign(om) * regen);
     }
@@ -40,5 +40,5 @@ export class Gearbox {
     const n = Math.max(wr, Math.min(launch, wr + s.red * 0.34)) / s.red, up = this.tmax * torqueAt(n) * pedal * (1 + this.boost) * d.weak; let T = n > 1.015 ? -this.tmax * 0.2 : up - (1 - pedal) * this.tmax * 0.13 * Math.min(1, wr / (s.red * 0.4)); T *= G * 0.92; if (pedal === 0) T = Math.sign(om) * -Math.abs(T); return T;
   }
   /** Rotating mass of the engine as felt by the wheels. */
-  get inertia() { const G = this.ratio[this.s.cyl === 0 && this.s.kind === 'carro' ? 1 : this.gear]; return (this.s.kind === 'moto' ? 0.006 : this.s.m > 5000 ? 0.9 : 0.05) * G * G; }
+  get inertia() { const G = this.ratio[this.s.evBase ? 1 : this.gear]; return (this.s.kind === 'moto' ? 0.006 : this.s.m > 5000 ? 0.9 : 0.05) * G * G; }
 }

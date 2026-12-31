@@ -86,9 +86,14 @@ def detalhes(c, r):
 def modelo(r):
     n = int(r['id'][2:])
     base = BASES[r['base'][0]]
-    s = cars.SPECS[base]()
-    s.update(base=base, letreiro=r['nome'], placa=3010+n, wheel=r['roda'], eletrico=n==100,
+    if r['id'] == 'br111':
+        from seal import sedan
+        s = sedan()
+    else:
+        s = cars.SPECS[base]()
+    s.update(base=base, letreiro=r['nome'], placa=3010+n, wheel=r['roda'], eletrico=r['cambio'][1:] == '1',
              duas_portas=r['base'].endswith('2'), old=int(r['ano'])<1997)
+    if r['id'] == 'br111': return s
     curv = int(r['curvatura'])
     s['pal'] = dict(zip(('seat','side','door','dash','lin'), ACABAMENTOS[(n+curv) % len(ACABAMENTOS)]))
     if s['duas_portas'] and base in ('pipoca','marujo','hum','boiadeiro'):

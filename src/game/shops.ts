@@ -117,8 +117,9 @@ export function veiculos(g: Game, d: Director, k: 'terra' | 'mar' | 'ar'): Shop 
     items: (aba = 0) => lista.filter(q => !aba || k !== 'terra' || ANUNCIOS[q].tipo === CATEGORIAS[aba][0]).map((q): Item => {
       const [id, kit = ''] = q.split('+'), S = SPEC[id], n = nameOf(id, kit), oferta = ANUNCIOS[q];
       const ano = oferta?.ano ? oferta.ano + ' · ' : '';
+      const electric = S.evBase ? tr(T('Elétrico', 'Electric', 'Eléctrico')) + (S.drv === 'a' ? ' AWD · ' : ' · ') : '';
       return {
-        name: T(n, n, n), note: `${ano}${Math.round(S.top)} km/h`, price: priceOf(id, kit), stay: false,
+        name: T(n, n, n), note: `${ano}${electric}${Math.round(S.top)}\u00a0km/h`, price: priceOf(id, kit), stay: false,
         pic: oferta ? `assets/classificados/${q}.webp` : undefined,
         buy: () => {
           if (!d.buyCar(id, ...(oferta?.cores ?? C[q]), kit)) {

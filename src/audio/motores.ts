@@ -1,4 +1,4 @@
-// Escolhas de motorização para os carros fictícios. As rotações e as
+// Escolhas de motorização para os carros do jogo. As rotações e as
 // ressonâncias são ajustes de jogo, não medições de motores de fábrica.
 type Familia = 'aspirado' | 'multivalvulas' | 'turbo' | 'diesel' | 'turbodiesel' | 'boxer' | 'carburado' | 'eletrico';
 export interface MotorBR {
@@ -6,6 +6,8 @@ export interface MotorBR {
   /** Ressonâncias do escapamento e da caixa de ar (Hz). */ tubo: number; caixa: number;
   /** Irregularidade entre cilindros. */ aspereza: number;
   /** Brilho das pulsações. */ tone: number;
+  /** Relação de giros do segundo rotor na síntese de um elétrico de dois motores. */
+  rotor2?: number;
 }
 
 /** Mesmas notas de rotação na síntese e na reprodução. O elétrico não tem lenta. */
@@ -134,4 +136,5 @@ export const MOTORES: Record<string, MotorBR> = {
   br108: perfil('carburado',    1.3, 4, 965, 6100, 128,  678, .89, 1.24), // 147
   br109: perfil('aspirado',      2.0, 4, 910, 6400,  98,  687, .62, 1.17), // Gol quadrado GTi
   br110: perfil('aspirado',      2.0, 4, 850, 6100,  68,  427, .51,  .86), // Quantum
+  br111: { ...perfil('eletrico', 0.0, 0,   0,16000,   0,    0, .00,  .92), rotor2: .846 }, // BYD Seal AWD
 };

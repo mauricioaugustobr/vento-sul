@@ -112,6 +112,7 @@ const linhas: Linha[] = [
   ["br108", "Grão", 1985, "classico", 12000, 65, 820, 62, 144, "f", 4],
   ["br109", "Várzea GTi", 1993, "classico", 32000, 65, 1000, 120, 196, "f", 5],
   ["br110", "Planalto SW", 1996, "perua", 22000, 65, 1220, 114, 183, "f", 5],
+  ["br111", "BYD Seal", 2026, "sedan", 128000, 65, 2185, 531, 180, "a", 1],
 ];
 export const FROTA = linhas.map(([id, nome, ano, tipo, preco, peso, m, hp, top, drv, gears]) =>
   ({ id, nome, ano, tipo, preco, peso, m, hp, top, drv, gears }));

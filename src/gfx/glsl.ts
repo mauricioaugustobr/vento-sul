@@ -320,6 +320,27 @@ vec4 cube(vec3 p,vec3 n,out vec3 T,out vec3 B){ vec3 a=abs(n); if(a.y>.62){ T=ve
 float wetness(vec3 N,vec3 P,float ao){ return uAtm.z*clamp(N.y*1.3+.25,0.,1.)*smoothstep(.15,.6,ao); }
 `;
 
+// Solar louvres. Turn each metal blade and its panel about the ridge.
+// The piston foot stays on the eave. Use the same hinge in the shadow pass.
+const ASAS = /* glsl */ `
+#ifdef MUSEU
+void inclinaAsa(inout vec3 p,inout vec3 n,vec4 material){
+  if(material.w<.85 || abs(material.z*255.-39.)>.5 || p.y<10.) return;
+  float farEnd=max(p.x-105.,0.)/65.;
+  float height=18.5+1.15*(p.x/170.)*(p.x/170.)+3.55*pow(max(farEnd,0.),1.28);
+  if(abs(material.y-.4)<.02 && p.y<height-17.3*(.213+.238*farEnd)) return;
+  float side=sign(p.z);
+  float open=(1.-uAtm.w)*clamp(.56+.48*uSun.y+.22*side*uSun.z,0.,1.);
+  float angle=side*.46*(1.-open)*clamp((material.w-.86)/.14,0.,1.);
+  float c=cos(angle),s=sin(angle);
+  mat2 turn=mat2(c,s,-s,c);
+  vec2 pivot=vec2(height-.19,.51*side);
+  p.yz=pivot+turn*(p.yz-pivot);
+  n.yz=turn*n.yz;
+}
+#endif
+`;
+
 /** Vertex head shared by batched, skinned and plain objects. Produces mat4 M and vec3 pos, nor in local space. */
 
 export const OBJ_VERT = /* glsl */ `
@@ -329,6 +350,7 @@ export const OBJ_VERT = /* glsl */ `
 /* a draw stands for all models of one kind: the list says where they begin, then which ones they are */ float indice(){ return getIndirectIndex(int(getIndirectIndex(gl_DrawID)+.5)+gl_InstanceID); }
 #endif
 ${COMMON}
+${ASAS}
 attribute vec4 _pbr; attribute vec4 acol;
 varying vec3 vP,vN,vLp,vLn,vLv; varying vec4 vC,vB; flat varying float vK; flat varying vec3 vC1,vC2; flat varying float vS; flat varying mat3 vR;
 #ifdef SKIN
@@ -380,6 +402,9 @@ void main(){
   if(vK>17.5&&vK<18.5){ vec4 q=texelFetch(uBones,ivec2(92,row),0); vC1=q.rgb; vC2=vec3(q.a-2.); } // painted shirt: vC says where on the pattern, vC2 which layer (below zero: plain cloth)
 #endif
   mat3 R=mat3(M); float s2=dot(R[0],R[0]);
+#ifdef MUSEU
+  inclinaAsa(pos,nor,_pbr);
+#endif
 #ifdef CLOTHW
   if(vK>26.5&&vK<27.5){ float w=uWind.z*(.5+.5*uWind.w), fl=_pbr.w>.55?1.:0.; vec3 o=M[3].xyz, d=dot(nor,vec3(.31,.2,.93))<0.?-nor:nor; // both faces of a sheet move the same way; flags swing more towards the free end
     pos+=d*mix(sin(uTime*4.+dot(pos,vec3(2.1,.7,1.7))+o.x)*.05*_pbr.w,sin(uTime*6.5-abs(pos.x)*3.1+pos.y*.9+o.x)*.085*clamp(abs(pos.x)*.6,0.,1.4),fl)*w; }
@@ -446,6 +471,9 @@ void pelagem(inout Surf s,vec3 n,float dist){
 #endif
 uniform vec4 uFlash; // rgb tint and amount (hit feedback, ghosts)
 float bit(float s,float b){ return mod(floor(s/b),2.); }
+#ifdef CAR
+uniform vec4 uPainel;
+#endif
 bool is(float k){ return abs(vK-k)<.5; }
 #if defined(CAR) && SHQ>0
 // Local projection keeps the water on each panel when a door opens.
@@ -630,6 +658,83 @@ float az(float d,float w){ return clamp(.5-d/w,0.,1.); }
 vec3 corLuz(float i){ i=mod(i,7.); return i<.5?vec3(1.,.96,.88):i<1.5?vec3(.22,.52,1.):i<2.5?vec3(.25,1.,.45):i<3.5?vec3(1.,.70,.18):i<4.5?vec3(1.,.32,.62):i<5.5?vec3(.62,.36,1.):vec3(.18,.95,.92); }
 void holofote(inout Surf s,vec3 ln,float dist){ vec3 T,B; vec4 q=cube(vLp,ln,T,B); float m=det(q.xy*.16,6.).b*.6+det(q.xy*.05,15.).b*.4, pt=smoothstep(60.,14.,dist)*step(vB.w,.5)*(1.-vB.w); /* only the Redeemer wears little triangles of soapstone */ s.a*=.74+.44*m; if(pt>0.){ vec2 g=vec2(q.x*2.6-q.y*1.5,q.y*3.), c=floor(g), f=fract(g); float a=step(1.,f.x+f.y), h=h21(c*1.7+a*13.3), e=min(min(min(f.x,f.y),min(1.-f.x,1.-f.y)),abs(f.x+f.y-1.)*.7), w=fwidth(g.x)+.02; s.a*=mix(1.,(.88+.22*h)*mix(.80,1.,smoothstep(0.,w*1.5,e)),pt); s.r=clamp(s.r+(h-.5)*.16*pt,.3,1.); }
   float nt=uAtm.w*luz(vP.xz); if(nt<.01) return; vec3 d=vec3(-12.,1.,14.)-vLp; float l=length(d), k=max(0.,dot(ln,d)/l*.86+.14)*smoothstep(66.,6.,l); d=vec3(12.,1.,14.)-vLp; l=length(d); k+=max(0.,dot(ln,d)/l*.86+.14)*smoothstep(66.,6.,l); d=vec3(0.,1.,-15.)-vLp; l=length(d); k+=.8*max(0.,dot(ln,d)/l*.86+.14)*smoothstep(66.,6.,l); vec3 lz=vec3(.95,.98,1.); if(vB.w>.7&&vB.w<.9){ float t=uTime/36., i=floor(t); lz=mix(corLuz(i),corLuz(i+1.),smoothstep(.88,1.,fract(t)))*.62; } s.e+=s.a*lz*(.35+.65*s.ao)*k*nt*.95; }
+#ifdef MUSEU
+// Museu do Amanhã. The last material channel selects the pool, paving,
+// white structure, glazing or polished steel, all in the same world batch.
+void museu(inout Surf s,vec3 V,float dist){
+  float night=uAtm.w*luz(vP.xz);
+  vec2 p=vLp.xz;
+  if(vB.w>.85){
+    if(vB.y<.3) s.e=s.a*(.55+.45*s.ao)*(uAmbS*.2+night*vec3(.07,.10,.135));
+  }else if(vB.w>.7){
+    // The facets catch the cooler light underneath the sculpture.
+    s.e=s.a*night*(.11+.49*max(-s.n.y,0.));
+  }else if(vB.w>.5){
+    float rim=clamp(1.-dot(V,s.n),0.,1.);
+    s.cc=.62;
+    s.a*=.84+.35*rim;
+    float band=smoothstep(.6,5.,vLp.y)*(1.-smoothstep(6.,15.,vLp.y));
+    s.e=vec3(1.,.75,.52)*night*(.018+.10*band)*s.ao;
+  }else if(vB.w>.3){
+    // Grazing uplights under the ribs. Leave the top of the canopy dark.
+    float h=smoothstep(2.,15.,vLp.y);
+    float wash=.58+.42*cos(p.x*.91+p.y*.28);
+    vec3 light=mix(vec3(1.,.80,.60),vec3(.62,.87,1.),h);
+    float bounce=(1.-smoothstep(.08,.84,s.n.y))*(.48+.52*s.ao);
+    s.e=s.a*bounce*(light*night*(.14+.18*wash)+uAmbS*.23);
+  }else if(vB.w>.1){
+    // Light limestone flags instead of the damp rock of the breakwater.
+    if(s.n.y>.85){
+      vec2 uv=vP.xz/vec2(2.4,1.2);
+      vec2 tile=floor(uv);
+      vec2 q=abs(fract(uv)-.5);
+      vec2 w=max(fwidth(uv),vec2(.001));
+      vec2 seam=smoothstep(.5-w,.5+.2*w,q);
+      float joint=max(seam.x,seam.y)*(1.-smoothstep(15.,54.,dist));
+      vec3 grain=det(vP.xz*.46,6.);
+      float tone=fract(dot(tile,vec2(.3183,.813)));
+      s.a*=.77+.20*grain.z+.11*tone-.21*joint;
+      s.n=normalize(s.n+vec3(grain.x-.5,0.,grain.y-.5)*.052);
+      float interior=(1.-smoothstep(11.8,13.,abs(p.y)))*(1.-smoothstep(100.,103.,abs(p.x-2.5)));
+      float strip=1.-smoothstep(0.,4.,abs(abs(p.y)-8.7));
+      s.e+=night*interior*s.a*vec3(1.,.79,.62)*(.055+.094*strip);
+    }
+  }else{
+    // A shallow basin. Intersect the reflected ray with the canopy and the
+    // folded star. No texture of the scene or additional camera is needed.
+    vec3 a=det(p*vec2(.24,.72)+uTime*vec2(.032,-.042),2.);
+    vec3 b=det(p.yx*vec2(.32,.88)+uTime*vec2(-.045,.03),2.);
+    float f=1.-smoothstep(42.,200.,dist);
+    vec2 d=((a.xy-.5)+(b.yx-.5))*.092*f;
+    s.n=normalize(vec3(d.x,1.,d.y));
+    s.a=mix(vec3(.11,.38,.35),vec3(.33,.59,.52),.50+f*(a.b+b.b-1.)*.56);
+    s.r=.12+.09*(1.-f);
+    s.ao=1.;
+    s.e=night*vec3(.009,.078,.088);
+#if SHQ>0
+    vec3 ray=reflect(-V,s.n);
+    vec2 q=p+ray.xz*(16./max(.042,ray.y));
+    float roof=(1.-smoothstep(16.1,17.7,abs(q.y)))*(1.-smoothstep(167.,170.,abs(q.x)));
+    float ribs=.5+.5*cos((q.x+abs(q.y)*.38)*5.54);
+    float edge=pow(clamp(1.-dot(V,s.n),0.,1.),3.);
+    float blades=roof*(.61+.24*ribs);
+    s.a=mix(s.a,vec3(.64,.73,.78),blades*(.34+.54*edge));
+    s.e+=night*vec3(.08,.12,.14)*blades;
+    if(p.x>105.){
+      vec3 delta=vec3(151.,3.65,0.)-vLp;
+      vec3 star=ray*max(0.,dot(delta,ray))-delta;
+      vec3 axis=normalize(vec3(ray.z,0.,-ray.x)+vec3(.0001,0.,0.));
+      float angle=atan(dot(star,axis),dot(star,cross(axis,ray))+.0001);
+      float fold=abs(fract(angle*1.27324+.5)-.5)*2.;
+      float facet=1.-smoothstep(3.86,4.36,length(star)*(1.+fold*1.05));
+      s.a=mix(s.a,mix(vec3(.05,.16,.22),vec3(.44,.56,.58),fold),facet*.84);
+      s.ao-=facet*.35;
+      s.e+=vec3(.07,.10,.15)*night*facet*fold;
+    }
+#endif
+  }
+}
+#endif
 void azulejo(inout Surf s,vec3 ln,float dist){
   const float L=.32; vec3 T,B; vec2 p=cube(vLp,ln,T,B).xy, uv=p/L, fw=max(fwidth(uv),vec2(1e-5)); float w=max(fw.x,fw.y), k=floor(vB.w*255.+.5), perto=smoothstep(.55,.16,w); vec2 f=fract(uv)-.5, a=abs(f), m=floor(uv*2.), e=.5-abs(fract(uv*2.)-.5); float r=length(f), c=length(a-.5), pg, oc=0., md, h=h21(m+k*7.+vS*31.), bx=0., by=0.;
   if(k<.5){ float q=min(max(a.x,a.y)-.205,(a.x+a.y)*.7071-.205); pg=max(max(az(abs(q)-.030,w),az(r-.060,w)),max(az(abs(c-.20)-.024,w),az(c-.090,w))); pg=max(pg,az(min(a.x,a.y)-.012,w)*step(.27,r)*step(r,.40)); oc=az(abs(r-.118)-.020,w); md=.36; }
@@ -690,6 +795,9 @@ void main(){
   if(hole(vP)) discard;
 #endif
   if(vK>32.5&&vK<33.5){ /* falling water: veils that run down over each other, torn at their edges */ float h=vLp.x*.9+vLp.z*.55, y=vLp.y, w0=vB.w, f=det(vec2(h*.10,y*.020+uTime*.13),6.).b*.5+det(vec2(h*.31+.3,y*.042+uTime*.24),5.).b*.34+det(vec2(h*.9,y*.085+uTime*.40),2.).b*.24; if(f<w0) discard; float w=smoothstep(w0,w0+.24,f); s.a=mix(vec3(.27,.39,.44),vec3(.88,.92,.94),w); s.r=.4; s.m=0.; s.trans=.4; s.ao=1.; }
+#ifdef MUSEU
+  else if(vK>38.5&&vK<39.5) museu(s,V,dist);
+#endif
   else if(vK>36.5) holofote(s,ln,dist); else if(vK>35.5) azulejo(s,ln,dist); else if(vK>34.5) cantaria(s,ln,dist); else if(vK>33.5) rocha(s,vP); else if(vK>30.5) casa(s,ln,dist); else
   if(vK>19.5&&vK<20.5){
     glass(s,N,V,ln);
@@ -772,6 +880,16 @@ void main(){
 #if SHQ>0
     if(uAtm.z>.04&&dist<10.) s.n=drops(s.n,ln,uAtm.z*(1.-smoothstep(4.,10.,dist)));
 #endif
+  }
+  else if(is(50.)){
+    // Backlit dashboard, visible through the windscreen as well as in first person.
+    int channel=int(floor(vB.w*255.+.5));
+    int lights=channel<21?int(uPainel.z):int(uPainel.w);
+    int shift=channel<21?channel:channel-21;
+    bool on=uPainel.w>.5&&distance(vP.xz,uPainel.xy)<1.85&&((lights>>shift)&1)!=0;
+    s.e=on?s.a*mix(1.15,.38,uAtm.w):vec3(0.);
+    s.a=vec3(.004,.013,.024);
+    s.ao=1.;
   }
   else if(vK<3.5&&vK>2.5){ s.a=vec3(.009,.014,.017); s.r=.11; s.cc=.22; }
   else if(vK<9.5&&vK>3.5){
@@ -1088,6 +1206,11 @@ void main(){
 
 /** Depth-only versions for the shadow passes. */
 export const DEPTH_VERT = /* glsl */ `
+#ifdef MUSEU
+uniform vec3 uSun;
+uniform vec4 uAtm;
+#endif
+${ASAS}
 
 #include <batching_pars_vertex>
 #ifdef USE_BATCHING
@@ -1117,6 +1240,10 @@ void main(){ mat4 M=modelMatrix; vec3 pos=position; vU=vec2(0.); vK=0.; vL=0.;
   int row=int(indice()+.5); vec3 nn=normal; M=mat4(1.); M[3].xyz=skin(row,pos,nn).xyz; vU=uv; vK=floor(_pbr.z*255.+.5); vL=floor(_pbr.w*255.+.5);
 #elif defined(PLACED)
   mat4 I=getBatchingMatrix(indice()); I[0].w=0.; I[1].w=0.; M=M*I;
+#endif
+#ifdef MUSEU
+  vec3 face=normal;
+  inclinaAsa(pos,face,_pbr);
 #endif
   vec4 w=M*vec4(pos,1.);
 #if defined(PLACED) && !defined(LEAF)

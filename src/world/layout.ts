@@ -1,6 +1,7 @@
 // Fills the map: buildings on street fronts, furniture on pavements, port, airfield, beach, hillside homes and vegetation.
 import { Buckets, Rng, TAU, clamp, fbm2, hypot, inPoly, noise2, obbHit, segDist2, segT, type Obb, type V2 } from '../core/math.ts';
 import { SABORES } from './brasil.ts';
+import { museuDoAmanha, pisoMuseu } from './amanha.ts';
 import { rodoviaria, trevo } from './cidades/comum.ts';
 import { CIDADE, PITCH, ZONAS, zonaDe, HILLS, ISLE, PLACES, RUNWAY, coastline, warp } from './map.ts';
 import type { Face, RoadNet } from './roads.ts';
@@ -70,6 +71,7 @@ export class Layout {
     this.bancoBinho = this.put('banco', s.x - 2.9 * c - 4.45 * q, s.z + 2.9 * q - 4.45 * c, s.r);
     this.bancoBinho.firme = true;
     this.acessosCandeia();
+    museuDoAmanha(this);
     this.passeios();
   }
   /** The way of the people on foot past everything that stands on the pavements. */ calcadas!: Calcadas; private bancas: { i: Inst; he: number; s: number }[] = []; /** This stands on a pavement and goes again if nobody gets past it. */ estreita(i: Inst, he: number, s: number) { this.bancas.push({ i, he, s }); } /** what carries advertising */ midia: Inst[] = [];
@@ -84,7 +86,10 @@ export class Layout {
   private quadras = new Buckets<Block>(96);
   blockAt(x: number, z: number): Block | null { for (const b of this.quadras.at(x, z)) if (inPoly(b.poly, x, z)) return b; return null; }
   /** Walkable ground: terrain plus the raised city slabs. */
-  ground(x: number, z: number): number { return this.ter.y(x, z) + (this.blockAt(x, z) ? 0.15 : 0); }
+  ground(x: number, z: number): number {
+    const pier = this.spots.amanha && pisoMuseu(x, z);
+    return pier ?? this.ter.y(x, z) + (this.blockAt(x, z) ? 0.15 : 0);
+  }
   isFree(b: Obb, pad = 0): boolean { let ok = true; this.occ.near(b[0], b[1], 34, (o) => { if (ok && obbHit(b, o, pad)) ok = false; }); return ok; }
   reserve(b: Obb) { this.occ.add(b[0], b[1], b); }
   put(n: string, x: number, z: number, r: number, o: { s?: number; y?: number; c1?: number; c2?: number; solid?: boolean; list?: Inst[] } = {}): Inst {

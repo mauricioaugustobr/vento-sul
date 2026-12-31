@@ -25,6 +25,6 @@ export const ANUNCIOS: Record<string, Oferta> = {
 };
 const cores = [0xb52934, 0xe3e5e4, 0x3878ae, 0x92999d, 0x267267, 0xdf702d, 0x484d55, 0x943837, 0xe4bf63, 0x1f436c, 0xd5d0c4];
 for (const [i, v] of FROTA.entries()) {
-  const cor = v.tipo === 'van' ? 0xf4f1ea : cores[i % cores.length];
+  const cor = v.id === 'br111' ? 0x8fbcd2 : v.tipo === 'van' ? 0xf4f1ea : cores[i % cores.length];
   ANUNCIOS[v.id] = { tipo: v.tipo, ano: v.ano, cores: [cor, v.tipo === 'classico' ? 0xf0ece0 : 0x1c1c1e] };
 }

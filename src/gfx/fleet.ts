@@ -1,5 +1,7 @@
 // Vehicle looks: body, glass, wheels and moving parts as instances of two multi-draw batches, plus crash dents and lamp states.
 import { DataTexture, FloatType, Matrix4, NearestFilter, Quaternion, RGBAFormat, Vector3 } from 'three';
+import type { Car } from '../physics/car.ts';
+import type { Settings } from '../core/settings.ts';
 import { MODEL } from '../physics/specs.ts';
 import { DynBatch, GeoPool, type PoolItem } from './batch.ts';
 import { CarDetails } from './carros.ts';
@@ -9,6 +11,27 @@ import type { Pipeline } from './pipeline.ts';
 import { APARELHO } from '../core/aparelho.ts';
 
 export const LIGHTS = { head: 1, brake: 2, left: 4, right: 8, rev: 16, siren: 32, dirt: 64 };
+
+// Clockwise from the top, then the middle. All 21 bits fit in a single
+// highp float, including on mobile GPUs. The first digit is at the right.
+const SEGMENTS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+export function speedReading(ms: number, units: Settings['units']) {
+  return Math.round(ms * (units === 'mph' ? 2.23694 : 3.6));
+}
+
+/** Light only the occupied car's display, even when another Seal is parked nearby. */
+export function painel(car: Car | null, units: Settings['units']) {
+  const d = U.uPainel.value;
+  if (!car || car.dead) { d.w = 0; return; }
+  const v = Math.min(999, speedReading(car.speedAbs, units));
+  let digits = SEGMENTS[v % 10];
+  if (v >= 10) digits |= SEGMENTS[Math.floor(v / 10) % 10] << 7;
+  if (v >= 100) digits |= SEGMENTS[Math.floor(v / 100)] << 14;
+  // Legend, km/h, mph, D, R, regenerative braking. See seal.py.
+  const lamps = 1 | (units === 'mph' ? 4 : 2) | (car.box.gear ? 8 : 16) | (car.regenerating ? 32 : 0);
+  d.set(car.b.p.x, car.b.p.z, digits, lamps);
+}
+
 /** Angles that move parts: all in radians, `rotor` in turns of the shaft. */
 export interface Pose { steer: number; spin: number | number[]; hubs: number[] | null; bars: number; /** steering wheel, as far as the hands turn it, and how far its column is pulled out, metres */ volante?: number; puxa?: number; /** cranks of a bicycle */ crank?: number; rotor: number; ctl?: { elev?: number; ail?: number; rud?: number; flap?: number }; gear?: boolean; /** how far the left and the right front door are open, radians */ doors?: number[] }
 interface Part { i: number; b: DynBatch; role: string; piv: Vector3; axis: Vector3; n: string }

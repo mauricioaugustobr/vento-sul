@@ -29,15 +29,21 @@ function nivel(x: Buf, rms: number): Buf {
 }
 
 /** Componentes do rotor, inversor e redução. Sem pulsos de combustão. */
-function eletrico(rpm: number, carga: number): Buf {
+function eletrico(m: MotorBR, rpm: number, carga: number): Buf {
   const voltas = Math.max(1, Math.round(.82 * rpm / 60)), n = Math.round(TAXA_RONCO * voltas * 60 / rpm);
-  const x = ring(white(n / SR), y => filtro(y, 'bp', 570 + 700 * carga, .9));
-  const inversor = Math.round((2730 + 1400 * carga) * n / TAXA_RONCO);
+  const x = ring(white(n / SR), y => filtro(y, 'bp', (570 + 700 * carga) * m.tone, .9));
+  const inversor = Math.round((2730 + 1400 * carga) * m.tone * n / TAXA_RONCO);
+  // A segunda redução também fecha um número inteiro de ciclos no loop.
+  const voltas2 = Math.round(voltas * (m.rotor2 ?? 0));
   for (let i = 0; i < n; i++) {
     const t = TAU * i / n, a = t * voltas, b = 4 * a + .1 * Math.sin(a);
     x[i] = (.42 + .32 * carga) * x[i] + .26 * Math.sin(2 * a) + .28 * Math.sin(b)
          + (.28 - .19 * carga) * Math.sin(2 * b + .6) + .063 * Math.sin(11 * a)
          + .016 * Math.sin(inversor * t + .7 * Math.sin(4 * a));
+    if (voltas2) {
+      const rotor = t * voltas2;
+      x[i] = .76 * x[i] + .23 * Math.sin(2 * rotor) + (.16 + .08 * carga) * Math.sin(5 * rotor + .16 * Math.sin(rotor));
+    }
   }
   return nivel(x, .22);
 }
@@ -62,7 +68,7 @@ const PULSOS: Record<number, number[]> = {
  * a borda conservam a fase mesmo quando o loop reinicia em plena aceleração. */
 export function ronco(m: MotorBR, rpm: number): Buf {
   const r = rpm / m.red;
-  if (m.familia === 'eletrico') return eletrico(rpm, r);
+  if (m.familia === 'eletrico') return eletrico(m, rpm, r);
   const ciclos = Math.max(4, Math.round(.85 * rpm / 120)), n = Math.round(TAXA_RONCO * ciclos * 120 / rpm);
   const passo = n / (ciclos * m.cyl), ruido = m.aspereza;
   const diesel = m.familia === 'diesel' || m.familia === 'turbodiesel', boxer = m.familia === 'boxer';

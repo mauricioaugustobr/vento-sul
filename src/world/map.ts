@@ -1,6 +1,7 @@
 // The map of the city being played: coast, relief, roads and places. São Telmo is written down here; the other cities live in ./cidades and are put in its place by `usaMapa` before the world is built.
 // Metres; x = east, y = up, z = south.
 import { clamp, fbm2, hypot, inPoly, lerp, noise2, sat, segDist2, segT, smooth, spline, type V2 } from '../core/math.ts';
+import { AMANHA } from './amanha.ts';
 import { BAIRROS_NOVOS, bairroNovo, COSTA_NORTE, COSTA_SUL, LAGOA, NOVAS_VIAS, POVO_NOVO, quadraTelmo, RELEVO_NOVO, TERRACOS } from './telmo.ts';
 
 export const SEA = 0;
@@ -162,6 +163,7 @@ const RUAS: RoadDef[] = [
 
 /** Named places used by missions, the phone GPS and the minimap. */
 const LUGARES: Record<string, Lugar> = {
+  amanha: { x: AMANHA.entrada, z: AMANHA.z, n: AMANHA.nome },
   zefa: { x: 214, z: 341, n: 'Bar da Zefa' }, praca: { x: 112, z: 362, n: 'Praça da Matriz' }, oficina: { x: 100, z: 270, n: 'Oficina Falcão' }, delegacia: { x: 448, z: 50, n: 'Delegacia Central' }, hospital: { x: 332, z: -150, n: 'Hospital São Telmo' }, mare: { x: 448, z: -50, n: 'Torre Maré Nova' },
   aeroporto: { x: 207, z: -720, n: 'Aeroporto de São Telmo' }, aeroclube: { x: 390, z: -735, n: 'Campo dos Ventos' }, hangar: { x: 520, z: -752, n: 'Hangar do Amaral' }, pista: { x: 270, z: -870, n: 'Pista 09/27' }, porto: { x: 120, z: 575, n: 'Cais do Norte' }, marina: { x: 650, z: 505, n: 'Marina' }, farol: { x: -932, z: 912, n: 'Farol da Ponta' }, mangue: { x: -470, z: 372, n: 'Mangue Velho' }, morro: { x: -345, z: -120, n: 'Alto da Candeia' }, campo: { x: -190, z: -200, n: 'Campinho' }, sirene: { x: -1040, z: -30, n: 'Torre das Sirenes' }, isle: { x: 645, z: 922, n: 'Ilha do Forte' }, mirante: { x: -1022, z: 175, n: 'Mirante da Serra' }, praia: { x: 850, z: 20, n: 'Orla Dourada' },
 };

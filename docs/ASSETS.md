@@ -30,6 +30,8 @@ Os modelos nascem de programas em Python que usam o Blender 5 como biblioteca (`
 | `entrega.py` | caminhão Apressado, com o baú aberto e as pinturas do Mercado Liso e da Xepee |
 | `build_vehicles.py` | exporta um veículo com os três níveis de detalhe |
 | `builds.py`, `arch.py` | prédios |
+| `amanha.py` | Museu do Amanhã, com píer, acessos, espelhos d’água, escultura, cobertura, salão e placa |
+| `seal.py` | carroceria, vidros, óticas, interior e comandos do BYD Seal |
 | `casa.py` | móveis e peças dos interiores: sofá, cozinha, filtro de barro, camas, portaria, escritório, elevador; e na rua o transformador e o poste de concreto |
 | `navio.py` | o casco, os conveses, as sacadas, a piscina, a chaminé e a ponte do navio de cruzeiro; os ambientes de dentro são montados pelo jogo em `src/world/navio.ts`, com as mesmas medidas |
 | `comum.py` | o que várias cidades do interior usam: casas térreas e sobrados de telha, pórtico verde de rodovia, rodoviária, coreto, cruzeiro, placa de obra e a oficina de estátuas (`tools/estatua.ts` põe um personagem do jogo em pose e entrega a malha) |
@@ -153,9 +155,22 @@ python tools/mocap/build.py
 
 Precisa só de Python com NumPy. No jogo, `src/actors/clips.ts` lê o pacote e `src/actors/motion.ts` escolhe, mistura e prende os pés no chão.
 
+## Museu do Amanhã
+
+O conjunto `x_saotelmo` só é carregado em São Telmo. O [projeto de Santiago Calatrava](https://www.archdaily.com.br/br/785756/museu-do-amanha-santiago-calatrava) e as [medidas da cobertura e dos balanços](https://revistaoe.info/calatrava-desafia-engenharia-em-obra-de-museu/) serviram de referência para a modelagem. A implantação foi adaptada à praia do jogo. As instalações do salão são originais.
+
+```sh
+python tools/blender/amanha.py all --out assets-src/b/x_saotelmo.glb
+node tools/pack.mjs b
+```
+
+O eixo X segue da praia para o mar. Ao mudar as dimensões, confira o piso e os destinos em `src/world/amanha.ts`, o contorno em `src/ui/chart.ts` e a posição do eixo das aletas em `src/gfx/glsl.ts`. O material 39 usa o quarto canal para identificar água, piso, estrutura, vidro, aço e abertura das aletas. A posição das aletas é calculada da mesma forma na imagem e na sombra.
+
 ## Frota brasileira e galeria
 
 Os modelos `br001` a `br110` derivam de oito famílias de carroceria do jogo. Cada linha de `tools/blender/frota.csv` indica a referência de design, o nome fictício, dimensões em centímetros, entre-eixos, rodas, acabamento e parâmetros de jogo. O nome de referência fica restrito ao catálogo de produção e à galeria. As dimensões, preços, potências e velocidades são aproximações para o jogo.
+
+O `br111` usa carroceria própria, inspirada no [BYD Seal AWD](https://www.byd.com/br/car/seal). O nome aparece na oferta e no painel. O modelo não tem logotipo. A roda `aero` faz parte do conjunto compartilhado de rodas. Para refazer esse conjunto, execute `python tools/blender/build_vehicles.py wheels` antes de empacotar os veículos.
 
 Para exportar, use o ambiente do Blender descrito acima com NumPy, SciPy, FontTools, Brotli e Manifold3D disponíveis no Python do Blender. A variável `VS_SITE` aceita caminhos de módulos separados pelo delimitador do sistema. Use `VS_BLENDER_EXACT=1` para recortar com o Blender quando o Manifold3D não estiver disponível.
 

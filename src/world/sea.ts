@@ -1,6 +1,8 @@
 // Sea surface: a trochoid-like sum of six waves, evaluated identically by the GPU and by the boats.
 import { BufferAttribute, BufferGeometry } from 'three';
 import { clamp, smooth } from '../core/math.ts';
+import { pisoMuseu } from './amanha.ts';
+import { CIDADE } from './map.ts';
 import type { Terrain } from './terrain.ts';
 
 const G = 9.81;
@@ -24,7 +26,10 @@ export class Sea {
   /** Swimming pools: centre, turn, half size, height of the water. */ tanques: { x: number; z: number; r: number; hx: number; hz: number; y: number }[] = [];
   /** The pool a body is in, if any. */
   tanque(x: number, y: number, z: number) { for (const t of this.tanques) { if (y > t.y + 0.4 || y < t.y - 3) continue; const c = Math.cos(t.r), s = Math.sin(t.r), a = x - t.x, b = z - t.z; if (Math.abs(a * c - b * s) < t.hx && Math.abs(a * s + b * c) < t.hz) return t; } return null; }
-  isWater(x: number, z: number): boolean { return this.ter.y(x, z) < -0.05; }
+  isWater(x: number, z: number): boolean {
+    // The museum quay fills the water column, unlike a wooden jetty on stilts.
+    return this.ter.y(x, z) < -.05 && (CIDADE.id !== 'saotelmo' || pisoMuseu(x, z) === undefined);
+  }
 }
 /** Polar grid: dense near the camera, reaching the horizon. */
 export function seaGrid(rings = 110, seg = 128, far = 5200): BufferGeometry {

@@ -172,7 +172,7 @@ def export_craft(nm):
 
 def export_wheels():
     g = Glb()
-    for st in ('five', 'multi', 'star', 'mesh', 'steel', 'off', 'moon', 'truck'):
+    for st in ('five', 'multi', 'star', 'mesh', 'steel', 'off', 'moon', 'truck', 'aero'):
         for lod in (0, 1, 2):
             reset(); g.mesh(f'{st}.{lod}', bake_wheel(st, lod))
     for lod in (0, 1, 2):

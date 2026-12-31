@@ -10,8 +10,7 @@ function render(id: string) {
   return make({ id: 1, kind: 'motor', name: 'm_' + id, motor: { ...perfil, kind: 'carro', perfil } });
 }
 
-it('cobre os 110 carros com três rotações distintas, sem saturação ou deslocamento DC', () => {
-  expect(FROTA).toHaveLength(110);
+it('cobre a frota com três rotações distintas, sem saturação ou deslocamento DC', () => {
   expect(Object.keys(MOTORES).sort()).toEqual(FROTA.map(c => c.id).sort());
   const assinaturas = new Set<string>();
   for (const { id } of FROTA) {
@@ -31,7 +30,7 @@ it('cobre os 110 carros com três rotações distintas, sem saturação ou deslo
       expect(Math.sqrt(energia / x.length), id).toBeGreaterThan(.12);
     }
   }
-  expect(assinaturas.size).toBe(110);
+  expect(assinaturas.size).toBe(FROTA.length);
 }, 30000);
 
 it('produz uma descarga por cilindro em cada ciclo de duas voltas', () => {
@@ -66,5 +65,5 @@ it('limita os motores gerados em memória sem expulsar sons dos carros antigos',
   for (const { id } of FROTA) a['give']('motor:m_' + id, []);
   expect(a['bank'].get('motor:m_hum')).toBe(antigos);
   expect(a['bank'].size).toBe(17);
-  expect(a['bank'].has('motor:m_br110')).toBe(true);
+  expect(a['bank'].has('motor:m_' + FROTA.at(-1)!.id)).toBe(true);
 });

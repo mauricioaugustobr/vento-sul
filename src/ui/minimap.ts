@@ -17,6 +17,11 @@ export function prefeituraPin(spots: Game['lay']['spots']) {
   return entry && place ? { x: entry.x, z: entry.z, n: 'prefeitura', name: place.n, back: COL.foam, ink: COL.deep } : null;
 }
 
+export function museuPin(spots: Game['lay']['spots']) {
+  const entry = spots.amanha, place = CIDADE.lugares.amanha;
+  return entry && place ? { x: entry.x, z: entry.z, n: 'amanha', name: place.n, back: COL.foam, ink: COL.deep } : null;
+}
+
 export class Minimap {
   g: Game; chart: Chart; gps: Gps; cv: HTMLCanvasElement; private c: CanvasRenderingContext2D; private r = 0; private zoom = 1.1; private hp = 1; private ar = 0; private flash = 0; private t = 0; private wind = 0;
   constructor(g: Game, chart: Chart, gps: Gps) { this.g = g; this.chart = chart; this.gps = gps; this.cv = document.createElement('canvas'); this.cv.className = 'mini'; this.c = this.cv.getContext('2d')!; }
@@ -34,6 +39,8 @@ export class Minimap {
     // symbols, kept on the rim when far away
     const D = g.dir, put = (x: number, z: number, n: string, back: string, ink: string, s: number, keep: boolean) => { let [X, Y] = at(x, z); const dx = X - R, dy = Y - R, d = Math.hypot(dx, dy), m = in_ - 7 * u; if (d > m) { if (!keep) return; X = R + (dx / d) * m; Y = R + (dy / d) * m; } const i = sprite(n, back, ink, 64); if (i.complete && i.naturalWidth) c.drawImage(i, X - s / 2, Y - s / 2, s, s); };
     const cityHall = D && !D.run ? prefeituraPin(g.lay.spots) : null;
+    const museum = D && !D.run ? museuPin(g.lay.spots) : null;
+    if (museum && Math.hypot(museum.x - p.x, museum.z - p.z) < 260) put(museum.x, museum.z, museum.n, museum.back, museum.ink, 17 * u, false);
     if (cityHall && Math.hypot(cityHall.x - p.x, cityHall.z - p.z) < 260) put(cityHall.x, cityHall.z, cityHall.n, cityHall.back, cityHall.ink, 17 * u, false);
     if (D) { if (!D.run) for (const q of D.places) { if (Math.hypot(q.x - p.x, q.z - p.z) >= 260) continue; if (q.imovel) { const own = !!D.save.imoveis[q.imovel.id]; put(q.x, q.z, own ? 'garagem' : 'casa', own ? COL.good : COL.way, own ? '#fff' : COL.deep, 19 * u, false); } else if (!q.when || q.car || q.when()) put(q.x, q.z, q.kind, q.sabor === undefined ? COL.foam : D.sabores.has(q.sabor) ? COL.good : COL.way, COL.deep, 17 * u, false); } if (!D.run) for (const q of g.escadas.pins()) if (Math.hypot(q.x - p.x, q.z - p.z) < 260) put(q.x, q.z, 'escada', q.mine ? COL.way : COL.foam, COL.deep, 17 * u, false); for (const m of D.marks()) { const l = LOOK[m.kind]; if (m.kind === 'inimigo') { const [x, y] = at(m.x, m.z); if (Math.hypot(x - R, y - R) < in_ - 4 * u) this.dot(x, y, 4 * u, COL.bad); else put(m.x, m.z, l[0], l[1], l[2], 13 * u, m.far); continue; } put(m.x, m.z, l[0], l[1], l[2], (m.m?.next ? 13 : 20) * u, m.far); } if (D.way) put(D.way.x, D.way.z, 'lugar', COL.way, COL.deep, 20 * u, true); if (!D.run) for (const [i, o] of D.owned) if (!o.gone && o !== a && !D.save.garage[i]?.vaga) put(o.v.b.p.x, o.v.b.p.z, o.kind === 'moto' ? 'moto' : o.kind === 'barco' ? 'barco' : o.kind === 'aviao' ? 'aereo' : o.kind === 'heli' ? 'heli' : 'carro', COL.good, '#fff', 17 * u, i < 0); if (pol?.heli) put(pol.heli.a.v.b.p.x, pol.heli.a.v.b.p.z, 'heli', COL.bad, '#fff', 18 * u, true); }
     // Téo

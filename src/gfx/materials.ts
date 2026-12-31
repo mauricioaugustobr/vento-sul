@@ -6,7 +6,7 @@ export const MAXPL = 8, MAXSL = 6;
 const v3 = (x = 0, y = 0, z = 0): IUniform<Vector3> => ({ value: new Vector3(x, y, z) }), v4 = (x = 0, y = 0, z = 0, w = 0): IUniform<Vector4> => ({ value: new Vector4(x, y, z, w) }), tex = (): IUniform<Texture | null> => ({ value: null });
 export const TOM: [number, number, number][] = [[0.052, 0.088, 0.02], [0.175, 0.215, 0.062], [0.27, 0.235, 0.1], [0.14, 0.085, 0.045], [0.36, 0.235, 0.135], [0.5, 0.4, 0.26], [0.74, 0.62, 0.44], [0.004, 0.03, 0.046], [0.045, 0.29, 0.27], [1, 0, 0], [0.004, 0.03, 0.046], [0.045, 0.29, 0.27], /* rock: how green, how red */ [0, 0, 0]];
 export const U = {
-  uHull: { value: new Float32Array(16) }, uWash: { value: new Float32Array(16) }, uBoats: { value: 0 }, uDive: v4(),
+  uPainel: v4(), uHull: { value: new Float32Array(16) }, uWash: { value: new Float32Array(16) }, uBoats: { value: 0 }, uDive: v4(),
   uSun: v3(0.4, 0.8, 0.3), uSunC: v3(3.4, 3.1, 2.6), uZen: v3(0.13, 0.33, 0.8), uHor: v3(0.58, 0.74, 0.92), uGlow: v3(1, 0.9, 0.7), uAmbT: v3(0.4, 0.55, 0.85), uAmbS: v3(0.4, 0.45, 0.5), uAmbB: v3(0.18, 0.17, 0.15), uCam: v3(),
   uAtm: v4(0.0006, 0.01, 0, 0), /** part of town without electricity */ uApg: v4(0, 0, 0, 0), uApgK: { value: 0 } as IUniform<number>, uWind: v4(0.8, 0.6, 1, 0.5), uTime: { value: 0 } as IUniform<number>, uS0: tex(), uS1: tex(), uSM0: { value: new Matrix4() }, uSM1: { value: new Matrix4() }, uSh: v4(1 / 2048, 1 / 2048, 1, 0),
   uLamp: tex(), uHL: v4(), uHC: v4(0, 0, 0, 1), uHH: { value: 1 } as IUniform<number>, uMap: v4(), uMapS: v4(), uDet: tex(), uBio: tex(), uLeaf: tex(), uDepth: tex(), uEnv: tex(), uAtlas: tex(), uBones: tex(), uDent: tex(), uTA: tex(), uTB: tex(), uTC: tex(), /** whose head is left out (x, y, z: base of the skull at rest, w: row), for the view from inside a vehicle */ uSemC: v4(0, 0, 0, -1),
@@ -25,7 +25,7 @@ export function make(vs: string, fs: string, own: string[] = [], o: ShaderMateri
 const premul = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as ShaderMaterialParameters;
 
 export const mats = {
-  world: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['BUILD', 'PROP', 'CLOTHW']), /** rooms: never cut by their own doorways */ casa: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['BUILD', 'PROP', 'CASA']),
+  world: (...flags: string[]) => make(G.OBJ_VERT, G.OBJ_FRAG, ['BUILD', 'PROP', 'CLOTHW', ...flags]), /** rooms: never cut by their own doorways */ casa: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['BUILD', 'PROP', 'CASA']),
   dyn: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['CAR', 'PROP', 'DENT']), /** furniture: nothing moves in the wind and nothing is car paint */ movel: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['PROP']),
   glass: () => make(G.OBJ_VERT, G.OBJ_FRAG, ['CAR', 'GLASS', 'DENT'], { transparent: true, depthWrite: false, side: DoubleSide }),
   crowd: (a2c: boolean) => make(G.OBJ_VERT, G.OBJ_FRAG, ['SKIN'], { side: DoubleSide, alphaToCoverage: a2c }),

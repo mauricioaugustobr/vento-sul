@@ -12,6 +12,7 @@ const HEAVY = 5000;
 export class Car extends Vehicle {
   /** True while the player controls the driver's seat. */
   playerDriving = false;
+  regenerating = false;
   wheels: Wheel[] = []; wb: number; box: Gearbox; st = 0; delta = 0; /** three rays per wheel instead of one */ fine = false; tcs = 1; esp = 1; braking = 0; reversing = false; slip = 0; flipT = 0; air = 0; com: Vec; private lift: number;
   constructor(P: Phys, id: string, x: number, y: number, z: number, yaw: number, sea: SeaLike | null = null, asleep = false) {
     super(P, id, x, y, z, yaw, sea, comOf(id), asleep); const s = this.spec, m = this.model, r = m.wr!, [zf, zr] = m.axles!, big = s.m > HEAVY; this.com = comOf(id); this.wb = zf - zr;
@@ -31,6 +32,10 @@ export class Car extends Vehicle {
     const box = this.box, pedal = Math.max(gas, rev); let T = box.step(h, { om, v, r: W[0].d.r, gas, rev, on, burn, grounded: this.ground > 1, weak: this.hp < 300 ? 0.62 : 1 }); this.rpm = box.rpm; this.load = box.load;
     if (this.tcs > 0 && pedal > 0 && !burn && spin > 0.3) T /= 1 + (spin - 0.3) * 1.15 * this.tcs * (0.35 + 0.65 * this.assist); const Ie = box.inertia;
 
+    // Illuminate the stop lamps under strong regenerative deceleration. The
+    // motor already supplies this torque, so don't add hydraulic pressure.
+    this.regenerating = !!s.evBase && this.ground > 1 && av > .8 && -Math.sign(v) * T > 1.25 * s.m * W[0].d.r;
+    if (this.regenerating) this.braking = 1;
     // Torque sets the response to a light pedal. At full pressure, ABS
     // limits it to the grip available at each contact patch.
     const boost = this.playerDriving && s.m <= HEAVY && !c.hand && brake > 0;

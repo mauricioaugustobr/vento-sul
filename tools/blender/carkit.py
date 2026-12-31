@@ -520,9 +520,9 @@ def cockpit(c, old=False):
     b, L = Builder(), Builder(); sp = c.sp; lo = c.lod; pal = dict(dash='2b2d31', low='3b3a39', seat='4a4744', side='2a292b', lin='8f8a80', door='46433f', floor='1d1d20'); pal.update(sp.get('pal', {})); m = {k: Mat(v, .55 if k == 'dash' else .85) for k, v in pal.items()}; ch = Mat('b9bdc1', .25, .9)
     j0 = c.lab.index('cb'); P = c.P[j0:].copy(); cab = sp['cabin']; cy = float(c.y((cab['f'] + cab['r']) / 2)); inn = P.copy(); inn[..., 0] *= .955; inn[..., 1] = cy + (inn[..., 1] - cy) * .972; inn[..., 2] -= .026; lab, tags = c.lab[j0:], c.tags; glassy = lambda j, i: c.matfn(j + j0, i).kind == KIND['glass']
     st_ = 2 if lo == 0 else 1; pick = lambda a: sorted({0, len(a)} | {i for i in range(1, len(a)) if a[i] != a[i - 1]} | set(range(0, len(a), st_))); J, I_ = pick(lab), pick(tags)
-    L.grid(inn[np.ix_(J, I_)], m['lin'], matfn=lambda j, i: None if lab[J[j]] == 'win' and glassy(J[j], I_[i]) else m['lin'])
+    L.grid(inn[np.ix_(J, I_)], m['lin'], matfn=lambda j, i: None if glassy(J[j], I_[i]) else m['lin'])
     # around the glass the lining reaches out to the shell, which has an outside only: without this one looks through the gap between the two from the seats
-    nj, ni = len(J) - 1, len(I_) - 1; vid = np.array([[lab[J[j]] == 'win' and glassy(J[j], I_[i]) for i in range(ni)] for j in range(nj)]); fora = inn + (P - inn) * .97
+    nj, ni = len(J) - 1, len(I_) - 1; vid = np.array([[glassy(J[j], I_[i]) for i in range(ni)] for j in range(nj)]); fora = inn + (P - inn) * .97
     for j, i in np.argwhere(vid):
         for dj, di, a, b_ in ((0, -1, (j, i), (j + 1, i)), (0, 1, (j, i + 1), (j + 1, i + 1)), (-1, 0, (j, i), (j, i + 1)), (1, 0, (j + 1, i), (j + 1, i + 1))):
             if 0 <= j + dj < nj and 0 <= i + di < ni and vid[j + dj, i + di] or dj < 0 and tags[I_[i]] in ('w1', 'w2'): continue # the sill belongs to the door
@@ -541,15 +541,19 @@ def cockpit(c, old=False):
         b.box((sx, face(sx, -.03)[1] - .06, zd + .012), (.30, .14, .085), m['dash'], .03, 1); wheel_rim(b, (sx, wy, wz), math.radians(64), .175, 1, Mat(sp.get('rimcol', '141416'), .5), old)
         for i, r in enumerate(st['rows']): w = r.get('w', .5); [seat_shape(b, x, float(c.y(r['s'])) + .02, r['z'] + .015, w, r.get('rake', 17), m['seat'], m['side'], 2 if w > .8 else 1, not old or i == 0 and w < .8, 1) for x in r.get('xs', (sx, -sx))]
         return L, b
-    # instrument hood over two gauges
-    H = []; yf = face(sx, -.03)[1]
-    for y, s in ((yf - .16, .82), (yf - .06, .98), (yf + .010, 1.), (yf + .016, .97)): H.append([(sx + .165 * s * math.cos(t) * (1 if abs(math.cos(t)) < .98 else 1), y, zd - .035 + .098 * s * math.sin(t) ** .8 if t not in (0, math.pi) else zd - .035) for t in np.linspace(0, math.pi, 13)])
-    b.grid(np.array(H), m['dash'], flip=False); I = [[(sx + (p[0] - sx) * .94, p[1] - q, zd - .035 + (p[2] - zd + .035) * .93) for p in H[-1]] for q in (0, .06)]; b.grid(np.array(I), BLK, flip=True); b.poly(I[1], Mat('0b0c0e', .35))
-    if old: dial(b, M4(R, (sx, yf - .038, zd + .004)), .050, .12)
-    else: [dial(b, M4(R, (sx + a, yf - .040, zd + .002)), .037, v) for a, v in ((.068, .10), (-.068, .34))]
+    if sp.get('instruments'):
+        sp['instruments'](b, face, sx, ch)
+    else:
+        # instrument hood over two gauges
+        H = []; yf = face(sx, -.03)[1]
+        for y, s in ((yf - .16, .82), (yf - .06, .98), (yf + .010, 1.), (yf + .016, .97)): H.append([(sx + .165 * s * math.cos(t) * (1 if abs(math.cos(t)) < .98 else 1), y, zd - .035 + .098 * s * math.sin(t) ** .8 if t not in (0, math.pi) else zd - .035) for t in np.linspace(0, math.pi, 13)])
+        b.grid(np.array(H), m['dash'], flip=False); I = [[(sx + (p[0] - sx) * .94, p[1] - q, zd - .035 + (p[2] - zd + .035) * .93) for p in H[-1]] for q in (0, .06)]; b.grid(np.array(I), BLK, flip=True); b.poly(I[1], Mat('0b0c0e', .35))
+        if old: dial(b, M4(R, (sx, yf - .038, zd + .004)), .050, .12)
+        else: [dial(b, M4(R, (sx + a, yf - .040, zd + .002)), .037, v) for a, v in ((.068, .10), (-.068, .34))]
     c.volante = Builder(); wheel_rim(c.volante, (0, 0, 0), math.radians(64), .175, c.lod, Mat(sp.get('rimcol', '141416'), .5), old); b.tube([(sx, wy - .05, wz - .03), (sx, wy - .30, wz - .16)], .032, m['low'], 8)
     # middle of the dash
-    if old:
+    if sp.get('instruments'): pass
+    elif old:
         b.box(face(0, -.075) + [0, -.004, 0], (.19, .018, .055), ch, .008, 2, rot=Rx(.0)); b.box(face(0, -.075) + [0, .004, .004], (.15, .012, .026), Mat('0b0d10', .2), .004); [b.revolve([(.011, -.004), (.011, .014), (.008, .018), (0, .018)], ch, 12, 'y', face(a, -.075)) for a in (-.080, .080)]; [vent(b, M4(R, face(a, -.035) + [0, .004, 0]), .028) for a in (.16, -.16)]
         b.tube([face(-.34, -.10), face(-.34, -.10) + [0, .02, 0]], .006, ch, 8)
     else:
@@ -558,8 +562,11 @@ def cockpit(c, old=False):
     [vent(b, M4(R, face(a, -.045) + [0, .004, 0]), .030) for a in (wd - .055, -(wd - .055))]; b.box(face(-sx, -.150) + [0, .000, 0], (.30, .012, .085), m['dash'], .010, 2, rot=Rx(.42)); b.box(face(-sx, -.128) + [0, .010, 0], (.055, .008, .010), ch, .003)
     # console, gear lever, handbrake
     ys = float(c.y(st['rows'][0]['s'])); y0 = ypr(0) + .33; zc = zf + .02; O = [[(a * .085 * s, y, zc + (z - zc) * v) for a, v in ((-1, 0), (-1, .82), (-.86, .97), (-.5, 1), (.5, 1), (.86, .97), (1, .82), (1, 0))] for y, z, s in ((y0 - .04, zd - .16, 1.1), (y0 + .10, zf + .25, 1.04), (ys - .22, zf + .215, 1.), (ys + .02, zf + .245, 1.), (ys + .26, zf + .30, .98), (ys + .30, zf + .26, .96))]; b.grid(np.array(O), m['low']); b.poly(O[-1], m['low'], flip=True)
-    g = np.array([0, min(ys - .30, y0 + .26), zf + .225]); b.revolve([(.044, -.012), (.040, .006), (.022, .05), (.010, .070)], Mat('1a1a1c', .8), 14, 'z', g); b.tube([g + [0, 0, .05], g + [0, .012, .135]], .0055, ch, 8); b.sphere(g + [0, .014, .150], (.021, .021, .024), Mat('141416', .4), 8, 12); b.tube([(.045, ys + .10, zf + .245), (.045, ys - .02, zf + .275), (.045, ys - .10, zf + .315)], [.010, .011, .013], m['side'], 8); b.tube([(.045, ys - .10, zf + .315), (.045, ys - .125, zf + .327)], .0075, ch, 8); [b.revolve([(.036, .0), (.036, .006), (.031, .006), (.030, -.03), (0, -.03)], BLK, 14, 'z', (0, ys + a, zf + .243)) for a in (-.06,)]
-    for i, a in enumerate((.115, .0, -.095)): b.box((sx + a, ypr(sx) + .18, zf + .13), (.050 if i < 2 else .045, .010, .075 if i < 2 else .11), Mat('17181a', .7), .004, 1, rot=Rx(-.45)); b.tube([(sx + a, ypr(sx) + .17, zf + .15), (sx + a, ypr(sx) + .10, zf + .30)], .007, GUN, 5)
+    if sp.get('selector'):
+        sp['selector'](b, ys, zf, ch)
+    else:
+        g = np.array([0, min(ys - .30, y0 + .26), zf + .225]); b.revolve([(.044, -.012), (.040, .006), (.022, .05), (.010, .070)], Mat('1a1a1c', .8), 14, 'z', g); b.tube([g + [0, 0, .05], g + [0, .012, .135]], .0055, ch, 8); b.sphere(g + [0, .014, .150], (.021, .021, .024), Mat('141416', .4), 8, 12); b.tube([(.045, ys + .10, zf + .245), (.045, ys - .02, zf + .275), (.045, ys - .10, zf + .315)], [.010, .011, .013], m['side'], 8); b.tube([(.045, ys - .10, zf + .315), (.045, ys - .125, zf + .327)], .0075, ch, 8); [b.revolve([(.036, .0), (.036, .006), (.031, .006), (.030, -.03), (0, -.03)], BLK, 14, 'z', (0, ys + a, zf + .243)) for a in (-.06,)]
+    for i, a in enumerate((.0, -.095) if sp.get('selector') else (.115, .0, -.095)): b.box((sx + a, ypr(sx) + .18, zf + .13), (.050 if i < 2 else .045, .010, .075 if i < 2 else .11), Mat('17181a', .7), .004, 1, rot=Rx(-.45)); b.tube([(sx + a, ypr(sx) + .17, zf + .15), (sx + a, ypr(sx) + .10, zf + .30)], .007, GUN, 5)
     # seats
     for i, r in enumerate(st['rows']):
         w = r.get('w', .5); bench = w > .8; X = r.get('xs', (sx, -sx))
@@ -613,10 +620,28 @@ def wheel(style, lod=0):
     """five, multi, star, mesh: alloy designs. steel, truck: pressed steel. off: six-spoke off-road. moon: chrome cap on a whitewall."""
     b = Builder(); n = [54, 20, 12][lod]; tyre(b, n, lod, 'e8e2d2' if style == 'moon' else None)
     if lod == 2: b.revolve([(.66, .40), (.45, .33), (0, .36)], Mat('8d9195' if style not in ('mesh', 'multi', 'off') else '3c3f44', .35, .8), n, 'x'); return b
-    met = {'five': RIM, 'multi': Mat('2f3237', .32, .85), 'star': RIM, 'mesh': Mat('2b2d31', .3, .85), 'steel': Mat('9a9da0', .42, .7), 'off': Mat('34373b', .42, .7), 'moon': Mat('d9dcdf', .12, 1.), 'truck': Mat('d2d3d0', .45, .2)}[style]; rim_barrel(b, n, met, lod); S = lambda k, st, tw=0.: [spoke(b, TAU * (i + tw) / k, st, met, 8 if lod == 0 else 4) for i in range(k)]
+    met = {'five': RIM, 'aero': Mat('232933', .22, .8), 'multi': Mat('2f3237', .32, .85), 'star': RIM, 'mesh': Mat('2b2d31', .3, .85), 'steel': Mat('9a9da0', .42, .7), 'off': Mat('34373b', .42, .7), 'moon': Mat('d9dcdf', .12, 1.), 'truck': Mat('d2d3d0', .45, .2)}[style]; rim_barrel(b, n, met, lod); S = lambda k, st, tw=0.: [spoke(b, TAU * (i + tw) / k, st, met, 8 if lod == 0 else 4) for i in range(k)]
     if style == 'five':                                                             # five split spokes
         for o in (1, -1): S(5, [(.12, .055, .315, .20, .025 * o), (.24, .040, .318, .18, .046 * o), (.42, .034, .340, .15, .074 * o), (.58, .038, .385, .13, .110 * o), (.668, .052, .440, .13, .135 * o)])
         hub(b, .335, met, .165, 5, .112, lod, Mat('15303a', .25))
+    elif style == 'aero':
+        # Five swept black aero vanes with machined edges, split at the outer rim.
+        S(5, [(.105, .080, .32, .17, 0), (.28, .125, .35, .15, -.008),
+              (.44, .21, .393, .13, .026), (.56, .241, .427, .11, .075), (.635, .18, .445, .11, .087)])
+        for i in range(5):
+            a = TAU * i / 5
+            q = Builder()
+            path = [(.364,-.039,.144), (.435,-.167,.399), (.473,-.154,.602),
+                    (.471,.239,.586), (.448,.241,.434), (.359,.044,.144)]
+            q.tube(path, .019, RIM, 4 if lod else 6)
+            spoke(b, a, [(.125,.041,.366,.057,.037), (.421,.032,.449,.065,.24),
+                         (.612,.033,.468,.055,.244)], RIM, 4 if lod else 8)
+            if not lod:
+                for j in range(6):
+                    x = -.113 + j*.055
+                    q.tube([(.442,x,.463),(.456,x+.007,.565)], .006, GUN, 4)
+            b.merge(q, M4(Rx(a)))
+        hub(b, .378, met, .171, 5, .11, lod, RIM)
     elif style == 'multi':                                                          # ten slim twin spokes
         S(10, [(.12, .030, .27, .16, 0), (.30, .026, .285, .15, 0), (.46, .024, .325, .13, 0), (.60, .030, .395, .12, 0), (.670, .044, .450, .12, 0)])
         if lod == 0: S(10, [(.40, .010, .300, .10, .0), (.52, .017, .350, .10, .058), (.62, .021, .405, .10, .104), (.668, .028, .448, .10, .128)], .0)

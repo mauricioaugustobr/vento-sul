@@ -19,6 +19,8 @@ export interface Spec {
   /** speed at the red line in first gear, km/h */ v1: number; gears: number; drv: 'f' | 'r' | 'a'; /** weight on the front axle */ wf: number; mu: number; /** height of the centre of mass */ h: number;
   cda: number; /** downforce, N per (m/s)^2 */ df: number; freq: number; zeta: number; /** steering lock, degrees */ lock: number; red: number; idle: number; /** share of the off-road grip loss that is recovered */ off: number;
   cyl: number; /** engine character for the synthesiser */ tone: number; seats: number; price: number; travel: number; tough: number;
+  /** Rotor speed / redline where an electric drive changes from constant torque to constant power. */
+  evBase?: number;
 }
 const car = (name: string, m: number, hp: number, top: number, v1: number, gears: number, drv: 'f' | 'r' | 'a', wf: number, mu: number, h: number, o: Partial<Spec> = {}): Spec => ({ kind: 'carro', name, m, hp, top, v1, gears, drv, wf, mu, h, cda: 0.62, df: 0.12, freq: 1.5, zeta: 0.32, lock: 36, red: 6300, idle: 820, off: 0.1, cyl: 4, tone: 1, seats: 4, price: 20000, travel: 0.17, tough: 1, ...o });
 /** Name and price with the equipment: the power company's car has its ladder on the roof. */
@@ -57,11 +59,13 @@ for (const { id, nome, ano, tipo, preco, m, hp, top, gears, drv } of FROTA) {
   const wf = familia === 'boxer' ? .43 : drv === 'f' ? .60 : truck ? .55 : .53;
   const mu = (old ? .94 : .99) + (sport ? .05 : 0) - (van ? .035 : 0);
   SPEC[id] = car(nome, m, hp, top, v1, gears, drv, wf, mu, model.H * (van ? .34 : high ? .38 : .36), {
+    evBase: familia === 'eletrico' ? (id === 'br111' ? .419 : .37) : undefined,
     cyl, idle, red, tone, price: preco, seats: model.atras ? 4 : 2,
     cda: model.W * model.H * (van ? .30 : truck ? .293 : high ? .27 : old ? .272 : .235),
     freq: van || truck ? 1.35 : sport ? 1.72 : old ? 1.43 : 1.53, lock: van ? 40 : 36,
     travel: high ? .22 : van ? .20 : .17, off: high ? (drv === 'a' ? .55 : .32) : .1,
     tough: truck ? 1.32 : high || van ? 1.14 : 1,
   });
+  if (id === 'br111') Object.assign(SPEC[id], { wf: .50, h: .445, cda: .51 });
   if (id === 'br103') model.encosto = 20;
 }

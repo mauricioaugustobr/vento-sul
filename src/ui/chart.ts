@@ -3,6 +3,7 @@ import { clamp, sat, type V2 } from '../core/math.ts';
 import { tr, type Txt } from '../core/i18n.ts';
 import type { Game } from '../game/game.ts';
 import { PREFABS } from '../world/layout.ts';
+import { AMANHA } from '../world/amanha.ts';
 import { BAIRROS_NOVOS } from '../world/telmo.ts';
 import { CELL, N, SIZE, X0, Z0, CIDADE, coastline } from '../world/map.ts';
 
@@ -23,7 +24,20 @@ export class Chart {
     for (const b of g.lay.blocks) { path(b.poly); c.fillStyle = b.zone === 'parque' || b.zone === 'praca' ? INK.green : INK.block; c.fill(); } for (const s of g.lay.strips) { path(s.p, false); c.lineWidth = Math.max(1, s.w * k); c.strokeStyle = s.kind === 'escada' ? '#d9ddd2' : s.kind === 'trilha' ? INK.dirt : s.kind === 'trilho' ? '#5d4a44' : '#93a09b'; c.lineCap = 'butt'; if (s.kind === 'trilho') { c.lineWidth = Math.max(1.6, 2 * k); c.stroke(); c.lineWidth = Math.max(4, 5 * k); c.setLineDash([1.4, 5]); } c.stroke(); c.setLineDash([]); }
     for (const p of g.lay.piers) { c.save(); c.translate(X(p.x), Z(p.z)); c.rotate(-p.r); c.fillStyle = INK.pier; c.fillRect((-p.w / 2) * k, 0, p.w * k, p.len * k); c.restore(); }
     c.lineJoin = c.lineCap = 'round'; for (const pass of [0, 1]) for (const e of g.net.edges) { path(e.p, false); const w = Math.max(e.hw * 2 * k, 2.4); c.lineWidth = pass ? w : w + 2.4; c.strokeStyle = pass ? (e.cls === 'rod' ? INK.rod : e.cls === 'terra' ? INK.dirt : INK.road) : INK.edge; c.stroke(); }
-    for (const i of g.lay.inst) { const m = PREFABS[i.n]; if (!m || m.h * i.s < 3.2 || Math.min(m.w, m.d) < 4.5) continue; c.save(); c.translate(X(i.x), Z(i.z)); c.rotate(-i.r); const w = m.w * i.s * k, d = m.d * i.s * k; c.fillStyle = 'rgba(20,44,52,.35)'; c.fillRect(-w / 2 + 1, -d / 2 + 1.2, w, d); c.fillStyle = m.h > 30 ? '#c8d0c8' : INK.build; c.fillRect(-w / 2, -d / 2, w, d); c.restore(); }
+    if (g.lay.spots.amanha) {
+      const { x, z, acesso, cais } = AMANHA;
+      const rect = (a: number, b: number, half: number, color: string) => {
+        c.fillStyle = color;
+        c.fillRect(X(a), Z(z - half), (b - a) * k, half * 2 * k);
+      };
+      rect(...acesso, INK.block);
+      rect(...cais, INK.block);
+      rect(x - 123, x + 183, 30, '#4d949b');
+      rect(x - 123, x + 105, 18, INK.block);
+      rect(x - 170, x + 170, 15, '#d3ddd9');
+      rect(x - 100, x + 105, 11, INK.build);
+    }
+    for (const i of g.lay.inst) { if (i.n.startsWith('amanha_')) continue; const m = PREFABS[i.n]; if (!m || m.h * i.s < 3.2 || Math.min(m.w, m.d) < 4.5) continue; c.save(); c.translate(X(i.x), Z(i.z)); c.rotate(-i.r); const w = m.w * i.s * k, d = m.d * i.s * k; c.fillStyle = 'rgba(20,44,52,.35)'; c.fillRect(-w / 2 + 1, -d / 2 + 1.2, w, d); c.fillStyle = m.h > 30 ? '#c8d0c8' : INK.build; c.fillRect(-w / 2, -d / 2, w, d); c.restore(); }
   }
   px(x: number) { return (x - X0) * this.k; } pz(z: number) { return (z - Z0) * this.k; }
   /** Names of the districts, drawn over the map at a constant size. */

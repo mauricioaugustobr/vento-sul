@@ -205,6 +205,7 @@ class Car:
         for q in rr[1:]:
             rows.append(q); lab.append('roof')
         nr = n(8)
+        start_glass = len(lab)
         for j in range(1, nr + 1):
             rows.append(inner(.86 * (1 - j / nr))); lab.append('roof')
         s.rows, s.lab = np.array(rows), lab
@@ -223,7 +224,11 @@ class Car:
                 if t == 'tr': return TRIM
                 return pillar[pc.get(t, 'black' if t == 'pb' else 'paint')]
             if l == 'tr': return TRIM if t[0] != 'p' and t not in pc else pillar[pc.get(t, 'black' if t == 'pb' else 'paint')]
-            if l == 'roof': return mats[sp.get('roof_mat', 'paint')]
+            if l == 'roof':
+                if sp.get('panorama'):
+                    if j >= start_glass: return GLASS
+                    if t in ('ws', 'rg') or j == start_glass - 1: return TRIM
+                return mats[sp.get('roof_mat', 'paint')]
             if l == 'cb': return PAINT
             if l == 'paint' and two and two[0] <= s.rows[j][i][1] <= two[1] and s.rows[j][i][0] > s.hw * .8 and s.rows[j][i][2] < two[2]:
                 return PAINT2

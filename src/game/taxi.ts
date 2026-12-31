@@ -28,6 +28,7 @@ const LOCAIS: [Txt, string][] = [
   [T('Cais do Norte', 'North Docks', 'Muelle Norte'), 'navio'],
   [T('Alto do Morro', 'Hilltop', 'Alto del Cerro'), 'morro'],
   [T('Farol', 'Lighthouse', 'Faro'), 'farol'],
+  [T('Museu do Amanhã', 'Museum of Tomorrow', 'Museo del Mañana'), 'taxiAmanha'],
   [T('Oficina', 'Workshop', 'Taller'), 'oficina'],
 ];
 

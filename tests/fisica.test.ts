@@ -11,6 +11,36 @@ import { Phys } from '../src/physics/world.ts';
 const ids = (k: string) => Object.keys(SPEC).filter((i) => SPEC[i].kind === k), KMH = 3.6, deg = 180 / Math.PI;
 
 describe('cars', () => {
+  it('BYD Seal tem tração integral, redução única, regeneração e ré limitada', async () => {
+    const P = await Phys.flat(), c = new Car(P, 'br111', 0, .05, 0, 0);
+    const run = (s: number) => { for (let i = 0; i < Math.round(s / P.h); i++) P.one(); };
+    c.occupied = c.engineOn = c.playerDriving = true;
+    expect(c.spec).toMatchObject({ name: 'BYD Seal', gears: 1, cyl: 0, drv: 'a', hp: 531 });
+    run(1);
+    expect(c.box.rpm).toBeLessThan(1);
+    c.ctl.gas = 1;
+    run(.8);
+    expect(c.wheels.every(w => w.drive > 0)).toBe(true);
+    run(3);
+    expect(c.speed * KMH).toBeGreaterThan(97);
+    expect(c.speed * KMH).toBeLessThan(103);
+    run(10);
+    expect(c.speed * KMH).toBeGreaterThan(176);
+    expect(c.speed * KMH).toBeLessThanOrEqual(181);
+    expect(c.box.gear).toBe(1);
+    c.ctl.gas = 0;
+    const speed = c.speed;
+    run(2);
+    expect(c.speed).toBeLessThan(speed - 2.5);
+    expect(c.regenerating).toBe(true);
+    expect(c.braking).toBeGreaterThan(.1);
+    c.ctl.rev = 1;
+    run(11);
+    expect(c.box.gear).toBe(0);
+    expect(c.regenerating).toBe(false);
+    expect(c.speed * KMH).toBeGreaterThan(-46);
+    expect(c.speed * KMH).toBeLessThan(-35);
+  });
   it.each(ids('carro'))('%s stands, accelerates, brakes and corners without tipping over', async (id) => {
     const P = await Phys.flat(), H = P.h, c = new Car(P, id, 0, 0.05, 0, 0); c.occupied = true; c.engineOn = true; const go = (s: number, f?: (t: number) => void) => { for (let t = 0; t < s; t += H) { f?.(t); P.one(); } };
     const set = (v: number) => { c.place(0, 0, 0, 0); c.b.b.setLinvel({ x: 0, y: 0, z: v }, true); for (const w of c.wheels) w.om = v / w.d.r; c.b.read(); c.box.gear = 3; Object.assign(c.ctl, { gas: 0, rev: 0, steer: 0, hand: false }); };

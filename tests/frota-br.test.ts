@@ -9,7 +9,9 @@ import { Director } from '../src/game/director.ts';
 import type { Game } from '../src/game/game.ts';
 import { veiculos } from '../src/game/shops.ts';
 import { CarDetails } from '../src/gfx/carros.ts';
-import { Fleet, Look } from '../src/gfx/fleet.ts';
+import { Fleet, Look, painel } from '../src/gfx/fleet.ts';
+import { U } from '../src/gfx/materials.ts';
+import type { Car } from '../src/physics/car.ts';
 import { parseGLB, type Geo } from '../src/gfx/glb.ts';
 import { FROTA } from '../src/physics/frota.ts';
 import { SPEC } from '../src/physics/specs.ts';
@@ -150,11 +152,11 @@ it('mantém as especialidades de cada bairro e põe todos os novos veículos nas
   for (const id of ['taxi', 'hum', 'magrela', 'circular', 'ferrao']) expect(vistos.has(id)).toBe(true);
 });
 
-it('oferece os 110 carros e mantém a garagem antiga no mesmo formato', () => {
+it('oferece os 111 carros e mantém a garagem antiga no mesmo formato', () => {
   const buyCar = vi.fn(() => true), save = fresh();
   const shop = veiculos({} as Game, { buyCar } as unknown as Director, 'terra'), all = shop.items();
   const tabs = shop.abas!.slice(1).flatMap((_, i) => shop.items(i + 1));
-  expect(FROTA).toHaveLength(110);
+  expect(FROTA).toHaveLength(111);
   expect(new Set(CARS).size).toBe(CARS.length);
   expect(all.map(i => i.pic).sort()).toEqual(tabs.map(i => i.pic).sort());
   expect(all).toHaveLength(FROTA.length + 16);
@@ -174,16 +176,55 @@ it('oferece os 110 carros e mantém a garagem antiga no mesmo formato', () => {
   expect(importGame(exportGame(save))?.garage).toEqual(save.garage);
 });
 
-it('entrega o carro, preserva a pintura e o banco do motorista ao reabrir a garagem', async () => {
+it('anuncia o BYD Seal entre os sedãs elétricos com rodas e iluminação próprias', async () => {
+  const sedan = veiculos({} as Game, {} as Director, 'terra').items(2).find(i => i.pic?.endsWith('/br111.webp'))!;
+  expect(sedan.name[0]).toBe('BYD Seal');
+  expect(sedan.note).toContain('AWD');
+  expect(sedan.price).toBe(128_000);
+  for (const mobile of [false, true]) {
+    const mesh = await read('br111', mobile);
+    const body = mesh.find(m => m.name === 'body' && m.lod === (mobile ? 1 : 0))!;
+    expect(body.nv).toBeGreaterThan(1000);
+    expect(mesh.some(m => m.name === 'glass')).toBe(true);
+    expect(mesh.some(m => m.name === 'doorL')).toBe(!mobile);
+    const kinds = new Set(body.pbr.filter((_, i) => i % 4 === 2));
+    for (const k of [4, 5, 6, 7, 8, 9]) expect(kinds.has(k), 'tipo de luz ' + k).toBe(true);
+    if (!mobile) {
+      const channels = new Set(body.pbr.filter((_, i) => i % 4 === 3 && body.pbr[i - 1] === 50));
+      expect([...channels].sort((a, b) => a - b)).toEqual(Array.from({ length: 27 }, (_, i) => i));
+    }
+    expect((await read('wheels', mobile)).some(m => m.name === 'aero')).toBe(true);
+  }
+});
+
+it('sincroniza o mostrador do Seal com velocidade, unidade, ré e regeneração', () => {
+  const car = { b: { p: { x: 12, z: 19 } }, speedAbs: 100 / 3.6, box: { gear: 1 }, regenerating: true };
+  const screen = U.uPainel.value;
+  painel(car as Car, 'kmh');
+  // 100 km/h. The seven-segment masks for 1 and 0 are 6 and 63.
+  expect(screen.toArray()).toEqual([12, 19, (6 << 14) | (63 << 7) | 63, 1 | 2 | 8 | 32]);
+  painel(car as Car, 'mph');
+  // 62 mph, with no leading zero.
+  expect(screen.z).toBe((0x7d << 7) | 0x5b);
+  expect(screen.w).toBe(1 | 4 | 8 | 32);
+  car.box.gear = 0; car.regenerating = false; car.speedAbs = 0;
+  painel(car as Car, 'kmh');
+  expect(screen.z).toBe(63);
+  expect(screen.w).toBe(1 | 2 | 16);
+  painel(null, 'kmh');
+  expect(screen.w).toBe(0);
+});
+
+it.each(['br001','br111'])('entrega %s, preserva a pintura e o banco do motorista ao reabrir a garagem', async id => {
   const g = await newGame(), s = g.lay.spots.praca;
   g.spawnPlayer('teo', s.x, s.y, s.z, 0);
   const d = g.dir = new Director(g);
   d.load({ ...fresh(), money: 200_000 });
   g.traffic!.paused = true;
-  const item = veiculos(g, d, 'terra').items().find(it => it.pic?.endsWith('/br001.webp'))!;
+  const item = veiculos(g, d, 'terra').items().find(it => it.pic?.endsWith('/' + id + '.webp'))!;
   expect(item.buy()).toBe(true);
   const a = d.owned.get(0)!;
-  expect(a.id).toBe('br001');
+  expect(a.id).toBe(id);
   expect(a.seats).toHaveLength(4);
   expect(a.look.wheels).toHaveLength(4);
   a.paint(0xaaddff);
