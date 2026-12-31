@@ -26,3 +26,41 @@ describe('avião', () => {
   });
   it('sem a ajuda, quem manda é o piloto', () => { g.set.flightAssist = false; const a = g.auto('andorinha', 100, 200, -870, Math.PI / 2, {}); P().sitIn(a, 0); const v = a.v as Plane; v.launch(100, 220, -870, Math.PI / 2, 62); keys('KeyA'); let over = 0; run(g, 4, () => { over = Math.max(over, Math.abs(bank(v))); return false; }); expect(over).toBeGreaterThan(90); clean(a); g.set.flightAssist = true; });
 });
+
+it('ajusta a velocidade de rotação à densidade do ar e segura o rumo na pista molhada', () => {
+  const { env } = g;
+  const anterior = { tempo: g.time, hora: env.time, regiao: env.regiao, clima: env.weather, fixo: env.frozen, assist: g.set.flightAssist };
+  function decolar(cidade: string, hora: number, tempo: 'limpo' | 'chuva') {
+    g.time = 44.6; // mesma fase da rajada nas três corridas
+    env.regiao = cidade;
+    env.setTime(hora);
+    env.set(tempo, true);
+    const a = g.auto('andorinha', 100, 11.6, -870, Math.PI / 2, {});
+    run(g, .5);
+    P().sitIn(a, 0);
+    const v = a.v as Plane;
+    keys('KeyW');
+    try {
+      expect(run(g, 12, () => v.b.p.y > 11.85)).toBe(true);
+      expect(Math.abs(v.b.p.z + 870)).toBeLessThan(12);
+      expect(v.hp).toBeGreaterThan(950);
+      return { pista: v.b.p.x - 100, ar: v.airspeed };
+    } finally { clean(a); }
+  }
+  try {
+    g.set.flightAssist = true;
+    env.frozen = true;
+    const frio = decolar('novaneblina', 5, 'limpo');
+    const quente = decolar('cuiabrasa', 15, 'limpo');
+    expect(quente.pista).toBeGreaterThan(frio.pista);
+    expect(quente.ar).toBeGreaterThan(frio.ar);
+    decolar('saotelmo', 17, 'chuva');
+  } finally {
+    g.time = anterior.tempo;
+    g.set.flightAssist = anterior.assist;
+    env.frozen = anterior.fixo;
+    env.regiao = anterior.regiao;
+    env.setTime(anterior.hora);
+    env.set(anterior.clima, true);
+  }
+});
