@@ -45,26 +45,46 @@ visitas.abre();
 // ---- loading screen
 const TIPS: Txt[] = [T('A biruta no minimapa mostra o vento de verdade. Ele empurra barcos, aviões e paraquedas.', 'The windsock on the minimap shows the real wind. It pushes boats, planes and parachutes.', 'La manga de viento del minimapa muestra el viento real. Empuja barcos, aviones y paracaídas.'), T('A polícia procura pelo que as testemunhas viram. Troque de roupa ou de carro e some do mapa.', 'The police look for what witnesses saw. Change clothes or car and you vanish.', 'La policía busca lo que vieron los testigos. Cambia de ropa o de coche y desapareces.'), T('Toda missão pode ser jogada de novo pela pausa ou pelo celular.', 'Every mission can be played again from the pause menu or the phone.', 'Todas las misiones se pueden repetir desde la pausa o el celular.'), T('Há 30 pipas presas em telhados, píeres e montanhas.', 'There are 30 kites stuck on roofs, piers and mountains.', 'Hay 30 cometas atascadas en tejados, muelles y montañas.'), T('São Telmo tem uma barraca de comida para cada estado do Brasil e para o Distrito Federal. Prove as 27.', 'São Telmo has a food stall for every state of Brazil and for the Federal District. Try all 27.', 'São Telmo tiene un puesto de comida para cada estado de Brasil y para el Distrito Federal. Prueba los 27.'), T('As ruas têm nomes de estados. Se estiver perdida na Av. Goiás, siga reto até a Av. Brasil.', 'Streets are named after Brazilian states. If you get lost on Av. Goiás, go straight until Av. Brasil.', 'Las calles llevan nombres de estados. Si te pierdes en la Av. Goiás, sigue derecho hasta la Av. Brasil.'), T('Todo mundo fala português do Brasil. O idioma da legenda e dos menus se troca em Ajustes.', 'Everyone speaks Brazilian Portuguese. Change the language of subtitles and menus in Settings.', 'Todos hablan portugués de Brasil. El idioma de los subtítulos y menús se cambia en Ajustes.')];
 /** One look at what the page before this one left behind. */
-const recado = (k: string) => { try { const v = sessionStorage.getItem('vento-sul.' + k); sessionStorage.removeItem('vento-sul.' + k); return v; } catch { return null; } }, viajou = recado('viagem'), novo = recado('novo'), guardado = loadGame(), onde = abreCidade(q.get('cidade') ?? (novo ? 'saotelmo' : guardado?.cidade ?? 'saotelmo'));
-const bar = h('i'), word = h('p', '', tr(TIPS[Math.floor(Math.random() * TIPS.length)])), load = h('div', 'load', logo(), h('p', 'casa', tr(AUTOR)), h('div', 'sockbar', bar), word); ui.append(load); if (viajou && !novo) onde.then((d) => { const f = h('div', 'chegando'); f.style.backgroundImage = `url(${postal(d.id)})`; load.classList.add('viajando'); load.prepend(f); load.querySelector('.logo')?.replaceWith(h('div', 'bemvindo', h('small', '', d.id === 'saotelmo' ? '' : d.estado), h('h1', '', d.nome), h('p', '', tr(d.frase)))); word.remove(); }).catch(() => {}); const progress = (k: number) => bar.style.setProperty('--p', k.toFixed(3)), breathe = () => new Promise<void>((r) => setTimeout(r, 12));
-const stop = (t: Txt, retry = true) => { word.textContent = tr(t); load.querySelector('.sockbar')?.remove(); if (retry) load.append(h('div', 'btns', button(tr(T('Tentar de novo', 'Try again', 'Intentar de nuevo')), () => location.reload(), 'btn main'))); };
+const recado = (k: string) => { try { const v = sessionStorage.getItem('vento-sul.' + k); sessionStorage.removeItem('vento-sul.' + k); return v; } catch { return null; } };
+const input = new Input(canvas, set);
+let audio: Audio | undefined, renderer: Pipeline['r'] | undefined;
+let gpu: string | undefined;
+function carregamento(destino?: string) {
+  const viajou = destino ?? recado('viagem'), novo = destino ? null : recado('novo');
+  const guardado = loadGame();
+  const onde = abreCidade(destino ?? q.get('cidade') ?? (novo ? 'saotelmo' : guardado?.cidade ?? 'saotelmo'));
+  const bar = h('i'), word = h('p', '', tr(TIPS[Math.floor(Math.random() * TIPS.length)])), load = h('div', 'load', logo(), h('p', 'casa', tr(AUTOR)), h('div', 'sockbar', bar), word); ui.replaceChildren(load); if (viajou && !novo) onde.then((d) => { const f = h('div', 'chegando'); f.style.backgroundImage = `url(${postal(d.id)})`; load.classList.add('viajando'); load.prepend(f); load.querySelector('.logo')?.replaceWith(h('div', 'bemvindo', h('small', '', d.id === 'saotelmo' ? '' : d.estado), h('h1', '', d.nome), h('p', '', tr(d.frase)))); word.hidden = true; }).catch(() => {}); const progress = (k: number) => bar.style.setProperty('--p', k.toFixed(3)), breathe = () => new Promise<void>((r) => setTimeout(r, 12));
+  const stop = (t: Txt, retry = true) => { word.hidden = false; word.textContent = tr(t); load.querySelector('.sockbar')?.remove(); if (retry) load.append(h('div', 'btns', button(tr(T('Tentar de novo', 'Try again', 'Intentar de nuevo')), () => location.reload(), 'btn main'))); };
+  return { destino, viajou, novo, guardado, onde, load, progress, breathe, stop };
+}
 
 /** Size of the picture on the page, in points: what one really sees, also with the bars of a phone's browser. */
 const tela = (): [number, number] => [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight];
 
-async function start() {
+async function start({ destino, viajou, novo, guardado, onde, load, progress, breathe, stop }: ReturnType<typeof carregamento>) {
+  const ciclo = new AbortController(), { signal } = ciclo;
+  let perdida = false;
+  if (gpu === undefined) {
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe && draw) { stop(T('Este navegador não tem WebGL 2. Atualize-o ou abra o jogo no Chrome, Edge, Firefox ou Safari recentes.', 'This browser has no WebGL 2. Update it, or open the game in a recent Chrome, Edge, Firefox or Safari.', 'Este navegador no tiene WebGL 2. Actualízalo o abre el juego en Chrome, Edge, Firefox o Safari recientes.'), false); return; }
-  const ext = probe?.getExtension('WEBGL_debug_renderer_info'), gpu = probe && ext ? String(probe.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; probe?.getExtension('WEBGL_lose_context')?.loseContext(); const mobile = APARELHO.movel, leve = mobile ? aperto() : 0, name = (q.get('q') as keyof typeof PRESETS | null) ?? (leve ? 'baixa' : set.quality === 'auto' ? guess(gpu, mobile, navigator.hardwareConcurrency || 4) : set.quality), preset = structuredClone(PRESETS[name]);
+  const ext = probe?.getExtension('WEBGL_debug_renderer_info'); gpu = probe && ext ? String(probe.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; probe?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  const mobile = APARELHO.movel, leve = mobile ? aperto() : 0, name = (q.get('q') as keyof typeof PRESETS | null) ?? (leve ? 'baixa' : set.quality === 'auto' ? guess(gpu, mobile, navigator.hardwareConcurrency || 4) : set.quality), preset = structuredClone(PRESETS[name]);
   if (mobile) { /* a small screen with very fine dots: the picture is given in lines, not in parts of the screen */ vigia(leve, 45); const linhas = { baixa: 400, media: 560, alta: 720, ultra: 900 }[name]; preset.q.scale = Math.min(devicePixelRatio || 1, linhas / Math.max(200, Math.min(innerWidth, innerHeight))); preset.q.shadow = Math.min(1024, preset.q.shadow); preset.hz = 60; const [gente, carros] = leve > 1 ? [8, 7] : name === 'baixa' ? [12, 10] : [22, 16]; preset.crowd = Math.min(preset.crowd, gente); preset.cars = Math.min(preset.cars, carros); }
   // A device recovering from a failed start gets the lightest path.
   if (leve && preset.q.shq === 0) preset.q.shadow = 0;
   progress(0.02); const loader = new Loader(); let got = 0; loader.onProgress = (f) => { got = Math.max(got, f); progress(0.05 + got * 0.55); }; const files = onde.then((d) => loader.all(grupos(d.id, CIDADE.dispensa, CIDADE.traz))); files.catch(() => {}); await onde; await breathe();
   const net = new RoadNet(); await breathe(); const ter = new Terrain(net); await breathe(); const lay = new Layout(net, ter); await breathe(); const view = new WorldView(net, ter, lay), assets = await files; progress(0.63); await breathe(); let pipe: Pipeline | null = null;
   if (draw) {
-    if (mobile) { const teto = leve > 1 ? 0 : name === 'baixa' ? 1200 : 2500; PLACA.simples = (m) => m.nv > teto; } pipe = new Pipeline(canvas, preset.q, !mobile); if (import.meta.env.DEV) pipe.r.debug.onShaderError = (g, prog, vs, fs) => { const S = (s: WebGLShader) => { const l = g.getShaderInfoLog(s) ?? ''; if (!l.trim()) return ''; const m = /ERROR: \d+:(\d+)/.exec(l), src = g.getShaderSource(s)!.split('\n'); return l.slice(0, 700) + (m ? '\n>> ' + src[+m[1] - 1].slice(0, 900) : ''); }; console.error('SHADER ' + g.getProgramInfoLog(prog) + S(vs) + S(fs)); };
-    U.uDet.value = await detailTexture(url(mobile ? 'detail_m.webp' : 'detail.webp'), mobile ? 2 : 8, mobile); progress(0.67); U.uLeaf.value = await leafTexture(url(mobile ? 'leaves_m.webp' : 'leaves.webp'), mobile ? 2 : 8); progress(0.7); await peopleTextures(pipe.r, mobile ? (name === 'baixa' ? 256 : 512) : name === 'alta' || name === 'ultra' ? 1024 : 512, mobile ? 2 : 4, assets.people.has('prefeito/body.0') || assets.people.has('prefeito/body.1')); progress(0.78); await breathe(); await view.build(pipe, assets.world, pipe.samplesAt(innerWidth, innerHeight) > 0, name === 'baixa' || mobile); progress(0.9); await breathe(); const fit = () => { const [w, h] = tela(); pipe!.resize(w, h); }; fit(); addEventListener('resize', fit); /* a phone that is turned tells its new size late: the picture follows what is really on the screen */ if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(canvas); addEventListener('orientationchange', () => { for (const t of [120, 400, 900]) setTimeout(fit, t); }); ouve(() => { fit(); setTimeout(fit, 150); }); if (!preset.grass && view.grass) view.grass.visible = false;
+    if (mobile) { const teto = leve > 1 ? 0 : name === 'baixa' ? 1200 : 2500; PLACA.simples = (m) => m.nv > teto; } pipe = new Pipeline(canvas, preset.q, !mobile, renderer); renderer = pipe.r; if (import.meta.env.DEV) pipe.r.debug.onShaderError = (g, prog, vs, fs) => { const S = (s: WebGLShader) => { const l = g.getShaderInfoLog(s) ?? ''; if (!l.trim()) return ''; const m = /ERROR: \d+:(\d+)/.exec(l), src = g.getShaderSource(s)!.split('\n'); return l.slice(0, 700) + (m ? '\n>> ' + src[+m[1] - 1].slice(0, 900) : ''); }; console.error('SHADER ' + g.getProgramInfoLog(prog) + S(vs) + S(fs)); };
+    U.uDet.value ??= await detailTexture(url(mobile ? 'detail_m.webp' : 'detail.webp'), mobile ? 2 : 8, mobile); progress(0.67); U.uLeaf.value ??= await leafTexture(url(mobile ? 'leaves_m.webp' : 'leaves.webp'), mobile ? 2 : 8); progress(0.7); await peopleTextures(pipe.r, mobile ? (name === 'baixa' ? 256 : 512) : name === 'alta' || name === 'ultra' ? 1024 : 512, mobile ? 2 : 4, assets.people.has('prefeito/body.0') || assets.people.has('prefeito/body.1')); progress(0.78); await breathe(); await view.build(pipe, assets.world, pipe.samplesAt(innerWidth, innerHeight) > 0, name === 'baixa' || mobile); progress(0.9); await breathe(); const fit = () => { if (signal.aborted) return; const [w, h] = tela(); pipe!.resize(w, h); }; fit(); addEventListener('resize', fit, { signal }); /* a phone that is turned tells its new size late: the picture follows what is really on the screen */ if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(fit);
+      observer.observe(canvas);
+      signal.addEventListener('abort', () => observer.disconnect());
+    }
+    addEventListener('orientationchange', () => { for (const t of [120, 400, 900]) setTimeout(fit, t); }, { signal });
+    signal.addEventListener('abort', ouve(() => { fit(); setTimeout(fit, 150); })); if (!preset.grass && view.grass) view.grass.visible = false;
   }
-  const input = new Input(canvas, set), g = await Game.create({ net, ter, lay, view, assets }, pipe, set, input, preset), z = lay.spots.zefa ?? lay.spots.chegada; solta(assets); view.ground.chunks.clear(); if (mobile) g.phys.folga = 3; g.spawnPlayer('teo', z.x, z.y, z.z, z.r); g.env.setTime(8.5); g.audio = new Audio(g); const dir = (g.dir = new Director(g)); progress(0.95); await breathe(); const hud = (g.hud = new Hud(g, ui));
+  const g = await Game.create({ net, ter, lay, view, assets }, pipe, set, input, preset), z = lay.spots.zefa ?? lay.spots.chegada; solta(assets); view.ground.chunks.clear(); if (mobile) g.phys.folga = 3; g.spawnPlayer('teo', z.x, z.y, z.z, z.r); g.env.setTime(8.5); audio ??= new Audio(g); audio.g = g; g.audio = audio; const dir = (g.dir = new Director(g)); progress(0.95); await breathe(); const hud = (g.hud = new Hud(g, ui));
   { /* what the two of them will be wearing: nobody is shown before their clothes are here */ const s = loadGame(), L = [...pecas('teo', PADRAO.teo), ...pecas('nando', PADRAO.nando)]; if (s) for (const p of ['teo', 'nando'] as const) L.push(...pecas(p, s.veste[p], s.camisas[p], p === s.hero ? s.colete : '')); for (const id of new Set(L)) g.guarda.traz(id); await Promise.race([g.guarda.pronto(), new Promise((r) => setTimeout(r, 9000))]); } progress(1);
 
   // ---- title: the camera visits the city while the menu waits
@@ -90,18 +110,69 @@ async function start() {
     setTimeout(() => { g.cam.play(null); g.player.me.hidden = false; g.player.control = true; dir.reset(); dir.quiet = false; dir.load(s); if (isNew) { if (!storeGame(s)) hud.toast(SAVE_ERROR, '', 'erro'); dir.start(MISSIONS[0]); } else { hud.fade(0, 1); dir.news(); } }, 520);
   };
   hud.onQuit = () => { hud.fade(1, 0.3); setTimeout(() => { if (dir.run) dir.quit(); g.police?.clear(true); showTitle(); }, 340); };
-  if (direct) { dir.load(fresh()); load.remove(); } else { g.update(1 / 60); g.draw(1 / 60); await breathe(); const s = guardado; if (viajou && !novo && s) { /* the trip ends with a button: it also gives the game its sound */ title = true; dir.quiet = true; g.player.control = false; load.querySelector('.sockbar')?.remove(); await new Promise<void>((r) => { const b = button(tr(MODOS[s.chega || 'onibus'].chega), () => { if (set.fullscreen === 'sim' && (mobile || input.device === 'toque')) void entra(); r(); }, 'btn main'); load.append(h('div', 'btns', b)); b.focus({ preventScroll: true }); addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') r(); }, { once: true }); }); enter(s, false); } else { showTitle(); if (novo) choose(); } for (let i = 0; i < 3; i++) { g.update(1 / 30); g.draw(1 / 30); await breathe(); } load.classList.add('out'); setTimeout(() => load.remove(), 700); }
+  // A region switch never visits the title or starts a new save. The
+  // incoming vehicle, wallet and character are read from the same checkpoint.
+  if (destino && guardado) {
+    dir.load(guardado);
+    g.update(1 / 60); g.draw(1 / 60);
+    await breathe();
+    input.enabled = input.wantLock = true;
+    hud.fade(0, .48);
+    load.classList.add('out');
+    setTimeout(() => load.remove(), 700);
+  } else if (direct) { dir.load(fresh()); load.remove(); } else { g.update(1 / 60); g.draw(1 / 60); await breathe(); const s = guardado; if (viajou && !novo && s) { /* the trip ends with a button: it also gives the game its sound */ title = true; dir.quiet = true; g.player.control = false; load.querySelector('.sockbar')?.remove(); await new Promise<void>((r) => { const b = button(tr(MODOS[s.chega || 'onibus'].chega), () => { if (set.fullscreen === 'sim' && (mobile || input.device === 'toque')) void entra(); r(); }, 'btn main'); load.append(h('div', 'btns', b)); b.focus({ preventScroll: true }); addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') r(); }, { once: true, signal }); }); enter(s, false); } else { showTitle(); if (novo) choose(); } for (let i = 0; i < 3; i++) { g.update(1 / 30); g.draw(1 / 30); await breathe(); } load.classList.add('out'); setTimeout(() => load.remove(), 700); }
   document.body.append(h('div', 'turn', tr(T('Vire o celular para jogar melhor', 'Turn your phone sideways to play', 'Gira el teléfono para jugar mejor')))); ui.append(document.querySelector('.turn')!);
 
   // ---- frame loop, with resolution that follows the machine when quality is automatic
   let last = performance.now(), ms = 16, calm = 0; const full = preset.q.scale, auto = q.get('manual') === null, ritmo = mobile ? new Ritmo() : null, adapt = (dt: number) => { if (!pipe || document.hidden) return; if (ritmo) { if (ritmo.mede(dt) && !q.get('q')) { preset.q.scale = full * ritmo.k; pipe.resize(...tela(), true); } return; } if (set.quality !== 'auto' || q.get('q') || dt > 0.25) return; ms += (dt * 1000 - ms) * 0.04; if ((calm += dt) < 3.5) return; const s = preset.q.scale; if (ms > 27 && s > full * 0.55) preset.q.scale = Math.max(full * 0.55, s * Math.max(0.78, 20 / ms)); else if (ms < 17.6 && s < full) preset.q.scale = Math.min(full, s * 1.1); else return; calm = 0; pipe.resize(...tela(), true); };
   // the phone has taken the graphics card away (another app, a call): keep the game and offer to come back
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (perdida) return; perdida = true; const saved = title || dir.quiet || dir.store(); ui.append(h('div', 'load perdeu', logo(), h('p', '', tr(saved ? T('O aparelho interrompeu o desenho do jogo. Está tudo salvo.', 'The device interrupted the game’s graphics. Everything is saved.', 'El dispositivo interrumpió el dibujo del juego. Todo está guardado.') : SAVE_ERROR)), h('div', 'btns', saved ? null : downloadButton(() => dir.save), button(tr(T('Voltar ao jogo', 'Back to the game', 'Volver al juego')), () => location.reload(), 'btn main')))); });
-  let perdida = false; const loop = () => { if (perdida) return; requestAnimationFrame(loop); const t = performance.now(); if (ritmo && !ritmo.vale(t)) return; const dt = Math.min(0.5, (t - last) / 1000); last = t; if (!auto) return; hud.pages.tick(dt); if (g.paused) g.audio?.idle(); if (title && !g.paused && !picking) { vt += dt; if (swap > 0) { if ((swap -= dt) <= 0) { vi = (vi + 1) % VIEWS.length; view1(vi); hud.fade(0, 0.9); } } else if (vt > VIEWS[vi].s.dur - 0.7) { swap = 0.7; hud.fade(1, 0.65); } } g.update(dt); g.draw(dt); adapt(dt); }; requestAnimationFrame(loop);
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (perdida) return; perdida = true; const saved = title || dir.quiet || (g.emViagem?.guardar() ?? dir.store()); ui.append(h('div', 'load perdeu', logo(), h('p', '', tr(saved ? T('O aparelho interrompeu o desenho do jogo. Está tudo salvo.', 'The device interrupted the game’s graphics. Everything is saved.', 'El dispositivo interrumpió el dibujo del juego. Todo está guardado.') : SAVE_ERROR)), h('div', 'btns', saved ? null : downloadButton(() => dir.save), button(tr(T('Voltar ao jogo', 'Back to the game', 'Volver al juego')), () => location.reload(), 'btn main')))); }, { signal });
+  const loop = () => { if (perdida) return; requestAnimationFrame(loop); const t = performance.now(); if (ritmo && !ritmo.vale(t)) return; const dt = Math.min(0.5, (t - last) / 1000); last = t; if (!auto) return; hud.pages.tick(dt); if (g.paused) g.audio?.idle(); if (title && !g.paused && !picking) { vt += dt; if (swap > 0) { if ((swap -= dt) <= 0) { vi = (vi + 1) % VIEWS.length; view1(vi); hud.fade(0, 0.9); } } else if (vt > VIEWS[vi].s.dur - 0.7) { swap = 0.7; hud.fade(1, 0.65); } } g.update(dt); if (!perdida) { g.draw(dt); adapt(dt); } }; requestAnimationFrame(loop);
   // if the player chose always full screen on mobile, every touch brings it back (on start, after a trip, a call or a swipe)
-  acompanha(set, () => mobile || input.device === 'toque');
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) ritmo?.volta(); if (document.hidden && !title && !hud.pages.open && !direct) hud.open('pausa'); });
+  signal.addEventListener('abort', acompanha(set, () => mobile || input.device === 'toque'));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { ritmo?.volta(); return; }
+    if (g.emViagem) {
+      if (!g.emViagem.pausada) g.emViagem.pausar();
+    } else if (!title && !hud.pages.open && !direct) hud.open('pausa');
+  }, { signal });
+  // Keep the renderer, audio device, gamepad and canvas. Dispose the city
+  // only after its successor has been saved. A refresh can resume that save.
+  hud.mudarCidade = (id) => {
+    if (perdida) return;
+    perdida = true;
+    (window as unknown as { VS: object }).VS = { ready: false };
+    ciclo.abort();
+    hud.vida.abort();
+    input.onLock = input.onKey = null;
+    input.wantLock = input.enabled = false;
+    input.unlock();
+    input.clear(); input.end();
+    g.audio?.sairDaCidade();
+    const u = new URL(location.href);
+    if (u.searchParams.has('cidade')) {
+      u.searchParams.delete('cidade');
+      q.delete('cidade');
+      history.replaceState(history.state, '', u);
+    }
+    setTimeout(() => {
+      g.emViagem?.fechar();
+      hud.pages.encerrar();
+      ui.classList.remove('paged', 'falando', 'durante-viagem');
+      delete ui.dataset.page;
+      input.clear(); input.end();
+      input.dx = input.dy = input.solto = 0;
+      input.touch.on = input.flying = false;
+      g.phys.ev.free(); g.phys.w.free();
+      pipe?.sairDaCidade();
+      abrir(id);
+    }, 510);
+  };
   visitas.anota('abertura', { segundos: Math.round(performance.now() / 1000), aparelho: mobile ? 'celular' : 'computador', qualidade: name, cidade: CIDADE.id, idioma: lang(), nivel_leve: leve });
-  (window as unknown as { VS: object }).VS = { g, hud, dir, missoes: MISSIONS, step: (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) { hud.pages.tick(dt); if (g.paused) g.audio?.idle(); g.update(dt); } }, draw: () => g.draw(1 / 30), title: (i: number) => { vi = i; view1(i); }, ritmo, ready: true };
+  (window as unknown as { VS: object }).VS = { g, hud, dir, missoes: MISSIONS, step: (n: number, dt = 1 / 30) => { for (let i = 0; i < n && !perdida; i++) { hud.pages.tick(dt); if (g.paused) g.audio?.idle(); g.update(dt); } }, draw: () => g.draw(1 / 30), title: (i: number) => { vi = i; view1(i); }, ritmo, ready: true };
 }
-start().catch((e: unknown) => { console.error(e); if ((window as unknown as { VSdenovo?: () => boolean }).VSdenovo?.()) return; stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });
+function abrir(destino?: string) {
+  const tela = carregamento(destino);
+  start(tela).catch((e: unknown) => { console.error(e); if ((window as unknown as { VSdenovo?: () => boolean }).VSdenovo?.()) return; tela.stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });
+}
+abrir();

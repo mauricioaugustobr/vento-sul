@@ -1,8 +1,8 @@
 // Frame graph: near and far shadow maps, reflection probe, HDR scene, bloom and the final film pass.
-import { BufferAttribute, BufferGeometry, Camera, CubeCamera, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter, OrthographicCamera, PerspectiveCamera, RGBAFormat, RGFormat, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type Material, type ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Camera, CubeCamera, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter, OrthographicCamera, PerspectiveCamera, RGBAFormat, RGFormat, Scene, Texture, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type Material, type ShaderMaterial } from 'three';
 import { AO_BLUR, AO_FRAG, DOWN_FRAG, FINAL_FRAG, FUNDO_AGUA, UP_FRAG } from './glsl.ts';
-import { PASS, PLACA, STATS, StaticBatch, juntaIguais } from './batch.ts';
-import { Q, U, applyQuality, fsMat } from './materials.ts';
+import { BatchBase, LOTE, PASS, PLACA, STATS, StaticBatch, juntaIguais } from './batch.ts';
+import { Q, U, applyQuality, fsMat, liberaMateriais } from './materials.ts';
 import { refracao } from './mar.ts';
 import { sceneSamples } from './samples.ts';
 
@@ -34,8 +34,8 @@ export class Pipeline {
     // recover frame rate never accidentally switches on more expensive AA.
     return sceneSamples(this.supported, this.q.msaa, this.desktop, Math.round(w * this.baseScale) * Math.round(h * this.baseScale));
   }
-  constructor(canvas: HTMLCanvasElement, q: Quality, desktop = false) {
-    this.r = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.r.outputColorSpace = LinearSRGBColorSpace; this.r.autoClear = false; this.r.sortObjects = false; this.r.info.autoReset = false; PLACA.gl = this.r.getContext() as WebGL2RenderingContext; PLACA.mexeu = () => this.r.resetState(); juntaIguais(PLACA.gl); this.scene.matrixWorldAutoUpdate = true;
+  constructor(canvas: HTMLCanvasElement, q: Quality, desktop = false, renderer?: WebGLRenderer) {
+    this.r = renderer ?? new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.r.outputColorSpace = LinearSRGBColorSpace; this.r.autoClear = false; this.r.sortObjects = false; this.r.info.autoReset = false; PLACA.gl = this.r.getContext() as WebGL2RenderingContext; PLACA.mexeu = () => this.r.resetState(); if (!renderer) juntaIguais(PLACA.gl); this.scene.matrixWorldAutoUpdate = true;
     this.desktop = desktop;
     const gl = PLACA.gl;
     const counts = (format: number): Int32Array => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) ?? new Int32Array();
@@ -45,6 +45,42 @@ export class Pipeline {
   }
   add(m: Mesh, p: Passes = {}, order = 0) { m.frustumCulled = m.frustumCulled && !(m as { isBatchedMesh?: boolean }).isBatchedMesh; m.renderOrder = order; this.items.push({ m, main: m.material as Material, p }); this.scene.add(m); }
   remove(m: Mesh) { this.items = this.items.filter((i) => i.m !== m); this.scene.remove(m); }
+
+  /** Release only the retiring region. The canvas, its WebGL context and the
+   * already installed multi-draw hooks stay alive for the whole session. */
+  sairDaCidade() {
+    this.r.setRenderTarget(null);
+    const materiais = new Set<Material>([this.mDown, this.mUp, this.mAO, this.mBlur, this.final, this.copiarFundo]);
+    const geometrias = new Set<BufferGeometry>([this.fs.geometry]);
+    const texturas = new Set<Texture>();
+    for (const { m, main, p } of this.items) {
+      geometrias.add(m.geometry);
+      if (m instanceof BatchBase) m.liberaTexturas();
+      materiais.add(main);
+      if (p.depth) materiais.add(p.depth);
+      if (p.env) materiais.add(p.env);
+    }
+    for (const m of materiais) {
+      const uniforms = (m as ShaderMaterial).uniforms;
+      if (uniforms) for (const [key, u] of Object.entries(uniforms)) {
+        if (!(key in U) && u.value instanceof Texture && !u.value.isRenderTargetTexture) texturas.add(u.value);
+      }
+      m.dispose();
+    }
+    for (const g of geometrias) g.dispose();
+    for (const tex of texturas) tex.dispose();
+    for (const rt of [...this.down, ...this.up, ...this.ao, this.hdr, this.fundo, this.cube]) rt?.dispose();
+    for (const s of this.sh) s.rt.dispose();
+    liberaMateriais();
+    this.items.length = 0;
+    this.scene.clear();
+    this.fsScene.clear();
+    LOTE.n = null;
+    PASS.id = 0;
+    PLACA.mexeu = () => {};
+    this.r.renderLists.dispose();
+    this.r.resetState();
+  }
 
   quality(q: Quality) {
     this.baseScale = q.scale;

@@ -450,6 +450,19 @@ export class Audio {
   // ---- every frame
   private a(n: string) { let l = this.amb.get(n); if (!l) this.amb.set(n, (l = new Loop(this, { kind: 'loop', name: n }, DENTRO.has(n) ? this.inside : this.world!))); return l; }
   /** Also called by the interface while the game is paused. */
+  /** Keep the unlocked audio device and decoded samples across regions.
+   * A motor holds a reference to the vehicle and its physics world. */
+  sairDaCidade() {
+    this.hush(); this.stopRadio(); this.calaBanda();
+    this.want = this.auto = null;
+    this.radioCar = null;
+    this.pickT = this.envT = this.radioT = this.abafa = 0;
+    for (const m of this.motors.values()) m.drop();
+    this.motors.clear();
+    this.idle();
+  }
+  /** The journey has no city listener. Keep the same effects fader and limiter. */
+  get efeitosDeViagem() { return this.ctx ? this.sfx : null; }
   idle() { const c = this.ctx; if (!c || c.state !== 'running') return; this.kWorld.to(0, c.currentTime, 0.08); this.palco?.g.gain.setTargetAtTime(0, c.currentTime, 0.1); this.score(); this.tune(0.016); this.kDuck.to(0.55, c.currentTime, 0.2); }
   update(dt: number) {
     const c = this.ctx, g = this.g; if (!c || c.state !== 'running' || !(dt > 0)) return; const t = c.currentTime, e = this.ear, cam = g.cam, p = cam.pos, P = g.player, E = g.env; const nx = (p.x - e.x) / dt, ny = (p.y - e.y) / dt, nz = (p.z - e.z) / dt, jump = Math.abs(nx) + Math.abs(ny) + Math.abs(nz) > 260, s0 = Math.min(1, dt * 6); if (jump) e.vx = e.vy = e.vz = 0; else { e.vx += (nx - e.vx) * s0; e.vy += (ny - e.vy) * s0; e.vz += (nz - e.vz) * s0; } e.x = p.x; e.y = p.y; e.z = p.z; const l = hypot(cam.dir.x, cam.dir.z) || 1; e.fx = cam.dir.x / l; e.fz = cam.dir.z / l; e.rx = -e.fz; e.rz = e.fx;

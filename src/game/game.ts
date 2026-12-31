@@ -31,6 +31,7 @@ import { LOD } from '../gfx/batch.ts';
 import { U, mats } from '../gfx/materials.ts';
 import { Bracadas, waterlines } from '../gfx/mar.ts';
 import { Beacon } from '../gfx/beacon.ts';
+import type { Travessia } from './travessia.ts';
 import type { Pipeline } from '../gfx/pipeline.ts';
 import { Props } from '../gfx/props.ts';
 import { Debris, STUFF, type Piece } from '../physics/debris.ts';
@@ -84,6 +85,8 @@ export class Game {
   set: Settings; input: Input; net: RoadNet; ter: Terrain; lay: Layout; view: WorldView; sea: Sea; env: Env; phys!: Phys; debris!: Debris; pipe: Pipeline | null; crowd: Crowd; /** the clothes of the couple */ guarda: Guarda; fleet: Fleet; props: Props; fx: Fx; cam: Cam; combat!: Combat; arsenal!: Arsenal; player!: Player; preset: Preset;
   people: Person[] = []; autos: Auto[] = []; fighters: Fighter[] = []; private byVehicle = new Map<Vehicle, Auto>(); /** who is to blame for the damage of a vehicle */ blame = new Map<Auto, Person>(); eye: Vec = { x: 0, y: 0, z: 0 }; time = 0; frame = 0; speed = 1; /** loudness of the storm sirens around the city, 0..1 */ siren = 0; paused = false; seed = 20261222; private frustum = new Vector3();
   audio: Audio | null = null; hud: Hud | null = null; traffic: Traffic | null = null; peds: Peds | null = null; police: Police | null = null; dir: Director | null = null; escadas!: Escadas; papo!: Papo; /** who talks to whom */ rodas!: Rodas; /** the horse on the bicycle */ juvenal!: Juvenal; /** the dogs of the street */ caes: Caes | null = null; /** the delivery trucks */ entregas!: Entregas; /** power cuts and the men who mend them */ apagao!: Apagao; /** lightning when it rains */ tempestade!: Tempestade; /** parachutes, wings and everything that falls */ voo!: VooLivre; empina!: Empina; /** aircraft on the apron, bicycles in the racks */ frota!: Frota; voos!: Voos; /** the building somebody is about to enter or inside */ predios!: Predios; /** exposure of the last picture */ expo = 1;
+  emViagem: Travessia | null = null;
+  rotaBrasil?: { id:string; modo:import('../world/cidades/index.ts').Modo };
   entered: ((a: Auto) => void) | null = null; exited: ((a: Auto) => void) | null = null; private slotOf = new Map<Inst, number>(); private jets: { x: number; y: number; z: number; t: number }[] = []; garage = new Set<Auto>(); timing = { phys: 0, sim: 0, draw: 0 }; contact = new Contact(); private shade = 0; private shadeW = 0; shotAt = -99; ticks: ((dt: number) => void)[] = [];
 
   private constructor(w: World, pipe: Pipeline | null, set: Settings, input: Input, preset: Preset) {
@@ -220,7 +223,9 @@ export class Game {
 
   // ---- one frame
   update(real: number) {
-    const I = this.input, P = this.player, t0 = now(); I.poll(); this.frame++; if (this.paused) { this.cam.update(0); I.end(); return; } const dt = Math.min(real, 0.1) * this.speed; this.time += dt; this.contatos.inicio(this); this.fx.begin(); this.dir?.update(dt); for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); if (this.par) { if (I.hits('trocar')) this.par.swap(); else if (I.hits('chamar') && !this.dir?.run?.film) this.par.call(); this.par.tick(dt); } this.papo.update(dt); this.juvenal.update(dt); this.caes?.tick(); this.caes?.update(dt); this.entregas.update(dt); this.apagao.update(dt); this.frota.update(dt); this.voos.update(dt); this.predios.update(dt); this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
+    const I = this.input, P = this.player, t0 = now(); I.poll(); this.frame++;
+    if (this.emViagem) { if (!this.paused) this.emViagem.atualizar(Math.min(.1,real)); I.end(); return; }
+    if (this.paused) { this.cam.update(0); I.end(); return; } const dt = Math.min(real, 0.1) * this.speed; this.time += dt; this.contatos.inicio(this); this.fx.begin(); this.dir?.update(dt); for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); if (this.par) { if (I.hits('trocar')) this.par.swap(); else if (I.hits('chamar') && !this.dir?.run?.film) this.par.call(); this.par.tick(dt); } this.papo.update(dt); this.juvenal.update(dt); this.caes?.tick(); this.caes?.update(dt); this.entregas.update(dt); this.apagao.update(dt); this.frota.update(dt); this.voos.update(dt); this.predios.update(dt); this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
     const W = this.env, a = this.phys;
     W.update(dt, this.time);
     a.wet = W.wet; a.ar = W.ar;
@@ -232,6 +237,7 @@ export class Game {
   }
   private beacon: Beacon | null = null;
   draw(dt: number) {
+    if (this.emViagem) { this.emViagem.vista?.desenhar(); return; }
     const p = this.pipe; if (!p) return;
     const current = this.player.auto?.v;
     painel(current?.spec.evBase ? current as Car : null, this.set.units);

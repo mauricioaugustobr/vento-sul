@@ -98,6 +98,7 @@ export class Look {
   pose(m: Matrix4, p: Pose) {
     this.lastMatrix = m; this.lastPose = p;
     this.lamps(); const b = this.f.body, dr = this.row + 1; for (const q of this.parts) {
+      if (q.role.startsWith('gear')) q.b.vis[q.i] = this.visible && p.gear !== false ? 1 : 0;
       if (q.role === 'body') M.copy(m); else {
         let a = 0; const c = p.ctl; switch (q.role) { case 'prop': a = p.rotor * 6.2832; break; case 'rotor': a = p.rotor * 6.2832; break; case 'tailrotor': a = p.rotor * 31; break; case 'steer': q.axis.set(0, 0.971, -0.238); a = p.bars; break; case 'crank': a = p.crank ?? 0; break; case 'volante': a = -(p.volante ?? 0); break; case 'elev': a = c?.elev ?? 0; break; case 'rudder': a = c?.rud ?? 0; break; case 'ailL': a = c?.ail ?? 0; break; case 'ailR': a = -(c?.ail ?? 0); break; case 'flapL': case 'flapR': a = c?.flap ?? 0; break; case 'doorL': a = -(p.doors?.[0] ?? 0); break; case 'doorR': a = p.doors?.[1] ?? 0; }
         M.multiplyMatrices(m, A.compose(q.role === 'volante' && p.puxa ? PV.copy(q.piv).addScaledVector(q.axis, -p.puxa) : q.piv, Qn.setFromAxisAngle(q.axis, a), S1));

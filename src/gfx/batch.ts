@@ -30,10 +30,18 @@ export class Cofre {
   constructor(nv: number, ni: number, pele: boolean) {
     const gl = this.gl, g = this.geometry; this.n = pele ? 7 : 4; /* what a buffer is first bound to says for good whether it may hold indices */ const cria = (bytes: number, alvo: 34962 | 34963 = 34962) => { const b = gl!.createBuffer(); gl!.bindBuffer(alvo, b); gl!.bufferData(alvo, Math.max(4, bytes), gl!.STATIC_DRAW); gl!.bindBuffer(alvo, null); this.b.push(b); return b!; }; if (gl) gl.bindVertexArray(null);
     for (let k = 0; k < this.n; k++) { const [nome, , t, s, e, f, A] = CAMPOS[k]; if (gl) g.setAttribute(nome, new GLBufferAttribute(cria(nv * s * e), t as 5126, s, e as 4, nv, f) as unknown as BufferAttribute); else { const a = new A(nv * s); this.a.push(a); g.setAttribute(nome, new BufferAttribute(a, s, f)); } }
-    if (gl) { g.index = new GLBufferAttribute(cria(ni * 4, gl.ELEMENT_ARRAY_BUFFER), 5125, 1, 4, ni) as unknown as BufferAttribute; PLACA.mexeu(); } else { const a = new Uint32Array(ni); this.a.push(a); g.setIndex(new BufferAttribute(a, 1)); }
+    if (gl) {
+      // Some streamed batches can leave a region without ever having been
+      // drawn. Three only owns those buffers after their first draw.
+      g.addEventListener('dispose', () => {
+        for (const b of this.b) if (b && gl.isBuffer(b)) gl.deleteBuffer(b);
+        this.gl = null;
+      });
+      g.index = new GLBufferAttribute(cria(ni * 4, gl.ELEMENT_ARRAY_BUFFER), 5125, 1, 4, ni) as unknown as BufferAttribute; PLACA.mexeu(); } else { const a = new Uint32Array(ni); this.a.push(a); g.setIndex(new BufferAttribute(a, 1)); }
   }
   /** Writes a model: its vertices from number v on, its indices from number i on. */
   poe(g: Dados, v: number, i: number) {
+    if (!this.gl && this.b.length) return; // a detail arrived after leaving the region
     const gl = this.gl, ix = g.idx; if (gl && this.ix.length < ix.length) this.ix = new Uint32Array(Math.ceil(ix.length * 1.3)); const q = gl ? this.ix.subarray(0, ix.length) : (this.a[this.n] as Uint32Array).subarray(i, i + ix.length); for (let k = 0; k < ix.length; k++) q[k] = ix[k] + v;
     for (let k = 0; k <= this.n; k++) { const d = k < this.n ? g[CAMPOS[k][1]] : q; if (!d) continue; const o = k < this.n ? v * CAMPOS[k][3] : i; if (!gl) { if (k < this.n) this.a[k].set(d, o); continue; } gl.bindBuffer(gl.COPY_WRITE_BUFFER, this.b[k]); gl.bufferSubData(gl.COPY_WRITE_BUFFER, o * d.BYTES_PER_ELEMENT, d as Float32Array<ArrayBuffer>); } if (gl) gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
   }
@@ -103,6 +111,11 @@ export class BatchBase extends Mesh {
     const nd = junta ? Math.min(cap, TETO) : drawCap, ng = junta ? pool.start.length : drawCap, s = Math.ceil(Math.ceil(Math.sqrt(cap * 4)) / 4) * 4, q = Math.ceil(Math.sqrt(nd + ng)), c = Math.ceil(Math.sqrt(cap)); this.cabem = nd; if (junta) { this.vezes = new Int32Array(ng); this.vg = new Uint16Array(nd); this.vi = new Uint32Array(nd); this.conta = new Int32Array(ng); this.ordem = new Uint16Array(ng); }
     this.mat = new Float32Array(s * s * 4); this.ind = new Uint32Array(q * q); this.col = new Float32Array(c * c * 4); this._matricesTexture = new DataTexture(this.mat, s, s, RGBAFormat, FloatType); this._indirectTexture = new DataTexture(this.ind, q, q, RedIntegerFormat, UnsignedIntType); this._indirectTexture.internalFormat = 'R32UI'; this._colorsTexture = new DataTexture(this.col, c, c, RGBAFormat, FloatType);
     for (const t of [this._matricesTexture, this._indirectTexture, this._colorsTexture]) t.needsUpdate = true; this._multiDrawStarts = new Int32Array(ng); this._multiDrawCounts = new Int32Array(ng);
+  }
+  liberaTexturas() {
+    this._matricesTexture.dispose();
+    this._indirectTexture.dispose();
+    this._colorsTexture.dispose();
   }
   /** Colours: c1 and c2 are sRGB integers, state is an 8-bit payload. */
   colour(i: number, c1: number, c2: number, state: number) { const f = (v: number) => { v /= 255; return v * (v * (v * 0.305306011 + 0.682171111) + 0.012522878); }, o = i * 4; this.col[o] = f((c1 >> 16) & 255); this.col[o + 1] = f((c1 >> 8) & 255); this.col[o + 2] = f(c1 & 255); this.col[o + 3] = (((c2 >> 19) & 31) << 11) + (((c2 >> 10) & 63) << 5) + ((c2 >> 3) & 31) + Math.floor(state) * 65536; }

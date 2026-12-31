@@ -14,6 +14,7 @@ import type { Spot } from '../world/layout.ts';
 import type { Imovel } from '../world/imoveis.ts';
 import { terrestre } from './garagem.ts';
 import { avisoDeBoleto, TAG } from './pedagio.ts';
+import { Travessia } from './travessia.ts';
 import { desembarca } from './viagem.ts';
 import { MISSIONS } from '../story/missions.ts';
 import { destino } from '../world/cidades/index.ts';
@@ -40,6 +41,7 @@ export class Director {
   // ---- save game
   /** Applies a stored game to the freshly built city. */
   load(s: Save) {
+    this.g.emViagem?.fechar();this.g.env.regiao=undefined;
     const g = this.g, P = g.player; if (this.owned.size || this.taxi.atual) this.reset(); this.save = s; this.saveFailed = false; this.diaVisto = -1; s.imoveis ??= {}; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute;
     // Loading a different game in this tab must not carry over counters that an older save lacks.
     for (const k of Object.keys(P.stats) as (keyof typeof P.stats)[]) P.stats[k] = 0;
@@ -48,6 +50,7 @@ export class Director {
     if (aqui) P.warp(s.x, emCasa ? g.predios.W(0, g.predios.nivel.y, 0).y + .04 : g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw);
     else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); this.ambulantes.reset(); this.compras.retoma(); if (!aqui) desembarca.saida(g, s);
     this.reporGaragens();
+    if (aqui && s.percurso) new Travessia(g,s);
   }
   /** Dresses one of the couple in what the saved game says. Whoever is being played also shows the vest, or the one being tried on. */
   arruma(p: Person = this.g.player.me, colete: Colete | '' = p === this.g.player.me ? this.g.player.colete : '') { const q = p.id as Hero, s = this.save; if (s.veste[q]) { vestir(p, s.veste[q], s.camisas[q], colete); p.visual(s.cortes?.[q] ?? 0, s.esmalte ?? 0); } }
@@ -61,7 +64,7 @@ export class Director {
   /** Capture the current position and inventory without committing a pending trip. */
   snapshot(): Save {
     // The title is a live scene. Its temporary player does not own the save slot.
-    if (this.quiet) return this.save;
+    if (this.quiet || this.g.emViagem) return this.save;
     const g = this.g, P = g.player, s = this.save; if (g.par) s.hero = P.me.id as Hero; s.money = P.money; if (!this.run) { const c = P.carga(); s.guns = Object.fromEntries(c.guns); s.gun = c.gun; s.coletes = c.coletes; s.colete = c.colete; s.coisas = c.coisas; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.dia = g.env.day; s.weather = g.env.weather;
       if (!P.auto && !P.me.down && P.walker.mode === 'chao') {
         const pos = g.predios.descanso.uso || g.predios.treino.serie || g.predios.salao.sessao ? P.walker.p : P.pos;

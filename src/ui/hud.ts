@@ -33,6 +33,8 @@ import { phonePage } from './phone.ts';
 import { photoPage } from './photo.ts';
 import { cidadesPage } from './cidades.ts';
 import { viagemPage } from './viagem.ts';
+import { PainelViagem } from './naestrada.ts';
+import type { Travessia } from '../game/travessia.ts';
 import { destino, type Modo } from '../world/cidades/index.ts';
 import { shopPage } from './shop.ts';
 import type { Shop } from '../game/shops.ts';
@@ -47,6 +49,8 @@ const SOLTO = T('Clique na tela para o mouse ficar preso ao jogo e girar sem par
 const TOAST: Record<string, [string, string]> = { lugar: ['predio', 'way'], arma: ['pistola', ''], item: ['item', ''], sabor: ['sabor', 'way'], bonus: ['dinheiro', 'way'], mensagem: ['mensagem', 'sky'], salvo: ['salvo', 'good'], hospital: ['hospital', 'bad'], preso: ['policia', 'bad'], entrega: ['entrega', 'way'], corrida: ['corrida', 'way'], recorde: ['medalha', 'way'], raio: ['raio', 'story'], salto: ['salto', 'way'], pipa: ['pipa', 'story'], carro: ['carro', 'good'], erro: ['erro', 'bad'], radio: ['radio', 'sky'], policia: ['policia', 'sky'], casal: ['casal', 'story'], cavalo: ['cavalo', 'way'], pata: ['pata', 'way'], pulseira_azul: ['pulseira', 'sky'], pulseira_verde: ['pulseira', 'good'], pulseira_amarela: ['pulseira', 'way'], pulseira_vermelha: ['pulseira', 'bad'] };
 
 export class Hud {
+  readonly vida = new AbortController();
+  mudarCidade?: (id: string) => void;
   recital(modo: 'piano' | 'karaoke') {
     if (!this.pages.open) this.pages.push(recitalPage(this, modo));
   }
@@ -63,7 +67,7 @@ export class Hud {
       h('div', 'br', H('car', 'car'), H('gun', 'gun')), H('act', 'act'), H('fps', 'fps'));
     H('sub', 'sub'); H('bars2', 'film', h('i'), h('i')); H('skip', 'skip'); H('banner', 'banner'); H('result', 'result'); H('fade', 'fade'); H('flash', 'flash'); H('pag', 'folha'); e.pag.hidden = true; ui.append(e.fade, this.box, e.bars2, e.pag, e.sub, e.skip, e.banner, e.result, e.flash); e.result.hidden = e.banner.hidden = e.skip.hidden = e.act.hidden = e.hint.hidden = e.clock.hidden = e.board.hidden = e.prog.hidden = e.obj.hidden = e.mis.hidden = true;
     e.act.addEventListener('pointerdown', (q) => { q.preventDefault(); g.input.tap('interagir', true); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) e.act.addEventListener(k, () => g.input.tap('interagir', false)); e.gun.addEventListener('pointerdown', (q) => { if (g.input.device !== 'toque' || this.film || g.player.me.down) return; q.preventDefault(); this.open('mochila'); }); e.skip.addEventListener('pointerdown', (q) => { q.preventDefault(); g.input.tap('pularcena', true); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) e.skip.addEventListener(k, () => g.input.tap('pularcena', false)); this.mini.cv.addEventListener('pointerdown', () => { if (g.input.device === 'toque') this.open('mapa'); });
-    e.duo.addEventListener('pointerdown', (q) => { q.preventDefault(); g.par?.swap(); }); this.markers = new Markers(g); this.pages = new Pages(this); this.touch = new Touch(this); addEventListener('resize', () => this.mini.resize()); this.mini.resize(); this.style(); this.weapon(); g.input.onLock = (on) => { if (!on && !this.pages.open && g.input.wantLock && !document.hidden && g.dir && !g.player.me.dead) this.open('pausa'); };
+    e.duo.addEventListener('pointerdown', (q) => { q.preventDefault(); g.par?.swap(); }); this.markers = new Markers(g); this.pages = new Pages(this); this.touch = new Touch(this); addEventListener('resize', () => this.mini.resize(), { signal: this.vida.signal }); this.mini.resize(); this.style(); this.weapon(); g.input.onLock = (on) => { if (!on && !this.pages.open && g.input.wantLock && !document.hidden && g.dir && !g.player.me.dead) this.open('pausa'); };
   }
   /** Applies the settings that change the look of the interface. */
   style() { const s = this.g.set; this.ui.classList.toggle('big', s.bigText); this.ui.classList.toggle('alto', s.colour === 'alto'); this.ui.classList.toggle('nosub', !s.subtitles); show(this.e.fps, s.fps); this.touch.refresh(); this.device = ''; this.cash = -1; }
@@ -114,7 +118,8 @@ export class Hud {
   open2(p: string) { if (p === 'mapa') { this.pages.remember(); this.pages.push(mapPage(this)); } if (p === 'cidades') { this.pages.remember(); this.pages.push(cidadesPage(this)); } }
   open(p: string, a?: unknown) { if (this.pages.open && p !== 'loja') return; if (p === 'loja') this.pages.push(shopPage(this, a as Shop)); else if (p === 'pausa') this.pages.push(pausePage(this)); else if (p === 'mapa') this.pages.push(mapPage(this)); else if (p === 'mochila') this.pages.push(bagPage(this, a as Aba | undefined)); else if (p === 'celular') this.pages.push(phonePage(this)); else if (p === 'foto') this.pages.push(photoPage(this)); else if (p === 'elevador') this.pages.push(liftPage(this)); else if (p === 'escada') this.pages.push(liftPage(this, true)); else if (p === 'elen') this.pages.push(callPage(this)); else if (p === 'viagem') this.pages.push(viagemPage(this, a as Modo)); }
   /** The game is stored: the page starts again with the map of the other city. */
-  viaja(id: string) { this.fade(1, 0.5); try { sessionStorage.setItem('vento-sul.viagem', id); } catch { /* the title screen will do */ } setTimeout(() => { const u = new URL(location.href); if (u.searchParams.has('cidade')) { u.searchParams.delete('cidade'); location.replace(u); } else location.reload(); }, 620); }
+  iniciaViagem(t: Travessia) { return new PainelViagem(this,t); }
+  viaja(id: string) { this.fade(1, 0.5); if (this.mudarCidade) { this.mudarCidade(id); return; } try { sessionStorage.setItem('vento-sul.viagem', id); } catch { /* the title screen will do */ } setTimeout(() => { const u = new URL(location.href); if (u.searchParams.has('cidade')) { u.searchParams.delete('cidade'); location.replace(u); } else location.reload(); }, 620); }
   result(r: ResultInfo) {
     const e = this.e.result, M = [['', '', ''], ['Bronze', 'Bronze', 'Bronce'], ['Prata', 'Silver', 'Plata'], ['Ouro', 'Gold', 'Oro']] as Txt[]; const rows: HTMLElement[] = [h('div', 'rw', h('span', '', tr(['Pagamento', 'Payment', 'Pago'])), h('b', 'way', '+ ' + money(r.pay)))]; if (!r.side) { rows.push(h('div', 'rw', h('span', '', tr(['Tempo', 'Time', 'Tiempo'])), h('b', '', span(r.t), h('small', '', ' / ' + span(r.par))))); rows.push(h('div', 'rw', h('span', '', tr(['Medalha', 'Medal', 'Medalla'])), h('b', 'md m' + r.medal, icon('medalha'), tr(M[r.medal])))); } if (r.gift && r.first) rows.push(h('div', 'rw', h('span', '', tr(['Você ganhou', 'You got', 'Ganaste'])), h('b', '', r.gift)));
     e.replaceChildren(h('small', '', tr(r.side ? ['Atividade concluída', 'Activity complete', 'Actividad completada'] : ['Missão cumprida', 'Mission complete', 'Misión cumplida'])), h('h2', '', r.title), h('i', 'stripes'), ...rows); show(e, true); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); this.resultT = r.side ? 5 : 7;

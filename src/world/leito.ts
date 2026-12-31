@@ -13,7 +13,7 @@ const curvas=new Map<number,Float64Array>();
 function fora(m:number) {
   return smooth(460,1780,Math.min(m,TRECHO-m,Math.abs(m-25000),Math.abs(m-75000)));
 }
-export function bioma(uf:string) {
+export function bioma(uf:string): 'mata'|'sertao'|'cerrado'|'serra'|'litoral' {
   if('AC AP AM PA RO'.split(' ').includes(uf))return 'mata';
   if('CE PI PB RN PE'.split(' ').includes(uf))return 'sertao';
   if('RS SC PR MG SP'.split(' ').includes(uf))return 'serra';

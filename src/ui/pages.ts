@@ -6,7 +6,7 @@ const PICK = 'button:not([disabled]),input:not([disabled]),select,[data-row]', D
 
 export class Pages {
   hud: Hud; list: Page[] = []; private prev: boolean[] = []; private rep = 0; private repDir = ''; /** the title screen keeps the game itself out of reach */ title = false;
-  constructor(h: Hud) { this.hud = h; h.g.input.onKey = (c) => this.key(c); if (typeof addEventListener !== 'undefined') { const off = (e: PointerEvent) => { if (e.type === 'pointerdown' || Math.abs(e.movementX) + Math.abs(e.movementY) > 2) this.nav(false); }; addEventListener('pointermove', off); addEventListener('pointerdown', off); } }
+  constructor(h: Hud) { this.hud = h; h.g.input.onKey = (c) => this.key(c); if (typeof addEventListener !== 'undefined') { const off = (e: PointerEvent) => { if (e.type === 'pointerdown' || Math.abs(e.movementX) + Math.abs(e.movementY) > 2) this.nav(false); }; const signal = h.vida?.signal; addEventListener('pointermove', off, { signal }); addEventListener('pointerdown', off, { signal }); } }
   /** The ring around the focus shows from the first arrow, Tab or gamepad press until the mouse moves again. */
   private nav(on: boolean) { this.hud.ui.classList.toggle('nav', on); }
   get open() { return this.list.length > 0; }
@@ -18,6 +18,10 @@ export class Pages {
   pop(): boolean { const p = this.list.pop(); if (!p) return false; p.closed?.(); p.el.classList.add('out'); p.el.inert = true; setTimeout(() => p.el.remove(), 180); const t = this.top; if (t) { t.el.inert = false; const f = t.el.querySelector<HTMLElement>('.was') ?? t.el.querySelector<HTMLElement>('[data-first]') ?? t.el.querySelector<HTMLElement>(PICK); if (this.hud.g.input.device !== 'toque') f?.focus({ preventScroll: true }); } this.apply(); this.hud.g.input.clear(); return true; }
   shut(id: string) { while (this.list.some((p) => p.id === id)) { const t = this.top!.id; this.pop(); if (t === id) return; } }
   /** Back to the game, which takes the mouse; also when no page was open, as at the end of a trip, where the title screen never showed. */
+  /** Tear down menu-specific listeners without reacquiring pointer lock. */
+  encerrar() {
+    for (const p of this.list.splice(0).reverse()) { p.closed?.(); p.el.remove(); }
+  }
   clear() { if (!this.open) this.apply(); while (this.open) this.pop(); }
   back() { const p = this.top; if (!p) return; if (p.back && p.back() === false) return; if (this.top === p) { this.hud.g.audio?.ui('volta'); this.pop(); } }
   /** Marks where the focus was, so that closing a page comes back to it. */

@@ -48,6 +48,22 @@ const loja = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem:
 /** A game that has just arrived. */
 async function chega(id: string, modo: Modo | '' = ''): Promise<Game> { const g = await newGame({}, 60, id), s = fresh(), z = g.lay.spots.zefa; g.spawnPlayer('teo', z.x, z.y, z.z, z.r); g.dir = new Director(g); s.cidade = id; s.chega = modo; s.money = 5000; if (modo === '') { s.x = z.x; s.y = z.y; s.z = z.z; } g.dir.load(s); return g; }
 
+/** Drive or ride the real route, using the same time compression and
+ * payment actions as the player. Never assign distance or advance a gate. */
+function percorre(g:Game){
+  const v=g.emViagem!;
+  expect(v).toBeTruthy();
+  expect(loadGame()!.percurso?.m).toBe(0);
+  v.via.ritmo(180);
+  for(let i=0;g.emViagem && i<3800;i++){
+    if(v.via.guiche)expect(v.cobrar()).toBe(true);
+    g.update(.1);
+  }
+  expect(v.via.fim).toBe(true);
+  expect(g.emViagem).toBeNull();
+  expect(loadGame()!.percurso).toBeUndefined();
+}
+
 /** On GitHub six machines share the cities: PARTE=2/6 takes every sixth one, from the second on. Without it all of them are looked at. */
 const [PARTE, DE] = (process.env.PARTE ?? '1/1').split('/').map(Number), minha = (id: string) => DESTINOS.findIndex((d) => d.id === id) % DE === PARTE - 1;
 describe.each(DESTINOS.filter((d) => d.id !== 'saotelmo' && minha(d.id)).map((d) => d.id))('%s', (id) => {
@@ -74,7 +90,7 @@ describe.each(DESTINOS.filter((d) => d.id !== 'saotelmo' && minha(d.id)).map((d)
   }, 120000);
   it('can be reached in every way, and left again', async () => {
     const D = destino(id); for (const m of D.modos) { const g = await chega(id, m), P = g.player; run(g, 1.5); expect(P.me.down, m).toBe(false); expect(g.dir!.save.chega).toBe(''); expect(Math.abs(g.phys.floor(P.x, P.z, P.y + 1.2) - P.y), m).toBeLessThan(0.4); const perto = g.dir!.places.some((p) => p.kind === 'viagem' && Math.hypot(p.x - P.x, p.z - P.z) < p.r + 2) || m === 'navio'; expect(perto, `${m}: way out nearby`).toBe(true); }
-    const g = await chega(id, 'onibus'), r = rotas('onibus'); expect(r.length).toBeGreaterThan(0); const m0 = g.player.money, t = trajeto(D, r[0], 'onibus'); expect(parte(g, r[0].id, 'onibus')).toBe(true); expect(g.player.money).toBe(m0 - t.preco); const s = loadGame()!; expect(s.cidade).toBe(r[0].id); expect(s.chega).toBe('onibus');
+    const g = await chega(id, 'onibus'), r = rotas('onibus'); expect(r.length).toBeGreaterThan(0); const m0 = g.player.money, t = trajeto(D, r[0], 'onibus'); expect(parte(g, r[0].id, 'onibus')).toBe(true); expect(g.player.money).toBe(m0 - t.preco); percorre(g); const s = loadGame()!; expect(s.cidade).toBe(r[0].id); expect(s.chega).toBe('onibus');
   }, 200000);
 });
 
@@ -134,7 +150,7 @@ describe.skipIf(!minha('barradoboto'))('Barra do Boto', () => {
 
 describe.skipIf(!minha('ouroalto'))('travelling', () => {
   it('takes the car along on the road and brings it into the garage list', async () => {
-    const g = await chega('ouroalto'), S = g.lay.spots.estrada, d = g.dir!; d.save.garage.push({ id: 'hum', c1: 0xa8291f, c2: 0x1c1c1e, kit: '', box: false }); const a = g.auto('hum', S.x, S.y + 0.2, S.z, S.r, { c1: 0xa8291f, c2: 0x1c1c1e, tag: 'meu' }); d.owned.set(0, a); g.garage.add(a); g.player.sitIn(a, 0); a.v.hp = 640; run(g, 0.5); expect(parte(g, 'saotelmo', 'estrada')).toBe(true); const s = loadGame()!; expect(s.carona).toMatchObject({ id: 'hum', dono: 0 });
+    const g = await chega('ouroalto'), S = g.lay.spots.estrada, d = g.dir!; d.save.garage.push({ id: 'hum', c1: 0xa8291f, c2: 0x1c1c1e, kit: '', box: false }); const a = g.auto('hum', S.x, S.y + 0.2, S.z, S.r, { c1: 0xa8291f, c2: 0x1c1c1e, tag: 'meu' }); d.owned.set(0, a); g.garage.add(a); g.player.sitIn(a, 0); a.v.hp = 640; run(g, 0.5); expect(parte(g, 'saotelmo', 'estrada')).toBe(true); percorre(g); const s = loadGame()!; expect(s.carona).toMatchObject({ id: 'hum', dono: 0 });
     const h = await newGame({}, 60, 'saotelmo'), z = h.lay.spots.zefa; h.spawnPlayer('teo', z.x, z.y, z.z, z.r); h.dir = new Director(h); h.dir.load(s); run(h, 1); expect(h.player.auto?.id).toBe('hum'); expect(Math.round(h.player.auto!.v.hp / 40)).toBe(16); expect(h.dir.owned.get(0)).toBe(h.player.auto); expect(Math.hypot(h.player.x - h.lay.spots.estrada.x, h.player.z - h.lay.spots.estrada.z)).toBeLessThan(14); expect(h.dir.offers.length).toBeGreaterThan(0);
   }, 120000);
   it('is refused during a mission, with the police behind, and without money', async () => { const g = await chega('ouroalto'); g.player.money = 1; expect(parte(g, 'saotelmo', 'aviao')).toBe(false); g.player.money = 9999; g.police!.level = 2; expect(parte(g, 'saotelmo', 'aviao')).toBe(false); }, 60000);

@@ -25,9 +25,11 @@ export class Env {
   readonly ar = new Atmosfera();
   private chegada = 0;
   constructor(sea: Sea) { this.sea = sea; }
+  /** Nearest region while moving between cities. */
+  regiao?: string;
   private amostra(tempo: number) {
     this.wind = this.w[4];
-    this.ar.atualizar(CIDADE.id, this.time, tempo, this.weather, this.wind, this.w[0], this.rain);
+    this.ar.atualizar(this.regiao ?? CIDADE.id, this.time, tempo, this.weather, this.wind, this.w[0], this.rain);
   }
   set(w: Weather, now = false) {
     if (now || !WX[w][3]) this.chegada = 0;

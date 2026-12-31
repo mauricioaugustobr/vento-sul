@@ -6,6 +6,8 @@ export const ICONS: Record<string, string> = {
   amanha: `<path d="M2 7 12 2l10 5-4 12H6L2 7Zm0 0 10 5 10-5M12 2v10m-6 7 6-7 6 7M4 22h16" ${S}/>`,
   prefeitura: `<path d="M12 2 22 7v2H2V7zM12 4.8a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" fill-rule="evenodd"/><path d="M4 10.5h3v7H4zm6.5 0h3v7h-3zm6.5 0h3v7h-3zM3.5 19h17v1H22v2H2v-2h1.5z"/>`,
   garagem: `<path d="M2 21V8l10-5 10 5v13h-3V10H5v11zM7 15l1.7-3h6.6l1.7 3v6h-2v-2H9v2H7zm2.2 0h5.6l-.7-1.5H9.9z" fill-rule="evenodd"/>`,
+  aviao: `<path d="M10.4 4a1.6 2.1 0 0 1 3.2 0l.3 4.6 8.1 5v2.2l-8.2-2.6-.2 5.1 3.1 2.4v1.5L12 21l-4.7 1.2v-1.5l3.1-2.4-.2-5.1L2 15.8v-2.2l8.1-5Z"/>`,
+  onibus: `<rect x="4" y="3" width="16" height="16" rx="3" ${S}/><path d="M6 7h12v6H6zM6 19h3v2a1.5 1.5 0 0 1-3 0zm9 0h3v2a1.5 1.5 0 0 1-3 0z"/><path d="M7 16h1m8 0h1m-8-11h6" ${S}/>`,
   viagem: `<path d="M9 7V5.4C9 4.1 9.8 3.2 11 3.2h2c1.2 0 2 .9 2 2.2V7" ${S}/><path d="M4.6 7h14.8c1 0 1.8.8 1.8 1.8v9.6c0 1-.8 1.8-1.8 1.8H4.6c-1 0-1.8-.8-1.8-1.8V8.800c0-1 .8-1.8 1.8-1.8zm2.200 0v13.200m10.400-13.200v13.200" fill-rule="evenodd"/><path d="M7 7.400v12.400M17 7.400v12.400" stroke="#0b2731" stroke-opacity=".55" stroke-width="1.500" fill="none"/>`,
   mirante: `<path d="M12 2.500 17 8.500h-3v4h-4v-4H7zM4 21.500l3.200-7h9.600l3.200 7h-3.400l-1.100-2.700H8.500l-1.100 2.700z"/>`,
   postal: `<path d="M8.600 6.200 10 4.200h4l1.400 2h3.400c1.200 0 2.200 1 2.200 2.200v9c0 1.200-1 2.200-2.200 2.200H5.200c-1.200 0-2.200-1-2.200-2.200v-9c0-1.200 1-2.200 2.200-2.200zM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" fill-rule="evenodd"/><circle cx="12" cy="13" r="2.100"/>`,

@@ -1,4 +1,5 @@
 // Progress kept in the browser. One slot, plain JSON, so that it can also be exported and imported.
+import { validaViagem, type ViagemSalva } from '../game/percurso.ts';
 import type { Tag } from '../game/pedagio.ts';
 import type { Pedido } from '../game/compras.ts';
 import { COLETES, GUNS, MUNI, PINTURAS, type Coisa, type Colete, type Gun, type Own } from '../game/weapons.ts';
@@ -16,6 +17,7 @@ export interface Carona extends SavedCar { hp: number; dirt: number; dono: numbe
 export interface Save {
   /** Dias de jogo completos, inclusive viagens e pernoites. */
   dia?: number;
+  percurso?: ViagemSalva;
   /** Interior to stream before restoring a saved position. */ moradia?: string;
   /** Séries completas e aparência são individuais. A carteira continua compartilhada. */
   uniformes?: Partial<Record<Quem, number>>;
@@ -59,6 +61,7 @@ function ok(raw: unknown): raw is Save {
   if (!individuais(s.uniformes, 1) || !individuais(s.treinos, Number.MAX_SAFE_INTEGER) || !individuais(s.cortes, 3)
     || (s.esmalte !== undefined && (!Number.isInteger(s.esmalte) || s.esmalte < 0 || s.esmalte > 6))
     || (s.moradia !== undefined && typeof s.moradia !== 'string')) return false;
+  if (!validaViagem(s)) return false;
   const c = s.carona;
   if (c !== null && !(car(c) && Number.isFinite(c.hp) && Number.isFinite(c.dirt) && Number.isInteger(c.dono)
     && (c.dono === -1 || s.garage[c.dono]?.id === c.id))) return false;
