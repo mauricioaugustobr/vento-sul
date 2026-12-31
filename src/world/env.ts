@@ -34,7 +34,28 @@ export class Env {
     const a = ((this.time - 6) / 12) * Math.PI, tilt = 0.46; let sx = Math.cos(a), sy = Math.sin(a) * Math.cos(tilt), sz = -Math.sin(a) * Math.sin(tilt) - 0.12; const l = Math.hypot(sx, sy, sz); sx /= l; sy /= l; sz /= l; const el = (Math.asin(sy) * 180) / Math.PI; this.sunY = sy;
     let i = 0; while (i < KEY.length - 2 && el > KEY[i + 1][0]) i++; const A = KEY[i], B = KEY[i + 1], t = clamp((el - A[0]) / (B[0] - A[0]), 0, 1), o = this.out; let n = 0; for (let c = 1; c <= 7; c++) for (let q = 0; q < 3; q++) o[n++] = lerp((A[c] as number[])[q], (B[c] as number[])[q], t); const ex = lerp(A[8], B[8], t); this.night = lerp(A[9], B[9], t);
     // weather: clouds grey the sky, kill the direct light and lift the ambient
-    const loss = w[6], g = smooth(0.5, 1, w[0]), day = 1 - this.night; const lum = (p: number) => o[p] * 0.2126 + o[p + 1] * 0.7152 + o[p + 2] * 0.0722; for (const [p, mul] of [[0, 1.5], [3, 0.78]] as const) { const y = lum(p) * mul * (1 - 0.35 * this.rain); for (let q = 0; q < 3; q++) o[p + q] = lerp(o[p + q], y * [0.97, 1, 1.05][q], g * 0.9); } for (let q = 0; q < 3; q++) { o[6 + q] *= 1 - g * 0.92; o[9 + q] *= 1 - loss; } for (const p of [12, 15, 18]) { for (let q = 0; q < 3; q++) o[p + q] *= 1 + 0.32 * day; const y = lum(p) * (1.05 - 0.25 * this.rain); for (let q = 0; q < 3; q++) o[p + q] = lerp(o[p + q], y, g * 0.75); }
+    const loss = w[6], g = smooth(0.5, 1, w[0]), day = 1 - this.night;
+    const lowSun = (1 - smooth(6, 31, el)) * day * (1 - this.rain);
+    const lum = (p: number) => o[p] * 0.2126 + o[p + 1] * 0.7152 + o[p + 2] * 0.0722;
+    for (const [p, mul] of [[0, 1.16], [3, 0.88]] as const) {
+      const y = lum(p) * mul * (1 - 0.35 * this.rain);
+      const grey = g * (p === 0 ? 0.78 : 0.90 - 0.39 * lowSun);
+      for (let q = 0; q < 3; q++) o[p + q] = lerp(o[p + q], y * [0.93, 1, 1.09][q], grey);
+    }
+    for (let q = 0; q < 3; q++) {
+      o[6 + q] *= 1 - g * (0.92 - 0.46 * lowSun);
+      o[9 + q] *= 1 - loss;
+    }
+    // Cool skylight in open shade, warmer reflected light close to the ground.
+    // Fade the split out at night, when local lamps take over.
+    for (const p of [12, 15, 18]) {
+      const bounce = p === 18 ? [1.08, 1, .94] : [.85, .94, 1.06];
+      const y = lum(p) * (1.05 - 0.25 * this.rain);
+      for (let q = 0; q < 3; q++) {
+        const tint = lerp(1, bounce[q], day * (1 - .66 * g));
+        o[p + q] = lerp(o[p + q], y, g * 0.75) * tint * (1 + .18 * day);
+      }
+    }
     const f = this.flash * this.flash; for (const p of [12, 15]) for (let q = 0; q < 3; q++) o[p + q] += f * [0.7, 0.78, 1][q] * 1.2;
     U.uZen.value.set(o[0], o[1], o[2]); U.uHor.value.set(o[3], o[4], o[5]); U.uGlow.value.set(o[6], o[7], o[8]); U.uSunC.value.set(o[9], o[10], o[11]); U.uAmbT.value.set(o[12], o[13], o[14]); U.uAmbS.value.set(o[15], o[16], o[17]); U.uAmbB.value.set(o[18], o[19], o[20]);
     // at night the moon takes over as the shadow-casting light

@@ -2,6 +2,12 @@
 // Software renderers hide the mistake, so the shader text itself is checked.
 import { describe, expect, it } from 'vitest';
 import * as G from '../src/gfx/glsl.ts';
+import { Contact } from '../src/gfx/contact.ts';
+import { U } from '../src/gfx/materials.ts';
+import { MODEL } from '../src/physics/specs.ts';
+import { Env, type Weather } from '../src/world/env.ts';
+import { Sea } from '../src/world/sea.ts';
+import type { Terrain } from '../src/world/terrain.ts';
 
 const src = (Object.entries(G) as [string, unknown][]).filter((e) => typeof e[1] === 'string') as [string, string][];
 /** First argument of every call of `f`. */
@@ -13,4 +19,53 @@ describe('shaders', () => {
   });
   it('limita o que é interpolado na borda dos triângulos', () => { expect(G.OBJ_FRAG).toContain('s.ao=clamp(vC.a,0.,1.)'); expect(G.OBJ_FRAG).toContain('s.a=max(vC.rgb,0.)'); expect(G.OBJ_FRAG).toMatch(/s\.r=clamp\(vB\.x/); });
   it('não deixa número inválido chegar ao brilho da tela', () => { expect(G.COMMON).toMatch(/vec3 applyFog[\s\S]*return min\(max\(vec3\(0\.\),mix/); expect(G.DOWN_FRAG).toContain('min(max(texture('); });
+});
+
+describe('luz e sombra nas ruas', () => {
+  it('conserva a luz quente no horizonte nublado e a luz fria na sombra', () => {
+    const env = new Env(new Sea({} as Terrain));
+    env.frozen = true;
+    env.setTime(17.5);
+    env.set('nublado', true);
+    env.update(.016, 12);
+    expect(U.uHor.value.x).toBeGreaterThan(U.uHor.value.z);
+    expect(U.uAmbT.value.z).toBeGreaterThan(U.uAmbT.value.x);
+    const glow = U.uGlow.value.length();
+    env.set('temporal', true);
+    env.update(.016, 13);
+    expect(U.uGlow.value.length()).toBeLessThan(glow);
+  });
+
+  it('mantém as cores válidas durante o ciclo diário, inclusive com relâmpagos', () => {
+    const env = new Env(new Sea({} as Terrain));
+    env.frozen = true;
+    for (const w of ['limpo', 'nublado', 'neblina', 'chuva', 'temporal'] as Weather[]) {
+      env.set(w, true);
+      for (let h = 0; h < 24; h += .5) {
+        env.setTime(h);
+        env.flash = w === 'temporal' && h === 12 ? 1 : 0;
+        env.update(.016, h * 75);
+        const values = [U.uZen, U.uHor, U.uGlow, U.uSunC, U.uAmbT, U.uAmbS, U.uAmbB, U.uAtm, U.uCloud].flatMap(u => u.value.toArray());
+        expect(values.every(v => Number.isFinite(v) && v >= 0), w + ' ' + h).toBe(true);
+        expect(U.uSun.value.length()).toBeCloseTo(1);
+        if (h === 0) expect(U.uGlow.value.length()).toBe(0);
+      }
+    }
+  });
+
+  it('encaixa a sombra nos eixos e limpa os pneus quando um pedestre reutiliza a vaga', () => {
+    const contact = new Contact(1), m = MODEL.vendaval;
+    const tire = contact.mesh.geometry.getAttribute('iTire');
+    contact.begin();
+    contact.add(0, 0, 0, m.W / 2 - .12, m.L / 2 - .16, 0, .42, .8, 0, 0, m);
+    contact.flush();
+    expect(tire.getX(0)).toBeCloseTo(m.track!);
+    expect(tire.getY(0)).toBeCloseTo(m.axles![0]);
+    expect(tire.getZ(0)).toBeCloseTo(m.axles![1]);
+    expect(tire.getW(0)).toBeGreaterThan(0);
+    contact.begin();
+    contact.add(0, 0, 0, .14, .1, 0, .42, .78);
+    contact.flush();
+    expect(tire.getW(0)).toBe(0);
+  });
 });

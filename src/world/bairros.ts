@@ -2,7 +2,7 @@
 // a expansão não altere as fachadas, os apartamentos ou as missões antigas.
 import { fbm2, hash2, inPoly, Rng, TAU, type V2 } from '../core/math.ts';
 import { assenta } from './cidades/comum.ts';
-import type { Block, Layout, Patch } from './layout.ts';
+import type { Block, Inst, Layout, Patch } from './layout.ts';
 import { SIZE, X0, Z0 } from './map.ts';
 import { PREDIOS } from './predios.ts';
 import { PREFABS } from './prefabs.ts';
@@ -181,6 +181,61 @@ function mata(l: Layout) {
   }
 }
 
+// O centro do colisor acompanha a curva do tronco. Virar os coqueiros
+// para a luz da rua mantém as folhas longe das fachadas.
+function voltaParaRua(p: Inst, r: number) {
+  const tronco = PREFABS[p.n].col?.[0];
+  if (tronco && p.n.startsWith('coq_')) p.r = r - Math.atan2(tronco[0], tronco[2]) + (p.seed - 0.5) * 2.2;
+}
+
+// Canteiro baixo atrás do passeio, em recuos livres dos acessos às garagens.
+function cercaViva(l: Layout, he: number, u: number) {
+  const [x, z, r] = l.pose(he, u, 2, 0.4), b = l.blockAt(x, z), centro = { x, z, r };
+  if (!b || !piso(l, b, centro, 2.4, 1, 'jardim')) return;
+  for (const v of [-1.35, 0, 1.35]) {
+    const n = v === 0 ? l.rng.pick(['flor_a', 'flor_b', 'mato_a']) : 'mato_a';
+    l.put(n, ...l.local(centro, v, 0), l.rng.next() * TAU, { list: l.plants, s: l.rng.range(0.71, 0.85), solid: false });
+  }
+}
+
+// As copas em l.plants projetam sombras e alimentam o mapa de sombra
+// do terreno. Só os troncos ocupam a faixa de serviço do passeio.
+function alamedasDoCoral(l: Layout, inicio: number) {
+  const ruas = l.plants.slice(inicio).filter(p => bairroNovo(p.x, p.z) === 'Praia do Coral');
+  const rng = l.rng;
+  for (const e of l.net.edges) {
+    if (e.name !== 'Av. do Coral' && e.name !== 'Av. da Brisa') continue;
+    for (const lado of [0, 1]) {
+      if (e.walk[lado] < 3.6) continue;
+      const he = e.id * 2 + lado, [x0, z0] = l.net.at(he, 0), [dx, dz] = l.net.dir(he, e.len / 2);
+      const a = l.net.trimStart(he) + 10, b = e.len - l.net.trimEnd(he) - 10, r = Math.atan2(dz, -dx);
+      // As duas avenidas são retas entre esquinas. Partir das árvores já
+      // plantadas preserva os vãos de pontos de ônibus, postes e garagens.
+      let grupo = false;
+      for (const p of ruas) {
+        const x = p.x - x0, z = p.z - z0, u = x * dx + z * dz;
+        if (u < a || u > b || Math.abs(z * dx - x * dz - e.hw - 0.95) > 0.3) continue;
+        const baixa = p.n === 'coq_a';
+        p.s = baixa ? rng.range(0.84, 0.99) : rng.range(0.94, 1.12);
+        voltaParaRua(p, r);
+        if (grupo) continue;
+        const v = u + (u < e.len / 2 ? 1 : -1) * rng.range(4.5, 6.2);
+        if (v < a || v > b) continue;
+        const [px, pz, y] = l.net.at(he, v, e.hw + rng.range(0.8, 1.05));
+        if (!l.isFree([px, pz, 2.8, 0.65, r], 0.45)) continue;
+        const n = baixa ? rng.pick(['palm_a', 'coq_c']) : 'coq_a';
+        const par = l.put(n, px, pz, rng.next() * TAU, {
+          list: l.plants, y: y + 0.15, s: baixa ? rng.range(1, 1.1) : rng.range(0.83, 0.97), solid: false,
+        });
+        voltaParaRua(par, r);
+        l.reserve([px, pz, 0.45, 0.45, 0]);
+        cercaViva(l, he, v);
+        grupo = true;
+      }
+    }
+  }
+}
+
 export function povoarBairros(l: Layout) {
   const rng = l.rng;
   for (const { nome, x, z } of BAIRROS_NOVOS) {
@@ -193,7 +248,10 @@ export function povoarBairros(l: Layout) {
     }
   }
   l.rng = new Rng(428073);
+  const inicio = l.plants.length;
   l.furniture(true);
+  l.rng = new Rng(94162);
+  alamedasDoCoral(l, inicio);
   l.rng = new Rng(757106);
   mata(l);
   l.rng = rng;
