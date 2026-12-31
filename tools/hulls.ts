@@ -1,6 +1,7 @@
 // Derives a few convex collision hulls for every vehicle from its lightest mesh: node tools/hulls.ts
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { parseGLB } from '../src/gfx/glb.ts';
+import { FROTA } from '../src/physics/frota.ts';
 
 const dir = new URL('../public/assets/v/', import.meta.url), out: Record<string, number[][]> = {}, meta = JSON.parse(readFileSync(new URL('../src/physics/models.json', import.meta.url), 'utf8'));
 type Rule = (x: number, y: number, z: number) => boolean;
@@ -14,6 +15,15 @@ const RULES: Record<string, Rule[]> = {
   carcara: [(x, y) => Math.abs(x) < 1 && y > 0.6, (x, _y, z) => Math.abs(x) >= 0.9 && z > -3.2],
   beijaflor: [(_x, y, z) => z > -1.1 && y > 0.42 && y < 2.4, (x, _y, z) => z <= -1 && Math.abs(x) < 0.7, (x, y) => y <= 0.2 && Math.abs(x) > 0.6],
 };
+for (const { id, tipo } of FROTA) {
+  const m = meta[id];
+  if (!m) continue;
+  const pickup = tipo === 'picape' || id === 'br105';
+  const belt = m.door.belt + (pickup ? .02 : .045);
+  RULES[id] = car(belt, m.wr * (pickup ? .9 : .65));
+  // A separate upper hull over the cab keeps the cargo bed open.
+  if (pickup) RULES[id][1] = (_, y, z) => y >= belt - .045 && z > m.door.rear - (m.atras ? m.atras[0] + .4 : .32);
+}
 const DIR: number[][] = []; for (const x of [-1, -0.4, 0, 0.4, 1]) for (const y of [-1, -0.35, 0, 0.35, 1]) for (const z of [-1, -0.4, 0, 0.4, 1]) if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) === 1) DIR.push([x, y, z]);
 for (const f of readdirSync(dir)) {
   const k = f.replace('.glb', ''), rules = RULES[k]; if (!rules) continue; const b = readFileSync(new URL(f, dir)), geos = await parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer), names = k === 'ferrao' ? ['body', 'steer'] : k === 'andorinha' ? ['body', 'elev'] : ['body', 'glass', 'bodyglass'], P: number[][] = [];

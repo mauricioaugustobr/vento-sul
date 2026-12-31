@@ -36,8 +36,18 @@ def lamp_points(b):
 
 
 def export_car(nm):
-    fn = cars.SPECS.get(nm) or craft.model(nm); cls = Car
-    g = Glb(); sp = fn(); ex = None
+    if nm.startswith('br') and nm[2:].isdigit():
+        from catalogo_br import FROTA
+        from frota_br import modelo, CarroBR
+        fn = lambda: modelo(FROTA[nm])
+        sp = fn()
+        g = CarroBR(sp, FROTA[nm])
+    else:
+        fn = cars.SPECS.get(nm) or craft.model(nm)
+        sp = fn()
+        g = Glb()
+    cls = Car
+    ex = None
     for lod in (0, 1, 2):
         reset(); c = cls(fn(), lod)
         body, glass = c.final(rays=28)
@@ -51,7 +61,7 @@ def export_car(nm):
                 q = sp['seatpos']; ex['seat'] = game((q[0], q[1] - sp['L'] / 2, q[2] + .14)); ex['floor'] = under(c, (q[0], q[1] - sp['L'] / 2, q[2] + .14)); ex['steer'] = game(c.wheel_pos); ex['helm'] = sp['helm']
             zz = [p for p in body.pos if abs(p[1]) < sp['L'] * .2]
             swing = {}
-            if nm in DOORS: body, glass, swing, ex['door'] = cut_doors(c, body, glass)
+            if nm in DOORS or 'letreiro' in sp: body, glass, swing, ex['door'] = cut_doors(c, body, glass)
             g.mesh('body.0', body, extras=ex)
             if glass.tris: g.mesh('glass.0', glass)
             if getattr(c, 'volante', None) is not None: g.mesh('volante.0', bake(c.volante.to_obj('volante', weld=1e-5, orient=True), angle=40, rays=12, dist=.25), translation=c.wheel_pos) # turns with the driver's hands
@@ -172,5 +182,5 @@ def export_wheels():
 
 if __name__ == '__main__':
     t = time.time(); nm = sys.argv[1]
-    export_wheels() if nm == 'wheels' else export_car(nm) if nm in cars.SPECS or nm == 'duna' else export_craft(nm)
+    export_wheels() if nm == 'wheels' else export_car(nm) if nm in cars.SPECS or nm == 'duna' or nm.startswith('br') else export_craft(nm)
     print(nm, 'done %.1fs' % (time.time() - t), os.path.getsize(f'{OUT}/{nm}.glb') // 1024, 'KB')

@@ -39,13 +39,48 @@ export class Cofre {
   }
 }
 
+export interface SlotSize { nv: number; ni: number; n: number }
+export interface PoolItem { key: string; g: Geo }
 export class GeoPool {
   geometry: BufferGeometry; start: number[] = []; count: number[] = []; rad: number[] = []; mid: number[] = []; ids = new Map<string, number>();
-  constructor(list: { key: string; g: Geo }[], pele = false) {
+  /** Each streaming slot holds a group of parts. Rebind its instances
+   * after replacement, before submitting the next frame. */
+  replace?: (slot: number, parts: PoolItem[]) => void;
+  constructor(list: PoolItem[], pele = false, slots?: SlotSize & { capacity: number }) {
     // where a simpler level has to do, it answers to both names
     const tem = new Set(list.map((q) => q.key)), troca: [string, string][] = [], L = list.filter(({ key, g }) => { const b = key.replace(/\.0$/, '.1'); if (b === key || !tem.has(b) || !PLACA.simples?.(g) || INTEIROS.has(key)) return true; troca.push([key, b]); return false; });
-    let nv = 0, ni = 0; for (const { g } of L) { nv += g.nv; ni += g.ni; } const c = new Cofre(nv, ni, pele); this.geometry = c.geometry; let v = 0, k = 0;
-    const poe = (d: Dados) => { c.poe(d, v, k); this.rad.push(d.r); this.mid.push(d.cx, d.cy, d.cz); }; for (const { key, g } of L) { const m = g as Partial<Malha>; if (m.mostra && PLACA.gl) (g as Malha).mostra(poe); else poe(g); this.ids.set(key, this.start.length); this.start.push(k * 4); this.count.push(g.ni); v += g.nv; k += g.ni; m.solta?.(); } for (const [a, b] of troca) this.ids.set(a, this.ids.get(b)!); for (const [k, i] of [...this.ids]) if (k.endsWith('.1')) { const z = k.slice(0, -1) + '0'; if (!this.ids.has(z)) this.ids.set(z, i); }
+    let nv = 0, ni = 0;
+    for (const { g } of L) { nv += g.nv; ni += g.ni; }
+    const c = new Cofre(nv + (slots ? slots.nv * slots.capacity : 0), ni + (slots ? slots.ni * slots.capacity : 0), pele);
+    this.geometry = c.geometry;
+    const put = (items: PoolItem[], i: number, v: number, k: number) => {
+      const poe = (d: Dados) => { c.poe(d, v, k); this.rad[i] = d.r; this.mid[i * 3] = d.cx; this.mid[i * 3 + 1] = d.cy; this.mid[i * 3 + 2] = d.cz; };
+      for (const { key, g } of items) {
+        const m = g as Partial<Malha>;
+        if (m.mostra && PLACA.gl) (g as Malha).mostra(poe); else poe(g);
+        this.ids.set(key, i); this.start[i] = k * 4; this.count[i] = g.ni;
+        v += g.nv; k += g.ni; i++; m.solta?.();
+      }
+    };
+    put(L, 0, 0, 0);
+    for (const [a, b] of troca) this.ids.set(a, this.ids.get(b)!);
+    for (const [k, i] of [...this.ids]) if (k.endsWith('.1')) { const z = k.slice(0, -1) + '0'; if (!this.ids.has(z)) this.ids.set(z, i); }
+    if (!slots) return;
+    const first = L.length, keys: string[][] = [];
+    // DynBatch sizes its indirect arrays once, when it is constructed.
+    this.start.length += slots.n * slots.capacity;
+    this.replace = (slot, items) => {
+      if (slot < 0 || slot >= slots.capacity || items.length > slots.n ||
+          items.reduce((v, p) => v + p.g.nv, 0) > slots.nv || items.reduce((i, p) => i + p.g.ni, 0) > slots.ni) throw new Error('GPU slot overflow');
+      for (const k of keys[slot] ?? []) this.ids.delete(k);
+      keys[slot] = items.map(p => p.key);
+      put(items, first + slot * slots.n, nv + slot * slots.nv, ni + slot * slots.ni);
+      // On mobile .1 serves both near and medium distances.
+      for (const { key } of items) if (key.endsWith('.1')) {
+        const z = key.slice(0, -1) + '0';
+        if (!this.ids.has(z)) { this.ids.set(z, this.ids.get(key)!); keys[slot].push(z); }
+      }
+    };
   }
 }
 

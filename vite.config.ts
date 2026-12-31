@@ -1,6 +1,8 @@
 import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import { faz, lista } from './tools/leves.ts';
+import { frota } from './tools/frota.ts';
+import { FROTA } from './src/physics/frota.ts';
 
 /** The font packages bring an old format (woff) and alphabets that no text of the game uses; every browser that can run the game reads woff2. */
 const slimFonts = (): Plugin => ({
@@ -24,10 +26,28 @@ const modelosLeves = (): Plugin => ({
   generateBundle() { for (const f of lista()) this.emitFile({ type: 'asset', fileName: `assets/m/${f}`, source: faz(f) }); },
 });
 
+/** The distant cars share one transfer. In development, rebuild it on
+ * demand when one of the vehicle files is replaced. */
+const carrosLonge = (): Plugin => {
+  let cache: Promise<Uint8Array> | undefined;
+  const get = () => cache ??= frota(FROTA.map(v => v.id));
+  const arquivo = 'assets/frota.glb';
+  return {
+    name: 'carros-longe',
+    configureServer(s) {
+      s.watcher.on('all', (_, file) => { if (/[/\\]v[/\\]br\d+\.glb$/.test(file)) cache = undefined; });
+      s.middlewares.use('/' + arquivo, (_q, r, next) => {
+        get().then(b => { r.setHeader('Content-Type', 'model/gltf-binary'); r.end(b); }, e => { cache = undefined; next(e); });
+      });
+    },
+    async generateBundle() { this.emitFile({ type: 'asset', fileName: arquivo, source: await get() }); },
+  };
+};
+
 // Relative base: the same build runs on GitHub Pages, on any static host or from a sub-folder.
 export default defineConfig({
   base: './',
-  plugins: [slimFonts(), fisicaFora(), modelosLeves()],
+  plugins: [slimFonts(), fisicaFora(), modelosLeves(), carrosLonge()],
   build: { target: 'es2022', chunkSizeWarningLimit: 6500, assetsInlineLimit: 2048, sourcemap: false },
   server: { host: '127.0.0.1' },
 });

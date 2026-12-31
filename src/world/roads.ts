@@ -2,6 +2,7 @@
 import { clamp, hash2, hypot, polyArea, spline, wrapPi, type V2 } from '../core/math.ts';
 import { streetName } from './brasil.ts';
 import { CIDADE, CLS, ROADS, baseHeight, coastDist, shore, warp, type RoadClass } from './map.ts';
+import { viaNova } from './telmo.ts';
 
 /** An old suspension bridge: where along it (0 to 1) its two towers stand, how high they rise above the deck, and the height of the chains between them. */
 export const PENSIL = { torre: 0.26, H: 38, corrente(t: number): number { const k = PENSIL.torre, u = Math.min(t, 1 - t); return u < k ? 1.2 + (PENSIL.H - 1.2) * (u / k) ** 1.12 : 3.2 + (PENSIL.H - 3.2) * ((0.5 - u) / (0.5 - k)) ** 2; } };
@@ -19,9 +20,14 @@ export class RoadNet {
   nodes: Node[] = []; edges: Edge[] = []; corners: Corner[] = []; faces: Face[] = []; lanes: Lane[] = [];
   /** Lanes that start each half-edge, inner lane first. */
   heLanes: number[][] = [];
+  private novosEncontros = new Set<number>();
   walks: WalkEdge[] = []; walkAdj: number[][] = []; walkPts: V2[] = [];
 
-  constructor() { this.node(); this.junctions(); this.profile(); this.trace(); this.buildLanes(); this.buildWalks(); }
+  constructor() {
+    this.node();
+    if (CIDADE.id === 'saotelmo') for (const e of this.edges) if (viaNova(e.name)) this.novosEncontros.add(e.a).add(e.b);
+    this.junctions(); this.profile(); this.trace(); this.buildLanes(); this.buildWalks();
+  }
 
   // ---- graph
   private node() {
@@ -61,7 +67,11 @@ export class RoadNet {
     const base = (x: number, z: number) => baseHeight(x, z, coastDist(x, z), shore.kind);
     for (const n of this.nodes) { let h = 0; for (let i = 0; i < 9; i++) { const r = i ? 14 : 0, a = i * 0.785; h += base(n.x + Math.cos(a) * r, n.z + Math.sin(a) * r); } n.y = Math.max(2.6, h / 9); }
     // relax node heights along graph edges until every grade is acceptable
-    const flat = (e: Edge) => { const k = e.len * 0.3; return [Math.min(k, e.trim[0] + 2.5), Math.min(k, e.trim[1] + 2.5)]; };
+    // Keep the whole junction level where the new approaches meet a slope.
+    // The extra margin covers the terrain triangles next to the seam.
+    const end = (e: Edge, i: 0 | 1) => this.novosEncontros.has(i ? e.b : e.a)
+      ? Math.min(e.len * 0.4, e.trim[i] + 9) : Math.min(e.len * 0.3, e.trim[i] + 2.5);
+    const flat = (e: Edge) => [end(e, 0), end(e, 1)];
     for (let it = 0; it < 60; it++) for (const e of this.edges) { if (e.bridge) continue; const fl = flat(e), a = this.nodes[e.a], b = this.nodes[e.b], m = e.c.grade * (e.len - fl[0] - fl[1]) * 0.9, d = b.y - a.y; if (Math.abs(d) > m) { const k = (Math.abs(d) - m) * 0.5 * Math.sign(d); a.y += k * 0.6; b.y -= k * 0.6; } }
     for (const e of this.edges) {
       const y0 = this.nodes[e.a].y, y1 = this.nodes[e.b].y, n = e.p.length, [f0, f1] = flat(e), run = e.len - f0 - f1, S = e.s.map((s) => clamp(s - f0, 0, run));
@@ -146,7 +156,13 @@ export class RoadNet {
         if (o.he === i.he && n.out.length > 1) continue; const L2 = this.heLanes[o.he], a = this.dir(h, this.edges[h >> 1].len - 2), b = this.dir(o.he, 2), th = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]), turn = Math.abs(th) < 0.6 ? 0 : th > 0 ? 1 : -1;
         for (let k = 0; k < L1.length; k++) {
           if (turn === 1 && k !== L1.length - 1) continue; if (turn === -1 && k !== 0) continue; const l1 = this.lanes[L1[k]], l2 = this.lanes[L2[turn === 1 ? L2.length - 1 : turn === -1 ? 0 : Math.min(k, L2.length - 1)]];
-          const m1 = l1.p.length - 3, A = [l1.p[m1], l1.p[m1 + 2], l1.p[m1 + 1]], B = [l2.p[0], l2.p[2], l2.p[1]], D = hypot(B[0] - A[0], B[1] - A[1]), c = Math.min(D * 0.5, 14) * (turn ? 1.05 : 0.8), P = [A[0] + a[0] * c, A[1] + a[1] * c], Q = [B[0] - b[0] * c, B[1] - b[1] * c], m = Math.max(3, Math.ceil(D / 2.2)), pts: number[][] = [];
+          const m1 = l1.p.length - 3, A = [l1.p[m1], l1.p[m1 + 2], l1.p[m1 + 1]], B = [l2.p[0], l2.p[2], l2.p[1]], D = hypot(B[0] - A[0], B[1] - A[1]), c = Math.min(D * 0.5, 14) * (turn ? 1.05 : 0.8);
+          // The two stop lines can be close together at a fork yet far from
+          // its centre. Extend each tangent separately to clear the kerb.
+          const reach = this.novosEncontros.has(n.id) ? clamp(D / 38, 0.6, 0.9) : 0;
+          const ca = reach ? Math.max(c, reach * hypot(A[0] - n.x, A[1] - n.z)) : c;
+          const cb = reach ? Math.max(c, reach * hypot(B[0] - n.x, B[1] - n.z)) : c;
+          const P = [A[0] + a[0] * ca, A[1] + a[1] * ca], Q = [B[0] - b[0] * cb, B[1] - b[1] * cb], m = Math.max(3, Math.ceil(D / 2.2)), pts: number[][] = [];
           for (let q = 0; q <= m; q++) { const t = q / m, u = 1 - t; pts.push([A[0] * u * u * u + 3 * P[0] * u * u * t + 3 * Q[0] * u * t * t + B[0] * t * t * t, A[1] * u * u * u + 3 * P[1] * u * u * t + 3 * Q[1] * u * t * t + B[1] * t * t * t, A[2] + (B[2] - A[2]) * t]); }
           const cn = mk(pts, turn ? Math.min(7, l1.speed * 0.6) : l1.speed * 0.9, { node: n.id, turn, idx: k, from: l1.id, he: h }); l1.next.push(cn.id); cn.next.push(l2.id);
         }

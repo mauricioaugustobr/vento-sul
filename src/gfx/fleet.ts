@@ -1,7 +1,8 @@
 // Vehicle looks: body, glass, wheels and moving parts as instances of two multi-draw batches, plus crash dents and lamp states.
 import { DataTexture, FloatType, Matrix4, NearestFilter, Quaternion, RGBAFormat, Vector3 } from 'three';
 import { MODEL } from '../physics/specs.ts';
-import { DynBatch, GeoPool } from './batch.ts';
+import { DynBatch, GeoPool, type PoolItem } from './batch.ts';
+import { CarDetails } from './carros.ts';
 import type { Geo } from './glb.ts';
 import { U, mats } from './materials.ts';
 import type { Pipeline } from './pipeline.ts';
@@ -16,22 +17,52 @@ const M = new Matrix4(), A = new Matrix4(), T = new Matrix4(), PV = new Vector3(
 
 export class Fleet {
   body: DynBatch; glass: DynBatch; geo: Map<string, Geo>; dentTex: DataTexture; dentData = new Float32Array(6 * ROWS * 4); rows: number[] = []; dirty = true;
-  constructor(cars: Map<string, Geo>, vehicles: number) {
-    this.geo = cars; const solid: { key: string; g: Geo }[] = [], clear: { key: string; g: Geo }[] = []; for (const [key, g] of cars) if (!APARELHO.movel || !/\/door/.test(key)) /* on a phone the simpler body stands in, and it has its doors built in */ (/glass/.test(key) ? clear : solid).push({ key, g }); this.body = new DynBatch(new GeoPool(solid), mats.dyn(), vehicles * 9); this.glass = new DynBatch(new GeoPool(clear), mats.glass(), vehicles + 8);
+  details: CarDetails;
+  constructor(cars: Map<string, Geo>, vehicles: number, details = new CarDetails(cars)) {
+    this.geo = cars; this.details = details;
+    const solid: PoolItem[] = [], clear: PoolItem[] = [];
+    for (const [key, g] of cars) {
+      if (APARELHO.movel && key.includes('/door')) continue;
+      (key.includes('glass') ? clear : solid).push({ key, g });
+    }
+    this.body = new DynBatch(new GeoPool(solid, false, details.solid.n ? details.solid : undefined), mats.dyn(), vehicles * 9);
+    this.glass = new DynBatch(new GeoPool(clear, false, details.clear.n ? details.clear : undefined), mats.glass(), vehicles * 3);
     this.dentTex = new DataTexture(this.dentData, 6, ROWS, RGBAFormat, FloatType); this.dentTex.minFilter = this.dentTex.magFilter = NearestFilter; this.dentTex.needsUpdate = true; U.uDent.value = this.dentTex; for (let i = ROWS - 1; i >= 0; i--) this.rows.push(i);
   }
   attach(p: Pipeline) { p.add(this.body, { depth: mats.depth('PLACED') }); p.add(this.glass, {}, 2); }
-  touch() { this.body.touch(); this.glass.touch(); if (this.dirty) { this.body.paint(); this.glass.paint(); this.dirty = false; } }
+  touch() { this.details.update(this); this.body.touch(); this.glass.touch(); if (this.dirty) { this.body.paint(); this.glass.paint(); this.dirty = false; } }
 }
 
 export class Look {
   f: Fleet; id: string; parts: Part[] = []; wheels: WheelLook[] = []; c1: number; c2: number; state = 0; private shown = -1; private row = -1; private ver = 0; visible = true; spin = 0; /** the straps and the flag that go with the ladder on the roof */ loaded = true;
+  distance = Infinity; hero: boolean;
+  private lastMatrix?: Matrix4; private lastPose?: Pose;
+  private options: { hero?: boolean; kit?: string; box?: boolean };
   constructor(f: Fleet, id: string, c1: number, c2: number, o: { hero?: boolean; kit?: string; box?: boolean } = {}) {
-    this.f = f; this.id = id; this.c1 = c1; this.c2 = c2; const m = MODEL[id], hero = !!o.hero, big = m.L > 6, near = hero ? 13 : big ? 9 : 7, far = hero ? 45 : big ? 40 : 28;   // full detail up to near; see-through windows and a simple cabin up to far
-    const part = (n: string, b: DynBatch, role: string, max: number, l0: number, l1: number, min = 0) => { const i = b.alloc(`${id}/${n}`, max, l0, l1, min); if (i < 0) return; const g = f.geo.get(`${id}/${n}.0`) ?? f.geo.get(`${id}/${n}.1`)!, p = g.ex.pivot ?? [0, 0, 0], a = g.ex.axis ?? [1, 0, 0]; this.parts.push({ i, b, role, n, piv: new Vector3(...(p as [number, number, number])), axis: new Vector3(...(a as [number, number, number])) }); };
-    for (const n of m.parts) { if (n.startsWith('kit_') ? n !== 'kit_' + o.kit : n === 'box' ? !o.box : n === 'carga' ? o.kit !== 'escada' : false) continue; const cl = /glass/.test(n), main = n === 'body'; if (n === 'volante') { part(n, f.body, n, near + 0.4, near + 0.4, near + 0.4); const q = this.parts[this.parts.length - 1], t = m.helm?.[1] ?? 0.454; if (q?.n === n) q.axis.set(0, -Math.sin(t), Math.cos(t)); continue; } if (n.startsWith('door')) { /* the doors belong to the detailed body only: simpler models have them built in */ part(n, cl ? f.glass : f.body, n.slice(0, 5), near + 0.4, near + 0.4, near + 0.4); continue; } if (cl) part(n, f.glass, n.replace(/glass$/, '') || 'body', far, near, 1e6); else part(n, f.body, main || n.startsWith('kit_') || n === 'box' || n === 'carga' ? 'body' : n, main ? (big ? 700 : 460) : 260, main ? near : 18, main ? far : hero ? 45 : 60); }
+    this.f = f; this.id = id; this.c1 = c1; this.c2 = c2; this.hero = !!o.hero;
+    if (f.geo.get(id + '/body.2')?.ex.perto) f.details.looks.add(this);
+    this.options = o;
+    this.assemble();
+    const m = MODEL[id], hero = this.hero;
     if (m.wheel) { const list = m.axles ? [[m.track!, m.wr!, m.axles[0]], [-m.track!, m.wr!, m.axles[0]], [m.track!, m.wr!, m.axles[1]], [-m.track!, m.wr!, m.axles[1]]] : m.wheels!; list.forEach((w, k) => { const i = f.body.alloc('w_' + m.wheel, 150, hero ? 9 : 5, 26); if (i >= 0) this.wheels.push({ i, x: w[0], y: w[1], z: w[2], r: m.wheelr?.[k] ?? m.wr!, w: m.ww!, front: m.axles ? k < 2 : k === 0, right: w[0] < 0 }); }); }
     this.paint(c1, c2);
+  }
+  private assemble() {
+    const { f, id, hero, options: o } = this, m = MODEL[id], big = m.L > 6;
+    const near = hero ? 13 : big ? 9 : 7, far = hero ? 45 : big ? 40 : 28;
+    const part = (n: string, b: DynBatch, role: string, max: number, l0: number, l1: number, min = 0) => { const i = b.alloc(`${id}/${n}`, max, l0, l1, min); if (i < 0) return; const g = f.geo.get(`${id}/${n}.0`) ?? f.geo.get(`${id}/${n}.1`) ?? f.geo.get(`${id}/${n}.2`)!, p = g.ex.pivot ?? [0, 0, 0], a = g.ex.axis ?? [1, 0, 0]; this.parts.push({ i, b, role, n, piv: new Vector3(...(p as [number, number, number])), axis: new Vector3(...(a as [number, number, number])) }); };
+    for (const n of m.parts) { if (n.startsWith('kit_') ? n !== 'kit_' + o.kit : n === 'box' ? !o.box : n === 'carga' ? o.kit !== 'escada' : false) continue; const cl = /glass/.test(n), main = n === 'body'; if (n === 'volante') { part(n, f.body, n, near + 0.4, near + 0.4, near + 0.4); const q = this.parts[this.parts.length - 1], t = m.helm?.[1] ?? 0.454; if (q?.n === n) q.axis.set(0, -Math.sin(t), Math.cos(t)); continue; } if (n.startsWith('door')) { /* the doors belong to the detailed body only: simpler models have them built in */ part(n, cl ? f.glass : f.body, n.slice(0, 5), near + 0.4, near + 0.4, near + 0.4); continue; } if (cl) part(n, f.glass, n.replace(/glass$/, '') || 'body', far, near, 1e6); else part(n, f.body, main || n.startsWith('kit_') || n === 'box' || n === 'carga' ? 'body' : n, main ? (big ? 700 : 460) : 260, main ? near : 18, main ? far : hero ? 45 : 60); }
+  }
+  /** The same car and wheel instances, now with a different set of LODs. */
+  rebuild() {
+    for (const p of this.parts) p.b.release(p.i);
+    this.parts.length = 0;
+    this.assemble();
+    if (!this.visible) for (const p of this.parts) p.b.vis[p.i] = 0;
+    this.load(this.loaded);
+    this.shown = -1;
+    if (this.lastMatrix && this.lastPose) this.pose(this.lastMatrix, this.lastPose);
+    else this.lamps();
   }
   paint(c1: number, c2: number) { this.c1 = c1; this.c2 = c2; this.shown = -1; this.lamps(); }
   private lamps() { if (this.state === this.shown) return; this.shown = this.state; for (const p of this.parts) p.b.colour(p.i, this.c1, this.c2, this.state); for (const w of this.wheels) this.f.body.colour(w.i, 0x9a9a9a, 0x222222, this.state & 192); this.f.dirty = true; }
@@ -40,6 +71,7 @@ export class Look {
   /** Copies the dents of a vehicle when they changed. */
   dents(d: number[][], ver: number) { if (ver === this.ver) return; this.ver = ver; const f = this.f; if (this.row < 0 && d.length) { const r = f.rows.pop(); if (r === undefined) return; this.row = r; } if (this.row < 0) return; const o = this.row * 24; f.dentData.fill(0, o, o + 24); d.slice(0, 6).forEach((q, i) => f.dentData.set(q, o + i * 4)); f.dentTex.needsUpdate = true; }
   pose(m: Matrix4, p: Pose) {
+    this.lastMatrix = m; this.lastPose = p;
     this.lamps(); const b = this.f.body, dr = this.row + 1; for (const q of this.parts) {
       if (q.role === 'body') M.copy(m); else {
         let a = 0; const c = p.ctl; switch (q.role) { case 'prop': a = p.rotor * 6.2832; break; case 'rotor': a = p.rotor * 6.2832; break; case 'tailrotor': a = p.rotor * 31; break; case 'steer': q.axis.set(0, 0.971, -0.238); a = p.bars; break; case 'crank': a = p.crank ?? 0; break; case 'volante': a = -(p.volante ?? 0); break; case 'elev': a = c?.elev ?? 0; break; case 'rudder': a = c?.rud ?? 0; break; case 'ailL': a = c?.ail ?? 0; break; case 'ailR': a = -(c?.ail ?? 0); break; case 'flapL': case 'flapR': a = c?.flap ?? 0; break; case 'doorL': a = -(p.doors?.[0] ?? 0); break; case 'doorR': a = p.doors?.[1] ?? 0; }
@@ -51,5 +83,5 @@ export class Look {
       M.multiply(T.makeScale(w.w, w.r, w.r)); M.premultiply(m); b.place(w.i, M); if (p.gear === false) b.vis[w.i] = 0; else if (this.visible) b.vis[w.i] = 1;
     }
   }
-  free() { for (const p of this.parts) p.b.release(p.i); for (const w of this.wheels) this.f.body.release(w.i); if (this.row >= 0) { this.f.dentData.fill(0, this.row * 24, this.row * 24 + 24); this.f.dentTex.needsUpdate = true; this.f.rows.push(this.row); this.row = -1; } this.parts.length = this.wheels.length = 0; }
+  free() { this.f.details.looks.delete(this); for (const p of this.parts) p.b.release(p.i); for (const w of this.wheels) this.f.body.release(w.i); if (this.row >= 0) { this.f.dentData.fill(0, this.row * 24, this.row * 24 + 24); this.f.dentTex.needsUpdate = true; this.f.rows.push(this.row); this.row = -1; } this.parts.length = this.wheels.length = 0; }
 }

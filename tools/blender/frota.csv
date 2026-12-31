@@ -1,0 +1,111 @@
+id;referencia;ano;nome;categoria;base;roda;comprimento;largura;altura;balanco;eixos;raio;para_brisa;caimento;bitola_teto;curvatura;detalhe;massa;potencia;velocidade;cambio;preco;peso
+br001;Volkswagen Gol;1997;Várzea;compacto;p2;steel;382;165;142;77;247;29;1;-17;-1;3;friso;939;89;171;f5;10;6383
+br002;Fiat Uno;2011;Pitanga;compacto;h;steel;378;164;149;74;238;29;4;-9;2;2;faixa;905;75;155;f5;13;3802
+br003;Fiat Palio;1997;Sabiá;compacto;p2;five;374;163;144;73;236;29;3;-12;-2;4;saia;961;106;188;f5;14;3335
+br004;Fiat Strada;2014;Tropeira;picape;b2;steel;443;168;153;80;272;31;-10;-5;0;2;lona;1110;88;164;f5;29;2295
+br005;Chevrolet Corsa;1997;Pingo;compacto;p2;steel;373;161;142;74;244;28;4;-6;-2;5;friso;866;60;151;f5;9;1999
+br006;Ford Fiesta;2013;Fuzuê;compacto;p;multi;397;172;147;83;249;30;6;-23;-1;5;asa;1120;130;190;f5;24;1896
+br007;Chevrolet Onix;2019;Faísca;compacto;p;five;416;173;147;85;255;31;6;-16;1;3;preto;1080;116;188;f6;35;1857
+br008;Chevrolet Celta;2010;Caju;compacto;p2;steel;379;163;143;76;244;28;0;-14;1;2;saia;890;78;161;f5;14;1667
+br009;Ford Ka;2019;Cacau;compacto;p;star;394;170;152;81;249;30;-5;-11;-1;4;preto;1040;136;185;f5;30;1486
+br010;Volkswagen Fox;2012;Quati;compacto;p;five;382;166;154;78;247;30;-4;2;2;3;friso;1060;104;182;f5;23;1361
+br011;Volkswagen Saveiro;2014;Estiva;picape;b2;five;449;173;152;86;275;31;-4;0;-1;3;grade;1100;104;177;f5;32;1360
+br012;Fiat Siena;2013;Cantiga;sedan;m;steel;429;170;150;83;251;30;-8;3;1;4;friso;1105;88;170;f5;22;1333
+br013;Hyundai HB20;2013;Bossa;compacto;p;star;390;168;147;80;250;30;9;-21;-2;4;asa;985;80;162;f5;22;1322
+br014;Toyota Corolla;2015;Candeia;sedan;m;multi;462;178;147;93;270;32;0;7;3;2;cromo;1335;154;198;f7;48;1194
+br015;Chevrolet Classic;2010;Sereno;sedan;m;steel;415;161;143;76;244;28;-9;-4;0;5;friso;930;78;163;f5;15;1120
+br016;Chevrolet S10;2013;Estribo;picape;b;off;535;188;183;95;310;39;1;-5;0;3;grade;2090;180;180;a6;66;938
+br017;Volkswagen Polo;2024;Batuque;compacto;p;multi;408;175;147;82;257;31;2;-6;3;2;preto;1125;116;192;f6;40;918
+br018;Renault Sandero;2013;Folia;compacto;p;steel;402;175;154;80;259;31;-8;-1;4;2;saia;1070;106;180;f5;22;910
+br019;Volkswagen Voyage;2012;Romeiro;sedan;m;five;421;166;146;84;247;29;-7;-6;0;3;saia;1050;104;190;f5;23;891
+br020;Toyota Hilux;2025;Berrante;picape;b;off;533;186;184;99;309;39;6;-9;2;2;lona;2200;204;185;a6;109;838
+br021;Chevrolet Prisma;2014;Garoa;sedan;m;five;428;171;148;86;252;30;-5;-3;2;3;cromo;1060;106;180;f5;26;828
+br022;Honda Civic;2008;Horizonte;sedan;m;star;449;175;145;89;270;32;7;-5;-1;5;asa;1270;140;205;f5;37;752
+br023;Fiat Argo;2025;Candeu;compacto;p;five;400;172;151;83;252;31;1;-7;0;4;faixa;1095;107;180;f5;37;720
+br024;Ford EcoSport;2013;Trilha;suv;j;star;412;177;170;85;252;34;-9;-2;2;3;estepe;1360;147;181;f5;34;718
+br025;Fiat Mobi;2023;Miúdo;compacto;h;steel;357;163;150;72;231;29;5;-17;-2;4;preto;964;74;153;f5;29;637
+br026;Honda Fit;2014;Origami;compacto;p;multi;400;170;154;84;253;30;-12;-8;1;5;vidro;1100;116;174;f7;33;609
+br027;Jeep Renegade;2021;Valente;suv;j;off;423;181;169;89;257;35;-16;9;5;1;preto;1460;139;170;f6;55;605
+br028;Volkswagen Kombi;1996;Lotação;van;c;moon;450;173;200;98;240;32;-40;-2;1;2;janelas;1340;58;112;r4;21;605
+br029;Fiat Toro;2021;Peão;picape;b;star;492;184;174;94;299;36;5;-3;-4;4;lona;1870;170;190;a9;83;595
+br030;Hyundai Creta;2025;Mirante;suv;j;multi;433;179;163;86;261;34;-1;-4;2;2;vidro;1270;120;180;f6;70;592
+br031;Ford Escort;1995;Ritmo;compacto;p2;five;404;169;140;86;252;29;-7;-30;2;2;asa;1045;99;180;f5;15;581
+br032;Jeep Compass;2021;Bússola;suv;j;star;440;182;164;92;264;35;-10;1;4;2;preto;1540;185;206;f6;82;581
+br033;Fiat Fiorino;1997;Correio;van;c;steel;417;162;188;77;258;29;12;0;-4;1;carga;1080;76;143;f5;16;580
+br034;Renault Kwid;2019;Pinhão;compacto;p;steel;368;158;148;71;242;30;1;-3;1;3;faixa;835;70;156;f5;22;560
+br035;Chevrolet Vectra;1997;Soberano;sedan;m;mesh;448;171;142;91;264;31;-4;-10;0;4;friso;1290;141;205;f5;25;555
+br036;Volkswagen T-Cross;2025;Travessia;suv;j;five;422;176;157;85;265;34;-5;-7;0;2;preto;1310;150;198;f6;73;550
+br037;Chevrolet Montana;2012;Rochedo;picape;b2;steel;451;171;158;89;267;31;-6;-6;2;4;lona;1150;102;169;f5;25;539
+br038;Fiat Palio Weekend;1997;Sabiá Turismo;perua;p;five;414;163;149;75;242;29;-3;3;1;3;trilho;1085;106;178;f5;16;535
+br039;Honda HR-V;2025;Encosta;suv;j;mesh;438;179;159;91;261;34;4;-27;-2;4;vidro;1410;177;201;f7;79;534
+br040;Volkswagen Parati;1997;Vereda;perua;h2;five;413;166;143;79;247;29;9;-11;-2;3;trilho;1030;98;180;f5;19;532
+br041;Chevrolet Tracker;2022;Bandeira;suv;j;star;429;179;163;90;257;34;3;-15;1;4;cromo;1270;133;188;f6;61;529
+br042;Chevrolet Astra;1999;Órbita;compacto;p2;mesh;410;171;143;85;261;30;0;-22;2;3;asa;1130;112;191;f5;21;525
+br043;Ford Ranger;2025;Pantaneiro;picape;b;multi;537;192;189;86;327;40;-5;1;4;1;grade;2360;250;190;a10;127;513
+br044;Hyundai HB20S;2014;Bossa S;sedan;m;star;423;168;147;80;250;30;4;-8;-1;4;cromo;1115;128;190;f6;28;499
+br045;Renault Clio;2001;Gota;compacto;p;steel;377;164;142;76;247;29;-5;-10;1;5;friso;922;70;159;f5;11;488
+br046;Chevrolet Onix Plus;2022;Faísca S;sedan;m;multi;447;173;147;85;260;31;7;1;-2;4;preto;1135;116;192;f6;43;464
+br047;Citroën C3;2010;Bolha;compacto;p;five;385;167;153;82;246;30;1;-20;-4;5;vidro;1050;82;168;f5;19;460
+br048;Nissan Kicks;2024;Vigia;suv;j;multi;431;176;159;82;262;34;2;-8;-3;3;preto;1190;113;176;f6;60;455
+br049;Toyota Etios;2017;Manacá;compacto;p;steel;378;170;151;77;246;29;-7;-4;3;3;friso;952;98;172;f6;23;436
+br050;Renault Logan;2014;Estação;sedan;m;steel;435;173;153;79;263;30;-12;6;5;1;friso;1090;106;178;f5;23;434
+br051;Renault Duster;2013;Caatinga;suv;j;off;433;182;169;83;267;35;-7;5;3;2;faixa;1360;142;181;a6;38;424
+br052;Honda City;2022;Avenida;sedan;m;multi;455;175;148;88;260;31;-5;2;1;4;cromo;1160;126;185;f7;55;409
+br053;Volkswagen Golf;1995;Tacada;compacto;h2;mesh;404;170;142;82;247;30;11;-13;-3;3;faixa;1080;116;196;f5;25;403
+br054;Ford Focus;2010;Alvo;compacto;p;multi;434;184;149;88;264;32;6;-21;3;4;vidro;1335;148;205;f5;33;380
+br055;Mitsubishi L200;2011;Lobão;picape;b;off;510;180;178;89;300;38;9;-11;-4;5;grade;1900;165;175;a5;56;378
+br056;Chevrolet Spin;2013;Caravana;perua;j;five;436;174;166;90;262;33;-14;2;0;4;cromo;1280;108;172;f6;32;358
+br057;Chevrolet Kadett;1993;Cadete;compacto;h2;star;407;167;139;84;252;29;13;-35;-2;2;asa;1040;121;195;f5;24;354
+br058;Chevrolet Monza;1993;Conselheiro;sedan;m;five;448;167;141;95;257;30;-17;-3;2;1;friso;1130;110;185;f5;19;334
+br059;Volkswagen Santana;1996;Planalto;sedan;m;mesh;457;171;143;98;255;30;-20;6;4;1;cromo;1180;114;188;f5;21;330
+br060;Toyota Yaris;2019;Dobra;compacto;p;star;415;173;149;84;255;30;-2;-14;2;4;cromo;1110;110;179;f7;37;313
+br061;Chevrolet Cruze;2013;Cruzeiro;sedan;m;multi;460;179;148;93;269;32;6;0;-1;4;friso;1405;144;201;f6;41;297
+br062;Peugeot 206;2002;Pimenta;compacto;p2;five;383;165;142;81;244;29;7;-9;-3;5;saia;990;110;193;f5;15;297
+br063;Volkswagen Nivus;2024;Poente;suv;j;mesh;427;176;150;86;257;33;7;-44;-6;4;preto;1200;128;189;f6;62;290
+br064;Fiat Punto;2012;Ponto;compacto;p;star;403;169;149;86;251;31;6;-3;0;5;vidro;1190;132;192;f5;26;286
+br065;Fiat Cronos;2023;Ampulheta;sedan;m;five;436;173;151;83;252;31;-6;2;1;4;preto;1140;107;180;f6;37;280
+br066;Chevrolet Cobalt;2012;Lagoa;sedan;m;steel;448;174;152;87;262;31;-9;9;2;2;cromo;1150;102;171;f5;25;279
+br067;Volkswagen Virtus;2018;Mérito;sedan;m;multi;448;175;147;85;265;31;5;-1;1;3;saia;1190;128;196;f6;48;268
+br068;Toyota Corolla Cross;2025;Candeia X;suv;j;mesh;447;183;162;96;264;35;0;-11;3;3;cromo;1460;175;193;f8;86;257
+br069;Toyota Hilux SW4;2024;Fortaleza;suv;j;off;480;186;184;98;275;39;-8;4;4;2;faixa;2190;204;186;a6;120;255
+br070;Fiat Idea;2007;Ideia;perua;p;star;381;170;168;77;251;31;-10;1;2;4;trilho;1220;114;177;f5;22;250
+br071;Chevrolet Agile;2011;Maneiro;compacto;p;five;400;168;148;85;254;31;-8;-5;3;2;friso;1065;102;172;f5;20;249
+br072;Nissan Versa;2018;Prosa;sedan;m;steel;445;170;151;83;260;30;-5;7;-1;3;friso;1100;111;181;f5;26;241
+br073;Fiat Pulse;2022;Compasso;suv;j;star;410;178;158;85;253;33;-1;-19;-2;4;preto;1220;130;190;f7;58;231
+br074;Chevrolet Meriva;2009;Varanda;perua;p;five;404;169;162;82;263;31;-14;-1;1;4;vidro;1250;114;180;f5;24;230
+br075;Volkswagen Up!;2014;Tico;compacto;h;steel;360;164;150;65;242;29;6;-5;1;3;preto;930;82;168;f5;21;228
+br076;Volkswagen CrossFox;2007;Quati X;suv;j;five;397;169;164;80;247;32;-5;6;1;3;estepe;1155;104;173;f5;26;218
+br077;Hyundai Tucson;2009;Sertão;suv;j;star;433;183;172;88;263;35;-4;-8;1;4;friso;1580;145;179;f5;30;211
+br078;Fiat Tempra;1994;Timbre;sedan;m;mesh;436;170;145;86;254;30;-16;4;3;1;asa;1280;127;199;f5;20;209
+br079;Fiat Doblò;2014;Baú;van;c;five;426;175;186;81;258;32;-2;-3;1;3;janelas;1400;132;169;f5;34;206
+br080;Peugeot 208;2022;Pimenta II;compacto;p;multi;406;174;146;83;254;31;4;-13;1;2;preto;1150;118;193;f6;49;205
+br081;Fiat Fastback;2025;Arpoador;suv;j;multi;443;177;154;90;253;34;9;-51;-4;4;vidro;1330;185;212;f6;71;199
+br082;Volkswagen SpaceFox;2008;Quati L;perua;p;five;418;167;154;79;247;31;-4;9;2;3;trilho;1170;104;178;f5;23;195
+br083;Nissan Frontier;2012;Sinuelo;picape;b;off;523;185;180;88;320;38;-4;-1;-1;3;grade;1980;172;180;a5;55;193
+br084;Volkswagen Amarok;2012;Guará;picape;b;five;526;194;183;90;310;39;-7;0;4;1;lona;2070;180;182;a8;66;193
+br085;Volkswagen Polo Sedan;2007;Batuque S;sedan;m;five;421;165;146;82;247;30;-8;2;2;3;friso;1115;104;181;f5;23;181
+br086;Fiat Tipo;1994;Trevo;compacto;h;five;396;170;144;84;254;29;3;-9;3;2;friso;1070;92;174;f5;14;177
+br087;Peugeot 207;2010;Malagueta;compacto;p;steel;387;167;145;84;244;29;6;-10;-2;5;friso;1020;82;164;f5;16;170
+br088;Nissan March;2012;Ciranda;compacto;p;five;379;167;153;74;245;30;-6;-14;-2;5;asa;966;111;186;f5;21;167
+br089;Renault Master;2025;Capataz;van;c;steel;555;207;248;94;368;36;12;0;0;3;carga;2100;136;151;f6;67;164
+br090;Ford Pampa;1993;Invernada;picape;b2;steel;438;168;151;87;258;30;-11;-2;0;1;grade;1050;90;165;f5;17;152
+br091;Mercedes-Benz Sprinter;1998;Expresso;van;c;steel;558;193;246;94;355;35;-12;-4;1;2;janelas;2160;115;143;r5;38;149
+br092;Ford Courier;1998;Mascate;picape;b2;steel;446;165;148;79;283;30;2;-6;-2;4;lona;1070;72;151;f5;16;146
+br093;Volkswagen Jetta;2011;Jato;sedan;m;mesh;464;178;145;93;265;32;1;4;3;2;vidro;1370;200;229;f6;49;142
+br094;Fiat Ducato;2011;Fretista;van;c;steel;542;204;230;95;345;36;-9;1;3;1;carga;2030;127;149;f5;51;140
+br095;Renault Oroch;2016;Arado;picape;b;star;470;182;169;83;283;34;2;-9;-3;4;lona;1370;148;181;f6;42;131
+br096;Hyundai i30;2010;Riacho;compacto;p;multi;425;178;148;87;265;32;2;-9;2;3;vidro;1290;145;201;f5;33;126
+br097;Volkswagen Tera;2026;Redemoinho;suv;j;five;415;178;151;82;257;32;4;-11;0;2;preto;1160;116;187;f6;56;123
+br098;Volkswagen Logus;1993;Companheiro;sedan;m2;five;427;169;140;86;248;29;-10;-1;0;2;friso;1040;89;174;f5;16;123
+br099;Chevrolet D20;1994;Mula;picape;b2;off;534;200;182;103;323;37;-14;0;5;1;grade;2060;90;135;r5;38;122
+br100;BYD Dolphin Mini;2026;Boto;compacto;p;star;377;172;158;70;250;31;-9;1;3;3;preto;1190;75;135;f1;47;121
+br101;Volkswagen Fusca;1994;Cascudo;classico;o2;moon;405;155;150;83;240;30;1;3;0;5;friso;840;58;142;r4;20;65
+br102;Chevrolet Chevette;1992;Foguetinho;classico;m2;steel;420;157;134;86;239;29;-15;-9;-2;1;faixa;925;73;157;r5;15;65
+br103;Chevrolet Opala Diplomata;1992;Embaixador;classico;t2;moon;484;177;141;103;273;32;-13;11;4;1;cromo;1490;141;182;r4;44;65
+br104;Chevrolet Caravan;1990;Embaixatriz;classico;h2;moon;481;177;144;103;273;32;11;-7;1;1;trilho;1520;135;178;r4;37;65
+br105;Ford F-1000;1995;Búfalo;classico;b2;off;536;202;187;100;320;38;-9;2;6;1;grade;2110;122;149;r5;44;65
+br106;Volkswagen Brasília;1982;Candanga;classico;h2;moon;402;161;144;83;240;29;-4;-1;2;1;grelha;915;65;139;r4;18;65
+br107;Ford Del Rey;1990;Regente;classico;m2;five;450;168;143;100;244;30;-20;8;5;1;cromo;1140;89;166;f5;20;65
+br108;Fiat 147;1985;Grão;classico;h2;steel;364;155;136;70;223;27;4;-12;-2;2;faixa;820;62;144;f4;12;65
+br109;Volkswagen Gol Quadrado;1993;Várzea GTi;classico;h2;mesh;383;161;136;80;236;29;14;-39;-1;1;asa;1000;120;196;f5;32;65
+br110;Volkswagen Santana Quantum;1996;Planalto SW;perua;h;five;462;171;147;99;255;30;9;-6;4;1;trilho;1220;114;183;f5;22;65

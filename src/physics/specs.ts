@@ -2,8 +2,10 @@
 import MODELS from './models.json' with { type: 'json' };
 import HULLS from './hulls.json' with { type: 'json' };
 import TETOS from './tetos.json' with { type: 'json' };
+import { FROTA } from './frota.ts';
+import { MOTORES } from '../audio/motores.ts';
 
-export interface Model { /** how far the front backrests lean back, degrees */ encosto?: number; /** nozzle of a jet; no propeller then */ jet?: number[]; /** bottom bracket of a bicycle; `pegs` are its pedals with the left one up */ crank?: number[]; L: number; W: number; H: number; wr?: number; ww?: number; track?: number; wheel?: string; axles?: number[]; wheels?: number[][]; wheelr?: number[]; /** front doors that swing (tools/blender/doors.py) */ door?: { pivot: number[]; handle: number[]; pull: number[]; length: number; top: number; sill: number; rear: number }; seat?: number[]; pillion?: number[]; steer?: number[]; bars?: number[][]; pegs?: number[][]; rake?: number; lamps: Record<string, number[]>; mass?: number; waterline?: number; motors?: number[][]; prop?: number[]; propr?: number; rotor?: number[]; rotorr?: number; skids?: number[][]; engine?: number[]; span?: number; wheelpos?: number[]; /** radius of the steering wheel, slope from the vertical */ helm?: number[]; /** floor under the driver's feet */ floor?: number; /** what the left and right hand hold in a cockpit, and how */ hands?: number[][]; grip?: string; intake?: number[]; nozzle?: number[]; parts: string[] }
+export interface Model { /** how far the front backrests lean back, degrees */ encosto?: number; /** nozzle of a jet; no propeller then */ jet?: number[]; /** bottom bracket of a bicycle; `pegs` are its pedals with the left one up */ crank?: number[]; L: number; W: number; H: number; wr?: number; ww?: number; track?: number; wheel?: string; axles?: number[]; wheels?: number[][]; wheelr?: number[]; /** front doors that swing (tools/blender/doors.py) */ door?: { pivot: number[]; handle: number[]; pull: number[]; length: number; top: number; sill: number; rear: number }; seat?: number[]; /** Rear bench relative to the front seats [behind, above, lateral offset]. */ atras?: number[]; pillion?: number[]; steer?: number[]; bars?: number[][]; pegs?: number[][]; rake?: number; lamps: Record<string, number[]>; mass?: number; waterline?: number; motors?: number[][]; prop?: number[]; propr?: number; rotor?: number[]; rotorr?: number; skids?: number[][]; engine?: number[]; span?: number; wheelpos?: number[]; /** radius of the steering wheel, slope from the vertical */ helm?: number[]; /** floor under the driver's feet */ floor?: number; /** what the left and right hand hold in a cockpit, and how */ hands?: number[][]; grip?: string; intake?: number[]; nozzle?: number[]; parts: string[] }
 export const MODEL = MODELS as unknown as Record<string, Model>;
 export const HULL = HULLS as unknown as Record<string, number[][]>;
 /** Height under the roof of a car, measured by tools/tetos.ts: rows 8 cm apart from z forwards, columns 8 cm apart from the middle outwards. */
@@ -46,3 +48,20 @@ export const SPEC: Record<string, Spec> = {
   tuiuiu: { ...car('Tuiuiú 72', 24000, 0, 720, 60, 1, 'r', 0.1, 0.95, 2.5, { price: 6400000, red: 9000, idle: 2600, cyl: 0, tone: 0.6, freq: 1.25, zeta: 0.7, seats: 2 }), kind: 'aviao' },
   beijaflor: { ...car('Beija-flor', 1150, 420, 210, 60, 1, 'r', 0.5, 0.9, 1.25, { price: 390000, red: 400, idle: 100, cyl: 0, tone: 1 }), kind: 'heli' },
 };
+
+for (const { id, nome, ano, tipo, preco, m, hp, top, gears, drv } of FROTA) {
+  const model = MODEL[id], { cyl, idle, red, tone, familia } = MOTORES[id];
+  const van = tipo === 'van', truck = tipo === 'picape' || id === 'br105' || id === 'br069';
+  const high = truck || tipo === 'suv', old = ano < 2000, sport = hp / m > .12;
+  const v1 = familia === 'eletrico' ? top : Math.round(Math.min(top * .34, (van ? 39 : high ? 43 : 46) + (hp / m - .08) * 120));
+  const wf = familia === 'boxer' ? .43 : drv === 'f' ? .60 : truck ? .55 : .53;
+  const mu = (old ? .94 : .99) + (sport ? .05 : 0) - (van ? .035 : 0);
+  SPEC[id] = car(nome, m, hp, top, v1, gears, drv, wf, mu, model.H * (van ? .34 : high ? .38 : .36), {
+    cyl, idle, red, tone, price: preco, seats: model.atras ? 4 : 2,
+    cda: model.W * model.H * (van ? .30 : truck ? .293 : high ? .27 : old ? .272 : .235),
+    freq: van || truck ? 1.35 : sport ? 1.72 : old ? 1.43 : 1.53, lock: van ? 40 : 36,
+    travel: high ? .22 : van ? .20 : .17, off: high ? (drv === 'a' ? .55 : .32) : .1,
+    tough: truck ? 1.32 : high || van ? 1.14 : 1,
+  });
+  if (id === 'br103') model.encosto = 20;
+}

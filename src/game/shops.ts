@@ -4,7 +4,7 @@ import { clamp } from '../core/math.ts';
 import { fmt, money, tr, type Txt } from '../core/i18n.ts';
 import type { Auto } from '../actors/auto.ts';
 import { SPEC, nameOf, priceOf } from '../physics/specs.ts';
-import { FIRM } from '../actors/looks.ts';
+import { ANUNCIOS, type Categoria } from './classificados.ts';
 import { OUTFITS } from '../story/cast.ts';
 import { CAMADAS, MODELOS, conjunto, corDe, doConjunto, doTipo, partes, precoDe, retratoDe, tingidas, tom, vestir, type Camada, type Look, type Quem } from './roupas.ts';
 import type { Director } from './director.ts';
@@ -93,20 +93,35 @@ export function armas(g: Game): Shop {
     const o = P.guns.get(P.gun); if (!o || !GUNS[P.gun].prop) return []; const now = o.tinta ?? 0; return PINTURAS.map((c, i): Item => ({ name: c.name, note: GUNS[P.gun].name, swatch: hex(c.c1 >= 0 ? c.c1 : GUNS[P.gun].c1), price: i ? 180 : 0, off: now === i ? T('Cor atual', 'Current colour', 'Color actual') : undefined, peek: () => { P.vitrine = null; P.me.pinta = c; P.me.repinta(); }, buy: () => { o.tinta = i; P.me.pinta = c; P.me.repinta(); g.audio?.at('spray', P.x, P.y + 1, P.z, 0.8, 1.2, 30); }, stay: true }));
   } };
 }
-const FLEET: Record<'terra' | 'mar' | 'ar', string[]> = { terra: ['magrela', 'hum', 'hum+escada', 'joaninha', 'pipoca', 'duna', 'ferrao', 'carreto', 'marujo', 'jangada', 'boiadeiro', 'trovao', 'circular', 'estradeiro', 'vendaval', 'relampago'], mar: ['espuma', 'traineira', 'arraia'], ar: ['andorinha', 'beijaflor', 'carcara'] };
+const CATEGORIAS: [Categoria | '', Txt][] = [
+  ['', T('Todos', 'All', 'Todos')], ['compacto', T('Compactos', 'Compacts', 'Compactos')],
+  ['sedan', T('Sedãs', 'Sedans', 'Sedanes')], ['suv', T('SUVs', 'SUVs', 'SUV')],
+  ['picape', T('Picapes', 'Pickups', 'Camionetas')], ['perua', T('Peruas', 'Wagons', 'Familiares')],
+  ['van', T('Vans', 'Vans', 'Furgonetas')], ['classico', T('Clássicos', 'Classics', 'Clásicos')],
+  ['outro', T('Outros', 'Others', 'Otros')],
+];
+const preco = (q: string) => { const [id, kit] = q.split('+'); return priceOf(id, kit); };
+const FLEET = {
+  terra: Object.keys(ANUNCIOS),
+  mar: ['espuma', 'traineira', 'arraia'], ar: ['andorinha', 'beijaflor', 'carcara'],
+};
 /** Vehicles for sale; `k` chooses land, sea or air. */
 export function veiculos(g: Game, d: Director, k: 'terra' | 'mar' | 'ar'): Shop {
-  const C: Record<string, [number, number]> = { magrela: [0x2f8f4e, 0xf2c230], hum: [0xa8291f, 0x1c1c1e], 'hum+escada': FIRM, joaninha: [0xf2c230, 0xf4f1ea], pipoca: [0x2a9d8f, 0xf4f1ea], duna: [0xe4572e, 0x15181c], ferrao: [0xb3202c, 0x15181c], carreto: [0xf4f1ea, 0x2f6f8f], marujo: [0x2f6f8f, 0x15181c], jangada: [0x3d4a52, 0x15181c], boiadeiro: [0x8a3b1f, 0xf3ead8], trovao: [0x15181c, 0xe4572e], circular: [0xf3ead8, 0x2a9d8f], estradeiro: [0xb3202c, 0xf4f1ea], vendaval: [0x1d3f7a, 0x15181c], relampago: [0xe4572e, 0x15181c], espuma: [0xf2c230, 0x15181c], traineira: [0xf4f1ea, 0x2f6f8f], arraia: [0xf4f1ea, 0xe4572e], andorinha: [0xf4f1ea, 0x2f6f8f], beijaflor: [0xb3202c, 0xf4f1ea], carcara: [0x3d4a52, 0xe4572e] };
+  const lista = k === 'terra' ? [...FLEET.terra].sort((a, b) => preco(a) - preco(b)) : FLEET[k];
+  const C: Record<string, [number, number]> = { espuma: [0xf2c230, 0x15181c], traineira: [0xf4f1ea, 0x2f6f8f], arraia: [0xf4f1ea, 0xe4572e], andorinha: [0xf4f1ea, 0x2f6f8f], beijaflor: [0xb3202c, 0xf4f1ea], carcara: [0x3d4a52, 0xe4572e] };
   return {
     kind: k === 'mar' ? 'marina' : k === 'ar' ? 'aereo' : 'carros',
     title: k === 'mar' ? T('Barcos usados', 'Used boats', 'Barcos usados') : k === 'ar' ? T('Aeronaves', 'Aircraft', 'Aeronaves') : T('Classificados', 'Classifieds', 'Clasificados'),
     greet: k === 'terra' ? T('Entregamos na rua mais perto.', 'We deliver to the nearest street.', 'Entregamos en la calle más cercana.') : T('Quase novo. Um dono só, juro.', 'Nearly new. One owner, I swear.', 'Casi nuevo. Un solo dueño, lo juro.'),
-    items: () => FLEET[k].map((q): Item => {
-      const [id, kit = ''] = q.split('+'), S = SPEC[id], n = nameOf(id, kit);
+    abas: k === 'terra' ? CATEGORIAS.map(([, nome]) => nome) : undefined,
+    items: (aba = 0) => lista.filter(q => !aba || k !== 'terra' || ANUNCIOS[q].tipo === CATEGORIAS[aba][0]).map((q): Item => {
+      const [id, kit = ''] = q.split('+'), S = SPEC[id], n = nameOf(id, kit), oferta = ANUNCIOS[q];
+      const ano = oferta?.ano ? oferta.ano + ' · ' : '';
       return {
-        name: T(n, n, n), note: `${Math.round(S.top)} km/h`, price: priceOf(id, kit), stay: false,
+        name: T(n, n, n), note: `${ano}${Math.round(S.top)} km/h`, price: priceOf(id, kit), stay: false,
+        pic: oferta ? `assets/classificados/${q}.webp` : undefined,
         buy: () => {
-          if (!d.buyCar(id, ...C[q], kit)) {
+          if (!d.buyCar(id, ...(oferta?.cores ?? C[q]), kit)) {
             g.audio?.ui('erro'); g.hud?.toast(SEM_ENTREGA, '', 'erro'); return false;
           }
           g.hud?.toast(fmt(T('{n} comprado', '{n} bought', '{n} comprado'), { n }), k === 'terra' ? T('Está na rua, aqui perto', 'It’s on the street nearby', 'Está en la calle, aquí cerca') : k === 'mar' ? T('Está na marina', 'It’s at the marina', 'Está en la marina') : T('Está no aeroclube', 'It’s at the airfield', 'Está en el aeroclub'), 'carro');

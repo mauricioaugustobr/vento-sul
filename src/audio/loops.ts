@@ -1,16 +1,19 @@
 // Sounds that go on: engines, tyres, wind, rain, sea, city, birds, sirens. Each one repeats without a seam.
 import { SR, brown, buf, env, filt, fin, modes, nz, put, ring, rnd, rr, seam, tone, verb, white, type Buf } from './dsp.ts';
+import type { MotorBR } from './motores.ts';
+import { assobio, ronco } from './ronco.ts';
 
 const TAU = Math.PI * 2;
 /** Slow random curve between 0 and 1 with about `per` changes per second. */
 const drift = (n: number, per: number): Buf => { const o = new Float32Array(n), st = SR / per; let a = rnd(), b = rnd(), k = 0; for (let i = 0; i < n; i++) { if (k >= st) { k -= st; a = b; b = rnd(); } const t = k / st; o[i] = a + (b - a) * t * t * (3 - 2 * t); k++; } return o; };
 
-export interface Motor { cyl: number; tone: number; idle: number; red: number; kind: string }
+export interface Motor { cyl: number; tone: number; idle: number; red: number; kind: string; perfil?: MotorBR }
 const FIRE: Record<number, number[]> = { 3: [1, 0.86, 0.95], 4: [1, 0.9, 1.04, 0.94], 6: [1, 0.88, 0.97, 1.05, 0.9, 1], 8: [1, 0.66, 0.98, 1.16, 0.62, 1.08, 0.74, 1.02], 10: [1, 0.94, 1.05, 0.92, 1, 1.06, 0.93, 1.02, 0.95, 1] };
 /** The three speeds at which an engine is calculated; the game blends between them. */
-export const speeds = (m: Motor): [number, number, number] => { const a = m.idle * 1.12, c = m.red * 0.86; return [a, Math.sqrt(a * c) * 1.06, c]; };
+export { giros as speeds } from './motores.ts';
 /** One stretch of a four-stroke engine: exhaust pulses, one per firing, ringing through the pipe, plus intake and valve noise. */
 export function motor(m: Motor, rpm: number): Buf {
+  if (m.perfil) return ronco(m.perfil, rpm);
   const cyc = 120 / rpm, k = Math.max(4, Math.round(1.05 / cyc)), n = Math.round(k * cyc * SR), x = new Float32Array(n), air = new Float32Array(n), mil = m.kind === 'mil', fire = mil ? [1, 0.76, 1.08, 0.84] : FIRE[m.cyl] ?? FIRE[4], C = fire.length, gap = n / k / C, w = Math.min(gap * (mil ? 0.5 : 0.62), SR * 0.0052 / (0.6 + m.tone * 0.5) * (mil ? 0.72 : 1)), hi = rpm / m.red, heavy = m.tone < 0.5, wet = m.kind === 'barco';
   for (let i = 0; i < k * C; i++) { const at = i * gap + (rnd() - 0.5) * gap * 0.018, a = fire[i % C] * rr(0.93, 1.07), len = Math.round(w * 2.4); for (let j = 0; j < len; j++) { const u = j / w, p = mil ? (u < 1 ? 1.5 * Math.exp(-u * 3.3) * (1 - Math.exp(-u * 34)) : -0.16 * Math.sin((Math.PI * (u - 1)) / 1.4)) : u < 1 ? Math.sin(Math.PI * u) * (1 - u * 0.35) : -0.32 * Math.sin((Math.PI * (u - 1)) / 1.4); x[(Math.round(at) + j) % n] += a * p; } const L = Math.round(Math.min(gap * 1.2, SR * 0.02)); for (let j = 0; j < L; j++) air[(Math.round(at) + j) % n] += (rnd() * 2 - 1) * a * Math.exp((-j / L) * 3.4); }
   const S = 0.78 + 0.34 * m.tone, res: [number, number, number][] = heavy ? [[62, 1.3, 2.2], [118, 1.2, 2.4], [240, 0.8, 2.6], [520, 0.5, 2.4], [1150, 0.3, 2]] : [[88 * S, 1.1, 1.8], [176 * S, 1, 2.2], [370 * S, 0.8, 2.6], [760 * S, 0.62, 2.8], [1480 * S, 0.42, 2.4], [2700 * S, 0.2 + 0.2 * hi, 2]]; if (mil) res.splice(0, 9, [118, 0.42, 1.7], [236, 0.72, 2.4], [470, 1.3, 3], [960, 2.7, 3.4], [1880, 3.6, 3], [3200, 1.9 + 1.2 * hi, 2.4]);
@@ -32,6 +35,7 @@ const horn = (fs: number[], cut: number): Buf => { const T = 0.5, n = Math.round
 const wail = (T: number, f: (u: number) => number, two = 0): Buf => { const n = Math.round(T * SR), x = new Float32Array(n); for (const [k, g] of two ? [[1, 1], [two, 0.8]] : [[1, 1]]) { let tot = 0; for (let i = 0; i < n; i++) tot += (f(i / n) * k) / SR; const fix = Math.round(tot) / tot; let p = 0; for (let i = 0; i < n; i++) { p += (f(i / n) * k * fix) / SR; const s = Math.sin(TAU * p); x[i] += Math.tanh(s * 2.4 + 0.3 * Math.sin(TAU * p * 2)) * g; } } return x; };
 
 export const LOOPS: Record<string, () => Buf> = {
+  compressor: assobio,
   derrapa: () => { const T = 1.9, x = white(T), n = x.length, a = filt(x.slice(), 'bp', 940, 9), b = filt(x.slice(), 'bp', 1420, 8), c = filt(x.slice(), 'bp', 640, 5), d = drift(n, 7), o = new Float32Array(n); let p = 0; for (let i = 0; i < n; i++) { p += (760 + 210 * d[i] + 26 * Math.sin(i * 0.012)) / SR; const s = (p % 1) * 2 - 1; o[i] = a[i] * 5 + b[i] * 3 + c[i] * 2.4 + s * 0.5 * (0.6 + 0.4 * d[i]) + x[i] * 0.05; } return seam(filt(filt(o, 'bp', 1050, 0.6), 'lp', 3800), 0.3, 0.8); },
   cascalho: () => { const T = 1.8, o = filt(white(T), 'lp', 900, 0.7), d = drift(o.length, 14); for (let i = 0; i < o.length; i++) o[i] *= 0.6 + 0.8 * d[i]; for (let i = 0; i < 260; i++) put(o, nz(0.03, rr(0.002, 0.007), 'bp', rr(1300, 4200), 1.8), rnd() * (T - 0.05), rr(0.1, 0.5)); return seam(o, 0.3); },
   rolagem: () => { const o = filt(filt(brown(2.4), 'hp', 70), 'lp', 900, 0.6); return seam(o, 0.4); }, ar: () => { const x = filt(filt(white(4.4), 'lp', 1500, 0.6), 'hp', 170), d = drift(x.length, 3); for (let i = 0; i < x.length; i++) x[i] *= 0.7 + 0.5 * d[i]; return seam(x, 0.6); },

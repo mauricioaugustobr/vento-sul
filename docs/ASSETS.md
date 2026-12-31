@@ -153,6 +153,32 @@ python tools/mocap/build.py
 
 Precisa só de Python com NumPy. No jogo, `src/actors/clips.ts` lê o pacote e `src/actors/motion.ts` escolhe, mistura e prende os pés no chão.
 
+## Frota brasileira e galeria
+
+Os modelos `br001` a `br110` derivam de oito famílias de carroceria do jogo. Cada linha de `tools/blender/frota.csv` indica a referência de design, o nome fictício, dimensões em centímetros, entre-eixos, rodas, acabamento e parâmetros de jogo. O nome de referência fica restrito ao catálogo de produção e à galeria. As dimensões, preços, potências e velocidades são aproximações para o jogo.
+
+Para exportar, use o ambiente do Blender descrito acima com NumPy, SciPy, FontTools, Brotli e Manifold3D disponíveis no Python do Blender. A variável `VS_SITE` aceita caminhos de módulos separados pelo delimitador do sistema. Use `VS_BLENDER_EXACT=1` para recortar com o Blender quando o Manifold3D não estiver disponível.
+
+```sh
+python tools/blender/catalogo_br.py
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/build_frota.py
+node tools/pack.mjs v
+node tools/hulls.ts
+node tools/tetos.ts
+node tools/classificados.ts
+```
+
+Para recriar só uma carroceria, acrescente `-- br001` ao comando do Blender. O Vite reúne as malhas distantes em `assets/frota.glb` e entrega os detalhes individuais sob demanda. O áudio nasce em tempo de execução a partir dos perfis de `src/audio/motores.ts`. Os MP3 de demonstração usam o mesmo sintetizador.
+
+Com os arquivos intermediários ainda em `assets-src/v`, Node 22.18+ e FFmpeg com libmp3lame, gere as fotos de estúdio, as amostras de quatro segundos e a galeria offline. A galeria precisa das pastas `fotos` e `roncos` ao lado do HTML. A carta viária é gerada a partir do traçado atual de São Telmo.
+
+```sh
+node tools/fotos-br.mjs
+node tools/audio/amostras-br.ts
+node tools/galeria-br.ts
+node tools/mapa-telmo.ts
+```
+
 ## Portas dos carros
 `tools/blender/doors.py` separa as duas portas da frente da lataria pronta: casca, vidro, espelho, maçaneta e forro. O tamanho e a dobradiça vão para `src/physics/models.json`, e a coreografia de entrar e sair fica em `src/actors/embarque.ts` e `motion.ts` (`getIn`).
 

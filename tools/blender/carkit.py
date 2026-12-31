@@ -164,6 +164,7 @@ def mesh(c, pk, step, r, mat, d=.02):
 
 def lamp_head(c, pk, eyes=(), led=(), ind=(), cover=True, ring=None):
     """Headlamp unit. eyes: (x, z, r); led, ind: (path, radius)."""
+    if hasattr(pk, 'montar'): return pk.montar(c)
     K, l, sg = c.K, c.lod, pk.sg
     if l == 2: return
     if l: pk.fill(c, HOUSE, off=.002, nu=8, nv=3)
@@ -179,6 +180,7 @@ def lamp_head(c, pk, eyes=(), led=(), ind=(), cover=True, ring=None):
 
 def lamp_tail(c, pk, fields=(), led=(), cover=True, deep=.018):
     """Rear lamp unit. fields: (four corners, columns, rows, material or (left, right)); led: (path, radius, material)."""
+    if hasattr(pk, 'montar'): return pk.montar(c)
     l, sg = c.lod, pk.sg
     if l == 2: return
     if l: pk.fill(c, HOUSE, off=.002, nu=8, nv=3)
@@ -193,6 +195,7 @@ def lamp_tail(c, pk, fields=(), led=(), cover=True, deep=.018):
 
 def grille(c, pk, n=4, r=.006, mat=GUN, mode='h', frame=None, net=0., d=.014, sq=1., fr=.0065):
     """Bars, mesh and frame of a recessed grille; flat but still barred at a distance."""
+    if hasattr(pk, 'montar'): return pk.montar(c)
     l = c.lod
     if l == 2: return
     if l: pk.fill(c, c.K['trim'], off=.002, nu=9, nv=3)
@@ -313,6 +316,7 @@ def mirror(c, q, z, arm=.06, size=(.1, .085, .13), mat=None, low=None, blink=Tru
 
 def handle(c, q, z, ln=.15, mat=None):
     """Pull handle over a shallow cup."""
+    if c.sp.get('duas_portas') and getattr(c, 'handles', None): return
     mat = mat or c.sp.get('handle_mat', c.K['paint']); c.__dict__.setdefault('handles', []).append((q, z))
     if c.lod == 2: return
     for sd in (1, -1):
@@ -333,6 +337,12 @@ def handle(c, q, z, ln=.15, mat=None):
 def lettering(c, s, x, z, sg, h, mat, off=.004, f='barlow-condensed-latin-700', w=None, axis='y', wrap=False, slant=0., res=None):
     """Text lying on the bodywork, readable from outside; wrap bends it with the surface."""
     if c.lod: return
+    if 'letreiro' in c.sp:
+        if s in ('1.6', '1.0', '4x4', '77'): return
+        s = c.sp['letreiro']
+        if c.sp.get('old'): f = 'lobster-latin-400'
+        else: s, f = s.upper(), 'barlow-condensed-latin-700'
+        h = min(h, (.29 if x else .60) / max(1, len(s) * .79))
     if wrap:
         q = Builder(); text(q, s, h, mat, None, f, res or (2 if h > .05 else 1), w); V = q.verts(); V[:, 0] += V[:, 1] * slant; d = sg if axis == 'x' else -sg; P = np.zeros_like(V); u0, u1 = V[:, 0].min(), V[:, 0].max()
         for i, v in enumerate(V):
@@ -367,7 +377,7 @@ def tag(c, seed=1):
 
 def plate(c, z, w=.4, h=.13, lift=(.012, .012), code=None, xr=0.):
     """Front plate at z[0], rear plate at z[1], with embossed characters."""
-    code = code or tag(c, int(c.L * 1000 + c.sp['W'] * 370)); K = c.K
+    code = code or tag(c, c.sp.get('placa', int(c.L * 1000 + c.sp['W'] * 370))); K = c.K
     if c.lod == 2: return
     for sg, zz, up in ((-1, z[0], lift[0]), (1, z[1], lift[1])):
         if zz is None: continue
@@ -387,7 +397,7 @@ def plate(c, z, w=.4, h=.13, lift=(.012, .012), code=None, xr=0.):
 
 def exhaust(c, xs, z, r=.03, back=.0, oval=1., mat=None):
     """Tailpipe with a rolled lip and a dark bore."""
-    if c.lod == 2: return
+    if c.lod == 2 or c.sp.get('eletrico'): return
     n = 20 if c.lod == 0 else 8
     for x in xs:
         p = surf(c, x, z + r + .045, 1); y = (float(c.y(c.L)) - .06 if p is None else p[1] - .050) + back; b = Builder(); b.revolve([(r * .86, -.16), (r * .92, -.10), (r, -.03), (r, .058), (r * .985, .064), (r * .93, .066), (r * .885, .060), (r * .87, .03), (r * .86, -.05)], mat or c.K['chrome'], n, 'y'); b.revolve([(r * .87, -.045), (0, -.05)], BLK, n, 'y'); c.D.merge(b, M4(np.diag([oval, 1, 1.]), (x, y, z)))

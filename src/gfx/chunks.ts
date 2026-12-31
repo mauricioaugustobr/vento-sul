@@ -28,7 +28,8 @@ export function groundBatch(chunks: Iterable<Chunk>, material: Material): ChunkB
 
 /** Terrain surface; it dips under roads and blocks so that the two never fight for the same depth. */
 export function terrainBatch(ter: Terrain, material: Material): ChunkBatch {
-  const C = 26, K = N / C, M = N + 1, W = C + 1, per = W * W + 4 * W, por = (C * C * 6 * 5) / 4 + (4 * C * 6 * 3) / 2, pos = new Float32Array(K * K * per * 3), nor = new Int8Array(K * K * per * 4), idx = new Uint32Array(K * K * por), R: Range[] = [], H = (i: number, j: number) => ter.h[Math.min(N, Math.max(0, j)) * M + Math.min(N, Math.max(0, i))];
+  // Both LODs must tile the entire active grid in even-sized sections.
+  const C = N % 26 === 0 ? 26 : 30, K = N / C, M = N + 1, W = C + 1, per = W * W + 4 * W, por = (C * C * 6 * 5) / 4 + (4 * C * 6 * 3) / 2, pos = new Float32Array(K * K * per * 3), nor = new Int8Array(K * K * per * 4), idx = new Uint32Array(K * K * por), R: Range[] = [], H = (i: number, j: number) => ter.h[Math.min(N, Math.max(0, j)) * M + Math.min(N, Math.max(0, i))];
   let base = 0, nv = 0, ni = 0; for (let b = 0; b < K; b++) for (let a = 0; a < K; a++) {
     const i0 = a * C, j0 = b * C; let y0 = 1e9, y1 = -1e9; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const h = H(i0 + i, j0 + j); y0 = Math.min(y0, h); y1 = Math.max(y1, h); } if (y1 < -9) continue;
     const put = (i: number, j: number, dy: number) => { const u = i0 + i, v = j0 + j, k = v * M + u, sx = (H(u + 1, v) - H(u - 1, v)) / (2 * CELL), sz = (H(u, v + 1) - H(u, v - 1)) / (2 * CELL), l = Math.hypot(sx, 1, sz); pos[nv * 3] = X0 + u * CELL; pos[nv * 3 + 1] = ter.h[k] - (ter.mask[k] ? 0.14 : 0) - dy; pos[nv * 3 + 2] = Z0 + v * CELL; nor[nv * 4] = (-sx / l) * 127; nor[nv * 4 + 1] = 127 / l; nor[nv * 4 + 2] = (-sz / l) * 127; nv++; }, tri = (a: number, b: number, c: number) => { idx[ni++] = a; idx[ni++] = b; idx[ni++] = c; };

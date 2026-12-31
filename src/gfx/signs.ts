@@ -38,7 +38,10 @@ export async function signAtlas(streets: string[] = [], k = 1, imoveis: Layout['
   // container marks: white paint on a clear ground
   if (casa) for (const [i, s] of ['VMRU 304418 7', 'OSTU 118260 3', 'SLTU 770415 9', 'MNVU 052291 4', 'GVTU 641903 0', 'BZCU 226087 5'].entries()) { const [x, y, w, h] = cell('cont', 204, 62); text(s, x, y, w, 34, 'Barlow Condensed', 700, '#ffffff', 0.98); text(['45G1', '22G1', '42G1'][i % 3], x + w * 0.5, y + 33, w * 0.5, 28, 'Barlow Condensed', 700, '#ffffff', 0.98); }
   if (casa) for (const [i, s] of ['VENTOMAR', 'OSTRA LINE', 'SALITRE', 'MARÉ NOVA LOG', 'GAIVOTA', 'BÚZIO CARGO', 'NÁUTICA SUL'].entries()) { const [x, y, w, h] = cell('marca', 224, 64); text(s, x, y, w, h, ['Archivo Black', 'Righteous', 'Anton', 'Archivo Black', 'Bungee', 'Alfa Slab One', 'Anton'][i], 400, '#ffffff', 0.86); }
-  cx = 0; cy += rowH + 4; rowH = 0; for (const n of streets) plate(g, n, ...cell('rua', 204, 42), text);
+  // Twelve plates per row in São Telmo, with the same aspect ratio.
+  // The denser rows leave room for all garage and pier signs on this sheet.
+  const [pw, ph] = casa ? [170, 35] : [204, 42];
+  cx = 0; cy += rowH + 4; rowH = 0; for (const n of streets) plate(g, n, ...cell('rua', pw, ph), text);
   // food stalls: a painted board with the initials of the state, the dish and a stripe in the state colours
   cx = 0; cy += rowH + 4; rowH = 0; const hx = (c: number) => '#' + c.toString(16).padStart(6, '0'), lum = (c: number) => ((c >> 16) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11) / 255;
   const daqui = new Set((CIDADE.sabores ?? []).map((q) => q[0])); SABORES.forEach((s, i) => { if (!casa && !daqui.has(s.uf)) { (cells.sabor ??= []).push([0, 0, 1, 1]); return; } const [x, y, w, h] = cell('sabor', 340, 94), [a, b] = lum(s.c1) > 0.8 ? [s.c2, s.c1] : [s.c1, s.c2], ink = lum(a) > 0.58 ? '#20160f' : '#ffffff'; g.fillStyle = '#f7efdb'; g.fillRect(x, y, w, h); g.fillStyle = hx(a); g.fillRect(x, y, 88, h); g.fillRect(x + 88, y + h - 15, w - 88, 8); g.fillStyle = hx(lum(b) > 0.9 ? 0xd9cdb2 : b); g.fillRect(x + 88, y + h - 7, w - 88, 7); text(s.uf, x, y + 5, 88, 58, 'Alfa Slab One', 400, ink, 0.84); text(s.estado, x + 2, y + 62, 84, 25, 'Barlow Condensed', 700, ink, 0.86); text(s.prato, x + 92, y + 4, w - 96, h - 20, ['Lobster', 'Righteous', 'Pacifico'][i % 3], 400, '#3a2114', i % 3 === 2 ? 0.52 : 0.6); });

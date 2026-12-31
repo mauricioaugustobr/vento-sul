@@ -1,0 +1,129 @@
+import { readFileSync, statSync } from 'node:fs';
+import { Matrix4 } from 'three';
+import { expect, it, vi } from 'vitest';
+import { model } from '../src/actors/looks.ts';
+import { CARS } from '../src/core/assets.ts';
+import { exportGame, fresh, importGame } from '../src/core/save.ts';
+import { ANUNCIOS } from '../src/game/classificados.ts';
+import { Director } from '../src/game/director.ts';
+import type { Game } from '../src/game/game.ts';
+import { veiculos } from '../src/game/shops.ts';
+import { CarDetails } from '../src/gfx/carros.ts';
+import { Fleet, Look } from '../src/gfx/fleet.ts';
+import { parseGLB, type Geo } from '../src/gfx/glb.ts';
+import { FROTA } from '../src/physics/frota.ts';
+import { SPEC } from '../src/physics/specs.ts';
+import { frota } from '../tools/frota.ts';
+import { leve } from '../tools/leves.ts';
+import { newGame } from './headless.ts';
+
+const read = async (id: string, mobile = false) => {
+  const src = readFileSync('public/assets/v/' + id + '.glb'), b = mobile ? leve('v', src) : src;
+  return parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+};
+
+it.each([false, true])('só baixa os detalhes de perto e reutiliza as vagas de GPU (celular=%s)', async mobile => {
+  const b = await frota(['br001', 'br004']), cars = new Map<string, Geo>();
+  for (const g of await parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, true)) {
+    expect(g.lod).toBe(2); cars.set(g.name + '.2', g);
+    const original = (await read(g.name.split('/')[0])).find(v => v.name === 'body' && v.lod === 2)!;
+    expect(g.idx.every((t, i) => t === original.idx[i])).toBe(true);
+    expect(g.pos.every((t, i) => t === original.pos[i])).toBe(true);
+  }
+  const fetch = vi.fn((id: string) => read(id, mobile));
+  const details = new CarDetails(cars, mobile, fetch, 1), f = new Fleet(cars, 4, details);
+  const a = new Look(f, 'br001', 0xaabbcc, 0), copy = new Look(f, 'br001', 0x777777, 0);
+  const far = new Look(f, 'br004', 0xeeeeee, 0);
+  a.pose(new Matrix4().makeTranslation(16, 4, 12), { steer: 0, spin: 0, hubs: null, bars: 0, rotor: 0 });
+  a.distance = 120; f.touch();
+  expect(fetch).not.toHaveBeenCalled();
+  a.distance = 6; copy.distance = 5; f.touch();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(a.parts.map(p => p.n)).toEqual(['body']);
+  await fetch.mock.results[0].value; f.touch();
+  expect(a.parts.some(p => p.n === 'doorL')).toBe(!mobile);
+  expect(a.parts.some(p => p.n === 'volante')).toBe(true);
+  expect(f.body.pool.ids.get('br001/body.0') === f.body.pool.ids.get('br001/body.1')).toBe(mobile);
+  expect(copy.parts.length).toBe(a.parts.length);
+  expect(f.glass.pool.ids.has('br001/glass.1')).toBe(true);
+  if (!mobile) expect(a.parts.find(p => p.n === 'doorL')!.piv.x).not.toBe(0);
+  const body = a.parts.find(p => p.n === 'body')!;
+  expect(f.body.mat[16 * body.i + 12]).toBe(16);
+  far.hero = true; f.touch();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await fetch.mock.results[1].value; f.touch();
+  expect(f.body.pool.ids.has('br001/body.0')).toBe(false);
+  expect(a.parts.map(p => p.n)).toEqual(['body']);
+  expect(f.body.mat[16 * a.parts[0].i + 12]).toBe(16);
+  expect(far.parts.some(p => p.n === 'volante')).toBe(true);
+  for (const q of [a, copy, far]) q.free();
+  expect(details.looks.size).toBe(0);
+});
+
+it('mantém as especialidades de cada bairro e põe todos os novos veículos nas ruas', () => {
+  const vistos = new Set<string>();
+  const pesados = (zone: string, cls: string) => {
+    let trucks = 0;
+    for (let i = 0; i < 10000; i++) {
+      const id = model(zone, cls, () => (i + .5) / 10000);
+      vistos.add(id);
+      if (['picape', 'van'].includes(ANUNCIOS[id]?.tipo)) trucks++;
+    }
+    return trucks;
+  };
+  expect(pesados('porto', 'rua')).toBeGreaterThan(pesados('orla', 'rua'));
+  expect(pesados('vila', 'terra')).toBeGreaterThan(pesados('vila', 'av'));
+  expect(FROTA.filter(v => !vistos.has(v.id))).toEqual([]);
+  for (const id of ['taxi', 'hum', 'magrela', 'circular', 'ferrao']) expect(vistos.has(id)).toBe(true);
+});
+
+it('oferece os 110 carros e mantém a garagem antiga no mesmo formato', () => {
+  const buyCar = vi.fn(() => true), save = fresh();
+  const shop = veiculos({} as Game, { buyCar } as unknown as Director, 'terra'), all = shop.items();
+  const tabs = shop.abas!.slice(1).flatMap((_, i) => shop.items(i + 1));
+  expect(FROTA).toHaveLength(110);
+  expect(new Set(CARS).size).toBe(CARS.length);
+  expect(all.map(i => i.pic).sort()).toEqual(tabs.map(i => i.pic).sort());
+  expect(all).toHaveLength(FROTA.length + 16);
+  expect(all.every((item, i) => i === 0 || item.price >= all[i - 1].price)).toBe(true);
+  for (const item of all) expect(statSync('public/' + item.pic).size).toBeGreaterThan(100);
+  for (const { id, preco, ano } of FROTA) {
+    expect(CARS).toContain(id);
+    expect(SPEC[id].kind).toBe('carro');
+    const item = all.find(i => i.pic === 'assets/classificados/' + id + '.webp')!;
+    expect(item.note).toContain(String(ano)); expect(item.price).toBe(preco);
+    expect(item.buy()).toBe(true);
+    const [c1, c2] = ANUNCIOS[id].cores;
+    expect(buyCar).toHaveBeenLastCalledWith(id, c1, c2, '');
+    save.garage.push({ id, c1, c2, kit: '', box: false });
+  }
+  save.garage.push({ id: 'hum', c1: 0xffffff, c2: 0, kit: 'escada', box: false });
+  expect(importGame(exportGame(save))?.garage).toEqual(save.garage);
+});
+
+it('entrega o carro, preserva a pintura e o banco do motorista ao reabrir a garagem', async () => {
+  const g = await newGame(), s = g.lay.spots.praca;
+  g.spawnPlayer('teo', s.x, s.y, s.z, 0);
+  const d = g.dir = new Director(g);
+  d.load({ ...fresh(), money: 200_000 });
+  g.traffic!.paused = true;
+  const item = veiculos(g, d, 'terra').items().find(it => it.pic?.endsWith('/br001.webp'))!;
+  expect(item.buy()).toBe(true);
+  const a = d.owned.get(0)!;
+  expect(a.id).toBe('br001');
+  expect(a.seats).toHaveLength(4);
+  expect(a.look.wheels).toHaveLength(4);
+  a.paint(0xaaddff);
+  expect(d.keep(a)).toBe(true);
+  d.load(importGame(exportGame(d.save))!);
+  expect(d.fetch(0)).toBeTruthy();
+  const b = d.owned.get(0)!;
+  expect(b.id).toBe(a.id);
+  expect(b.c1).toBe(0xaaddff);
+  expect(g.player.money).toBe(200_000 - item.price);
+  g.player.sitIn(b);
+  expect(b.look.hero).toBe(true);
+  expect(b.who[0]).toBe(g.player.me);
+  g.player.leave(true);
+  expect(b.look.hero).toBe(false);
+}, 120_000);

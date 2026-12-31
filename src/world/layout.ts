@@ -2,11 +2,13 @@
 import { Buckets, Rng, TAU, clamp, fbm2, hypot, inPoly, noise2, obbHit, segDist2, segT, type Obb, type V2 } from '../core/math.ts';
 import { SABORES } from './brasil.ts';
 import { rodoviaria, trevo } from './cidades/comum.ts';
-import { CIDADE, PITCH, ZONAS, zonaDe, HILLS, ISLE, PLACES, RUNWAY, SIZE, X0, Z0, coastline, warp } from './map.ts';
+import { CIDADE, PITCH, ZONAS, zonaDe, HILLS, ISLE, PLACES, RUNWAY, coastline, warp } from './map.ts';
 import type { Face, RoadNet } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 import { CAIS } from './casco.ts';
 import { bebidas } from './ambulantes.ts';
+import { perfilBairro, povoarBairros } from './bairros.ts';
+import { viaNova } from './telmo.ts';
 import { midia } from './midia.ts';
 import { apartamentos, type Imovel } from './imoveis.ts';
 import { PREDIOS } from './predios.ts';
@@ -50,7 +52,9 @@ export class Layout {
     this.net = net; this.ter = ter;
     for (const e of net.edges) for (let i = 0; i + 1 < e.p.length; i++) { const a = e.p[i], b = e.p[i + 1], w = e.hw + Math.max(...e.walk) + 6; this.segs.addBox(Math.min(a[0], b[0]) - w, Math.min(a[1], b[1]) - w, Math.max(a[0], b[0]) + w, Math.max(a[1], b[1]) + w, [e.id, i]); }
     if (CIDADE.monta) { this.zones(); CIDADE.monta(this); for (const [uf, at] of CIDADE.sabores ?? []) if (!this.sabor(SABORES.findIndex((s) => s.uf === uf), at)) this.apertos.push('barraca ' + uf); bebidas(this); midia(this); this.passeios(); return; }
-    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario(); this.entradas(); this.transformadores(); this.vooLivre(); this.navio(); this.saidas();
+    this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario();
+    povoarBairros(this);
+    this.entradas(); this.transformadores(); this.vooLivre(); this.navio(); this.saidas();
     // Last so that adding the signs does not move the procedurally placed buildings.
     for (const p of this.cais) this.put('placa_obra', p.x + 4.8, p.z - 5.8, Math.PI, { s: 0.84 });
     this.imoveis = apartamentos(this); bebidas(this); midia(this);
@@ -70,8 +74,8 @@ export class Layout {
   roadDist(x: number, z: number, withWalk = true): number { let m = 99; for (const [id, i] of this.segs.at(x, z)) { const e = this.net.edges[id], a = e.p[i], b = e.p[i + 1], d = Math.sqrt(segDist2(x, z, a[0], a[1], b[0], b[1])), right = (x - a[0]) * -(b[1] - a[1]) + (z - a[1]) * (b[0] - a[0]) > 0; m = Math.min(m, d - e.hw - (withWalk ? e.walk[right ? 0 : 1] : 0)); } return m; }
   /** Goes away from the road, a step at a time, until there are `d` metres to its edge. */
   afasta(x: number, z: number, d: number): V2 { for (let n = 0; n < 60 && this.roadDist(x, z) < d; n++) { let b: V2 = [x, z], m = -1e9; for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU, q: V2 = [x + Math.cos(a) * 1.2, z + Math.sin(a) * 1.2], v = this.roadDist(q[0], q[1]); if (v > m) { m = v; b = q; } } [x, z] = b; } return [x, z]; }
-  blockAt(x: number, z: number): Block | null { for (const b of this.blocks) { const m = (this.largo.get(b) ?? this.mede(b)); if (Math.abs(x - b.cx) < m && Math.abs(z - b.cz) < m && inPoly(b.poly, x, z)) return b; } return null; }
-  private largo = new Map<Block, number>(); private mede(b: Block): number { let m = 0; for (const p of b.poly) m = Math.max(m, Math.abs(p[0] - b.cx), Math.abs(p[1] - b.cz)); this.largo.set(b, m); return m; }
+  private quadras = new Buckets<Block>(96);
+  blockAt(x: number, z: number): Block | null { for (const b of this.quadras.at(x, z)) if (inPoly(b.poly, x, z)) return b; return null; }
   /** Walkable ground: terrain plus the raised city slabs. */
   ground(x: number, z: number): number { return this.ter.y(x, z) + (this.blockAt(x, z) ? 0.15 : 0); }
   isFree(b: Obb, pad = 0): boolean { let ok = true; this.occ.near(b[0], b[1], 34, (o) => { if (ok && obbHit(b, o, pad)) ok = false; }); return ok; }
@@ -104,7 +108,10 @@ export class Layout {
     for (const f of this.net.faces) {
       if (!f.block) continue; let cx = 0, cz = 0; for (const p of f.poly) { cx += p[0]; cz += p[1]; } cx /= f.poly.length; cz /= f.poly.length;
       const zone: Zone = CIDADE.quadra ? CIDADE.quadra(cx, cz) : cz > 245 && cx < 385 ? 'velha' : cz > 245 ? 'marina' : cx > 695 ? 'orla' : cz < -310 ? 'vila' : cx < 150 ? 'sope' : 'centro';
-      this.blocks.push({ id: this.blocks.length, f, poly: f.poly, inner: f.inner, y: f.poly.map((p) => this.ter.y(p[0], p[1])), zone, cx, cz });
+      const b = { id: this.blocks.length, f, poly: f.poly, inner: f.inner, y: f.poly.map((p) => this.ter.y(p[0], p[1])), zone, cx, cz };
+      const X = f.poly.map(p => p[0]), Z = f.poly.map(p => p[1]);
+      this.quadras.addBox(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z), b);
+      this.blocks.push(b);
     }
   }
   /** The street front (half-edge) of a block closest to a direction seen from its centre. */
@@ -152,6 +159,7 @@ export class Layout {
     };
     const towers = ['tor_a', 'tor_b', 'tor_c', 'tor_d', 'tor_e'], sites: [number, number, number][] = [[332, -50, 0], [448, -150, 1], [560, -50, 2], [560, 50, 3], [332, 175, 4], [448, -250, 0], [560, -150, 1], [218, -50, 2], [660, 175, 3]]; const tb = new Map<number, string>(); for (const s of sites) tb.set(this.at(s[0], s[1]).id, towers[s[2]]);
     for (const b of this.blocks) {
+      if (CIDADE.id === 'saotelmo' && perfilBairro(b.cx, b.cz)) continue;
       if (b.zone === 'parque' || b.zone === 'praca') continue; const tw = tb.get(b.id); if (tw) { const m = PREFABS[tw], he = this.front(b, r.chance(0.5) ? 1 : -1, r.chance(0.5) ? 0.6 : -0.6); for (let k = 0; k < 20; k++) { const e = this.net.edges[he >> 1], p = this.pose(he, clamp(r.range(0.3, 0.7) * e.len, m.w / 2 + 4, e.len - m.w / 2 - 4), m.d, 4 + k * 0.4); if (this.fits(b, tw, p[0], p[1], p[2], 1, 2)) { this.building(tw, p[0], p[1], p[2]); break; } } }
       if (b.cx > 380 && b.cx < 520 && b.cz > -110 && b.cz < 5) continue; // tower plaza
       const list = T[b.zone], tight = b.zone === 'velha', order = b.f.loop.slice().sort((p, q) => this.rank(q) - this.rank(p));
@@ -178,6 +186,7 @@ export class Layout {
     const big = new Buckets<Obb>(40); for (const i of this.inst) { const m = PREFABS[i.n], q: Obb = [i.x, i.z, (m.w * i.s) / 2, (m.d * i.s) / 2, i.r]; if (m.w * m.d * i.s * i.s > 30) big.add(i.x, i.z, q); }
     const courts: Obb[] = [], TILE = pal('d8a58c c9b79c b7c0b2 d9c08e c98f7a e0d4bd');
     for (const b of this.blocks) {
+      if (CIDADE.id === 'saotelmo' && perfilBairro(b.cx, b.cz)) continue;
       if (b.zone === 'parque' || b.zone === 'praca' || (!CIDADE.monta && b.cx > 380 && b.cx < 520 && b.cz > -110 && b.cz < 5)) continue;
       const r = new Rng(9000 + b.id * 31), d = this.net.dir(b.f.loop[0], 20), a = Math.atan2(-d[1], d[0]), O = { x: b.cx, z: b.cz, r: a }, used: Obb[] = [];
       const rect = (o: Obb): V2[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => this.local({ x: o[0], z: o[1], r: o[4] }, p * o[2], q * o[3])), inside = (o: Obb) => rect(o).every((p) => inPoly(b.inner, p[0], p[1]));
@@ -315,16 +324,24 @@ export class Layout {
   }
 
   // ---- pavements
-  furniture() {
+  furniture(novas = false) {
     const r = this.rng, KEEP = /orelhao|hidrante|banca|cacamba|cavalete|cone/, doors = Object.values(this.spots); // nothing bulky in front of doors and story places
     for (let he = 0; he < this.net.edges.length * 2; he++) {
+      if (CIDADE.id === 'saotelmo' && viaNova(this.net.edges[he >> 1].name) !== novas) continue;
       const e = this.net.edges[he >> 1], wk = e.walk[he & 1], y = (p: number[]) => p[2] + (wk ? 0.15 : 0), t0 = this.net.trimStart(he) + 1, t1 = e.len - this.net.trimEnd(he) - 1, yaw = (s: number) => { const t = this.net.dir(he, s); return Math.atan2(t[1], -t[0]); }; if (e.bridge) continue;
-      const mid = this.net.at(he, e.len / 2, e.hw + 2), est = CIDADE.rua?.(mid[0], mid[1]), old = est ? est.antiga : mid[1] > 245 && mid[0] < 385;
+      const mid = this.net.at(he, e.len / 2, e.hw + 2), est = novas ? perfilBairro(mid[0], mid[1]) : CIDADE.rua?.(mid[0], mid[1]), old = est ? est.antiga : mid[1] > 245 && mid[0] < 385;
       if (!wk) { // guard rails on the drop side of open roads
         for (let s = Math.max(3, this.net.trimStart(he) + 3); s < e.len - this.net.trimEnd(he) - 3; s += 4) { const p = this.net.at(he, s, e.hw + 0.7), q = this.net.at(he, s, e.hw + 9); if (p[2] - this.ter.y(q[0], q[1]) > 2 && this.roadDist(q[0], q[1]) > 2) this.put('guardrail', p[0], p[1], yaw(s) + Math.PI, { y: p[2] - 0.05, solid: false }); } if (e.cls === 'rod') for (let s = 20 + (he & 1) * 25; s < e.len - 10; s += 50) { const p = this.net.at(he, s, e.hw + 1.7); this.tryPut('poste_s', p[0], p[1], yaw(s), 0, { y: p[2] - 0.1 }); } continue; }
       // lamps: both sides of avenues, alternating on streets, lanterns in the old town
-      const gap = e.cls === 'av' ? 28 : 34, off = e.hw + 0.75; for (let s = t0 + 5 + (e.cls === 'av' ? 0 : (he & 1) * 15); s < t1 - 3; s += old ? 21 : gap) { const p = this.net.at(he, s, off); this.put(old ? 'lanterna' : 'poste_s', p[0], p[1], yaw(s), { y: y(p) }); }
-      const item = (n: string, s: number, o: number, turn = 0, opt = {}) => { if (s < t0 + 2 || s > t1 - 2) return null; const p = this.net.at(he, s, o); if (KEEP.test(n) && doors.some((d) => Math.hypot(d.x - p[0], d.z - p[1]) < 11)) { r.next(); return null; } return this.tryPut(n, p[0], p[1], yaw(s) + turn, 0.15, { y: y(p), ...opt }); };
+      const gap = e.cls === 'av' ? 28 : 34, off = e.hw + 0.75; for (let s = t0 + 5 + (e.cls === 'av' ? 0 : (he & 1) * 15); s < t1 - 3; s += old ? 21 : gap) { const p = this.net.at(he, s, off); if (novas && !this.isFree([p[0], p[1], 0.25, 0.25, 0])) continue; this.put(old ? 'lanterna' : 'poste_s', p[0], p[1], yaw(s), { y: y(p) }); }
+      const item = (n: string, s: number, o: number, turn = 0, opt = {}) => {
+        if (s < t0 + 2 || s > t1 - 2) return null;
+        // The stone lanes have no parking strip for skips or road works.
+        if (novas && e.cls === 'pedra' && o < e.hw) { r.next(); return null; }
+        const p = this.net.at(he, s, o);
+        if (KEEP.test(n) && doors.some((d) => Math.hypot(d.x - p[0], d.z - p[1]) < 11)) { r.next(); return null; }
+        return this.tryPut(n, p[0], p[1], yaw(s) + turn, 0.15, { y: y(p), ...opt });
+      };
       const trees = est?.quanto ?? (old ? 0.25 : e.cls === 'av' ? 0.95 : 0.7), kinds = est ? est.arvores : mid[0] > 640 ? ['coq_a', 'coq_c', 'palm_a'] : mid[1] < -300 ? ['arv_f', 'arv_c', 'arv_e', 'arv_e', 'arv_a'] : ['arv_c', 'arv_e', 'arv_e', 'arv_f', 'palm_a', 'arv_a']; if (wk < 8) for (let s = t0 + 12; s < t1 - 6; s += 14) if (r.chance(trees)) { const n = r.pick(kinds), p = this.net.at(he, s, e.hw + 0.95), m = 0.45; if (this.isFree([p[0], p[1], m, m, 0], 0.5)) { if (this.diante(p[0], p[1])) { r.next(); r.next(); continue; } this.put(n, p[0], p[1], r.next() * TAU, { y: y(p), list: this.plants, solid: false, s: r.range(0.72, 0.95) }); this.reserve([p[0], p[1], m, m, 0]); } }
       item('lixeira', t0 + r.range(6, 9), off); if (r.chance(0.5)) item('hidrante', r.range(t0, t1), off); if (r.chance(0.35)) item('orelhao', r.range(t0, t1), off + 0.3, Math.PI); if (r.chance(0.25)) { const s = r.range(t0 + 8, t1 - 8), i = item('banca', s, e.hw + (wk < 3.6 ? 1.1 : 1.4) /* on a narrow pavement it stands at the kerb, so that one gets past behind it */, Math.PI, { c1: r.pick(PAL.hotel2) }); if (i) this.bancas.push({ i, he, s }); } if (r.chance(0.6)) item('banco', r.range(t0, t1), off + 0.2, Math.PI); if (r.chance(0.18) && e.cls !== 'av') { const s = r.range(t0 + 6, t1 - 6); item('cacamba', s, e.hw - 1.05, 0, { y: this.net.at(he, s)[2] }); /* Ground.settle puts its feet on the road */ } if (e.cls === 'av' && r.chance(0.55)) { const q = item('ponto', clamp(e.len * 0.62, t0 + 8, t1 - 8), e.hw + 1.5, Math.PI); if (q) this.spots['ponto' + he] = { x: q.x, y: q.y, z: q.z, r: q.r }; } if (r.chance(0.4)) for (let k = 0; k < 3; k++) item('fradinho', t0 + 1.6 + k * 1.5, e.hw + 0.4); if (!old && r.chance(0.16) && e.cls !== 'av') { const s = r.range(t0 + 10, t1 - 10); for (const k of [0, 1, 2]) item(k === 1 ? 'cavalete' : 'cone', s + k * 1.7, e.hw - 1.4, 0, { y: this.net.at(he, s)[2], c1: C('e76f51') }); }
       // sign posts and signals at the far corner
@@ -337,8 +354,10 @@ export class Layout {
 
   // ---- open country
   wild() {
-    const r = this.rng, step = 9.5; for (let z = Z0 + 40; z < Z0 + SIZE - 40; z += step) for (let x = X0 + 40; x < X0 + SIZE - 40; x += step) {
+    // Preserve the sample points and density of São Telmo's original 2.6 km square.
+    const r = this.rng, step = 9.5; for (let z = -1210; z < 1310; z += step) for (let x = -1260; x < 1260; x += step) {
       const px = x + r.range(-4, 4), pz = z + r.range(-4, 4), d = this.ter.shore(px, pz); if (d < 7) continue; const h = this.ter.y(px, pz), kind = this.ter.kindAt(px, pz); if (h < 1.2 || (kind === 0 && d < 58) || (kind === 2 && pz > 488 && px > -300)) continue; const rd = this.roadDist(px, pz); if (rd < 2.2) continue;
+      if (perfilBairro(px, pz) && this.blockAt(px, pz)) continue;
       if (px > 150 && px < 830 && pz > -606 && pz < 490) { if (this.blockAt(px, pz)) continue; } else if (px > -72 && px < 170 && pz > -300 && pz < 490 && this.blockAt(px, pz)) continue; if (pz < -716 && px > -200 && px < 735 && pz > -1000 && !(pz < -915 && r.chance(0.15))) { if (r.chance(0.2) && this.isFree([px, pz, 1, 1, 0], 1)) this.put('capim', px, pz, r.next() * 6, { list: this.plants, solid: false, y: this.ter.y(px, pz), s: r.range(0.8, 1.5) }); continue; }
       const sl = this.ter.slope(px, pz), f = fbm2(px / 115 + 3, pz / 115 + 8, 3), isl = hypot(px - ISLE.x, pz - ISLE.z) < 200, up = h > 78; let p = clamp((f - 0.4) * 4.2, 0.05, 0.9); if (rd < 14) p *= 0.55; if (isl) p = 0.35; if (sl > 0.85) { if (r.chance(0.16)) this.put(r.pick(['ped_a', 'ped_b', 'ped_d']), px, pz, r.next() * 6, { list: this.plants, solid: false, y: this.ter.y(px, pz) - 0.7, s: r.range(0.8, 1.7) }); continue; }
       if (r.chance(p)) { const n = up ? r.weighted([['arauc', 4], ['arv_d', 2], ['arv_a', 1.5], ['arv_e', 1]] as const) : r.weighted([["arv_a", 4], ["arv_b", 1], ["arv_d", 4], ["arv_c", 0.9], ["arv_e", 2.4], ['palm_a', 1.6], ['banana', 1.1], ['coq_b', isl ? 5 : 0.5]] as const); if (this.isFree([px, pz, 1.6, 1.6, 0], 0.8)) { this.put(n, px, pz, r.next() * TAU, { list: this.plants, solid: false, y: this.ter.y(px, pz) - 0.12 - sl * 0.4, s: r.range(0.85, 1.4) }); this.reserve([px, pz, 0.9, 0.9, 0]); } }

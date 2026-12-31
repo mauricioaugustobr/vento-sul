@@ -3,21 +3,21 @@ import { clamp, hypot, lerp, sat, segDist2, segT, smooth } from '../core/math.ts
 import { CELL, CIDADE, N, SIZE, X0, Z0, baseHeight, coastDist, shore } from './map.ts';
 import type { RoadNet } from './roads.ts';
 
-const M = N + 1;
 export class Terrain {
-  h = new Float32Array(M * M);
+  private readonly stride = N + 1;
+  h = new Float32Array(this.stride * this.stride);
   /** Signed distance to the shore, clamped to +-127 m. */
-  d = new Float32Array(M * M);
-  kind = new Uint8Array(M * M);
+  d = new Float32Array(this.stride * this.stride);
+  kind = new Uint8Array(this.stride * this.stride);
   /** 0 = untouched ground, 1 = under a road or block (the visual mesh dips there). */
-  mask = new Uint8Array(M * M);
+  mask = new Uint8Array(this.stride * this.stride);
 
   constructor(net: RoadNet) { this.natural(); this.carve(net); }
-  idx(i: number, j: number) { return j * M + i; }
+  idx(i: number, j: number) { return j * this.stride + i; }
 
   private natural() {
     // exact shore distances on a coarse grid, refined only near the water
-    const K = 5, m = N / K + 1, cd = new Float32Array(m * m), ck = new Uint8Array(m * m);
+    const M = this.stride, K = 5, m = N / K + 1, cd = new Float32Array(m * m), ck = new Uint8Array(m * m);
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { cd[j * m + i] = coastDist(X0 + i * K * CELL, Z0 + j * K * CELL); ck[j * m + i] = shore.kind; }
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       const u = i / K, v = j / K, a = Math.min(m - 2, u | 0), b = Math.min(m - 2, v | 0), q = b * m + a, fu = u - a, fv = v - b; let d = lerp(lerp(cd[q], cd[q + 1], fu), lerp(cd[q + m], cd[q + m + 1], fu), fv), k = ck[q]; const x = X0 + i * CELL, z = Z0 + j * CELL;
@@ -27,7 +27,7 @@ export class Terrain {
   }
 
   private carve(net: RoadNet) {
-    const w = new Float32Array(M * M).fill(1e9), y = new Float32Array(M * M), soft = new Float32Array(M * M);
+    const M = this.stride, w = new Float32Array(M * M).fill(1e9), y = new Float32Array(M * M), soft = new Float32Array(M * M);
     for (const e of net.edges) {
       if (e.bridge) continue; const sf = e.c.city ? 10 : 26, R = e.hw + Math.max(e.walk[0], e.walk[1]) + sf + 4;
       for (let k = 0; k + 1 < e.p.length; k++) {
@@ -41,14 +41,14 @@ export class Terrain {
   /** Height on the exact triangle used by the physics height field (diagonal from the north-west to the south-east corner). */
   y(x: number, z: number): number {
     if (CIDADE.longe && (x < X0 || z < Z0 || x > X0 + SIZE || z > Z0 + SIZE)) return this.longe(x, z);
-    const u = clamp((x - X0) / CELL, 0, N - 1e-4), v = clamp((z - Z0) / CELL, 0, N - 1e-4), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * M + i, h = this.h, p = h[o], q = h[o + M + 1];
+    const M = this.stride, u = clamp((x - X0) / CELL, 0, N - 1e-4), v = clamp((z - Z0) / CELL, 0, N - 1e-4), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * M + i, h = this.h, p = h[o], q = h[o + M + 1];
     return a > b ? p + (h[o + 1] - p) * a + (q - h[o + 1]) * b : p + (h[o + M] - p) * b + (q - h[o + M]) * a;
   }
   /** Beyond the edge the country goes on: from the height at the edge over to the distant relief. */
   longe(x: number, z: number): number { const a = clamp(x, X0, X0 + SIZE), b = clamp(z, Z0, Z0 + SIZE), d = hypot(x - a, z - b); return lerp(this.y(a, b), CIDADE.longe!(x, z), smooth(0, 380, d)); }
   /** Unnormalised slope: out = [dh/dx, dh/dz]. */
   slope(x: number, z: number): number { const e = 3, a = (this.y(x + e, z) - this.y(x - e, z)) / (2 * e), b = (this.y(x, z + e) - this.y(x, z - e)) / (2 * e); return hypot(a, b); }
-  shore(x: number, z: number): number { const i = clamp(Math.round((x - X0) / CELL), 0, N), j = clamp(Math.round((z - Z0) / CELL), 0, N); return this.d[j * M + i]; }
-  kindAt(x: number, z: number): number { const i = clamp(Math.round((x - X0) / CELL), 0, N), j = clamp(Math.round((z - Z0) / CELL), 0, N); return this.kind[j * M + i]; }
+  shore(x: number, z: number): number { const i = clamp(Math.round((x - X0) / CELL), 0, N), j = clamp(Math.round((z - Z0) / CELL), 0, N); return this.d[this.idx(i, j)]; }
+  kindAt(x: number, z: number): number { const i = clamp(Math.round((x - X0) / CELL), 0, N), j = clamp(Math.round((z - Z0) / CELL), 0, N); return this.kind[this.idx(i, j)]; }
 }
 export { sat };

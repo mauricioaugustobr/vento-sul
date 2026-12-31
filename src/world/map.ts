@@ -1,6 +1,7 @@
 // The map of the city being played: coast, relief, roads and places. São Telmo is written down here; the other cities live in ./cidades and are put in its place by `usaMapa` before the world is built.
 // Metres; x = east, y = up, z = south.
 import { clamp, fbm2, hypot, inPoly, lerp, noise2, sat, segDist2, segT, smooth, spline, type V2 } from '../core/math.ts';
+import { BAIRROS_NOVOS, bairroNovo, COSTA_NORTE, COSTA_SUL, LAGOA, NOVAS_VIAS, POVO_NOVO, quadraTelmo, RELEVO_NOVO, TERRACOS } from './telmo.ts';
 
 export const SEA = 0;
 /** River (a line with a width, or one width per point) or lake (an outline). `k`: kind of shore as in the coast, 0 beach, 1 cliff, 2 quay, 3 mud, 6 a pool between dunes. */
@@ -40,14 +41,24 @@ export interface Cidade {
   /** a railway with its steam train */ trem?: import('../game/trem.ts').Linha; /** and other rides on lines of their own */ trens?: import('../game/trem.ts').Linha[];
   /** Fills the map: called by Layout in place of the steps of São Telmo. */ monta?: (L: import('./layout.ts').Layout) => void;
 }
-export const X0 = -1300, Z0 = -1250, CELL = 5, N = 520, SIZE = N * CELL;          // height grid: N cells per side
+// Keep the original 5 m samples and world centre. São Telmo's side is √3 ×
+// the original, rounded to the nearest 25 m shore sample and even terrain tile.
+export const CELL = 5;
+const TELMO = 900, STANDARD = 520;
+export let N = TELMO, SIZE = N * CELL, X0 = -SIZE / 2, Z0 = 50 - SIZE / 2;
+function setGrid(c: Cidade) {
+  N = c.id === 'saotelmo' ? TELMO : STANDARD;
+  SIZE = N * CELL;
+  X0 = -SIZE / 2;
+  Z0 = 50 - SIZE / 2;
+}
 
 /** Coast of the main land, clockwise seen from above. Third value: shore type (0 beach, 1 cliff, 2 quay, 3 mangrove). */
 const COAST: [number, number, number][] = [
-  [-1000, -820, 1], [-800, -980, 1], [-500, -1060, 1], [-250, -1090, 1], [200, -1105, 1], [600, -1100, 1], [790, -1050, 1], [850, -950, 1], [830, -820, 1], [790, -700, 0], [800, -600, 0],
+  ...COSTA_NORTE,
   [845, -480, 0], [872, -360, 0], [886, -200, 0], [892, 0, 0], [886, 200, 0], [868, 350, 0], [838, 450, 0], [780, 505, 2], [740, 520, 2], [545, 524, 2], [520, 560, 2], [505, 640, 2], [380, 640, 2], [100, 640, 2], [-200, 640, 2], [-318, 638, 2],
-  [-338, 560, 3], [-392, 505, 3], [-420, 440, 3], [-500, 400, 3], [-610, 425, 3], [-652, 520, 3], [-628, 640, 1], [-585, 760, 1], [-566, 880, 1], [-620, 1000, 1], [-750, 1062, 1], [-880, 1050, 1], [-985, 960, 1],
-  [-1080, 830, 1], [-1160, 640, 1], [-1205, 400, 1], [-1215, 100, 1], [-1200, -200, 1], [-1165, -500, 1], [-1090, -700, 1],
+  [-338, 560, 3], [-392, 505, 3], [-420, 440, 3], [-500, 400, 3], [-610, 425, 3], [-652, 520, 3], [-628, 640, 1], [-585, 760, 1], [-566, 880, 1], [-620, 1000, 1], [-750, 1062, 1],
+  ...COSTA_SUL,
 ];
 const ILHA = { x: 640, z: 930, r: 150 }, LONGE = { x: 1e6, z: 1e6, r: 1 };
 
@@ -58,6 +69,7 @@ const MONTES: Hill[] = [
   { x: -1020, z: -370, r: 280, h: 84, az: 1.25 }, { x: -1030, z: -20, r: 290, h: 100, az: 1.2 }, { x: -1000, z: 300, r: 260, h: 78, az: 1.1 }, { x: -900, z: -640, r: 260, h: 60 },
   { x: -930, z: 900, r: 210, h: 30 }, { x: -780, z: 930, r: 260, h: 24 }, { x: -560, z: -780, r: 300, h: 42 }, { x: -600, z: 130, r: 220, h: 34 }, { x: -520, z: -420, r: 230, h: 30 },
   { x: 150, z: 372, r: 200, h: 6 },
+  ...RELEVO_NOVO,
 ];
 
 let coastPts: V2[] = [], coastKind: number[] = [], isle: V2[] = [], agua: { p: V2[]; w: number[] | null; k: number; x0: number; z0: number; x1: number; z1: number }[] = [];
@@ -90,6 +102,7 @@ export function coastDist(x: number, z: number): number {
 /** Flat areas: [x0, z0, x1, z1, height, soft margin]. */
 const PLANOS: [number, number, number, number, number, number][] = [
   [-215, -1000, 760, -690, 11, 55], [-300, 500, 500, 640, 3.4, 30], [560, 470, 760, 520, 3.4, 20], [600, 890, 690, 955, 13, 30], [-232, -232, -150, -168, 58, 26], [-960, 870, -905, 925, 32, 22], /* bus station, helicopter pad on the island */ [-46, -712, 6, -666, 9.0, 14], [692, 918, 728, 950, 12.9, 12],
+  ...TERRACOS,
 ];
 
 /** Natural ground before roads are carved in. */
@@ -144,6 +157,7 @@ const RUAS: RoadDef[] = [
   { n: 'Estrada da Candeia', c: 'est', curve: true, p: [[-60, -100], [-105, -60], [-130, 10], [-180, 70], [-262, 112], [-350, 122], [-440, 90], [-490, 20], [-502, -70], [-478, -160], [-418, -222], [-335, -236], [-262, -206], [-222, -140], [-222, -70], [-268, -14], [-345, 6], [-410, -34], [-420, -104], [-374, -146], [-338, -130]] },
   { n: 'Rua do Atalho', c: 'est', curve: true, p: [[-60, -300], [-120, -380], [-170, -470], [-215, -560], [-280, -636]] },
   { n: 'Acesso do Aeroclube', c: 'rua', p: [[390, -668], [390, -716]] },
+  ...NOVAS_VIAS,
 ];
 
 /** Named places used by missions, the phone GPS and the minimap. */
@@ -156,6 +170,7 @@ const PISTA: Pista = { x0: -180, x1: 720, z: -870, w: 32, y: 11 };
 /** District name for the HUD. */
 export const district = (x: number, z: number): string => CIDADE.bairro(x, z);
 function bairro(x: number, z: number): string {
+  const novo = bairroNovo(x, z); if (novo) return novo;
   if (hypot(x - ILHA.x, z - ILHA.z) < 210) return 'Ilha do Forte';
   if (z < -690 && x > -260) return 'Campo dos Ventos';
   if (hypot(x + 350, z + 100) < 300) return 'Morro da Candeia';
@@ -176,16 +191,17 @@ export interface Zona { nome: string; x: number; z: number; hx: number; hz: numb
 const ZONAS_ST: Zona[] = [
   { nome: 'Cidade Velha', x: 180, z: 370, hx: 270, hz: 120 }, { nome: 'Centro Novo', x: 380, z: -30, hx: 280, hz: 280 }, { nome: 'Orla Dourada', x: 765, z: -65, hx: 105, hz: 550 }, { nome: 'Vila das Dunas', x: 375, z: -450, hx: 285, hz: 140 },
   { nome: 'Sopé', x: 5, z: -30, hx: 95, hz: 280 }, { nome: 'Morro da Candeia', x: -350, z: -100, hx: 235, hz: 235 }, { nome: 'Cais do Norte', x: 90, z: 565, hx: 420, hz: 75 }, { nome: 'Marina', x: 650, z: 540, hx: 145, hz: 55 },
+  ...BAIRROS_NOVOS,
 ];
 export const zonaDe = (x: number, z: number): Zona | null => ZONAS.find((q) => q.nome === district(x, z) && Math.abs(x - q.x) < q.hx && Math.abs(z - q.z) < q.hz) ?? null;
 export const outOfMap = (x: number, z: number) => Math.max(0, Math.max(X0 + 60 - x, x - (X0 + SIZE - 60), Z0 + 60 - z, z - (Z0 + SIZE - 60)));
 
 // ---- the city in use
-export const SAO_TELMO: Cidade = { id: 'saotelmo', nome: 'São Telmo', lajes: [[12, 497, 502, 639.6, 3.43, 'patio'], [548, 497, 770, 521, 3.44, 'calcada']], costa: COAST, ilha: ILHA, rios: [], montes: MONTES, planos: PLANOS, ruas: RUAS, dobra, lugares: LUGARES, pista: PISTA, campo: { x: -178, y: 58, z: -203, l: 23.4, w: 14.6 }, bairro, zonas: ZONAS_ST };
+export const SAO_TELMO: Cidade = { id: 'saotelmo', nome: 'São Telmo', lajes: [[12, 497, 502, 639.6, 3.43, 'patio'], [548, 497, 770, 521, 3.44, 'calcada']], costa: COAST, ilha: ILHA, rios: [LAGOA], montes: MONTES, planos: PLANOS, ruas: RUAS, dobra, lugares: LUGARES, pista: PISTA, campo: { x: -178, y: 58, z: -203, l: 23.4, w: 14.6 }, bairro, zonas: ZONAS_ST, quadra: quadraTelmo, povo: POVO_NOVO };
 export let CIDADE: Cidade = SAO_TELMO, ISLE: { x: number; z: number; r: number } = ILHA, HILLS = MONTES, FLATS = PLANOS, ROADS = RUAS, PLACES = LUGARES, RUNWAY: Pista = PISTA, ZONAS = ZONAS_ST;
 /** The football pitch: beaten earth with lime lines. `l` and `w` are half sizes. */
 export let PITCH = SAO_TELMO.campo!;
 /** Puts another city in place. Everything that reads the map afterwards sees the new one. */
-export function usaMapa(c: Cidade) { CIDADE = c; ISLE = c.ilha ?? LONGE; HILLS = c.montes; FLATS = c.planos; ROADS = c.ruas; PLACES = c.lugares; RUNWAY = c.pista ?? { x0: 1e6, x1: 1e6, z: 1e6, w: 1, y: 0 }; ZONAS = c.zonas; PITCH = c.campo ?? { x: 1e6, y: 0, z: 1e6, l: 1, w: 1 }; buildCoast(); }
+export function usaMapa(c: Cidade) { setGrid(c); CIDADE = c; ISLE = c.ilha ?? LONGE; HILLS = c.montes; FLATS = c.planos; ROADS = c.ruas; PLACES = c.lugares; RUNWAY = c.pista ?? { x0: 1e6, x1: 1e6, z: 1e6, w: 1, y: 0 }; ZONAS = c.zonas; PITCH = c.campo ?? { x: 1e6, y: 0, z: 1e6, l: 1, w: 1 }; buildCoast(); }
 buildCoast();
 export { clamp, sat };

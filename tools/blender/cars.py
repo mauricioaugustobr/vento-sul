@@ -235,9 +235,10 @@ def boiadeiro():
         for sd in (1, -1):
             c.D.box((sd * .52, yr + .06, .626), (.50, .125, .010), BLACK, .004, 1); c.D.tube([(sd * .40, c.y(.10), .47), (sd * .40, c.y(-.08), .465), (sd * .40, c.y(-.10), .50), (sd * .40, c.y(-.06), .525)], .012, Mat('c8452e', .4), 8 if lo == 0 else 4)
             c.D.tube(catmull([(sd * .80, c.y(1.25), .45), (sd * .93, c.y(1.45), .42), (sd * .94, c.y(2.4), .42), (sd * .93, c.y(3.35), .42), (sd * .80, c.y(3.55), .45)], 4), .038, TRIM, 12 if lo == 0 else 5); [c.D.box((sd * .945, c.y(v), .455), (.095, .42, .012), Mat('2b2c2f', .8), .004, 1) for v in (1.92, 2.85)]
-            c.D.tube(catmull([(sd * .74, c.y(3.56), 1.17), (sd * .715, c.y(3.60), 1.45), (sd * .66, c.y(3.61), 1.70), (sd * .50, c.y(3.61), 1.79), (0, c.y(3.61), 1.80)], 4), .034, Mat('b4b8bc', .22, 1), 12 if lo == 0 else 5); c.D.tube([(sd * .70, c.y(3.61), 1.50), (sd * .74, c.y(4.10), 1.17)], .024, Mat('b4b8bc', .22, 1), 10 if lo == 0 else 4)
+            if not c.sp.get('duas_portas'):
+                c.D.tube(catmull([(sd * .74, c.y(3.56), 1.17), (sd * .715, c.y(3.60), 1.45), (sd * .66, c.y(3.61), 1.70), (sd * .50, c.y(3.61), 1.79), (0, c.y(3.61), 1.80)], 4), .034, Mat('b4b8bc', .22, 1), 12 if lo == 0 else 5); c.D.tube([(sd * .70, c.y(3.61), 1.50), (sd * .74, c.y(4.10), 1.17)], .024, Mat('b4b8bc', .22, 1), 10 if lo == 0 else 4)
             c.D.box((sd * .695, c.y(4.10), .80), (.17, .98, .24), Mat('1c1c1f', .7), .06, 3 if lo == 0 else 1); [c.D.box((sd * .86, c.y(a), .43), (.20, .010, .22), BLACK, .003, 1) for a in (1.46, 4.61)]
-            if lo == 0:
+            if lo == 0 and not c.sp.get('duas_portas'):
                 b = Builder(); b.revolve([(0, -.05), (.05, -.045), (.078, -.02), (.085, .02), (.080, .03), (.074, .024)], TRIM, 20, 'z'); b.revolve([(.075, .022), (.05, .030), (0, .033)], HEAD, 20, 'z'); c.D.merge(b, kit.M4(np.c_[[1, 0, 0], [0, 0, 1], [0, -1, 0]], (sd * .30, c.y(3.555), 1.885))); c.D.tube([(sd * .30, c.y(3.60), 1.80), (sd * .30, c.y(3.59), 1.86)], .012, TRIM, 8)
                 [c.D.tube([(sd * .775, c.y(v) - .03, 1.02), (sd * .755, c.y(v), 1.00), (sd * .775, c.y(v) + .03, 1.02)], .006, STL, 6) for v in (3.75, 4.92)]
         for x in np.linspace(-.54, .54, 7): c.D.box((x, c.y(4.33), .705), (.05, 1.5, .025), Mat('1c1c1f', .7), .008, 1)
@@ -499,9 +500,19 @@ def carreto():
         c.D.box((0, yr + .05, .40), (1.80, .16, .12), TRIM, .035, 3 if lo == 0 else 1); c.D.box((0, yr + .055, .463), (1.10, .11, .010), Mat('2b2c2f', .8), .004, 1); c.both('x', [(3.20, 1.196), (4.72, 1.196), (4.72, 1.232), (3.20, 1.232)], TRIM, off=.010, thick=.016, nu=20 if lo == 0 else 6, nv=4)
         c.both('x', [(1.52, .60), (3.40, .61), (3.40, .69), (1.52, .68)], BLACK, off=.012, thick=.016, nu=18 if lo == 0 else 6, nv=4, round_=.0)
         if lo == 0:
-            for sd in (1, -1): [c.D.tube([(sd * .912, yr - .035, z - .035), (sd * .912, yr - .035, z + .035)], .013, PAINT, 8) for z in (.76, 1.32, 1.92)]; c.D.tube([(sd * .06, yr + .012, 1.02), (sd * .06, yr + .034, 1.04), (sd * .06, yr + .034, 1.20), (sd * .06, yr + .012, 1.22)], .009, TRIM, 8)
+            for sd in (1, -1):
+                for z in (.76, 1.32, 1.92):
+                    x, y = sd * .912, yr - .035
+                    if c.sp.get('base') == 'carreto':
+                        # The upper hinges follow the taper of the cargo doors.
+                        x = sd * (.83 if z > 1.5 else .855)
+                        hit, _ = c.hit('y', x, z)
+                        if hit is None: continue
+                        y = hit[1] + .004
+                    c.D.tube([(x, y, z - .035), (x, y, z + .035)], .013, PAINT, 8)
+                c.D.tube([(sd * .06, yr + .012, 1.02), (sd * .06, yr + .034, 1.04), (sd * .06, yr + .034, 1.20), (sd * .06, yr + .012, 1.22)], .009, TRIM, 8)
             for x in (-.55, -.18, .18, .55): kit.strip(c, [(x, 1.95), (x, 4.70)], .016, PAINT, 1, -.001, 8, 14, .45, 'z')
-        kit.plate(c, (.52, .90), lift=(.012, -.004), xr=.40); kit.lettering(c, 'CARRETO', -.44, 1.30, 1, .038, CHROME); kit.mirror(c, 1.10, 1.32, .09, (.11, .10, .30), BLACK, BLACK); kit.handle(c, 1.80, 1.02, .16); kit.handle(c, 3.02, 1.02, .16); kit.exhaust(c, (.60,), .28, .026); kit.wipers(c, [(.06, .66, .68), (-.66, -.05, -.02)], .034); kit.rear_brake(c, .14, 2.10, .016, .008)
+        kit.plate(c, (.52, .90), lift=(.012, .012 if c.sp.get("base") == "carreto" else -.004), xr=.40); kit.lettering(c, 'CARRETO', -.44, 1.30, 1, .038, CHROME); kit.mirror(c, 1.10, 1.32, .09, (.11, .10, .30), BLACK, BLACK); kit.handle(c, 1.80, 1.02, .16); kit.handle(c, 3.02, 1.02, .16); kit.exhaust(c, (.60,), .28, .026); kit.wipers(c, [(.06, .66, .68), (-.66, -.05, -.02)], .034); kit.rear_brake(c, .14, 2.10, .016, .008)
     s['details'] = det
     return s
 

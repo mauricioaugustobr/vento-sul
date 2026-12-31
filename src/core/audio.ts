@@ -6,6 +6,7 @@ import type { Fala } from '../actors/fala.ts';
 import type { Job } from '../audio/make.ts';
 import { Dub } from '../audio/dub.ts';
 import { Sons } from '../audio/sons.ts';
+import { MOTORES, giros, temTurbo, type MotorBR } from '../audio/motores.ts';
 import { STATIONS } from '../audio/stations.ts';
 import type { Game } from '../game/game.ts';
 import type { Bike } from '../physics/bike.ts';
@@ -61,12 +62,48 @@ class Loop {
 /** The running sound of one vehicle: engine at three speeds, tyres, horn and siren. */
 class Motor {
   a: Auto; private A: Audio; private bus: GainNode; e: Loop[] = []; l = new Map<string, Loop>(); base: [number, number, number] = [1, 1, 1]; private lv = 0; private vr = 0; private slip = 0; private tail = 0; private bell = 0; keep = 0;
-  constructor(A: Audio, a: Auto) { this.A = A; this.a = a; this.bus = A.ctx!.createGain(); this.bus.connect(A.world!); const s = SPEC[a.id]; if (s.cyl) { const motor = { cyl: s.cyl, tone: s.tone, idle: s.idle, red: s.red, kind: a.id === 'hum' ? 'mil' : s.kind }, key: Req = { kind: 'motor', name: 'm_' + a.id, motor }; const lo = s.idle * 1.12, hi = s.red * 0.86; this.base = [lo, Math.sqrt(lo * hi) * 1.06, hi]; for (let i = 0; i < 3; i++) this.e.push(new Loop(A, key, this.bus, i)); } }
+  private perfil?: MotorBR;
+  private pressao = 0;
+  constructor(A: Audio, a: Auto) {
+    this.A = A; this.a = a; this.bus = A.ctx!.createGain(); this.bus.connect(A.world!);
+    const s = SPEC[a.id], perfil = this.perfil = MOTORES[a.id];
+    if (s.cyl || perfil) {
+      const motor = { cyl: s.cyl, tone: s.tone, idle: s.idle, red: s.red, kind: a.id === 'hum' ? 'mil' : s.kind, perfil };
+      const key: Req = { kind: 'motor', name: 'm_' + a.id, motor };
+      this.base = giros(motor);
+      for (let i = 0; i < 3; i++) this.e.push(new Loop(A, key, this.bus, i));
+    }
+  }
   loop(n: string) { let l = this.l.get(n); if (!l) this.l.set(n, (l = new Loop(this.A, { kind: 'loop', name: n }, this.bus))); return l; }
   tick(dt: number, mine: boolean, closed: boolean) {
     const A = this.A, a = this.a, v = a.v, b = v.b, q = A.where(b.p.x, b.p.y + 0.6, b.p.z), d = q.d, spec = SPEC[a.id], air = a.kind === 'heli' || a.kind === 'aviao'; const e = A.ear, vr = mine || d < 0.5 ? 0 : ((b.v.x - e.vx) * q.x + (b.v.y - e.vy) * q.y + (b.v.z - e.vz) * q.z) / d; this.vr += (clamp(vr, -90, 90) - this.vr) * Math.min(1, dt * 7); const dop = V / (V + this.vr), ref = air ? 42 : a.kind === 'barco' ? 16 : 9, near = 1 / (1 + (d / ref) * (d / ref)), pan = mine ? q.pan * 0.35 : q.pan, dull = 1 / (1 + Math.pow(d / (ref * 9), 1.4)), lpAll = (closed && !mine ? 0.3 : 1 - 0.78 * (mine ? 0 : A.abafa)) * dull;
     const on = v.engineOn && !v.dead && !v.broken, load = clamp('box' in v ? (v as Car).box.load : v.load, 0, 1); this.lv += ((on ? load : 0) - this.lv) * Math.min(1, dt * 9); const L = this.lv, vol = near * (mine ? 1 : 0.85 * (1 - 0.55 * A.abafa));
-    if (this.e.length) { const rpm = Math.max(spec.idle * 0.7, v.rpm || spec.idle), B = this.base, u = clamp(rpm / spec.red, 0, 1.1), g = on && v.rpm > spec.idle * 0.3 ? vol * (0.1 + 0.13 * L + 0.15 * u + 0.09 * L * u) * (a.kind === 'aviao' ? 0.72 : a.id === 'hum' ? 0.74 : spec.tone > 1.3 ? 0.85 : 1) * (mine ? (closed ? 0.52 : 0.82) : 1) : 0, w = [0, 0, 0]; if (rpm <= B[0]) w[0] = 1; else if (rpm < B[1]) { const t = (Math.log(rpm / B[0]) / Math.log(B[1] / B[0])) * 1.5708; w[0] = Math.cos(t); w[1] = Math.sin(t); } else if (rpm < B[2]) { const t = (Math.log(rpm / B[1]) / Math.log(B[2] / B[1])) * 1.5708; w[1] = Math.cos(t); w[2] = Math.sin(t); } else w[2] = 1; const lp = (700 + 2600 * u + (1500 + 6500 * u) * L) * lpAll * (mine && closed ? 0.6 : 1) + 160; for (let i = 0; i < 3; i++) this.e[i].set(g * w[i], pan, clamp((rpm / B[i]) * dop, 0.25, 3), lp, 0.045); }
+    if (this.e.length) {
+      const p = this.perfil, ev = p?.familia === 'eletrico', B = this.base;
+      // Single-speed electric drive follows road speed, even when coasting. No idle or clutch flare.
+      const rpm = ev ? v.speedAbs * 3.6 / spec.top * spec.red : Math.max(spec.idle * .7, v.rpm || spec.idle);
+      const u = clamp(rpm / spec.red, 0, 1.1), shift = p && !ev && (v as Car).box.shift > 0;
+      const power = shift ? L * .14 : L, level = vol * (mine ? (closed ? .52 : .82) : 1);
+      const trim = a.kind === 'aviao' ? .72 : a.id === 'hum' ? .74 : spec.tone > 1.3 ? .85 : 1;
+      const gain = ev ? smooth(.08, 1.8, v.speedAbs) * (.041 + .085 * power + .042 * u)
+        : v.rpm > spec.idle * .3 ? (.1 + .13 * power + .15 * u + .09 * power * u) * trim : 0;
+      const g = on ? gain * level : 0, w = [0, 0, 0];
+      if (rpm <= B[0]) w[0] = 1;
+      else if (rpm >= B[2]) w[2] = 1;
+      else {
+        const j = rpm < B[1] ? 0 : 1, t = Math.log(rpm / B[j]) / Math.log(B[j + 1] / B[j]) * Math.PI * .5;
+        w[j] = Math.cos(t); w[j + 1] = Math.sin(t);
+      }
+      const lp = (700 + 2600 * u + (1500 + 6500 * u) * power) * lpAll * (mine && closed ? .6 : 1) + 160;
+      for (let i = 0; i < 3; i++) this.e[i].set(g * w[i], pan, clamp((rpm / B[i]) * dop, .25, 3), lp, shift ? .018 : .045);
+      if (p && temTurbo(p)) {
+        const goal = on ? power * smooth(.18, .67, u) : 0;
+        this.pressao += (goal - this.pressao) * Math.min(1, dt * (goal > this.pressao ? 5 : 8));
+        const hiss = Math.max(0, this.pressao - goal) * (p.familia === 'turbo' ? .071 : .027);
+        const rate = (.36 + this.pressao * .68) * (.72 + p.caixa / 2200) * dop;
+        this.loop('compressor').set(on ? level * (.035 * this.pressao + hiss) : 0, pan, rate, 6000 * lpAll + 200, .025);
+      }
+    }
     if (a.id === 'hum') { const sp = v.speedAbs; this.loop('cambio').set(near * (mine ? 0.05 : 0.03) * smooth(1.5, 11, sp) * (0.45 + 0.55 * L), pan, clamp(sp / 15, 0.25, 2.6) * dop, 5200 * lpAll + 260, 0.06); } // the gearbox sings with the road
     if (a.id === 'tuiuiu') { const T = (v as unknown as { throttle: number }).throttle, u = clamp(v.rpm / spec.red, 0, 1), k = on ? 0.35 + 0.65 * u : 0; this.loop('turbofan').set(vol * k * (0.42 + 0.5 * T) * (mine && closed ? 0.4 : 1), pan, (0.62 + 0.55 * u) * dop, (1500 + 9000 * u) * lpAll + 200, 0.2); this.loop('jato').set(vol * (0.05 + 0.75 * T * T) * (on ? 1 : 0) * (mine && closed ? 0.5 : 1), pan, (0.55 + 0.3 * T) * dop, (700 + 5000 * T) * lpAll + 200, 0.2); this.loop('apu').set(!on && d < 90 && a.tag === 'patio' ? near * 0.11 : 0, pan, 1, 9000 * dull, 0.4); }
     if (a.id === 'carcara') { const T = (v as unknown as { throttle: number }).throttle, k = on ? 0.25 + 0.75 * T : 0; this.loop('jato').set(vol * (0.1 + 0.75 * T * T) * (on ? 1 : 0) * (mine && closed ? 0.45 : 1), pan, (0.7 + 0.45 * T) * dop, (900 + 7000 * T) * lpAll + 200, 0.15); this.loop('turbina').set(vol * k * 0.16, pan, (0.55 + 0.6 * T) * dop, 9000 * dull, 0.2); }
@@ -131,7 +168,16 @@ export class Audio {
   /** Without a worker the sounds are made here, one at a time between frames. */
   private async chew() { if (this.busy) return; this.busy = true; this.direct ??= (await import('../audio/make.ts')).make; while (this.line.length) { const j = this.line.shift()!, r = this.direct(j); this.done(j.id, r.rate, r.out); await new Promise((f) => setTimeout(f, 24)); } this.busy = false; }
   private done(id: number, rate: number, out: Float32Array[]) { const k = this.jobs.get(id); if (!k) return; this.jobs.delete(id); this.sent = this.sent.filter((j) => j.id !== id); const L = out.map((x) => { const b = new AudioBuffer({ length: x.length, numberOfChannels: 1, sampleRate: rate }); b.copyToChannel(x as Float32Array<ArrayBuffer>, 0); return b; }); this.give(k, L); }
-  private give(k: string, L: AudioBuffer[]) { if (!k.startsWith('voz:')) this.bank.set(k, L); const w = this.wait.get(k); this.wait.delete(k); w?.forEach((f) => f(L)); }
+  private give(k: string, L: AudioBuffer[]) {
+    if (!k.startsWith('voz:')) this.bank.set(k, L);
+    // Seven vehicles in earshot plus recently heard ones. A live source keeps
+    // its own buffer even after eviction, so traffic never cuts off mid-note.
+    if (k.startsWith('motor:m_br')) {
+      const cars = [...this.bank.keys()].filter(n => n.startsWith('motor:m_br'));
+      if (cars.length > 16) this.bank.delete(cars[0]);
+    }
+    const w = this.wait.get(k); this.wait.delete(k); w?.forEach((f) => f(L));
+  }
 
   // ---- short sounds
   /** Distance and side of a point as heard from the camera. */

@@ -355,7 +355,9 @@ class Builder:
 
     def to_obj(self, name='m', weld=1e-5, orient=False, around=None, olhos=()):
         me = bpy.data.meshes.new(name)
-        self.split_doubles(weld or 1e-5)
+        # The ends of adjacent gap cutters meet exactly. Displacing their
+        # overlapping caps would disconnect them from their side walls.
+        if name != 'gap': self.split_doubles(weld or 1e-5)
         if orient and not getattr(self, 'fixed', False): self.outward(weld or 1e-5, around, olhos)
         me.from_pydata(self.verts().tolist(), [], self.F)
         for i in range(len(self.mats)):
@@ -364,6 +366,7 @@ class Builder:
         me.validate()
         me.update()
         ob = bpy.data.objects.new(name, me)
+        if name == 'gap' and not weld: ob['sizes'] = [len(v) for v in self.V]
         bpy.context.scene.collection.objects.link(ob)
         if weld:
             w = ob.modifiers.new('w', 'WELD'); w.merge_threshold = weld
@@ -502,15 +505,23 @@ def ambient(pos, nrm, bvh, rays=24, dist=1.2, ground=None, power=1., bias=.004):
     uq, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     val = np.ones(len(first))
     rc = bvh.ray_cast
+    # Build all the tangent frames in one pass. The actual rays are unchanged.
+    normals = nrm[first]
+    ref = np.zeros_like(normals)
+    ref[:, 2] = np.abs(normals[:, 2]) < .9
+    ref[:, 0] = 1 - ref[:, 2]
+    tangents = np.cross(normals, ref)
+    tangents /= np.linalg.norm(tangents, axis=1)[:, None] + 1e-9
+    bitangents = np.cross(normals, tangents)
     for k, vi in enumerate(first):
         n = nrm[vi]
-        t = np.cross(n, [0, 0, 1.] if abs(n[2]) < .9 else [1., 0, 0]); t /= np.linalg.norm(t) + 1e-9
-        b = np.cross(n, t)
+        t, b = tangents[k], bitangents[k]
         D = H[:, :1] * t + H[:, 1:2] * b + H[:, 2:] * n
         o = pos[vi] + n * bias
         occ = 0.
+        origin = Vector(o)
         for d in D:
-            h = rc(Vector(o), Vector(d), dist)
+            h = rc(origin, Vector(d), dist)
             dd = h[3]
             if ground is not None and d[2] < -1e-4:
                 g = (ground - o[2]) / d[2]
