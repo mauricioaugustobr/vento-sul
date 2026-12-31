@@ -83,6 +83,9 @@ export function cidade(q: Plano): Cidade {
       [-804,-99,-741,-39,q.altura,28], [-203,473,223,498,1.16,18],
       [316,445,352,469,8,24],[316,nivel-4,354,nivel+29,8,23],
       ...(a===2 ? [[u-20,v-471,u+34,v+32,14,50] as [number,number,number,number,number,number]] : [])],
+    // The paving follows the carved terrain, including the crossfall of
+    // the access road. A laje shares its triangles with the physics world.
+    lajes:[[u-39,v+29,u+39,v+37,0,'calcada']],
     pista:{x0:-180,x1:720,z:-870,w:32,y:11}, campo:null,
     lugares:{
       praca:local(px,pz,q.praca[1]), feira:local(fx,fz,q.feira), parque:local(u,v,q.passeio[1]),
@@ -142,15 +145,21 @@ function construir(L: Layout, q: Plano, [px,pz]: V2, [fx,fz]: V2) {
   const plantar = (n: string,x: number,z: number,s=1) => L.tryPut(n,x,z,L.rng.next()*TAU,.2,
     {list:L.plants, s, y:L.ground(x,z)-.08});
   loja('delegacia','delegacia',2,0,S,4);
+  // Park inside the block: the front bumper stays clear of the public
+  // sidewalk and the tyres sit on the same slab on both sides of the car.
+  const patio = (x:number,z:number) => L.local(SP.delegacia,x,z);
+  const [cx,cz] = patio(-22.8,-2.2);
+  L.patches.push({k:'asfalto',x:cx,z:cz,r:SP.delegacia.r,tint:0xb7b8b4,
+    poly:[patio(-29.45,-5.4),patio(-16.15,-5.4),patio(-16.15,.9),patio(-29.45,.9)]});
   for (let k=0;k<4;k++) {
-    const [x,z] = L.local(SP.delegacia, -18-k*3.2,1);
+    const [x,z] = patio(-18-k*3.2,-2.2);
     ponto('viatura'+k,x,z,SP.delegacia.r);
   }
   loja('hospital','upa',4,0,S,6);
   loja('oficina','oficina',a%2?1:6,0,S,4,5);
   loja('posto0','posto',3,0,S,1,-6);
   loja('zefa','bar',a===4?0:2,a===3?1:2,S,a===3?2:.3,a===3?1.8:3);
-  loja('hotel','hot_b',a===2?5:4,a===4?1:2,S,3);
+  loja('hotel','hot_b',a===2?5:4,a===4?1:2,S,3,2.3);
   loja('roupa1','loj_a',2,3,N);
   loja('roupa2','loj_b',5,a===2?3:2);
   loja('armas','loj_c',6,a%4+1);
@@ -248,8 +257,7 @@ function construir(L: Layout, q: Plano, [px,pz]: V2, [fx,fz]: V2) {
       plantar(k%4?'mato_b':'arv_f',x+3*Math.sin(t),z+1.6*Math.cos(t),.91);
     }
   }
-  L.strips.push({kind:'calcada',p:[[u-39,v+33],[u+39,v+33]],w:8,y:14.07},
-    {kind:'trilha',p:[[u,v+29],[u,v+55]],w:4.4});
+  L.strips.push({kind:'trilha',p:[[u,v+37],[u,v+55]],w:4.4});
   ponto('parque',u,v+32,Math.PI);
   for (const s of [-1,1]) {
     for(let k=-2;k<=2;k++) {
