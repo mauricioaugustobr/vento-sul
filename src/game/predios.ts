@@ -13,6 +13,10 @@ import { Placas } from '../gfx/placas.ts';
 import { Props } from '../gfx/props.ts';
 import { LAYER, RAPIER, yawQ, type Sim, type Vec } from '../physics/world.ts';
 import { PREFABS, type Inst } from '../world/layout.ts';
+import { ZEFA, local, type Lar } from '../world/lares.ts';
+import { PlantaLar, mobiliar } from '../world/plantaLar.ts';
+import { Descanso } from './descanso.ts';
+import { bar, roupas } from './shops.ts';
 import { district } from '../world/map.ts';
 import type { Porta } from '../world/obra.ts';
 import { CAB, Planta, type Acao, type Nivel, type Papel, type Ponto } from '../world/plantas.ts';
@@ -28,11 +32,11 @@ import type { PianoScene } from './piano.ts';
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
 export const MOVEIS = new Set([...Object.keys(PREFABS).filter((n) => PREFABS[n].g === 'casa' || PREFABS[n].g === 'mobilia'), 'cadeira', 'guardasol', 'mesa']);
 /** A building with a front door that works. */
-export interface Casa { i: Inst; p: Predio; nome: string; /** the door on the pavement */ x: number; z: number; y0: number }
+export interface Casa { lar?: Lar; i: Inst; p: Predio; nome: string; /** the door on the pavement */ x: number; z: number; y0: number }
 type Fase = 'parado' | 'abre' | 'fecha' | 'anda';
 interface Folha { d: Porta; n: number; k: number }
 const PERTO = 19, LONGE = 27, M = new Matrix4(), V = new Vector3();
-const GENTE: Record<Papel, string[]> = { porteiro: ['guard'], recepcao: ['p_office', 'p_suit', 'p_blouse'], morador: ['p_tee', 'p_shirt', 'p_old', 'p_lady', 'p_dress', 'p_blouse', 'p_crop'], hospede: ['p_florida', 'p_beach', 'p_crop', 'p_dress', 'p_shirt', 'p_lady'], firma: ['p_office', 'p_suit', 'p_blouse', 'p_shirt'], cafe: ['p_worker'], marujo: ['p_shirt'], capitao: ['p_suit'], maquinista: ['p_worker'], garcom: ['p_shirt', 'p_blouse'], cozinheiro: ['p_tee'], pianista: ['p_suit'], cantora: ['p_dress'], danca: ['p_dress', 'p_crop'], plateia: ['p_florida', 'p_dress', 'p_shirt', 'p_lady', 'p_old', 'p_suit'], crianca: ['p_tee', 'p_crop'], vendedor: ['p_blouse'], camareira: ['p_blouse'], atleta: ['p_run', 'p_crop'], massagista: ['p_tee'], banhista: ['p_beach', 'p_florida', 'p_crop', 'p_beach'], dj: ['p_tee'] };
+const GENTE: Record<Papel, string[]> = { zefa: ['zefa'], porteiro: ['guard'], recepcao: ['p_office', 'p_suit', 'p_blouse'], morador: ['p_tee', 'p_shirt', 'p_old', 'p_lady', 'p_dress', 'p_blouse', 'p_crop'], hospede: ['p_florida', 'p_beach', 'p_crop', 'p_dress', 'p_shirt', 'p_lady'], firma: ['p_office', 'p_suit', 'p_blouse', 'p_shirt'], cafe: ['p_worker'], marujo: ['p_shirt'], capitao: ['p_suit'], maquinista: ['p_worker'], garcom: ['p_shirt', 'p_blouse'], cozinheiro: ['p_tee'], pianista: ['p_suit'], cantora: ['p_dress'], danca: ['p_dress', 'p_crop'], plateia: ['p_florida', 'p_dress', 'p_shirt', 'p_lady', 'p_old', 'p_suit'], crianca: ['p_tee', 'p_crop'], vendedor: ['p_blouse'], camareira: ['p_blouse'], atleta: ['p_run', 'p_crop'], massagista: ['p_tee'], banhista: ['p_beach', 'p_florida', 'p_crop', 'p_beach'], dj: ['p_tee'] };
 /** Uniforms: colour of top, bottom and shoes. */
 const FARDA: Partial<Record<Papel, Outfit>> = { marujo: { 12: 0xf6f6f2, 13: 0x17365c, 14: 0x1c1c20 }, capitao: { 12: 0xf6f6f2, 13: 0xf6f6f2, 14: 0xf0f0ec }, garcom: { 12: 0xf6f6f2, 13: 0x1c1c20, 14: 0x1c1c20 }, cozinheiro: { 12: 0xf6f6f2, 13: 0x3a3f45, 14: 0x1c1c20 }, pianista: { 12: 0x1c1c20, 13: 0x1c1c20, 14: 0x1c1c20 }, cantora: { 12: 0xb3262d, 13: 0xb3262d }, danca: { 12: 0xf2b52a, 13: 0x1f9fb3 }, vendedor: { 12: 0xf1e6d4, 13: 0x2b2b30 }, camareira: { 12: 0xdfe9ec, 13: 0x24506b }, massagista: { 12: 0xf1f4ee, 13: 0xf1f4ee } };
 /** How far away people of a long deck come and go. */
@@ -62,8 +66,29 @@ export class Predios implements Sim {
   y = 0; private yy = 0; v = 0; em = 0; destino = 0; fase: Fase = 'parado'; porta = 0; private pT = 0; private esperaT = 0; readonly plataforma = { y: 0, v: 0 }; corpo: RAPIER.RigidBody | null = null; private folhaC: RAPIER.Collider | null = null; private folhaH: RAPIER.Collider | null = null; private solo: RAPIER.Collider | null = null; private lente: RAPIER.Collider | null = null;
   /** what the audio needs to know */ som = { dentro: 0, motor: 0, musica: 0 }; private gente: Person[] = []; /** steps until the people of this storey may come: the floor has to be there first */ private vazio = 0; /** on the ship: who stands at which place of the deck right now */ private vagas: (Person | null)[] = []; private vagaT = 0; private folhas: Folha[] = []; private pecas: number[] = []; private cab = -1; private cabE = -1; private fe: number[] = []; private fc: number[] = []; private fh: number[] = []; props: Props; private malha: Mesh | null = null; private vidro: Mesh | null = null; private letras: Mesh | null = null; private placas: Placas | null = null; private c = 1; private s = 0;
   private visores: Mesh[] = []; private vcv: HTMLCanvasElement | null = null; private vtex: CanvasTexture | null = null; private vis = '';
+  readonly lares: Casa[] = [];
+  readonly descanso: Descanso;
+  private entrada: { trajeto: { x: number; z: number; speed: number }; ate: number } | null = null;
+  entrarZefa() {
+    const g = this.g, P = g.player, c = this.lares.find(q => q.lar?.id === ZEFA);
+    if (!c || P.auto || P.me.down || g.dir?.run || this.entrada || !P.control) return;
+    if (this.casa !== c) this.abre(c);
+    const w = this.W(this.nivel.xd, c.y0, c.p.porta[3] - 1.3);
+    const trajeto = { x: w.x, z: w.z, speed: 2.2 };
+    P.script = trajeto; P.control = false;
+    this.entrada = { trajeto, ate: g.time + 3.2 };
+    g.cam.snap(c.i.r + Math.PI);
+  }
   constructor(g: Game, lib: Map<string, Geo>) {
-    this.g = g; for (let l = 0; l < 3; l++) { /* the lamps of the cabin are inside it, which the exporter cannot know */ const c = lib.get('elev_cab.' + l)?.col; if (c) for (let n = 3; n < c.length; n += 4) c[n] = Math.round(150 + c[n] * 0.41); } // the same cabin seen in its mirror: left for right, and so with its faces turned over
+    this.g = g;
+    this.descanso = new Descanso(g);
+    for (const lar of g.lay.lares) {
+      const { i, p, y0, nome } = lar;
+      const { x, z } = local(i, (p.porta[0] + p.porta[1]) / 2, y0, p.porta[3]);
+      const c = { i, p, y0, nome, x, z, lar };
+      this.lares.push(c); this.grid.add(x, z, c);
+    }
+    for (let l = 0; l < 3; l++) { /* the lamps of the cabin are inside it, which the exporter cannot know */ const c = lib.get('elev_cab.' + l)?.col; if (c) for (let n = 3; n < c.length; n += 4) c[n] = Math.round(150 + c[n] * 0.41); } // the same cabin seen in its mirror: left for right, and so with its faces turned over
     const L2 = new Map(lib), names = new Set(MOVEIS).add('elev_cab_e'); for (let l = 0; l < 3; l++) { const c = lib.get('elev_cab.' + l); if (!c) continue; const pos = c.pos.slice(), nor = c.nor.slice(), idx = c.idx.slice(), col = c.col.slice(); for (let n = 2; n < pos.length; n += 3) pos[n] = -pos[n]; for (let n = 2; n < nor.length; n += 4) nor[n] = -nor[n]; for (let n = 0; n < idx.length; n += 3) { const t = idx[n]; idx[n] = idx[n + 1]; idx[n + 1] = t; } for (let n = 3; n < col.length; n += 4) col[n] = Math.round(col[n] * 0.9); L2.set('elev_cab_e.' + l, { name: 'elev_cab_e', lod: c.lod, nv: c.nv, ni: c.ni, ex: c.ex, pos, nor, idx, col, pbr: c.pbr, cx: c.cx, cy: c.cy, cz: -c.cz, r: c.r }); }
     this.props = new Props(L2, names, 460, mats.movel()); if (g.pipe) this.liga(g.pipe);
     for (const i of g.lay.inst) { const p = PREDIOS[i.n]; if (!p) continue; const xd = (p.porta[0] + p.porta[1]) / 2, face = p.est === 'pilotis' ? 2.535 : p.zc + p.d / 2 + (p.uso === 'firma' ? 1.5 : 0), c = Math.cos(i.r), s = Math.sin(i.r), at = (a: number, b: number): [number, number] => [i.x + (a * c + b * s) * i.s, i.z + (-a * s + b * c) * i.s]; let gd = -9; for (const a of [-0.9, 0, 0.9]) { const [x, z] = at(xd + a, face + 0.45); gd = Math.max(gd, (g.lay.ground(x, z) - i.y) / i.s); } const y0 = Math.max(0.04, gd + 0.02); if (p.porta[2] - y0 < 2.36) continue; const [x, z] = at(xd, face), k: Casa = { i, p, x, z, y0, nome: nomeDe(i.n, i.x, i.z, i.seed) }; this.casas.push(k); this.grid.add(x, z, k); }
@@ -85,7 +110,16 @@ export class Predios implements Sim {
   L(p: Vec): Vec { const i = this.casa!.i, k = i.s, x = (p.x - i.x) / k, z = (p.z - i.z) / k; return { x: x * this.c - z * this.s, y: (p.y - i.y) / k, z: x * this.s + z * this.c }; }
   private naCabine(q: Vec): boolean { const p = this.casa!.p; return Math.abs(q.x - p.xk) < 0.86 && Math.abs(q.z - (p.zk - CAB.r)) < 0.82 && Math.abs(q.y - (this.y - this.casa!.i.y) / this.casa!.i.s) < 1.3; }
   /** The player stands in the cabin of the lift. */
-  get cabine(): boolean { return !!this.casa && !this.g.player.auto && this.naCabine(this.L(this.g.player.walker.p)); }
+  get cabine(): boolean { return !!this.corpo && !!this.casa && !this.g.player.auto && this.naCabine(this.L(this.g.player.walker.p)); }
+  /** Mantém a câmera e seu plano de corte dentro da cabine, até com o elevador em movimento. */
+  limitaOlhos(q: Vec) {
+    const { p, i } = this.casa!, a = this.L(q), z = p.zk - CAB.r, margem = .17 / i.s;
+    const w = this.W(clamp(a.x, p.xk - CAB.w + margem, p.xk + CAB.w - margem), 0,
+      clamp(a.z, z - CAB.d + margem, z + CAB.d - margem));
+    q.x = w.x; q.z = w.z;
+    const piso = lerp(this.yy, this.y, this.g.phys.alpha);
+    q.y = clamp(q.y, piso + .25, piso + CAB.h * i.s - .22);
+  }
   /** Somewhere within the walls, on a balcony or on the roof. */
   get dentro(): boolean { const k = this.casa; if (!k) return false; const q = this.L(this.g.player.pos), p = k.p, m = p.uso === 'firma' && q.y < p.h0 ? 1.5 : 0.1, bal = this.nivel.k > 0 && q.y > this.nivel.y - 0.6 ? 2.4 : 0; return Math.abs(q.x) < p.w / 2 + m && q.z < p.zc + p.d / 2 + Math.max(m, bal) && q.z > p.zc - p.d / 2 - m && q.y > -1 && q.y < teto(p) + 12; }
   /** Deck of the ship the player is on, -1 when elsewhere. */
@@ -104,10 +138,32 @@ export class Predios implements Sim {
     return { origin: this.W(q.x, q.y, q.z), yaw: this.casa.i.r + q.r, pianist };
   }
   /** Under a roof: no rain, no sun, no street noise. */
-  get abrigo(): boolean { if (!this.casa) return false; const c = this.g.cam.pos, d = this.L(c), N = this.nivel; if (this.casa === this.navio) return this.cabine || !!this.salaDe(d); const [a, z0, b, z1] = N.sala; return (this.cabine || (d.x > a - 0.2 && d.x < b + 0.2 && d.z > z0 - 3.4 && d.z < z1 + 0.05)) && d.y > N.y - 1 && (this.fase === 'anda' || d.y < N.y + N.h + 0.3); }
+  get abrigo(): boolean { if (!this.casa) return false; const c = this.g.cam.pos, d = this.L(c), N = this.nivel; if (this.casa === this.navio) return this.cabine || !!this.salaDe(d); const [a, z0, b, z1] = N.sala; return (this.cabine || (d.x > a - 0.2 && d.x < b + 0.2 && d.z > z0 - (this.casa.lar ? .1 : 3.4) && d.z < z1 + 0.05)) && d.y > N.y - 1 && (this.fase === 'anda' || d.y < N.y + N.h + 0.3); }
 
+  acessivel(k: Casa) {
+    return !k.lar || k.lar.id === ZEFA || !!this.g.dir?.save?.imoveis?.[k.lar.id];
+  }
+  get moradia(): string | undefined {
+    if (!this.casa) return;
+    if (this.casa.lar) return this.casa.lar.id;
+    const im = this.g.lay.imoveis.find(q => q.predio === this.casa!.i);
+    if (im && this.nivel.k === 1 && this.g.dir?.save.imoveis[im.id]) return im.id;
+  }
+  /** Reabrir antes de consultar o chão evita que o teto seja usado como ponto de retorno. */
+  restaurar(id?: string): boolean {
+    if (this.casa && !this.acessivel(this.casa)) this.fecha();
+    if (!id) return false;
+    const im = this.g.lay.imoveis.find(q => q.id === id);
+    const c = im && this.g.dir?.save.imoveis[id] ? this.casas.find(k => k.i === im.predio) : this.lares.find(k => k.lar?.id === id);
+    if (!c || !this.acessivel(c)) return false;
+    this.abre(c);
+    if (im) this.monta(1);
+    return true;
+  }
   abre(k: Casa) {
-    const g = this.g, i = k.i; this.fecha(); this.casa = k; this.c = Math.cos(i.r); this.s = Math.sin(i.r); this.planta = k === this.navio ? (this.bordo ??= new PlantaNavio(i.n, k.p, i.seed, k.nome, k.y0)) : new Planta(i.n, k.p, i.seed, k.nome, k.y0); if (k !== this.navio) g.phys.abre(i, true); const r = Math.abs(Math.sin(i.x * 12.9 + g.env.day * 3.7 + i.z)); this.em = this.destino = r < 0.5 ? 0 : 1 + Math.floor((r - 0.5) * 2 * Math.min(8, k.p.n)); this.fase = 'parado'; this.porta = 0; this.v = 0; this.y = this.yy = this.W(0, this.planta.y(this.em), 0).y; this.foraT = 0; this.dentroT = 0;
+    if (!this.acessivel(k)) return;
+    const g = this.g, i = k.i; this.fecha(); this.casa = k; this.c = Math.cos(i.r); this.s = Math.sin(i.r); this.planta = k.lar ? new PlantaLar(k.lar) : k === this.navio ? (this.bordo ??= new PlantaNavio(i.n, k.p, i.seed, k.nome, k.y0)) : new Planta(i.n, k.p, i.seed, k.nome, k.y0); if (k !== this.navio) g.phys.abre(i, true); const r = Math.abs(Math.sin(i.x * 12.9 + g.env.day * 3.7 + i.z)); this.em = this.destino = k.lar || r < 0.5 ? 0 : 1 + Math.floor((r - 0.5) * 2 * Math.min(8, k.p.n)); this.fase = 'parado'; this.porta = 0; this.v = 0; this.y = this.yy = this.W(0, this.planta.y(this.em), 0).y; this.foraT = 0; this.dentroT = 0;
+    if (k.lar) { this.monta(0); return; }
     // the cabin: a body that only follows orders
     const R = RAPIER, q = i.s, o = this.W(k.p.xk, 0, k.p.zk - CAB.r), b = (this.corpo = g.phys.w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(o.x, this.y, o.z).setRotation(yawQ(i.r)))), B = (l: number[][]) => g.phys.bloco(l.map((e) => e.map((v) => v * q)), b), w = CAB.w, d = CAB.d, h = CAB.h, v = CAB.v; g.phys.kinds.set(B([[0, -0.06, 0, w, 0.06, d], [0, h + 0.05, 0, w, 0.05, d], [w + 0.03, h / 2, 0, 0.03, h / 2, d], [-w - 0.03, h / 2, 0, 0.03, h / 2, d], [0, h / 2, -d - 0.03, w, h / 2, 0.03], [(w + v) / 2, h / 2, d + 0.03, (w - v) / 2, h / 2, 0.03], [-(w + v) / 2, h / 2, d + 0.03, (w - v) / 2, h / 2, 0.03]]).handle, 'metal'); this.folhaC = B([[0, 1.05, d + 0.05, v + 0.05, 1.05, 0.04]]); g.phys.sims.add(this);
     this.cab = this.props.alloc('elev_cab', 0xffffff, 0xffffff, 60); this.cabE = this.props.alloc('elev_cab_e', 0xffffff, 0xffffff, 60); for (const l of [this.fc, this.fh, this.fe]) for (let n = 0; n < 2; n++) l.push(this.props.alloc('elev_folha', 0xffffff, 0xffffff, 60)); this.monta(0);
@@ -115,19 +171,22 @@ export class Predios implements Sim {
   fecha() {
     const g = this.g, k = this.casa; if (!k) return; this.desmonta(); if (this.corpo) { for (let n = 0; n < this.corpo.numColliders(); n++) g.phys.kinds.delete(this.corpo.collider(n).handle); g.phys.w.removeRigidBody(this.corpo); } this.corpo = this.folhaC = null; g.phys.sims.delete(this); g.phys.abre(k.i, false); g.phys.oco = null; g.player.walker.plataforma = null; for (const n of [this.cab, this.cabE, ...this.fc, ...this.fh, ...this.fe]) this.props.free(n); this.cab = this.cabE = -1; this.fc = []; this.fh = []; this.fe = []; g.crowd.espelha([]); this.casa = null; (U.uInQ.value as Vector4).set(0, 0, 0, 0); (U.uHoQ.value as Float32Array).fill(0); this.som.dentro = this.som.motor = this.som.musica = 0; if (g.par?.posto) g.par.posto = null; if (g.hud?.pages.top?.id === 'elevador') g.hud.pages.pop();
   }
-  private desmonta() { const g = this.g; for (const n of this.pecas) this.props.free(n); this.pecas = []; for (const f of this.folhas) this.props.free(f.n); this.folhas = []; for (const p of this.gente) if (!p.gone) g.dismiss(p); this.gente = []; for (const c of [this.solo, this.folhaH, this.lente]) if (c) g.phys.w.removeCollider(c, false); this.solo = this.folhaH = this.lente = null; for (const m of [this.malha, this.vidro, this.letras]) if (m) { m.visible = false; m.geometry.dispose(); } for (const m of this.visores) m.visible = false; }
+  private desmonta() { this.descanso.levantar(); const g = this.g; for (const n of this.pecas) this.props.free(n); this.pecas = []; for (const f of this.folhas) this.props.free(f.n); this.folhas = []; for (const p of this.gente) if (!p.gone) g.dismiss(p); this.gente = []; for (const c of [this.solo, this.folhaH, this.lente]) if (c) g.phys.w.removeCollider(c, false); this.solo = this.folhaH = this.lente = null; for (const m of [this.malha, this.vidro, this.letras]) if (m) { m.visible = false; m.geometry.dispose(); } for (const m of this.visores) m.visible = false; }
   /** Builds a storey: walls, furniture, people. */
   monta(k: number) {
-    const g = this.g, C = this.casa!, i = C.i, q = i.s, P = g.phys; this.desmonta(); const nv = C === this.navio, N = (this.nivel = this.planta.nivel(k)), o = N.o, B: number[][] = [], add = (b: number[]) => { const w = this.W(b[0], b[1], b[2]); B.push([w.x, w.y, w.z, b[3] * q, b[4] * q, b[5] * q, i.r + (b[6] ?? 0)]); }; for (const b of N.casca) add(b); for (const b of o.caixas) add(b); add([C.p.xk, N.y - 0.1, C.p.zk - 0.11, CAB.v + 0.05, 0.1, 0.115, 0]);
+    const g = this.g, C = this.casa!, i = C.i, q = i.s, P = g.phys; this.desmonta(); const nv = C === this.navio, N = (this.nivel = this.planta.nivel(k)), o = N.o, B: number[][] = [], add = (b: number[]) => { const w = this.W(b[0], b[1], b[2]); B.push([w.x, w.y, w.z, b[3] * q, b[4] * q, b[5] * q, i.r + (b[6] ?? 0)]); }; for (const b of N.casca) add(b); for (const b of o.caixas) add(b); if (!C.lar) add([C.p.xk, N.y - 0.1, C.p.zk - 0.11, CAB.v + 0.05, 0.1, 0.115, 0]);
     for (const m of o.moveis) { const w = this.W(m.x, m.y, m.z), n = this.props.alloc(m.n, m.c1, m.c2, 46); if (n < 0) continue; if (m.sx) this.props.put(n, M.makeRotationY(i.r + m.r).scale(V.set(q * m.s * m.sx, q * m.s, q * m.s)).setPosition(w.x, w.y, w.z)); else this.props.set(n, w.x, w.y, w.z, i.r + m.r, q * m.s); this.pecas.push(n); if (m.livre) continue; const c = Math.cos(m.r), s = Math.sin(m.r); for (const [cx, cy, cz, hx, hy, hz, yaw] of PREFABS[m.n]?.col ?? []) { const e = m.sx ?? 1; add([m.x + (cx * e * c + cz * s) * m.s, m.y + cy * m.s, m.z + (-cx * e * s + cz * c) * m.s, hx * e * m.s, hy * m.s, hz * m.s, m.r + (yaw ?? 0)]); } }
-    this.solo = P.bloco(B); const w = this.W(C.p.xk, N.y + 1.05, C.p.zk - 0.075); this.folhaH = P.bloco([[w.x, w.y, w.z, (CAB.v + 0.05) * q, 1.05 * q, 0.035 * q, i.r]]); this.folhaH.setEnabled(this.em !== k || this.porta < 0.5);
+    this.solo = P.bloco(B);
+    if (!C.lar && this.moradia) mobiliar(N);
+    else if (k === 1 && g.lay.imoveis.some(im => im.predio === C.i)) N.pontos = N.pontos.filter(e => e.a !== 'cama');
+    if (!C.lar) { const w = this.W(C.p.xk, N.y + 1.05, C.p.zk - 0.075); this.folhaH = P.bloco([[w.x, w.y, w.z, (CAB.v + 0.05) * q, 1.05 * q, 0.035 * q, i.r]]); this.folhaH.setEnabled(this.em !== k || this.porta < 0.5); }
     if (N.vidraca) { const v = N.vidraca, e = this.W(v[0], v[1], v[2]); this.lente = P.bloco([[e.x, e.y, e.z, v[3] * q, v[4] * q, v[5] * q, i.r]], undefined, LAYER.lente); }
     for (const d of o.portas) this.folhas.push({ d, n: this.props.alloc(d.n, d.c1, d.c2, 60), k: 0 }); const [a, z0, b, z1] = N.sala, face = C.p.zc + C.p.d / 2 + (C.p.uso === 'firma' ? 1.5 : 0); if (nv) this.vagas = N.gente.map(() => null); if (nv) P.oco = null; else if (k <= 0) { const m = this.W((a + b) / 2, N.y + N.h / 2, (z0 - 2.4 + face) / 2); P.oco = { ...m, c: this.c, s: this.s, hx: ((b - a) / 2 + 0.05) * q, hy: (N.h / 2 + 2.2) * q, hz: ((face - z0 + 2.4) / 2) * q }; } else P.oco = null; this.furos();
     if (this.malha) { const e = i.s, X = M.set(this.c * e, 0, this.s * e, i.x, 0, e, 0, i.y, -this.s * e, 0, this.c * e, i.z, 0, 0, 0, 1); this.malha.geometry = o.malha(); const v = o.vidros(); if (v) this.vidro!.geometry = v; this.letras!.geometry = this.placas!.malha(o.placas); this.malha.visible = this.letras!.visible = true; this.vidro!.visible = !!v; for (const m of [this.malha, this.vidro!, this.letras!]) { m.matrix.copy(X); m.matrixWorldNeedsUpdate = true; } }
     this.vazio = 3; this.caixaDeLuz(); this.folhasVao(0);
   }
   private chega(papel: Papel, x: number, y: number, z: number, r: number, loop: Loop): Person | null {
-    const g = this.g; if (g.crowd.left < 6) return null; const w = this.W(x, y, z), L = GENTE[papel], id = L.length ? g.pick(L) : someone(zoneOf(district(this.casa!.i.x, this.casa!.i.z)), g.rnd), p = g.person(id, w.x, w.y, w.z, this.casa!.i.r + r, { ...outfit(id, g.rnd), ...FARDA[papel] }); const d = g.peds?.add(p); if (d) { d.st = 'parado'; d.loop = loop; d.stay = true; d.t = 1e6; } p.an.loop = loop; p.an.ease(0); p.name = papel; p.andar = w.y; this.gente.push(p); return p;
+    const g = this.g; if (g.crowd.left < 6) return null; const w = this.W(x, y, z), L = GENTE[papel], id = L.length ? g.pick(L) : someone(zoneOf(district(this.casa!.i.x, this.casa!.i.z)), g.rnd), p = g.person(id, w.x, w.y, w.z, this.casa!.i.r + r, papel === 'zefa' ? {} : { ...outfit(id, g.rnd), ...FARDA[papel] }); const d = g.peds?.add(p); if (d) { d.st = 'parado'; d.loop = loop; d.stay = true; d.t = 1e6; } p.an.loop = loop; p.an.ease(0); p.name = papel; p.andar = w.y; this.gente.push(p); return p;
   }
   /** Life on the ship: the deck one stands on is the one that is built, and its people are there only where somebody can see them. */
   private aBordo(dt: number, q: Vec) {
@@ -150,7 +209,7 @@ export class Predios implements Sim {
   /** What is cut out of the building for this storey. */
   private furos() { if (this.casa === this.navio) { (U.uHoQ.value as Float32Array).fill(0); return; } const A = U.uHoP.value as Float32Array, B = U.uHoQ.value as Float32Array, q = this.casa!.i.s; B.fill(0); this.nivel.furos.slice(0, 2).forEach((f, n) => { const w = this.W((f[0] + f[1]) / 2, (f[2] + f[3]) / 2, (f[4] + f[5]) / 2); A.set([w.x, w.y, w.z, this.c], n * 4); B.set([((f[1] - f[0]) / 2) * q, ((f[3] - f[2]) / 2) * q, ((f[5] - f[4]) / 2) * q, this.s], n * 4); }); }
   /** Where the light of the rooms rules instead of the sky; on the move that is only the shaft. */
-  private caixaDeLuz() { const N = this.nivel, p = this.casa!.p, q = this.casa!.i.s, go = this.fase === 'anda'; if (this.casa === this.navio && !go) { this.luzDoConves(); return; } const [a, z0, b, z1] = N.sala, X0 = Math.min(go ? 1e9 : a, p.xk - 1.95) - 0.1, X1 = Math.max(go ? -1e9 : b, p.xk + 1.95) + 0.1, Z0 = Math.min(go ? 1e9 : z0, p.zk - 3.35) - 0.05, Z1 = go || N.k > p.n ? p.zk - 0.015 : z1 + 0.09, Y0 = go ? -1 : N.k > 0 ? N.y - 0.35 : -1.5, Y1 = go ? teto(p) + 4 : N.y + N.h + 0.35, w = this.W((X0 + X1) / 2, (Y0 + Y1) / 2, (Z0 + Z1) / 2); (U.uInP.value as Vector4).set(w.x, w.y, w.z, this.c); (U.uInQ.value as Vector4).set(((X1 - X0) / 2) * q, ((Y1 - Y0) / 2) * q, ((Z1 - Z0) / 2) * q, this.s); }
+  private caixaDeLuz() { const N = this.nivel, p = this.casa!.p, q = this.casa!.i.s, go = this.fase === 'anda'; if (this.casa === this.navio && !go) { this.luzDoConves(); return; } const [a, z0, b, z1] = N.sala, X0 = Math.min(go ? 1e9 : a, p.xk - 1.95) - 0.1, X1 = Math.max(go ? -1e9 : b, p.xk + 1.95) + 0.1, Z0 = Math.min(go ? 1e9 : z0, this.casa!.lar ? z0 : p.zk - 3.35) - 0.05, Z1 = go || N.k > p.n ? p.zk - 0.015 : z1 + 0.09, Y0 = go ? -1 : N.k > 0 ? N.y - 0.35 : -1.5, Y1 = go ? teto(p) + 4 : N.y + N.h + 0.35, w = this.W((X0 + X1) / 2, (Y0 + Y1) / 2, (Z0 + Z1) / 2); (U.uInP.value as Vector4).set(w.x, w.y, w.z, this.c); (U.uInQ.value as Vector4).set(((X1 - X0) / 2) * q, ((Y1 - Y0) / 2) * q, ((Z1 - Z0) / 2) * q, this.s); }
 
   /** On the ship the light box covers the closed part of the deck; of the two houses on the pool deck, the one the camera is nearer to. */
   private luzDoConves() {
@@ -182,7 +241,8 @@ export class Predios implements Sim {
   private chegou() { const g = this.g, w = this.W(this.casa!.p.xk, 0, this.casa!.p.zk); this.em = this.destino; this.v = 0; this.fase = 'abre'; this.esperaT = 0; g.audio?.at('elev_ding', w.x, this.y + 2, w.z, 0.6, 1, 34); this.caixaDeLuz(); if (this.cabine && this.casa !== this.navio && (this.em === 0 || this.em === this.planta.topo)) g.papo.say([this.em ? AVISO.topo : AVISO.terreo], { elevador: null }); }
   /** Everyone in the cabin goes along with it; called between physics and drawing. */
   leva() {
-    this.recital?.pose();
+    this.recital?.pose(); this.descanso.pose();
+    if (this.casa?.lar) return;
     const g = this.g; if (!this.casa) return; const W = g.player.walker, on = this.cabine; W.plataforma = on ? this.plataforma : null; const y = lerp(this.yy, this.y, g.phys.alpha), i = this.casa.i, p = this.casa.p, c = this.W(p.xk, 0, p.zk - CAB.r); if (this.fase === 'anda') for (const q of [...(g.par && !g.par.away ? [g.par.p] : []), ...this.gente]) if (!q.gone && !q.down && Math.hypot(q.p.x - c.x, q.p.z - c.z) < 1.15 * i.s && Math.abs(q.p.y - y) < 1.4) q.p.y = y;
     this.props.set(this.cab, c.x, y, c.z, i.r, i.s); const e = smooth(0, 1, this.porta) * (2 * CAB.v - 0.42), ly = this.W(0, this.nivel.y, 0).y, here = this.em === this.nivel.k && this.fase !== 'anda' ? 1 : 0; [-1, 1].forEach((s, n) => { const a = this.W(p.xk + s * (0.255 + e), 0, p.zk - 0.17), b = this.W(p.xk + s * (0.255 + e * here), 0, p.zk - 0.085); this.props.set(this.fc[n], a.x, y, a.z, i.r, i.s * 0.99); this.props.set(this.fh[n], b.x, ly, b.z, i.r, i.s * 0.99); }); if (this.visores.length) { this.mostra(); const put = (m: Mesh, x: number, yy: number, z: number, f: number) => { const w = this.W(x, 0, z), e = i.s; m.matrix.set(this.c * e * f, 0, this.s * e * f, w.x, 0, e, 0, yy, -this.s * e * f, 0, this.c * e * f, w.z, 0, 0, 0, 1); m.matrixWorldNeedsUpdate = true; m.visible = true; }; put(this.visores[0], p.xk, y + 2.205 * i.s, p.zk - CAB.r + CAB.d - 0.012, -1); put(this.visores[1], p.xk, ly + (CAB.porta + 0.2) * i.s, p.zk + 0.027, 1); }
   }
@@ -212,9 +272,28 @@ export class Predios implements Sim {
 
   // ---- every frame
   update(dt: number) {
+    if (this.entrada) {
+      const { trajeto, ate } = this.entrada, p = this.g.player;
+      if (p.script !== trajeto || this.g.time > ate || p.me.down || Math.hypot(p.x - trajeto.x, p.z - trajeto.z) < .19) {
+        if (!p.script || p.script === trajeto) { p.script = null; p.control = true; }
+        this.entrada = null;
+      }
+    }
+    this.descanso.atualizar(dt);
     if (this.navio) this.salva(dt);
     { const nv = this.navio, p = this.g.player.pos; if (nv && Math.hypot(p.x - nv.i.x, p.z - nv.i.z) < 260 && (this.obraT -= dt) < 0) { /* the decks of the ship are planned room by room while somebody comes near */ this.obraT = 0.07; (this.bordo ??= new PlantaNavio(nv.i.n, nv.p, nv.i.seed, nv.nome, nv.y0)).adianta(); } }
-    const g = this.g, P = g.player; if ((this.t -= dt) <= 0) { this.t = 0.2; this.procura(); } if (!this.casa) return; const N = this.nivel, q = this.L(P.pos), ins = this.dentro; if (this.casa === this.navio) this.aBordo(dt, q); else if (this.vazio > 0 && Math.abs(q.y - N.y) < 7 && --this.vazio === 0) for (const e of N.gente) this.chega(e.papel, e.x, e.y, e.z, e.r, e.loop as Loop); this.dentroT = ins ? this.dentroT + dt : 0; this.portasDoElevador(dt); if (this.fase === 'anda' && this.v === 0 && this.em !== this.destino && Math.abs(this.W(0, this.planta.y(this.destino), 0).y - this.y) < 1e-4) this.chegou();
+    const g = this.g, P = g.player; if ((this.t -= dt) <= 0) { this.t = 0.2; this.procura();
+      if (this.casa?.lar?.id === ZEFA && !this.vazio) {
+        const dona = this.gente.find(p => p.name === ZEFA);
+        const emCena = g.people.some(p => p.id === ZEFA && p !== dona && !p.gone && !p.hidden);
+        if (dona && emCena) { g.dismiss(dona); this.gente.splice(this.gente.indexOf(dona), 1); }
+        if (!dona && !emCena) this.vazio = 1;
+      }
+     } if (!this.casa) return; const N = this.nivel, q = this.L(P.pos), ins = this.dentro; if (this.casa === this.navio) this.aBordo(dt, q); else if (this.vazio > 0 && Math.abs(q.y - N.y) < 7 && --this.vazio === 0) for (const e of N.gente) {
+      if (e.papel === ZEFA && g.people.some(p => p.id === ZEFA && !p.gone && !p.hidden)) continue;
+      this.chega(e.papel, e.x, e.y, e.z, e.r, e.loop as Loop);
+    }
+    this.dentroT = ins ? this.dentroT + dt : 0; if (this.corpo) this.portasDoElevador(dt); if (this.fase === 'anda' && this.v === 0 && this.em !== this.destino && Math.abs(this.W(0, this.planta.y(this.destino), 0).y - this.y) < 1e-4) this.chegou();
     // out on the street again: the ground floor comes back
     if (this.casa !== this.navio && !ins && !P.auto && N.k !== 0 && this.fase !== 'anda' && q.y < 3) { if ((this.foraT += dt) > 0.5) { this.foraT = 0; this.monta(0); } } else this.foraT = 0;
     if (this.lente && this.nivel.vidraca) this.lente.setEnabled(q.z < this.nivel.vidraca[2] + 0.02); if (ins && !P.auto) this.fala(q); this.folhasVao(dt); this.luz();
@@ -222,8 +301,8 @@ export class Predios implements Sim {
   }
   /** The building whose door is closest, while the player walks or drives slowly. */
   private procura() {
-    const g = this.g, P = g.player, k = this.casa, p = P.pos, sp = P.auto ? P.auto.v.speedAbs : 0, nv = this.navio; if (nv && !P.me.down) { /* the ship is open as soon as somebody is on it or at the gangway, at whatever height they arrive */ const c = Math.cos(nv.i.r), s = Math.sin(nv.i.r), dx = p.x - nv.i.x, dz = p.z - nv.i.z, u = dx * c - dz * s, v = dx * s + dz * c, ali = Math.abs(u) < 104 && Math.abs(v) < 42 && p.y < 44 && sp < 16; if (k === nv) { if (Math.abs(u) > 118 || Math.abs(v) > 56 || p.y > 64) this.fecha(); else if (this.nivel.k >= 4) this.caixaDeLuz(); return; } if (ali && this.fase !== 'anda') { this.abre(nv); return; } } if (k) { const d = Math.hypot(k.x - p.x, k.z - p.z); if (this.dentro || (d < LONGE && Math.abs(p.y - k.i.y) < 60 && this.fase === 'anda')) return; if (d > LONGE || sp > 14 || p.y - k.i.y > teto(k.p) + 40) { this.fecha(); return; } let b = d - 5; let n: Casa | null = null; this.grid.near(p.x, p.z, PERTO, (c) => { const e = Math.hypot(c.x - p.x, c.z - p.z); if (e < b && Math.abs(c.i.y + c.y0 - p.y) < 5) { b = e; n = c; } }); if (n) this.abre(n); return; }
-    if (sp > 6 || P.me.down) return; let b = PERTO, n: Casa | null = null; this.grid.near(p.x, p.z, PERTO, (c) => { const e = Math.hypot(c.x - p.x, c.z - p.z); if (e < b && Math.abs(c.i.y + c.y0 - p.y) < 5) { b = e; n = c; } }); if (n) this.abre(n);
+    const g = this.g, P = g.player, k = this.casa, p = P.pos, sp = P.auto ? P.auto.v.speedAbs : 0, nv = this.navio; if (nv && !P.me.down) { /* the ship is open as soon as somebody is on it or at the gangway, at whatever height they arrive */ const c = Math.cos(nv.i.r), s = Math.sin(nv.i.r), dx = p.x - nv.i.x, dz = p.z - nv.i.z, u = dx * c - dz * s, v = dx * s + dz * c, ali = Math.abs(u) < 104 && Math.abs(v) < 42 && p.y < 44 && sp < 16; if (k === nv) { if (Math.abs(u) > 118 || Math.abs(v) > 56 || p.y > 64) this.fecha(); else if (this.nivel.k >= 4) this.caixaDeLuz(); return; } if (ali && this.fase !== 'anda') { this.abre(nv); return; } } if (k) { const d = Math.hypot(k.x - p.x, k.z - p.z); if (this.dentro || (d < LONGE && Math.abs(p.y - k.i.y) < 60 && this.fase === 'anda')) return; if (d > LONGE || sp > 14 || p.y - k.i.y > teto(k.p) + 40) { this.fecha(); return; } let b = d - 5; let n: Casa | null = null; this.grid.near(p.x, p.z, PERTO, (c) => { if (!this.acessivel(c)) return; const e = Math.hypot(c.x - p.x, c.z - p.z); if (e < b && Math.abs(c.i.y + c.y0 - p.y) < 5) { b = e; n = c; } }); if (n) this.abre(n); return; }
+    if (sp > 6 || P.me.down) return; let b = PERTO, n: Casa | null = null; this.grid.near(p.x, p.z, PERTO, (c) => { if (!this.acessivel(c)) return; const e = Math.hypot(c.x - p.x, c.z - p.z); if (e < b && Math.abs(c.i.y + c.y0 - p.y) < 5) { b = e; n = c; } }); if (n) this.abre(n);
   }
   /** The porter says hello once a day. */
   private fala(q: Vec) { const g = this.g, k = this.casa!, id = `${k.i.x | 0},${k.i.z | 0},${g.env.day}`; if (this.dentroT < 1 || this.nivel.k !== 0 || this.oi.has(id) || g.papo.talking || k.p.uso !== 'lar' || g.police?.level) return; const p = this.gente.find((e) => e.name === 'porteiro' && !e.gone && !e.down); if (!p) return; const d = Math.hypot(p.p.x - g.player.x, p.p.z - g.player.z); if (d > 4.2) return; this.oi.add(id); g.papo.say([PORTEIRO[Math.floor(g.rnd() * PORTEIRO.length)]], { porteiro: p }); g.hud?.toast(T('Edifício ' + k.nome, 'Edifício ' + k.nome, 'Edificio ' + k.nome), T('Chame o elevador para subir', 'Call the lift to go up', 'Llame al ascensor para subir'), 'lugar'); void q; }
@@ -240,9 +319,10 @@ export class Predios implements Sim {
   // ---- things to do
   /** What the action key does here. */
   offer(): { name: Txt | null; use: () => void; alt: { name: Txt; use: () => void } | null } | null {
+    if (this.descanso.uso) return this.descanso.oferta();
     const g = this.g, P = g.player; if (!this.casa || P.auto || P.me.down || !P.control || P.locked || g.cam.free || this.fase === 'anda' || P.walker.mode !== 'chao') return null; const q = this.L(P.pos), p = this.casa.p, N = this.nivel, o = (name: Txt, use: () => void) => ({ name, use, alt: null }); if (this.cabine && this.escuro) return this.porta > 0.9 ? null : o(T('Abrir a porta', 'Open the door', 'Abrir la puerta'), () => { this.fase = 'abre'; }); if (this.cabine) return this.fase === 'fecha' && this.destino !== this.em ? null : o(T('Escolher o andar', 'Choose a floor', 'Elegir el piso'), () => g.hud?.open('elevador')); if (Math.abs(q.y - N.y) > 1.5) return null;
-    if (this.escuro && Math.abs(q.x - p.xk) < 1.5 && q.z > p.zk && q.z < p.zk + 1.6) return o(T('Ir pela escada', 'Take the stairs', 'Ir por la escalera'), () => g.hud?.open('escada'));
-    if (Math.abs(q.x - p.xk) < 1 && q.z > p.zk && q.z < p.zk + 1.25 && !(this.em === N.k && this.porta > 0.6)) return this.destino === N.k && this.em !== N.k && this.v !== 0 ? null : o(T('Chamar o elevador', 'Call the lift', 'Llamar al ascensor'), () => this.chama());
+    if (this.corpo && this.escuro && Math.abs(q.x - p.xk) < 1.5 && q.z > p.zk && q.z < p.zk + 1.6) return o(T('Ir pela escada', 'Take the stairs', 'Ir por la escalera'), () => g.hud?.open('escada'));
+    if (this.corpo && Math.abs(q.x - p.xk) < 1 && q.z > p.zk && q.z < p.zk + 1.25 && !(this.em === N.k && this.porta > 0.6)) return this.destino === N.k && this.em !== N.k && this.v !== 0 ? null : o(T('Chamar o elevador', 'Call the lift', 'Llamar al ascensor'), () => this.chama());
     let b: Ponto | null = null, bd = Infinity;
     for (const e of N.pontos) {
       const d = Math.hypot(e.x - q.x, e.z - q.z);
@@ -250,9 +330,13 @@ export class Predios implements Sim {
     }
     if (!b) return null; const e: Ponto = b; return this.podem(e.a) ? o(VERBO[e.a], () => this.usa(e)) : null;
   }
-  private podem(a: Acao): boolean { const g = this.g, P = g.player; return a === 'campainha' ? !g.papo.talking : a === 'paraquedas' ? !P.chute : a === 'cama' ? !g.dir?.run && !g.police?.level : a === 'cafe' || a === 'agua' ? P.me.hp < P.me.max : !g.police?.level && !(P.busy > 0); }
+  private podem(a: Acao): boolean { const g = this.g, P = g.player; return (a === 'televisao' || a === 'armario' || a === 'balcaoZefa') ? !g.dir?.run && !g.police?.level && !(P.busy > 0) : a === 'campainha' ? !g.papo.talking : a === 'paraquedas' ? !P.chute : a === 'cama' ? !g.dir?.run && !g.police?.level : a === 'cafe' || a === 'agua' ? P.me.hp < P.me.max : !g.police?.level && !(P.busy > 0); }
   private usa(e: Ponto) {
-    const g = this.g, P = g.player, m = P.me, w = this.W(e.x, e.y + 1, e.z); if (abordo(g, e.a, w)) return; if (e.a === 'campainha') { g.audio?.at('campainha_casa', w.x, w.y, w.z, 0.7); m.an.play('porta'); g.combat.after(1.3, () => { if (this.casa) { const l = RESPOSTAS[Math.floor(g.rnd() * RESPOSTAS.length)]; g.papo.say([l], { [l[0]]: null }); } }); return; }
+    const g = this.g, P = g.player, m = P.me, w = this.W(e.x, e.y + 1, e.z);
+    if (e.a === 'balcaoZefa' && g.dir) { g.hud?.open('loja', bar(g, g.dir, true)); return; }
+    if (e.a === 'armario' && g.dir) { g.hud?.open('loja', roupas(g, g.dir, true)); return; }
+    if (e.a === 'televisao' || (e.a === 'cama' && this.moradia)) { this.descanso.iniciar(e); return; }
+    if (abordo(g, e.a, w)) return; if (e.a === 'campainha') { g.audio?.at('campainha_casa', w.x, w.y, w.z, 0.7); m.an.play('porta'); g.combat.after(1.3, () => { if (this.casa) { const l = RESPOSTAS[Math.floor(g.rnd() * RESPOSTAS.length)]; g.papo.say([l], { [l[0]]: null }); } }); return; }
     if (e.a === 'paraquedas') { P.chute = true; g.audio?.at('pega', w.x, w.y, w.z, 0.8); g.hud?.toast(T('Paraquedas', 'Parachute', 'Paracaídas'), T('Pule do prédio e abra no ar', 'Jump off the building and open it in the air', 'Salta del edificio y ábrelo en el aire'), 'lugar'); return; }
     if (e.a === 'cama') { g.hud?.fade(1, 0.6); P.busy = 1.6; g.combat.after(0.9, () => { g.env.setTime(g.env.time + 8); m.hp = m.max; g.dir?.store(false); g.hud?.fade(0, 1.4); }); return; }
     m.hp = Math.min(m.max, m.hp + (e.a === 'cafe' ? 25 : 12)); m.an.play('porta'); g.audio?.at(e.a === 'cafe' ? 'cafe' : 'agua_copo', w.x, w.y, w.z, 0.8);
@@ -263,8 +347,12 @@ export class Predios implements Sim {
     const y = lerp(this.yy, this.y, g.phys.alpha), w = this.W(p.xk, 0, zm), nx = this.s, nz = this.c; U.uEsp.value.set(nx, 0, nz, w.x * nx + w.z * nz); const at = this.W(p.xk, 0, 2 * zm - (p.zk - CAB.r)); this.props.set(this.cabE, at.x, y, at.z, i.r, i.s); const e = smooth(0, 1, this.porta) * (2 * CAB.v - 0.42); [-1, 1].forEach((s, n) => { const q = this.W(p.xk + s * (0.255 + e), 0, 2 * zm - (p.zk - 0.17)); this.props.set(this.fe[n], q.x, y, q.z, i.r, i.s * 0.99); });
     const L: number[] = [], add = (q: Person | null | undefined) => { if (q && !q.gone && q.slot >= 0 && (q === g.player.me || !q.hidden) && this.naCabine(this.L(q.p)) && L.length < 4) L.push(q.slot); }; add(g.player.me); if (!g.par?.away) add(g.par?.p); for (const q of this.gente) add(q); g.crowd.espelha(L);
   }
-  touch() { if (this.casa) this.espelho(); this.props.touch(); }
+  touch() { if (this.corpo) this.espelho(); this.props.touch(); }
 }
-const VERBO: Record<Acao, Txt> = { cafe: T('Tomar um cafezinho', 'Have a coffee', 'Tomar un cafecito'), agua: T('Beber água', 'Drink some water', 'Beber agua'), cama: T('Dormir um pouco', 'Get some sleep', 'Dormir un poco'), campainha: T('Tocar a campainha', 'Ring the bell', 'Tocar el timbre'), paraquedas: T('Pegar o paraquedas', 'Take the parachute', 'Tomar el paracaídas'),
+const VERBO: Record<Acao, Txt> = {
+  balcaoZefa: T('Fazer o pedido', 'Order food', 'Hacer el pedido'),
+  armario: T('Trocar de roupa', 'Change clothes', 'Cambiarse de ropa'),
+  televisao: T('Assistir à TV', 'Watch TV', 'Ver televisión'),
+  cafe: T('Tomar um cafezinho', 'Have a coffee', 'Tomar un cafecito'), agua: T('Beber água', 'Drink some water', 'Beber agua'), cama: T('Dormir um pouco', 'Get some sleep', 'Dormir un poco'), campainha: T('Tocar a campainha', 'Ring the bell', 'Tocar el timbre'), paraquedas: T('Pegar o paraquedas', 'Take the parachute', 'Tomar el paracaídas'),
   piano: T('Tocar piano', 'Play piano', 'Tocar el piano'), karaoke: T('Cantar no karaokê', 'Sing karaoke', 'Cantar en el karaoke'),
   prato: T('Ver o cardápio', 'See the menu', 'Ver el menú'), drinque: T('Pedir no bar', 'Order at the bar', 'Pedir en el bar'), fliper: T('Jogar uma ficha', 'Play a round', 'Jugar una ficha'), cantar: T('Cantar uma', 'Sing a song', 'Cantar una'), massagem: T('Fazer uma massagem', 'Get a massage', 'Recibir un masaje'), roupas: T('Ver as roupas', 'See the clothes', 'Ver la ropa'), lembranca: T('Ver as lembranças', 'See the souvenirs', 'Ver los recuerdos'), viagem: T('Escolher um destino', 'Choose a destination', 'Elegir un destino'), leme: T('Tocar a buzina do navio', 'Sound the ship’s horn', 'Tocar la bocina del barco') };

@@ -8,8 +8,43 @@ B3 = lambda L, a=.02: a if L == 0 else 0
 N = lambda L, a, b, c: (a, b, c)[L]
 
 
-def legs(b, w, d, h, r, m, L, inset=.06, k=8): [b.tube([(sx * (w / 2 - inset), sy * (d / 2 - inset), 0), (sx * (w / 2 - inset), sy * (d / 2 - inset), h)], r, m, N(L, k, 5, 4)) for sx in (-1, 1) for sy in (-1, 1)]
-def cushion(b, c, s, m, L, r=.07): b.box(c, s, m, r if L == 0 else r * .6 if L == 1 else 0, 3 if L == 0 else 1)
+def legs(b, w, d, h, r, m, L, inset=.06, k=8): [b.tube([(sx * (w / 2 - inset), sy * (d / 2 - inset), 0), (sx * (w / 2 - inset), sy * (d / 2 - inset), h)], r, m, N(L, max(12, k), 8, 5)) for sx in (-1, 1) for sy in (-1, 1)]
+def cushion(b, c, s, m, L, r=.07, rot=None, pillow=False):
+    """Upholstery with a continuous crown. Share vertices across seams so the highlight rolls over the edge."""
+    if L == 2:
+        b.box(c, s, m, rot=rot)
+        return
+    n = 8 if L == 0 else 4
+    half = np.array(s) * .5
+    # The frame stays square. Soft pillows round over earlier than a firm mattress.
+    power = 3.7 if pillow else max(5., min(13., .94 * max(s) / r))
+    V, F, vertices = [], [], {}
+    grid = np.sin(np.linspace(-math.pi / 2, math.pi / 2, n + 1))
+    for axis in range(3):
+        for side in (0, n):
+            face = []
+            for j in range(n + 1):
+                row = []
+                for i in range(n + 1):
+                    key = [0, 0, 0]
+                    key[axis], key[(axis + 1) % 3], key[(axis + 2) % 3] = side, i, j
+                    key = tuple(key)
+                    if key not in vertices:
+                        p = grid[list(key)]
+                        p = p * half / np.sum(np.abs(p) ** power) ** (1 / power)
+                        vertices[key] = len(V)
+                        V.append(p)
+                    row.append(vertices[key])
+                face.append(row)
+            for j in range(n):
+                for i in range(n):
+                    q = [face[j][i], face[j][i + 1], face[j + 1][i + 1], face[j + 1][i]]
+                    F.append(q if side else q[::-1])
+    P = np.array(V)
+    if rot is not None: P = P @ rot.T
+    b.add(P + np.array(c), F, m)
+
+
 def leafblade(b, p, q, w, m, L, bend=.12):
     p, q = V3(*p), V3(*q); d = q - p; s = np.cross(d, (0, 0, 1.)); s = s / (np.linalg.norm(s) + 1e-9) if np.linalg.norm(s) > 1e-6 else V3(1, 0, 0); n = N(L, 5, 3, 2); t = np.linspace(0, 1, n + 1); C = [p + d * u + V3(0, 0, -bend * u * u) for u in t]; W_ = w * np.sin(np.pi * np.clip(t * .92 + .08, 0, 1)) ** .7
     G = np.array([[c - s * k, c + V3(0, 0, .15 * k), c + s * k] for c, k in zip(C, W_)]); b.grid(G, m); b.grid(G - [0, 0, .003], m, flip=True)
@@ -21,7 +56,7 @@ def sofa(L, w=2.1, seats=3):
     for s in (-1, 1): cushion(b, (s * (w / 2 - .10), .02, .34), (.20, .88, .52), FAB, L)
     cushion(b, (0, .36, .50), (w - .36, .20, .66), FAB, L); k = (w - .42) / seats
     for i in range(seats): x = -w / 2 + .21 + k * (i + .5); cushion(b, (x, -.08, .42), (k - .02, .66, .16), FAB, L); cushion(b, (x, .22, .64), (k - .03, .17, .40), FAB, L, .06)
-    if L < 2: [b.box((sx * (w / 2 - .12), sy * .34, .045), (.05, .05, .09), WD) for sx in (-1, 1) for sy in (-1, 1)]; b.box((-w / 2 + .42, .02, .62), (.38, .13, .36), FAB2, .055 if L == 0 else 0, 3, rot=mv(rx=-14, rz=14)[:3, :3]); b.box((w / 2 - .42, .05, .62), (.36, .13, .34), FAB2, .055 if L == 0 else 0, 3, rot=mv(rx=-16, rz=-20)[:3, :3])
+    if L < 2: [b.box((sx * (w / 2 - .12), sy * .34, .045), (.05, .05, .09), WD) for sx in (-1, 1) for sy in (-1, 1)]; cushion(b, (-w / 2 + .42, .02, .62), (.38, .13, .36), FAB2, L, pillow=True, rot=mv(rx=-14, rz=14)[:3, :3]); cushion(b, (w / 2 - .42, .05, .62), (.36, .13, .34), FAB2, L, pillow=True, rot=mv(rx=-16, rz=-20)[:3, :3])
     P.solid(0, 0, 0, w, .9, .5); P.solid(0, .35, 0, w, .25, .84); return P
 
 
@@ -145,7 +180,7 @@ def filtro(L):
 # ------------------------------------------------------------------ bedroom
 def cama(L, w=1.5):
     P, b = new(w + .06, 2.06, 1.0); b.box((0, 0, .20), (w, 1.98, .22), WM, B3(L, .01)); legs(b, w, 1.98, .10, .03, WD, L); cushion(b, (0, -.02, .42), (w - .02, 1.92, .24), CREAM, L, .06); b.box((0, 1.0, .60), (w + .06, .05, .82), WM, B3(L, .015), 2); cushion(b, (0, -.28, .455), (w + .05, 1.42, .23), FAB, L, .05); L < 2 and b.box((0, .40, .580), (w + .03, .24, .03), CREAM, B3(L, .01))
-    for x in ((-w * .24, w * .24) if w > 1.2 else (0,)): b.box((x, .74, .60), (.62, .40, .15), FAB2, .06 if L == 0 else 0, 3, rot=mv(rx=12)[:3, :3])
+    for x in ((-w * .24, w * .24) if w > 1.2 else (0,)): cushion(b, (x, .74, .60), (.62, .40, .15), FAB2, L, pillow=True, rot=mv(rx=12)[:3, :3])
     P.solid(0, 0, 0, w, 2.0, .55); P.solid(0, 1., 0, w, .08, 1.); return P
 
 

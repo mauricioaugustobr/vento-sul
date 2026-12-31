@@ -42,7 +42,10 @@ export class Director {
     const g = this.g, P = g.player; if (this.owned.size || this.taxi.atual) this.reset(); this.save = s; this.saveFailed = false; s.imoveis ??= {}; g.empina.clear(); P.money = s.money; P.poe({ guns: Object.entries(s.guns) as [Gun, Own][], gun: s.gun, coletes: s.coletes, colete: s.colete, coisas: s.coisas }); P.chute = s.chute;
     // Loading a different game in this tab must not carry over counters that an older save lacks.
     for (const k of Object.keys(P.stats) as (keyof typeof P.stats)[]) P.stats[k] = 0;
-    Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); const aqui = !s.chega && s.cidade === CIDADE.id; if (aqui) P.warp(s.x, g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw); else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); this.ambulantes.reset(); this.compras.retoma(); if (!aqui) desembarca.saida(g, s);
+    Object.assign(P.stats, s.stats); g.env.setTime(s.time); g.env.set(s.weather, true); const aqui = !s.chega && s.cidade === CIDADE.id; g.predios.descanso.levantar();
+    const emCasa = g.predios.restaurar(aqui ? s.moradia : undefined);
+    if (aqui) P.warp(s.x, emCasa ? g.predios.W(0, g.predios.nivel.y, 0).y + .04 : g.phys.floor(s.x, s.z, s.y + 1.5) + 0.05, s.z, s.yaw);
+    else desembarca.poe(g, s); if (g.pipe || g.par) this.couple(s.hero ?? 'teo'); else this.arruma(); this.pipas.refresh(); this.sabores.reset(); this.ambulantes.reset(); this.compras.retoma(); if (!aqui) desembarca.saida(g, s);
     this.reporGaragens();
   }
   /** Dresses one of the couple in what the saved game says. Whoever is being played also shows the vest, or the one being tried on. */
@@ -58,7 +61,12 @@ export class Director {
   snapshot(): Save {
     // The title is a live scene. Its temporary player does not own the save slot.
     if (this.quiet) return this.save;
-    const g = this.g, P = g.player, s = this.save; if (g.par) s.hero = P.me.id as Hero; s.money = P.money; if (!this.run) { const c = P.carga(); s.guns = Object.fromEntries(c.guns); s.gun = c.gun; s.coletes = c.coletes; s.colete = c.colete; s.coisas = c.coisas; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather; if (!P.auto && !P.me.down && P.walker.mode === 'chao') { s.x = P.x; s.y = P.y; s.z = P.z; s.yaw = P.me.yaw; } else if (P.auto && P.auto.kind !== 'barco') { const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } }
+    const g = this.g, P = g.player, s = this.save; if (g.par) s.hero = P.me.id as Hero; s.money = P.money; if (!this.run) { const c = P.carga(); s.guns = Object.fromEntries(c.guns); s.gun = c.gun; s.coletes = c.coletes; s.colete = c.colete; s.coisas = c.coisas; s.armor = P.me.armor; s.chute = P.chute; s.stats = { ...P.stats }; s.time = g.env.time; s.weather = g.env.weather;
+      if (!P.auto && !P.me.down && P.walker.mode === 'chao') {
+        const pos = g.predios.descanso.uso ? P.walker.p : P.pos;
+        s.x = pos.x; s.y = pos.y; s.z = pos.z; s.yaw = P.me.yaw;
+        s.moradia = g.predios.dentro ? g.predios.moradia : undefined;
+      } else if (P.auto && P.auto.kind !== 'barco') { s.moradia = undefined; const b = P.auto.v.b.p, f = g.phys.floor(b.x, b.z, b.y); if (b.y - f < 3) { const l = g.net.nearestLane(b.x, b.z); if (l && l.d < 60) { const e = g.net.laneAt(l.lane, l.s); s.x = e[0] + e[4] * 5; s.z = e[2] - e[3] * 5; s.y = g.lay.ground(s.x, s.z); } } } }
     return s;
   }
   private saveFailed = false;

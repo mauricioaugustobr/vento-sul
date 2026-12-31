@@ -557,7 +557,31 @@ export class Ground {
     for (const b of this.lay.bases) this.box(b.x, b.y, b.z, b.hx, b.hy, b.hz, b.r, b.pedra ? T.sett : T.concrete, { tint: b.pedra ? 0xcfc0a6 : 0xe6e0d4, bottom: false });
     if (CIDADE.id === 'saotelmo') soleiras(this, this.lay);
   }
-  cable(c: number[], r: number, tint = 0xf2f2ee, t: number = T.concrete) { const d = [c[3] - c[0], c[4] - c[1], c[5] - c[2]], l = Math.hypot(d[0], d[1], d[2]), u = [d[2] / hypot(d[0], d[2]), 0, -d[0] / hypot(d[0], d[2])], w = [(d[1] * u[2]) / l, (d[2] * u[0] - d[0] * u[2]) / l, (-d[1] * u[0]) / l], P = (k: number, e: number) => { const a = (k * Math.PI) / 2 + 0.785, x = Math.cos(a) * r, y = Math.sin(a) * r; return [c[e * 3] + u[0] * x + w[0] * y, c[e * 3 + 1] + u[1] * x + w[1] * y, c[e * 3 + 2] + u[2] * x + w[2] * y, 0, e * l, 0]; }; for (let k = 0; k < 4; k++) this.quad(P(k, 0), P(k + 1, 0), P(k + 1, 1), P(k, 1), t, { solid: false, tint }); }
+  /** Tubo de seção circular. Os dois anéis compartilham as normais, inclusive na emenda. */
+  cable(c: number[], r: number, tint = 0xf2f2ee, t: number = T.concrete) {
+    const [x, y, z, x1, y1, z1] = c, dx = x1 - x, dy = y1 - y, dz = z1 - z;
+    const h = Math.hypot(dx, dz), l = Math.hypot(h, dy);
+    if (l < 1e-5 || r <= 0) return;
+    const ux = h > 1e-7 ? dz / h : 1, uz = h > 1e-7 ? -dx / h : 0;
+    const vx = dy * uz / l, vy = (dz * ux - dx * uz) / l, vz = -dy * ux / l;
+    const m = this.at((x + x1) / 2, (z + z1) / 2), n = r < .03 ? 8 : 12, base = m.pos.length / 3;
+    for (let k = 0; k < n; k++) {
+      const a = k * Math.PI * 2 / n, ca = Math.cos(a), sa = Math.sin(a);
+      const nx = ca * ux + sa * vx, ny = sa * vy, nz = ca * uz + sa * vz;
+      m.v(x + r * nx, y + r * ny, z + r * nz, nx, ny, nz, 0, 0, 0, t, tint);
+      m.v(x1 + r * nx, y1 + r * ny, z1 + r * nz, nx, ny, nz, 0, l, 0, t, tint);
+      const p = base + k * 2, q = base + ((k + 1) % n) * 2;
+      m.tri(p, q, q + 1); m.tri(p, q + 1, p + 1);
+    }
+    // Fechos levemente abaulados nos vãos curtos e nas extremidades do corrimão.
+    if (l > 9) return;
+    const a = m.v(x - dx / l * r * .48, y - dy / l * r * .48, z - dz / l * r * .48, -dx / l, -dy / l, -dz / l, 0, 0, 0, t, tint);
+    const b = m.v(x1 + dx / l * r * .48, y1 + dy / l * r * .48, z1 + dz / l * r * .48, dx / l, dy / l, dz / l, 0, l, 0, t, tint);
+    for (let k = 0; k < n; k++) {
+      const p = base + k * 2, q = base + ((k + 1) % n) * 2;
+      m.tri(a, q, p); m.tri(b, p + 1, q + 1);
+    }
+  }
   /** Ramp from the quay down to a pier, with painted handrails. */
   private gangway(p: { w: number; y: number; r: number }, Q: (a: number, b: number) => V2) {
     const h = (b: number) => { const q = Q(0, b); return this.ter.y(q[0], q[1]); }; let b0 = 0; while (b0 > -7 && h(b0) < p.y + 0.3) b0 -= 0.25; while (b0 > -7 && h(b0 - 0.25) > h(b0) + 0.01) b0 -= 0.25; b0 -= 0.25; const y0 = h(b0); if (b0 < -7 || y0 < p.y + 0.35) return; const b1 = Math.max(b0 + (y0 - p.y) * 2.9, 1.4), W = p.w / 2 - 0.12, P = (a: number, b: number, dy = 0): number[] => { const q = Q(a, b), k = (b - b0) / (b1 - b0); return [q[0], lerp(y0 + 0.03, p.y + 0.02, k) + dy, q[1]]; };

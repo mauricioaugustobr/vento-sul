@@ -47,7 +47,7 @@ def sinuca(L):
 # ------------------------------------------------------------------ eating and drinking
 def mesa_red(L):
     """Round restaurant table, laid for four."""
-    P, b = new(1.3, 1.3, 1.02); n = N(L, 40, 18, 8); t = np.linspace(0, TAU, n + 1); R = [(.0, .762, 0), (.62, .762, 0), (.628, .752, 0), (.635, .60, .010), (.645, .42, .030), (.655, .26, .045)]
+    P, b = new(1.3, 1.3, 1.02); n = N(L, 56, 28, 12); t = np.linspace(0, TAU, n + 1); R = [(.0, .762, 0), (.62, .762, 0), (.628, .752, 0), (.635, .60, .010), (.645, .42, .030), (.655, .26, .045)]
     b.grid(np.array([[((r + w * math.cos(a * 11)) * math.cos(a), (r + w * math.cos(a * 11)) * math.sin(a), z) for a in t] for r, z, w in R]), LINEN, flip=False); b.revolve([(0, 0), (.26, 0), (.26, .02), (.05, .05), (.04, .74), (0, .74)], INKC, N(L, 16, 8, 5), 'z')
     for i in range(4 if L < 2 else 0):
         a = i * TAU / 4; c, s = math.cos(a), math.sin(a); prato(b, (.43 * c, .43 * s, .763), L, ('c8743a', '6b8f3a', 'e0b84a', 'b5462f')[i]); copo(b, (.30 * math.cos(a + .52), .30 * math.sin(a + .52), .763), L, .15)
@@ -90,7 +90,7 @@ def prat_bar(L):
 
 
 def banqueta(L):
-    P, b = new(.42, .42, .80); n = N(L, 20, 10, 6); b.revolve([(0, 0), (.20, 0), (.20, .012), (.04, .035), (.028, .06), (.028, .70), (0, .70)], CHR, n, 'z'); b.revolve([(0, .70), (.18, .70), (.195, .725), (.195, .765), (.17, .795), (0, .80)], FAB, n, 'z'); b.revolve([(.150, .28), (.162, .268), (.174, .28), (.162, .292), (.150, .28)], CHR, n, 'z'); L < 2 and [b.tube([(.028 * math.cos(a), .028 * math.sin(a), .28), (.155 * math.cos(a), .155 * math.sin(a), .28)], .008, CHR, 4) for a in np.arange(3) * TAU / 3]; P.solid(0, 0, 0, .34, .34, .78); return P
+    P, b = new(.42, .42, .80); n = N(L, 32, 16, 8); b.revolve([(0, 0), (.20, 0), (.20, .012), (.04, .035), (.028, .06), (.028, .70), (0, .70)], CHR, n, 'z'); b.revolve([(0, .70), (.18, .70), (.195, .725), (.195, .765), (.17, .795), (0, .80)], FAB, n, 'z'); b.revolve([(.150, .28), (.162, .268), (.174, .28), (.162, .292), (.150, .28)], CHR, n, 'z'); L < 2 and [b.tube([(.028 * math.cos(a), .028 * math.sin(a), .28), (.155 * math.cos(a), .155 * math.sin(a), .28)], .008, CHR, 4) for a in np.arange(3) * TAU / 3]; P.solid(0, 0, 0, .34, .34, .78); return P
 
 
 def fogao_i(L):
@@ -114,7 +114,7 @@ def poltronas(L, n=5):
     """Row of theatre seats, folded up for nobody."""
     w = .56; P, b = new(w * n + .1, .72, 1.02)
     for i in range(n):
-        x = (i - (n - 1) / 2) * w; cushion(b, (x, -.05, .42), (w - .07, .48, .13), FAB, L, .05); b.box((x, .235, .70), (w - .06, .12, .58), FAB, .05 if L == 0 else .02 if L == 1 else 0, 3 if L == 0 else 1, rot=mv(rx=-9)[:3, :3]); L < 2 and b.box((x, .305, .62), (w - .05, .03, .52), WD, B3(L, .01), 1, rot=mv(rx=-9)[:3, :3])
+        x = (i - (n - 1) / 2) * w; cushion(b, (x, -.05, .42), (w - .07, .48, .13), FAB, L, .05); cushion(b, (x, .235, .70), (w - .06, .12, .58), FAB, L, .05, rot=mv(rx=-9)[:3, :3]); L < 2 and b.box((x, .305, .62), (w - .05, .03, .52), WD, B3(L, .01), 1, rot=mv(rx=-9)[:3, :3])
     for i in range(n + 1): x = (i - n / 2) * w; b.box((x, -.01, .60), (.055, .46, .05), WD, B3(L, .012), 2); b.box((x, .06, .29), (.035, .30, .58), INKC)
     P.solid(0, .05, 0, w * n, .6, .98); return P
 
@@ -224,7 +224,7 @@ def malas(L):
 # ------------------------------------------------------------------ pool deck
 def espreg(L, deitada=False):
     """Sun lounger; free colour on the mattress. The back is up, or down for somebody to lie on."""
-    P, b = new(.70, 1.95, .92); k = N(L, 8, 5, 4)
+    P, b = new(.70, 1.95, .92); k = N(L, 12, 8, 5)
     for s in (-1, 1): b.tube([(s * .30, -.92, .30), (s * .30, .30, .30), (s * .30, .92, .30 if deitada else .78)], .020, WHT, k); [b.tube([(s * .30, y, .30), (s * .31, y + d, 0)], .018, WHT, k) for y, d in ((-.74, -.05), (.24, .06))]
     b.tube([(-.30, -.92, .30), (.30, -.92, .30)], .020, WHT, k); b.tube([(-.30, .92, .30 if deitada else .78), (.30, .92, .30 if deitada else .78)], .020, WHT, k); z = .30 if deitada else .47; b.tube([(-.30, .52, z), (-.31, .72, 0), (.31, .72, 0), (.30, .52, z)], .016, WHT, k)
     cushion(b, (0, -.30, .355), (.56, 1.20, .075), FAB, L, .03); (b.box((0, .62, .355), (.56, .62, .075), FAB, B3(L, .03), 2), b.box((0, .80, .405), (.42, .22, .07), FAB2, B3(L, .03), 2)) if deitada else (b.box((0, .61, .60), (.56, .74, .075), FAB, B3(L, .03), 2, rot=mv(rx=37.5)[:3, :3]), b.box((0, .80, .79), (.42, .22, .08), FAB2, B3(L, .035), 2, rot=mv(rx=37.5)[:3, :3]))
@@ -302,7 +302,7 @@ def fila(L):
 
 def tenda(L):
     """White tension roof of the cruise terminal, 7 m wide."""
-    P, b = new(7.0, 7.0, 5.2); n = N(L, 14, 8, 2); t = np.linspace(-1, 1, n + 1); z = lambda u, v: 3.05 + 2.0 * (1 - max(abs(u), abs(v))) ** 1.7 * (1 - .30 * min(abs(u), abs(v))) + .34 * (abs(u) * abs(v)) ** 2 - .22 * (max(abs(u), abs(v)) ** 6) * (1 - min(abs(u), abs(v)) ** 2)
+    P, b = new(7.0, 7.0, 5.2); n = N(L, 24, 12, 6); t = np.linspace(-1, 1, n + 1); z = lambda u, v: 3.05 + 2.0 * (1 - max(abs(u), abs(v))) ** 1.7 * (1 - .30 * min(abs(u), abs(v))) + .34 * (abs(u) * abs(v)) ** 2 - .22 * (max(abs(u), abs(v)) ** 6) * (1 - min(abs(u), abs(v)) ** 2)
     G = np.array([[(3.4 * u, 3.4 * v, z(u, v)) for u in t] for v in t]); b.grid(G, Mat('f7f5ee', .8)); b.grid(G - [0, 0, .02], Mat('ece8dc', .85), flip=True); k = N(L, 10, 6, 4)
     for sx in (-1, 1):
         for sy in (-1, 1): b.tube([(sx * 3.3, sy * 3.3, 0), (sx * 3.3, sy * 3.3, z(1, 1) + .04)], .055, WHT, k); b.box((sx * 3.3, sy * 3.3, .04), (.34, .34, .08), INKC, B3(L, .01)); L < 2 and b.tube([(sx * 3.3, sy * 3.3, 2.7), (sx * 2.4, sy * 3.3, z(.7, 1) - .02)], .02, WHT, 5); L < 2 and b.tube([(sx * 3.3, sy * 3.3, 2.7), (sx * 3.3, sy * 2.4, z(1, .7) - .02)], .02, WHT, 5)

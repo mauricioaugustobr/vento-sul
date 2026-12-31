@@ -12,6 +12,7 @@ import { bebidas } from './ambulantes.ts';
 import { perfilBairro, povoarBairros } from './bairros.ts';
 import { viaNova } from './telmo.ts';
 import { midia } from './midia.ts';
+import { lares, type Lar } from './lares.ts';
 import { apartamentos, type Imovel } from './imoveis.ts';
 import { PREDIOS } from './predios.ts';
 import { Calcadas } from './calcadas.ts';
@@ -45,6 +46,7 @@ export class Layout {
   /** Public boats use just these piers. Ferries and mission berths stay free. */
   cais: PublicPier[] = [];
   imoveis: Imovel[] = [];
+  lares: Lar[] = [];
   /** Reserved for Binho's deliveries in São Telmo. Other towns have no such stop. */
   bancoBinho: Inst | null = null;
   /** Cold drinks: kiosks, people with a cooler, fridges at the doors of bars. */
@@ -57,7 +59,7 @@ export class Layout {
       this.zones(); CIDADE.monta(this);
       marinaLocal(this, CIDADE.id);
       for (const [uf, at] of CIDADE.sabores ?? []) if (!this.sabor(SABORES.findIndex((s) => s.uf === uf), at)) this.apertos.push('barraca ' + uf);
-      bebidas(this); midia(this); this.passeios(); return;
+      bebidas(this); midia(this); this.passeios(); this.lares = lares(this); return;
     }
     this.zones(); this.landmarks(); this.fill(); this.airfield(); this.harbour(); this.beach(); this.wetland(); this.outskirts(); this.hillside(); this.furniture(); this.wild(); this.feira(); this.festa(); this.courtyards(); this.aeroporto(); this.bicicletario();
     povoarBairros(this);
@@ -72,7 +74,10 @@ export class Layout {
     this.bancoBinho.firme = true;
     this.acessosCandeia();
     museuDoAmanha(this);
-    this.passeios();
+    this.passeios(); this.lares = lares(this);
+    // A copa antiga tapava o letreiro e o tronco atravessava a marca de início da história.
+    const bar = this.spots.zefa;
+    if (bar) this.plants = this.plants.filter(i => Math.hypot(i.x - bar.x, i.z - bar.z) > 3.5);
   }
   /** The way of the people on foot past everything that stands on the pavements. */ calcadas!: Calcadas; private bancas: { i: Inst; he: number; s: number }[] = []; /** This stands on a pavement and goes again if nobody gets past it. */ estreita(i: Inst, he: number, s: number) { this.bancas.push({ i, he, s }); } /** what carries advertising */ midia: Inst[] = [];
   /** A newsstand that leaves no room to get past goes, and nobody parks inside of a wall or a fence. */

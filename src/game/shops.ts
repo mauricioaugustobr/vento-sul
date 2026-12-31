@@ -8,7 +8,7 @@ import { ANUNCIOS, type Categoria } from './classificados.ts';
 import { OUTFITS } from '../story/cast.ts';
 import { CAMADAS, MODELOS, conjunto, corDe, doConjunto, doTipo, partes, precoDe, retratoDe, tingidas, tom, vestir, type Camada, type Look, type Quem } from './roupas.ts';
 import type { Director } from './director.ts';
-import { garagens, placas } from './garagem.ts';
+import { casas, garagens, placas } from './garagem.ts';
 import type { Imovel } from '../world/imoveis.ts';
 import type { Game } from './game.ts';
 import { COISAS, COLETES, GUNS, MUNI, ORDER, PINTURAS, atira, picture, type Coisa, type Colete } from './weapons.ts';
@@ -23,7 +23,7 @@ import type { Modo } from '../world/cidades/index.ts';
 const aqui = (n: string, t: Txt): Txt => { const q = CIDADE.placas?.troca?.[n]; return q ? [q, q, q] : t; };
 /** A few steps inside the door of the cruise ship. */
 const SAGUAO = { x: CAIS.x + 4, z: CAIS.z - 11 };
-export interface Place { x: number; y: number; z: number; r: number; verb: Txt | (() => Txt); use: () => void; car?: boolean | 'ambos'; when?: () => boolean; kind: ShopKind | 'sabor'; name: Txt; imovel?: Imovel; /** index of the food stall */ sabor?: number }
+export interface Place { x: number; y: number; z: number; r: number; verb: Txt | (() => Txt); use: () => void; car?: boolean | 'ambos'; when?: () => boolean; kind: ShopKind | 'sabor' | 'casa'; name: Txt; imovel?: Imovel; /** index of the food stall */ sabor?: number }
 export type ShopKind = 'garagem' | 'bar' | 'oficina' | 'posto' | 'roupas' | 'armas' | 'aereo' | 'marina' | 'hospital' | 'carros' | 'salto' | 'pipa' | 'navio' | 'viagem' | 'postal' | 'mirante' | 'mercado';
 export interface Item { name: Txt; note?: Txt | string; price: number; /** what it says instead of a price of nothing */ gratis?: Txt; /** dyes to choose from, the one on show, and how to go to another */ tons?: { c: string; nome: Txt; tem: boolean }[]; tom?: number; tinge?: (n: number) => void; /** already owned or not needed */ off?: Txt; /** colour sample */ swatch?: string; /** picture, or a drawn symbol */ pic?: string; icone?: string; /** shows the effect before paying */ peek?: () => void; buy: () => void | boolean; stay?: boolean }
 export interface Shop { kind: ShopKind; title: Txt; greet: Txt; /** shelves of a big shop; `items` gets the number of the open one */ abas?: Txt[]; items: (aba?: number) => Item[]; /** what the view of a clothes shop looks at */ olha?: (aba: number) => 'corpo' | 'pernas' | 'pes'; leave?: () => void }
@@ -37,11 +37,11 @@ export const PAINTS: [number, Txt][] = [[0xf4f1ea, T('Branco areia', 'Sand white
 /** Takes the money and reports whether there was enough. */
 export function pay(g: Game, n: number): boolean { const P = g.player; if (P.money < n) { g.audio?.ui('erro'); g.hud?.toast(T('Dinheiro insuficiente', 'Not enough money', 'Dinero insuficiente'), money(n), 'erro'); return false; } P.money -= n; if (n) g.audio?.ui('caixa'); return true; }
 
-export function bar(g: Game, d: Director): Shop {
+export function bar(g: Game, d: Director, balcao = false): Shop {
   const P = g.player, sleep = (to: number) => { if (g.police?.level) return; g.hud?.fade(1, 0.5); g.combat.after(0.7, () => { g.env.setTime(to); g.env.set(g.pick(['limpo', 'limpo', 'limpo', 'nublado', 'chuva', 'neblina'] as const), true); P.me.hp = P.me.max; d.store(false); g.hud?.fade(0, 1.2); }); };
-  return { kind: 'bar', title: aqui('Bar da Zefa', T('Bar da Zefa', 'Zefa’s Bar', 'Bar de Zefa')), greet: T('Senta, menina. Já te sirvo.', 'Sit down, girl. I’ll be right with you.', 'Siéntate, niña. Ya te atiendo.'), items: () => [
+  return { kind: 'bar', title: aqui('Bar da Zefa', T('Bar da Zefa', 'Zefa’s Bar', 'Bar de Zefa')), greet: balcao ? T('A cozinha está aberta. Os quartos ficam nos fundos.', 'The kitchen is open. Bedrooms are in the back.', 'La cocina está abierta. Las habitaciones están al fondo.') : T('Puxe uma cadeira. Já te sirvo.', 'Take a seat. I’ll be right with you.', 'Siéntate. Ya te atiendo.'), items: () => [
     { name: T('Moqueca da casa', 'House fish stew', 'Moqueca de la casa'), note: T('Vida completa', 'Full health', 'Vida completa'), price: 25, off: P.me.hp >= P.me.max ? FULL : undefined, buy: () => { P.me.hp = P.me.max; } }, { name: T('Café coado', 'Filter coffee', 'Café colado'), note: T('+40 de vida', '+40 health', '+40 de vida'), price: 6, off: P.me.hp >= P.me.max ? FULL : undefined, buy: () => { P.me.hp = Math.min(P.me.max, P.me.hp + 40); } }, ...gelados(g), levar(g, 'paodequeijo'),
-    { name: T('Dormir até de manhã', 'Sleep until morning', 'Dormir hasta la mañana'), note: T('7:00 · salva o jogo', '7:00 · saves the game', '7:00 · guarda la partida'), price: 0, buy: () => sleep(7), stay: false }, { name: T('Descansar até a tarde', 'Rest until afternoon', 'Descansar hasta la tarde'), note: '16:30', price: 0, buy: () => sleep(16.5), stay: false }, { name: T('Esperar a noite', 'Wait for the night', 'Esperar la noche'), note: '21:00', price: 0, buy: () => sleep(21), stay: false }, { name: T('Salvar o jogo', 'Save the game', 'Guardar la partida'), price: 0, buy: () => d.store(false) }] };
+    ...(balcao ? [] : [{ name: T('Dormir até de manhã', 'Sleep until morning', 'Dormir hasta la mañana'), note: T('7:00 · salva o jogo', '7:00 · saves the game', '7:00 · guarda la partida'), price: 0, buy: () => sleep(7), stay: false }, { name: T('Descansar até a tarde', 'Rest until afternoon', 'Descansar hasta la tarde'), note: '16:30', price: 0, buy: () => sleep(16.5), stay: false }, { name: T('Esperar a noite', 'Wait for the night', 'Esperar la noche'), note: '21:00', price: 0, buy: () => sleep(21), stay: false }]), { name: T('Salvar o jogo', 'Save the game', 'Guardar la partida'), price: 0, buy: () => d.store(false) }] };
 }
 /** The supermarket at the till: something to eat at once, and groceries for the bag. */
 export function mercado(g: Game): Shop {
@@ -60,15 +60,15 @@ export function oficina(g: Game, d: Director, a: Auto): Shop {
   } };
 }
 /** Clothes for whoever is being played: whole sets, then tops, trousers and shoes, each in its dyes. What is bought hangs in the wardrobe of both. */
-export function roupas(g: Game, d: Director): Shop {
+export function roupas(g: Game, d: Director, casa = false): Shop {
   const P = g.player, s = d.save, q = P.me.id as Quem, sel: Record<string, number> = {}, USO = T('Em uso', 'Wearing', 'Puesto'), VESTIR = T('Vestir', 'Wear', 'Ponerse'), tem = (id: string) => s.armario.includes(id);
-  const prova = (l: Partial<Look>) => vestir(P.me, { ...s.veste[q], ...l }, l.blusa ? '' : s.camisas[q], P.colete), poe = (l: Partial<Look>) => { Object.assign(s.veste[q], l); if (l.blusa) s.camisas[q] = ''; d.arruma(); };
-  const conjuntos = (): Item[] => OUTFITS.map((o, i): Item | null => { const l = conjunto(i, q), own = [l.blusa, l.calca, l.pe].every(tem); if (o.price < 0 && !own) return null; const uso = !s.camisas[q] && CAMADAS.every((c) => s.veste[q][c.id] === l[c.id]); return { name: o.name, note: T('Jaqueta, calça e calçado combinando', 'Jacket, trousers and shoes to match', 'Chaqueta, pantalón y calzado a juego'), pic: retratoDe(q, i), price: own ? 0 : o.price, gratis: VESTIR, off: uso ? USO : !own && d.compras.vindo('conjunto:' + i) ? CAMINHO : undefined, peek: () => prova(l), buy: () => { d.ganha(doConjunto(i)); poe(l); }, stay: true }; }).filter((x): x is Item => !!x);
-  const pecas = (c: Camada): Item[] => doTipo(c, q).map((m): Item => {
-    const M = MODELOS[m], L = tingidas(m, s.armario), [um, un] = partes(s.veste[q][c]), n = L.includes(sel[m]) ? sel[m] : um === m ? un : L[0], id = `${m}.${n}`, own = tem(id), uso = s.veste[q][c] === id && !(c === 'blusa' && s.camisas[q]);
+  const prova = (l: Partial<Look>) => vestir(P.me, { ...s.veste[q], ...l }, l.blusa ? '' : s.camisas[q], P.colete), poe = (l: Partial<Look>) => { Object.assign(s.veste[q], l); if (l.blusa) s.camisas[q] = ''; d.arruma(); if (casa) d.store(); };
+  const conjuntos = (): Item[] => OUTFITS.map((o, i): Item | null => { const l = conjunto(i, q), own = [l.blusa, l.calca, l.pe].every(tem); if ((casa || o.price < 0) && !own) return null; const uso = !s.camisas[q] && CAMADAS.every((c) => s.veste[q][c.id] === l[c.id]); return { name: o.name, note: T('Jaqueta, calça e calçado combinando', 'Jacket, trousers and shoes to match', 'Chaqueta, pantalón y calzado a juego'), pic: retratoDe(q, i), price: own ? 0 : o.price, gratis: VESTIR, off: uso ? USO : !own && d.compras.vindo('conjunto:' + i) ? CAMINHO : undefined, peek: () => prova(l), buy: () => { d.ganha(doConjunto(i)); poe(l); }, stay: true }; }).filter((x): x is Item => !!x);
+  const pecas = (c: Camada): Item[] => doTipo(c, q).filter(m => !casa || tingidas(m, s.armario).some(i => tem(m + '.' + i))).map((m): Item => {
+    const M = MODELOS[m], L = tingidas(m, s.armario).filter(i => !casa || tem(m + '.' + i)), [um, un] = partes(s.veste[q][c]), n = L.includes(sel[m]) ? sel[m] : um === m ? un : L[0], id = `${m}.${n}`, own = tem(id), uso = s.veste[q][c] === id && !(c === 'blusa' && s.camisas[q]);
     return { name: M.nome, note: tom(id).nome, pic: retratoDe(q, id), price: precoDe(id, s.armario), gratis: own ? VESTIR : undefined, off: uso ? USO : !own && d.compras.vindo('roupa:' + id) ? CAMINHO : undefined, peek: () => prova({ [c]: id }), buy: () => { d.ganha([id]); poe({ [c]: id }); }, stay: true, tons: L.map((i) => ({ c: hex(corDe(`${m}.${i}`, q)), nome: M.tons[i].nome, tem: tem(`${m}.${i}`) })), tom: L.indexOf(n), tinge: (k) => { sel[m] = L[(k + L.length) % L.length]; } };
   });
-  return { kind: 'roupas', title: T('Loja de roupas', 'Clothes shop', 'Tienda de ropa'), greet: T('Fica à vontade, o espelho é ali.', 'Take your time, the mirror’s over there.', 'Mira tranquila, el espejo está allí.'), abas: [T('Conjuntos', 'Sets', 'Conjuntos'), ...CAMADAS.map((c) => c.nome)], olha: (a) => (a === 3 ? 'pes' : a === 2 ? 'pernas' : 'corpo'), leave: () => d.arruma(), items: (aba = 0) => (aba ? pecas(CAMADAS[aba - 1].id) : conjuntos()) };
+  return { kind: 'roupas', title: casa ? T('Guarda-roupa', 'Wardrobe', 'Armario') : T('Loja de roupas', 'Clothes shop', 'Tienda de ropa'), greet: casa ? T('Escolha uma das suas peças.', 'Pick from your clothes.', 'Elige una de tus prendas.') : T('Fica à vontade, o espelho é ali.', 'Take your time, the mirror’s over there.', 'Mira tranquila, el espejo está allí.'), abas: [T('Conjuntos', 'Sets', 'Conjuntos'), ...CAMADAS.map((c) => c.nome)], olha: (a) => (a === 3 ? 'pes' : a === 2 ? 'pernas' : 'corpo'), leave: () => d.arruma(), items: (aba = 0) => (aba ? pecas(CAMADAS[aba - 1].id) : conjuntos()) };
 }
 /** Picture of something for the bag, when it has one. */
 export const fotoDe = (c: Coisa): string | undefined => (COISAS[c].foto ? `assets/itens/${c}.webp` : undefined);
@@ -106,6 +106,20 @@ const FLEET = {
   mar: ['espuma', 'traineira', 'arraia'], ar: ['andorinha', 'beijaflor', 'carcara'],
 };
 /** Vehicles for sale; `k` chooses land, sea or air. */
+/** Os anúncios usam a mesma transação da loja física, inclusive a confirmação de entrega. */
+export function classificados(g: Game, d: Director): Shop {
+  const carros = veiculos(g, d, 'terra'), barcos = veiculos(g, d, 'mar');
+  const temMarina = !!(g.lay.spots.lancha0 || g.lay.spots.jet0);
+  return { ...carros, greet: T('Carros na rua mais próxima. Embarcações na marina.', 'Cars on the nearest street. Boats at the marina.', 'Autos en la calle más cercana. Embarcaciones en la marina.'),
+    abas: [carros.abas![0], T('Lanchas e barcos', 'Boats', 'Lanchas y barcos'), ...carros.abas!.slice(1)],
+    items: (n = 0) => {
+      if (n > 1) return carros.items(n - 1);
+      const mar = barcos.items().map(i => ({ ...i, off: temMarina ? i.off : T('Visite uma cidade com marina', 'Visit a city with a marina', 'Visita una ciudad con marina') }));
+      return n === 1 ? mar : [...carros.items(), ...mar];
+    },
+  };
+}
+
 export function veiculos(g: Game, d: Director, k: 'terra' | 'mar' | 'ar'): Shop {
   const lista = k === 'terra' ? [...FLEET.terra].sort((a, b) => preco(a) - preco(b)) : FLEET[k];
   const C: Record<string, [number, number]> = { espuma: [0xf2c230, 0x15181c], traineira: [0xf4f1ea, 0x2f6f8f], arraia: [0xf4f1ea, 0xe4572e], andorinha: [0xf4f1ea, 0x2f6f8f], beijaflor: [0xb3202c, 0xf4f1ea], carcara: [0x3d4a52, 0xe4572e] };
@@ -137,9 +151,9 @@ export function posto(g: Game, a: Auto | null): Shop {
 }
 
 export function places(g: Game, d: Director): Place[] {
-  const o: Place[] = garagens(g, d), S = g.lay.spots, P = g.player, open = (s: Shop) => g.hud?.open('loja', s), add = (k: string, r: number, kind: ShopKind, name: Txt, verb: Txt, use: () => void, q: Partial<Place> = {}) => { const s = S[k]; if (s) o.push({ x: s.x, y: s.y, z: s.z, r, kind, name, verb, use, ...q }); };
+  const o: Place[] = [...garagens(g, d), ...casas(g, d)], S = g.lay.spots, P = g.player, open = (s: Shop) => g.hud?.open('loja', s), add = (k: string, r: number, kind: ShopKind, name: Txt, verb: Txt, use: () => void, q: Partial<Place> = {}) => { const s = S[k]; if (s) o.push({ x: s.x, y: s.y, z: s.z, r, kind, name, verb, use, ...q }); };
   add('cais', 3.2, 'marina', T('Cais da Marina', 'Marina Docks', 'Muelle de la Marina'), T('Como embarcar', 'How to board', 'Cómo embarcar'), () => g.hud?.hint(T('Nos píeres há traineiras, lanchas e jet skis. Use {veiculo} perto de um deles para embarcar. Pare ao lado do píer e use {veiculo} de novo para sair.', 'The docks have trawlers, speedboats and jet skis. Use {veiculo} near one to board. Stop alongside the dock and use {veiculo} again to get off.', 'Hay barcos de pesca, lanchas y motos de agua en los muelles. Usa {veiculo} cerca de uno para subir. Detente junto al muelle y usa {veiculo} otra vez para bajar.'), 10));
-  add('zefa', 2.6, 'bar', aqui('Bar da Zefa', T('Bar da Zefa', 'Zefa’s Bar', 'Bar de Zefa')), T('Entrar no bar', 'Enter the bar', 'Entrar al bar'), () => open(bar(g, d)), { when: () => !d.casa || d.save.done.includes('m1') }); add('hospital', 0, 'hospital', T('UPA 24h', 'UPA 24h (clinic)', 'UPA 24h'), T('Entrar na UPA', 'Enter the clinic', 'Entrar a la UPA'), () => {}); /* only the sign on the map: one walks in and takes a ticket */ if (g.upa) g.upa.farmacia = () => open(farmacia(g));
+  add('zefa', 2.6, 'bar', aqui('Bar da Zefa', T('Bar da Zefa', 'Zefa’s Bar', 'Bar de Zefa')), T('Entrar no bar', 'Enter the bar', 'Entrar al bar'), () => d.casa ? g.predios.entrarZefa() : open(bar(g, d)), { when: () => !d.casa || (d.save.done.includes('m1') && !g.predios.dentro) }); add('hospital', 0, 'hospital', T('UPA 24h', 'UPA 24h (clinic)', 'UPA 24h'), T('Entrar na UPA', 'Enter the clinic', 'Entrar a la UPA'), () => {}); /* only the sign on the map: one walks in and takes a ticket */ if (g.upa) g.upa.farmacia = () => open(farmacia(g));
   for (const k of ['oficina', 'oficina2']) { add(k, 7.5, 'oficina', T('Oficina', 'Workshop', 'Taller'), T('Usar a oficina', 'Use the workshop', 'Usar el taller'), () => { const a = P.auto; if (a) open(oficina(g, d, a)); }, { car: true, when: () => !!P.auto && ['carro', 'moto'].includes(P.auto.kind) }); }
   for (let i = 0; i < 4; i++) { add('posto' + i, 9, 'posto', T('Posto', 'Gas station', 'Gasolinera'), T('Parar no posto', 'Stop at the gas station', 'Parar en la gasolinera'), () => open(posto(g, P.auto)), { car: true, when: () => !!P.auto && ['carro', 'moto'].includes(P.auto.kind) }); add('posto' + i, 5, 'posto', T('Posto', 'Gas station', 'Gasolinera'), T('Comer alguma coisa', 'Grab a bite', 'Comer algo'), () => open(posto(g, null))); }
   for (let i = 1; i < 4; i++) add('roupa' + i, 2.8, 'roupas', T('Roupas', 'Clothes', 'Ropa'), T('Entrar na loja de roupas', 'Enter the clothes shop', 'Entrar a la tienda de ropa'), () => open(roupas(g, d))); add('armas', 2.8, 'armas', T('Caça e pesca', 'Hunting & fishing', 'Caza y pesca'), T('Entrar na loja', 'Enter the shop', 'Entrar a la tienda'), () => open(armas(g)));

@@ -210,9 +210,14 @@ export class Game {
   // ---- one frame
   update(real: number) {
     const I = this.input, P = this.player, t0 = now(); I.poll(); this.frame++; if (this.paused) { this.cam.update(0); I.end(); return; } const dt = Math.min(real, 0.1) * this.speed; this.time += dt; this.contatos.inicio(this); this.fx.begin(); this.dir?.update(dt); for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); if (this.par) { if (I.hits('trocar')) this.par.swap(); else if (I.hits('chamar') && !this.dir?.run?.film) this.par.call(); this.par.tick(dt); } this.papo.update(dt); this.juvenal.update(dt); this.caes?.tick(); this.caes?.update(dt); this.entregas.update(dt); this.apagao.update(dt); this.frota.update(dt); this.voos.update(dt); this.predios.update(dt); this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
-    const W = this.env, a = this.phys; a.wet = W.wet; const gust = 0.75 + 0.35 * Math.sin(this.time * 0.7) + 0.2 * Math.sin(this.time * 1.9 + 1), ws = Math.max(0, W.wind - 0.5) * 3.4 * gust; a.wind.x = -0.86 * ws; a.wind.z = 0.5 * ws; const t1 = now(); a.step(dt, this.preset.hz > 60 ? 12 : 7); const t2 = now(); this.timing.phys += (t2 - t1 - this.timing.phys) * 0.05;
+    const W = this.env, a = this.phys;
+    W.update(dt, this.time);
+    a.wet = W.wet; a.ar = W.ar;
+    a.wind.x = W.ar.dx * W.ar.velocidade; a.wind.z = W.ar.dz * W.ar.velocidade;
+    this.debris.vento(dt, P.x, P.z);
+    const t1 = now(); a.step(dt, this.preset.hz > 60 ? 12 : 7); const t2 = now(); this.timing.phys += (t2 - t1 - this.timing.phys) * 0.05;
     this.rodas.update(dt); this.bodies(dt); this.combat.tick(dt); this.arsenal.tick(dt); this.contatos.resolver(this, dt); this.solto.tick(this, dt); P.follow(dt); this.predios.leva(); for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.tick(dt, a.alpha); for (let i = this.people.length - 1; i >= 0; i--) this.people[i]?.tick(dt); this.escadas.draw(dt); this.props.sync(this.debris, a.alpha); this.jet(dt); this.voo.update(dt); this.empina.update(dt); this.voo.pele(); this.cam.update(dt); const e = this.eye; this.fx.cam.x = e.x; this.fx.cam.y = e.y; this.fx.cam.z = e.z;
-    W.update(dt, this.time); this.tempestade.update(dt); if (this.frame % 90 === 0) this.debris.tidy(e.x, e.z, 95); this.audio?.update(dt); this.hud?.update(dt); I.end(); this.timing.sim += (now() - t0 - this.timing.sim) * 0.05;
+    this.tempestade.update(dt); if (this.frame % 90 === 0) this.debris.tidy(e.x, e.z, 95); this.audio?.update(dt); this.hud?.update(dt); I.end(); this.timing.sim += (now() - t0 - this.timing.sim) * 0.05;
   }
   private beacon: Beacon | null = null;
   draw(dt: number) {

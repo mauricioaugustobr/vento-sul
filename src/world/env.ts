@@ -1,6 +1,7 @@
 // Time of day, weather and the light that follows from them.
 import { approach, clamp, damp, lerp, smooth, wrapPi } from '../core/math.ts';
 import { U } from '../gfx/materials.ts';
+import { Atmosfera } from './atmosfera.ts';
 import { CIDADE } from './map.ts';
 import type { Sea } from './sea.ts';
 
@@ -21,15 +22,33 @@ export class Env {
   /** Hours, 0..24. */
   time = 16.4; day = 0; weather: Weather = 'limpo'; exposure = 1; night = 0; rain = 0; wind = 0.8; flash = 0; wet = 0; frozen = false; /** Fog multiplier used by missions and photo mode. */ fogMul = 1;
   private w = WX.limpo.slice(); private out = new Array(23).fill(0); private tick = 0; sea: Sea; sunY = 1; secondsPerHour = 75;
+  readonly ar = new Atmosfera();
+  private chegada = 0;
   constructor(sea: Sea) { this.sea = sea; }
-  set(w: Weather, now = false) { this.weather = w; if (now) { this.w = WX[w].slice(); this.rain = this.w[3]; this.wet = this.rain > 0 ? 1 : 0; } }
+  private amostra(tempo: number) {
+    this.wind = this.w[4];
+    this.ar.atualizar(CIDADE.id, this.time, tempo, this.weather, this.wind, this.w[0], this.rain);
+  }
+  set(w: Weather, now = false) {
+    if (now || !WX[w][3]) this.chegada = 0;
+    else if (!WX[this.weather][3] && this.rain < 0.05) this.chegada = w === 'temporal' ? 5 : 2;
+    this.weather = w;
+    if (now) { this.w = WX[w].slice(); this.rain = this.w[3]; this.wet = this.rain > 0 ? 1 : 0; this.amostra(this.sea.time); }
+  }
   setTime(h: number) { this.time = ((h % 24) + 24) % 24; }
   /** Natural weather changes: mostly good, with the occasional storm. */
   random(r: number) { const order: [Weather, number][] = CIDADE.clima ? (Object.entries(CIDADE.clima) as [Weather, number][]) : [['limpo', 0.56], ['nublado', 0.18], ['neblina', 0.07], ['chuva', 0.12], ['temporal', 0.07]]; for (const [w, p] of order) { r -= p; if (r <= 0) { this.set(w); return; } } }
   update(dt: number, gameTime: number) {
-    if (!this.frozen) { this.time += dt / this.secondsPerHour; if (this.time >= 24) { this.time -= 24; this.day++; } } const T = WX[this.weather], k = damp(0.12, dt); for (let i = 0; i < 7; i++) this.w[i] = lerp(this.w[i], T[i], k); this.rain = approach(this.rain, T[3], dt * 0.08); this.wet = approach(this.wet, this.rain > 0.05 ? 1 : 0, dt * (this.rain > 0.05 ? 0.09 : 0.016)); const w = this.w;
+    if (!this.frozen) { this.time += dt / this.secondsPerHour; if (this.time >= 24) { this.time -= 24; this.day++; } } const T = WX[this.weather], k = damp(0.12, dt); const w = this.w;
+    for (let i = 0; i < 7; i++) w[i] = lerp(w[i], T[i], i === 4 ? damp(0.55, dt) : k);
+    // A rajada precede as primeiras gotas. Uma mudança de previsão cancela a frente.
+    const inicio = Math.min(dt, this.chegada);
+    this.chegada -= inicio;
+    this.rain = approach(this.rain, T[3], (dt - inicio) * 0.08);
+    this.amostra(gameTime);
+    this.wet = approach(this.wet, this.rain > 0.05 ? 1 : 0, dt * (this.rain > 0.05 ? 0.09 : this.ar.secagem));
     this.flash = Math.max(0, this.flash - dt * 5);
-    this.wind = w[4]; this.sea.amp = w[5] * (CIDADE.costa.length ? 1 : 0.3); this.sea.time = gameTime;
+    this.sea.amp = w[5] * (CIDADE.costa.length ? 1 : 0.3); this.sea.time = gameTime;
     // sun path: rises in the east (+x) and leans to the north (-z), as in the southern hemisphere
     const a = ((this.time - 6) / 12) * Math.PI, tilt = 0.46; let sx = Math.cos(a), sy = Math.sin(a) * Math.cos(tilt), sz = -Math.sin(a) * Math.sin(tilt) - 0.12; const l = Math.hypot(sx, sy, sz); sx /= l; sy /= l; sz /= l; const el = (Math.asin(sy) * 180) / Math.PI; this.sunY = sy;
     let i = 0; while (i < KEY.length - 2 && el > KEY[i + 1][0]) i++; const A = KEY[i], B = KEY[i + 1], t = clamp((el - A[0]) / (B[0] - A[0]), 0, 1), o = this.out; let n = 0; for (let c = 1; c <= 7; c++) for (let q = 0; q < 3; q++) o[n++] = lerp((A[c] as number[])[q], (B[c] as number[])[q], t); const ex = lerp(A[8], B[8], t); this.night = lerp(A[9], B[9], t);
@@ -74,7 +93,7 @@ export class Env {
     const moon = el < -5, ma = a + Math.PI, mx = Math.cos(ma) * 0.8, my = Math.max(0.35, Math.sin(ma)), mz = 0.45, ml = Math.hypot(mx, my, mz); U.uMoon.value.set(mx / ml, my / ml, mz / ml); if (moon) U.uSun.value.copy(U.uMoon.value); else U.uSun.value.set(sx, Math.max(sy, 0.03), sz).normalize();
     if (moon) U.uGlow.value.set(0, 0, 0);
     this.exposure = ex * (.92 + .27 * g * day + (.13 + .12 * g) * this.night);
-    const fog = w[2] * this.fogMul * (CIDADE.ar ?? 1) * (1 + 0.5 * smooth(8, -2, Math.abs(el)) * 0.6); U.uAtm.value.set(0.00036 * fog, 0.0075 / Math.sqrt(fog), this.wet, this.night); U.uWind.value.set(-0.86, 0.5, w[4], 0.5 + 0.5 * Math.sin(gameTime * 0.31)); U.uCloud.value.set(w[0], w[1], lerp(1, 0.9, g), f); U.uTime.value = gameTime; U.uSeaAmp.value = this.sea.amp; this.tick++;
+    const fog = w[2] * this.fogMul * (CIDADE.ar ?? 1) * (1 + 0.5 * smooth(8, -2, Math.abs(el)) * 0.6); U.uAtm.value.set(0.00036 * fog, 0.0075 / Math.sqrt(fog), this.wet, this.night); U.uWind.value.set(this.ar.dx, this.ar.dz, this.wind, this.ar.rajada); U.uCloud.value.set(w[0], w[1], lerp(1, 0.9, g), f); U.uTime.value = gameTime; U.uSeaAmp.value = this.sea.amp; this.tick++;
   }
   /** Compass-like clock for the interface. */
   clock(): string { const m = Math.floor(this.time * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }

@@ -57,6 +57,19 @@ export abstract class Vehicle implements Sim {
     if (dv > 1.1) { this.damage(Math.min(520, 6.4 * Math.pow(dv - 1, 1.42)) * this.frail); if (dv > 1.8) this.dent(p, 0.03 + dv * 0.016); } this.onCrash?.({ dv, p, dir, other });
   }
   /** Floating and drag for land vehicles; boats override this. */
+  /** Arrasto pelo ar relativo e pressão das rajadas sobre a lateral exposta. */
+  protected arrasto(area: number, vertical: number) {
+    const { b, P, model } = this, v = b.v, w = P.wind;
+    const x = v.x - w.x, z = v.z - w.z, rho = P.ar.densidade * 0.5;
+    const q = -rho * area * Math.hypot(x, v.y, z);
+    b.force(q * x, q * v.y * vertical, q * z);
+    if (P.ar.frente && P.ar.velocidade > 5) {
+      const lado = w.x * b.l.x + w.z * b.l.z;
+      const f = rho * lado * Math.abs(lado) * model.L * Math.min(model.W * 0.55, 1.6);
+      b.force(f * b.l.x, 0, f * b.l.z);
+    }
+  }
+
   protected water(h: number) {
     const b = this.b, s = this.sea!, m = this.model; this.under = 0; if (b.p.y > 4 || !s.isWater(b.p.x, b.p.z)) return; const n = 6, hx = Math.min(m.W, 2.4) * 0.4, hz = Math.min(m.L, 7) * 0.4, H = Math.min(1.2, m.H * 0.6), lift = Math.max(0.12, 1.55 - this.flood * 1.75); let wet = 0;
     for (let i = 0; i < n; i++) { const q = b.at(i % 2 ? hx : -hx, 0.1, ((i >> 1) - 1) * hz, tmp), d = clamp((s.height(q.x, q.z) - q.y) / H, 0, 1); if (d <= 0) continue; wet += d / n; b.vel(q, tv); const k = (this.spec.m * d) / n; b.force(-tv.x * k * 1.1, k * GRAV * lift - tv.y * k * 2.4, -tv.z * k * 1.1, q); }

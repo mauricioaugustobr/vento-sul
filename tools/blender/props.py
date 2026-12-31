@@ -206,10 +206,12 @@ def orelhao(L):
 
 def stripes(b, x0, x1, n, prof, L, scallop=.0, m=(P1, P2), t=.012):
     """Striped canopy: prof = [(y, z)] from the wall outwards, both faces plus a scalloped valance."""
+    if L < 2 and len(prof) > 2:
+        prof = catmull(np.array(prof), 4 if L == 0 else 2)
     for i in range(n):
         a, c = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n; mm = m[i % 2]; A = np.array([[(a, y, z), (c, y, z)] for y, z in prof]); b.grid(A, mm, flip=False); b.grid(A - (0, 0, t), mm, flip=True); y, z = prof[-1]
         if scallop > 0:
-            k = 5 if L == 0 else 2; xs = np.linspace(a, c, k + 1); u = [(x, y, z) for x in xs]; d = [(x, y - .004, z - scallop * (.62 + .38 * math.sin(math.pi * (x - a) / (c - a)))) for x in xs]; b.grid(np.array([u, d]), mm, flip=False); b.grid(np.array([u, d]) + (0, .004, 0), mm, flip=True)
+            k = [10, 5, 2][L]; xs = np.linspace(a, c, k + 1); u = [(x, y, z) for x in xs]; d = [(x, y - .004, z - scallop * (.62 + .38 * math.sin(math.pi * (x - a) / (c - a)))) for x in xs]; b.grid(np.array([u, d]), mm, flip=False); b.grid(np.array([u, d]) + (0, .004, 0), mm, flip=True)
 
 
 def frame(b, F, x0, z0, x1, z1, d, w, m, L=0):
@@ -273,7 +275,7 @@ def banco(L):
     P, b = new(1.9, .7, .9); P.solid(0, 0, 0, 1.8, .55, .8); wd = grain('9c6334', 'x', .6)
     if L > 1: b.box((0, -.04, .45), (1.8, .42, .05), wd); b.box((0, .22, .70), (1.8, .05, .30), wd); return P
     S_ = [(-.235, .452, -5), (-.135, .437, -2), (-.035, .432, 0), (.065, .437, 3)]; bk = [(.170, .545, -74), (.198, .660, -76), (.226, .775, -76)]
-    for (y, z, a), hh in [(q, .088) for q in S_] + [(q, .096) for q in bk]: b.box((0, y, z), (1.80, hh, .030), wd, .008 if L == 0 else 0, 2 if L == 0 else 1, rot=mv(rx=a)[:3, :3])
+    for (y, z, a), hh in [(q, .088) for q in S_] + [(q, .096) for q in bk]: b.box((0, y, z), (1.80, hh, .030), wd, .010 if L == 0 else .006, 3 if L == 0 else 1, rot=mv(rx=a)[:3, :3])
     leg = [(-.265, 0), (-.215, 0), (-.200, .05), (-.180, .22), (-.150, .36), (-.06, .395), (.06, .395), (.115, .36), (.145, .20), (.175, .05), (.185, 0), (.245, 0), (.235, .05), (.195, .24), (.170, .40), (.205, .56), (.262, .82), (.250, .845), (.232, .83), (.165, .55), (.125, .425), (.07, .418), (-.24, .435), (-.262, .42), (-.245, .30), (-.262, .05)]
     arm = [(-.262, .43), (-.232, .43), (-.225, .56), (-.19, .615), (-.10, .628), (.05, .632), (.188, .632), (.196, .655), (.05, .657), (-.12, .655), (-.215, .640), (-.252, .585)]
     if L == 0: leg, arm = chaikin(leg), chaikin(arm)
@@ -495,7 +497,7 @@ def barril(L):
 
 def guardasol(L):
     """Beach umbrella: eight taut panels, ribs, scalloped valance."""
-    P, b = new(2.4, 2.4, 2.3); P.solid(0, 0, 0, .1, .1, 2.2); b.tube([(0, 0, 0), (0, 0, 2.30)], .019, WHITE, [10, 5, 3][L]); m = 8; k = [4, 2, 1][L]; q = [(0.03, 2.335), (.32, 2.300), (.62, 2.215), (.90, 2.085), (1.16, 1.905)] if L == 0 else [(0.03, 2.33), (.62, 2.215), (1.16, 1.905)]; n = m * k; a = np.arange(n + 1) * TAU / n
+    P, b = new(2.4, 2.4, 2.3); P.solid(0, 0, 0, .1, .1, 2.2); b.tube([(0, 0, 0), (0, 0, 2.30)], .019, WHITE, [10, 5, 3][L]); m = 8; k = [7, 4, 2][L]; q = [(0.03, 2.335), (.32, 2.300), (.62, 2.215), (.90, 2.085), (1.16, 1.905)] if L == 0 else [(0.03, 2.33), (.62, 2.215), (1.16, 1.905)]; n = m * k; a = np.arange(n + 1) * TAU / n
     dip = lambda t, r: 1 - .055 * (r / 1.16) * abs(math.sin(t * m / 2)); G = np.array([[(r * dip(t, r) * math.cos(t), r * dip(t, r) * math.sin(t), z - .045 * (r / 1.16) ** 2 * abs(math.sin(t * m / 2)) * -1.) for t in a] for r, z in q]); mf = lambda i, j: (CLO1, CLO2)[(j // k) % 2]
     b.grid(G, None, flip=False, matfn=mf); b.grid(G - (0, 0, .010), None, flip=True, matfn=mf)
     if L < 2: e = G[-1]; f = e * (1.004, 1.004, 1) - [(0, 0, .11 - .035 * abs(math.sin(t * m * (2 if L == 0 else 1)))) for t in a]; b.grid(np.array([e, f]), None, flip=False, matfn=mf); b.grid(np.array([e, f]) * (.994, .994, 1), None, flip=True, matfn=mf)
@@ -509,13 +511,13 @@ def cadeira(L):
     """Folding beach chair with a sagging striped sling."""
     P, b = new(.6, .9, .8); P.solid(0, 0, 0, .55, .8, .5); al = ALU; w = .255
     if L == 2: b.box((0, -.05, .26), (.52, .5, .03), CLO1); b.box((0, .32, .55), (.52, .03, .55), CLO1, rot=mv(rx=-32)[:3, :3]); return P
-    n = [8, 4][L]
+    n = [12, 7][L]
     for s in (-1, 1):
         b.tube([(s * w, -.36, .015), (s * w, -.385, .06), (s * w, -.36, .305), (s * w, -.33, .335), (s * w, .06, .235), (s * w, .13, .235), (s * w, .47, .83), (s * w, .465, .86)], .0115, al, n); b.tube([(s * (w + .024), .40, .015), (s * (w + .024), .37, .03), (s * (w + .024), -.05, .285)], .0105, al, n); b.tube([(s * (w + .024), -.26, .32), (s * (w + .024), -.26, .47), (s * (w + .024), .20, .485)], .010, al, n)
         b.box((s * (w + .024), -.04, .498), (.045, .40, .018), Mat('f3f1ea', .4), .007 if L == 0 else 0, 2)
         if L == 0: [b.revolve([(0, 0), (.011, 0), (.011, .010), (0, .012)], STEEL, 8, 'x', (s * (w + .008) + (0 if s > 0 else -.010), y, z)) for y, z in ((-.05, .285), (-.26, .32), (.20, .375))]; b.box((s * w, -.365, .010), (.03, .05, .020), BLK, .004); b.box((s * (w + .024), .395, .010), (.03, .05, .020), BLK, .004)
     b.tube([(-w, -.36, .305), (w, -.36, .305)], .010, al, n); b.tube([(-w, .465, .85), (w, .465, .85)], .010, al, n); b.tube([(-w, -.385, .06), (w, -.385, .06)], .009, al, n); b.tube([(-w - .024, .40, .02), (w + .024, .40, .02)], .009, al, n)
-    m = 14 if L == 0 else 6; s_ = np.linspace(0, 1, m + 1); pth = np.array([(-.350, .322), (-.18, .262), (.02, .205), (.120, .225), (.27, .475), (.455, .845)]); Q = resample(catmull(pth, 8), s_); X = np.linspace(-1, 1, 5 if L == 0 else 3); G = np.array([[(x * (w - .004), y, z - .022 * (1 - x * x)) for x in X] for y, z in Q]); mf = lambda i, j: (CLO1, CLO2)[(i // 1) % 2]
+    m = 22 if L == 0 else 10; s_ = np.linspace(0, 1, m + 1); pth = np.array([(-.350, .322), (-.18, .262), (.02, .205), (.120, .225), (.27, .475), (.455, .845)]); Q = resample(catmull(pth, 8), s_); X = np.linspace(-1, 1, 5 if L == 0 else 3); G = np.array([[(x * (w - .004), y, z - .022 * (1 - x * x)) for x in X] for y, z in Q]); mf = lambda i, j: (CLO1, CLO2)[(i // 1) % 2]
     b.grid(G, None, flip=True, matfn=mf); b.grid(G - (0, 0, .006), None, flip=False, matfn=mf)
     if L == 0: b.box((0, .455, .80), (.40, .05, .10), CLO2, .022, 3, rot=mv(rx=-28)[:3, :3])
     return P
@@ -534,7 +536,7 @@ def mesa(L):
     """Bar table and four folding chairs, the sidewalk classic."""
     P, b = new(2, 2, .8); P.solid(0, 0, 0, .8, .8, .74); fr = P1
     if L == 2: b.box((0, 0, .70), (.72, .72, .05), P1); [b.box((x, y, .44), (.4, .4, .04), P1) for x, y in ((0, -.8), (0, .8), (.8, 0), (-.8, 0))]; return P
-    k = 4 if L == 0 else 1; tp = Builder(); tp.extrude(rrect(.72, .72, .045, k), .715, .730, P1, True, True); tp.extrude(rrect(.72, .72, .045, k), .695, .716, P1, False, False); b.merge(tp); [b.tube([(s * .31, t * .30, 0), (-s * .28, t * .30, .705)], .0125, fr, 7 if L == 0 else 4) for s in (1, -1) for t in (1, -1)]
+    k = 7 if L == 0 else 3; tp = Builder(); tp.extrude(rrect(.72, .72, .045, k), .715, .730, P1, True, True); tp.extrude(rrect(.72, .72, .045, k), .695, .716, P1, False, False); b.merge(tp); [b.tube([(s * .31, t * .30, 0), (-s * .28, t * .30, .705)], .0125, fr, 12 if L == 0 else 7) for s in (1, -1) for t in (1, -1)]
     if L == 0: [b.tube([(s * .31, -.30, .012), (s * .31, .30, .012)], .011, fr, 6) for s in (1, -1)]; b.tube([(0, -.30, .355), (0, .30, .355)], .009, STEEL, 6)
     for c in range(4):
         q = Builder(); u = [6, 4][L]

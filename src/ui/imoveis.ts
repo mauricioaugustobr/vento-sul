@@ -4,7 +4,9 @@ import { COMO_GUARDAR, terrestre } from '../game/garagem.ts';
 import { SEM_ENTREGA } from '../game/shops.ts';
 import { nameOf, SPEC } from '../physics/specs.ts';
 import { CAST } from '../story/cast.ts';
-import { district } from '../world/map.ts';
+import { DESTINOS } from '../world/cidades/index.ts';
+import { ZEFA } from '../world/lares.ts';
+import { CIDADE, district } from '../world/map.ts';
 import { button, h, icon } from './dom.ts';
 import type { Hud } from './hud.ts';
 import './imoveis.css';
@@ -31,8 +33,21 @@ export function garagePanel(H: Hud, go: (x: number, z: number) => void): HTMLEle
     return b;
   };
   const properties = () => {
-    const tip = homes[0].owner ? COMO_GUARDAR : VISITAR;
+    const tip = homes[0]?.owner ? COMO_GUARDAR : homes.length ? VISITAR :
+      T('Vá até o portão a pé para comprar uma casa.', 'Go to the gate on foot to buy a house.', 'Ve a la entrada a pie para comprar una casa.');
     list.replaceChildren(h('div', 'orientacao', h('p', '', tr(tip)), h('b', '', money(g.player.money))));
+    const total = Object.keys(s.imoveis).length;
+    list.append(h('b', 'bens', tr(T('Patrimônio', 'Assets', 'Patrimonio')) + ' · ' + total + ' ' + tr(IMOVEIS).toLowerCase() +
+      ' · ' + s.garage.length + ' ' + tr(VEICULOS).toLowerCase()));
+    const lares = g.lay.lares.slice().sort((a, b) => Number(!!s.imoveis[b.id]) - Number(!!s.imoveis[a.id]));
+    for (const lar of lares) {
+      const { x, z } = lar.entrada, owner = s.imoveis[lar.id], livre = lar.id === ZEFA;
+      const title = h('div', 'titulo', icon('casa'), h('div', '', h('b', '', lar.nome), h('small', '', district(x, z) + ' · ' + Math.round(Math.hypot(p.x - x, p.z - z)) + ' m')));
+      const desc = owner ? tr(T('Comprado por {nome}', 'Bought by {nome}', 'Comprado por {nome}'), { nome: tr(CAST[owner].name) })
+        : livre ? tr(T('Casa de Téo e Nando', 'Téo and Nando’s home', 'Casa de Téo y Nando')) : money(lar.preco);
+      list.append(h('article', 'imovel' + (owner || livre ? ' meu' : ''), title, h('b', 'valor', desc),
+        h('div', 'acoes', h('small', '', tr(T('Quarto · TV · Guarda-roupa', 'Bedroom · TV · Wardrobe', 'Dormitorio · TV · Armario'))), route(lar.entrada))));
+    }
     for (const { im, owner, distance } of homes) {
       const { x, z } = im.entrada;
       const dist = distance < 1000 ? Math.round(distance) + ' m' : (distance / 1000).toFixed(1) + ' km';
@@ -41,6 +56,11 @@ export function garagePanel(H: Hud, go: (x: number, z: number) => void): HTMLEle
       const detail = owner ? tr(T('Comprado por {nome}', 'Bought by {nome}', 'Comprado por {nome}'), { nome: tr(CAST[owner].name) })
         : tr(T('À venda', 'For sale', 'En venta')) + ' · ' + money(im.preco);
       const card = h('article', 'imovel' + (owner ? ' meu' : ''), title, h('b', 'valor', detail));
+      if (owner) {
+        const entrada = g.predios.casas.find(c => c.i === im.predio);
+        if (entrada) card.append(h('div', 'acoes', h('small', '', tr(T('Apartamento no 1º andar', 'Apartment on level 1', 'Apartamento en el primer piso'))),
+          route(entrada, T('Ir à portaria', 'Go to lobby', 'Ir a la entrada'))));
+      }
       const cars = s.garage.filter((c) => c.vaga?.garagem === im.id);
       const spaces = h('div', 'vagas', h('span', '', tr(T('Vagas', 'Spaces', 'Plazas'))), h('b', '', (owner ? cars.length + '/' : '') + im.vagas.length));
       card.append(h('div', 'acoes', spaces, route(im.entrada, owner && im === homes[0].im
@@ -49,6 +69,15 @@ export function garagePanel(H: Hud, go: (x: number, z: number) => void): HTMLEle
         card.append(h('small', 'ocupada', tr(VAGA, { n: c.vaga!.numero }) + ' · ' + nameOf(c.id, c.kit)));
       }
       list.append(card);
+    }
+    const fora = new Map<string, number>();
+    for (const id of Object.keys(s.imoveis)) {
+      const cidade = id.includes('-casa-') ? id.split('-casa-')[0] : 'saotelmo';
+      if (cidade !== CIDADE.id) fora.set(cidade, 1 + (fora.get(cidade) ?? 0));
+    }
+    for (const [id, n] of fora) {
+      const nome = DESTINOS.find(d => d.id === id)?.nome;
+      if (nome) list.append(h('div', 'orientacao', icon('casa'), h('b', '', nome), h('span', '', tr(IMOVEIS) + ' · ' + n)));
     }
   };
   const vehicles = () => {
@@ -80,7 +109,7 @@ export function garagePanel(H: Hud, go: (x: number, z: number) => void): HTMLEle
       list.append(h('div', 'gar', sw, label, bring));
     });
   };
-  if (homes.length) {
+  if (homes.length || g.lay.lares.length || Object.keys(s.imoveis).length) {
     const tab = (own: boolean) => {
       homeTab.setAttribute('aria-pressed', String(own));
       vehicleTab.setAttribute('aria-pressed', String(!own));

@@ -1,6 +1,7 @@
 // Fixed-step Rapier world shared by vehicles, people and loose objects. Runs in the browser and in Node.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Buckets } from '../core/math.ts';
+import { Atmosfera } from '../world/atmosfera.ts';
 import { horizonte } from '../world/horizonte.ts';
 import type { Ground } from '../world/ground.ts';
 import { PREFABS, type Inst, type Layout } from '../world/layout.ts';
@@ -61,6 +62,7 @@ export class Body {
 export const yawQ = (r: number) => ({ x: 0, y: Math.sin(r / 2), z: 0, w: Math.cos(r / 2) });
 
 export class Phys {
+  ar = new Atmosfera();
   w: RAPIER.World; ev: RAPIER.EventQueue; h = 1 / 120; private acc = 0; sims = new Set<Sim>(); owner = new Map<number, Sim>(); loose: (Loose | null)[] = []; looseGrid = new Buckets<Loose>(12);
   ter: Terrain; gnd: Ground; private ray0 = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }); field!: RAPIER.Collider; /** The floor of the test world. */ solid!: RAPIER.Collider; /** What the ground meshes are made of, by collider. */ kinds = new Map<number, SurfName>(); wet = 0; wind = { x: 0, y: 0, z: 0 }; hit: Hit = { t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, col: null as unknown as RAPIER.Collider, tri: 0 };
   /** boxes of the buildings one can enter */ private partes = new Map<Inst, Parte>(); private terra = new Set<number>(); /** set while the player is about to enter or inside */ oco: Oco | null = null; private semTerra = (c: RAPIER.Collider) => !this.terra.has(c.handle);
@@ -82,7 +84,11 @@ export class Phys {
     const cells = new Map<number, Cell>(), mato = new Map<number, Cell>(), free = new Map<number, Cell>(), at = (m: Map<number, Cell>, x: number, z: number) => { const k = (Math.floor(x / 90) + 64) * 128 + Math.floor(z / 90) + 64; let c = m.get(k); if (!c) m.set(k, (c = { s: [], p: [], q: [], l: [], col: null })); return c; };
     for (const [x, y, z, a, b, c, r] of gnd.boxes) { const o = at(cells, x, z); o.s.push(new RAPIER.Cuboid(a, b, c)); o.p.push({ x, y, z }); o.q.push(yawQ(r)); }
     const add = (p: Inst, o: Cell, l: Loose | null) => { const m = PREFABS[p.n], c = Math.cos(p.r), s = Math.sin(p.r), k = p.s; for (const [cx, cy, cz, hx, hy, hz, yaw] of m.col ?? []) { const round = hx === hz && hx < 0.6 && hy > hx; o.s.push(round ? new RAPIER.Cylinder(hy * k, hx * k) : new RAPIER.Cuboid(hx * k, hy * k, hz * k)); o.p.push({ x: p.x + (cx * c + cz * s) * k, y: p.y + cy * k, z: p.z + (-cx * s + cz * c) * k }); o.q.push(yawQ(p.r + (yaw ?? 0))); if (l) o.l.push(l); } /* sloping and round sides */ for (const h of m.hul ?? []) { o.s.push(new RAPIER.ConvexPolyhedron(new Float32Array(h.map((v) => v * k)), null)); o.p.push({ x: p.x, y: p.y, z: p.z }); o.q.push(yawQ(p.r)); if (l) o.l.push(l); } };
-    lay.inst.forEach((p, i) => { if (looseNames.has(p.n) && !p.firme && PREFABS[p.n].col?.length) { const m = PREFABS[p.n], o = at(free, p.x, p.z), l: Loose = { i, inst: p, cell: o, r: Math.max(m.w, m.d) * 0.5 * p.s, h: m.h * p.s, down: false }; P.loose[i] = l; P.looseGrid.add(p.x, p.z, l); add(p, o, l); } else { const fino = !(p.n in PREDIOS) && !!PREFABS[p.n].col?.length && PREFABS[p.n].col!.every((b) => b[3] === b[5] && b[3] < 0.6 && b[4] > b[3]), o = at(fino ? mato : cells, p.x, p.z), n = o.s.length; add(p, o, null); if (p.n in PREDIOS) P.partes.set(p, { o, s: o.s.slice(n), p: o.p.slice(n), q: o.q.slice(n) }); } });
+    // A lona de um ponto de venda ou de uma missão continua presa à sua estrutura.
+    const ativos = [...Object.values(lay.spots), ...lay.sabores];
+    const casas = new Set(lay.lares.map(l => l.i));
+    const ancorada = (p: Inst) => p.n.startsWith('barraca') && ativos.some((a) => a && Math.hypot(a.x - p.x, a.z - p.z) < 3.6);
+    lay.inst.forEach((p, i) => { if (looseNames.has(p.n) && !p.firme && !ancorada(p) && PREFABS[p.n].col?.length) { const m = PREFABS[p.n], o = at(free, p.x, p.z), l: Loose = { i, inst: p, cell: o, r: Math.max(m.w, m.d) * 0.5 * p.s, h: m.h * p.s, down: false }; P.loose[i] = l; P.looseGrid.add(p.x, p.z, l); add(p, o, l); } else { const fino = !(p.n in PREDIOS) && !!PREFABS[p.n].col?.length && PREFABS[p.n].col!.every((b) => b[3] === b[5] && b[3] < 0.6 && b[4] > b[3]), o = at(fino ? mato : cells, p.x, p.z), n = o.s.length; add(p, o, null); if (p.n in PREDIOS || casas.has(p)) P.partes.set(p, { o, s: o.s.slice(n), p: o.p.slice(n), q: o.q.slice(n) }); } });
     for (const p of lay.plants) add(p, at(mato, p.x, p.z), null); for (const o of mato.values()) if (o.s.length) o.col = w.createCollider(D.compound(o.s, o.p, o.q).setCollisionGroups(mask(LAYER.world | LAYER.tronco, 0xffff)).setFriction(0.7));
     for (const o of cells.values()) if (o.s.length) o.col = w.createCollider(D.compound(o.s, o.p, o.q).setCollisionGroups(G).setFriction(0.7)); for (const o of free.values()) P.bake(o); for (const k of P.kinds.keys()) P.terra.add(k); P.terra.add(P.field.handle); const hz = horizonte(ter); if (hz) P.terra.add(w.createCollider(D.trimesh(hz.pos, hz.idx).setCollisionGroups(G).setFriction(0.8)).handle); w.step(P.ev); return P;
   }

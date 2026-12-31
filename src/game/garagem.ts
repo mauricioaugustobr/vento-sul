@@ -2,6 +2,7 @@
 import type { Auto } from '../actors/auto.ts';
 import { fmt, money, tr, type Txt } from '../core/i18n.ts';
 import { MODEL, SPEC, nameOf } from '../physics/specs.ts';
+import type { Lar } from '../world/lares.ts';
 import { LARGURA_VAGA, type Imovel } from '../world/imoveis.ts';
 import type { Spot } from '../world/layout.ts';
 import type { Director } from './director.ts';
@@ -47,6 +48,33 @@ export function comprarImovel(g: Game, d: Director, im: Imovel): boolean {
   g.audio?.ui('caixa');
   g.hud?.toast(['Imóvel comprado', 'Property purchased', 'Propiedad comprada'], im.nome, 'garagem');
   return true;
+}
+
+export function comprarCasa(g: Game, d: Director, lar: Lar): boolean {
+  const p = g.player, e = lar.entrada;
+  if (!g.lay.lares.includes(lar) || !lar.preco || d.save.imoveis[lar.id] || p.auto || p.enter || p.me.down ||
+      d.run || g.police?.level || Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > 3) return false;
+  if (p.money < lar.preco) { g.hud?.toast(SALDO, money(lar.preco), 'erro'); return false; }
+  d.save.imoveis[lar.id] = p.me.id === 'nando' ? 'nando' : 'teo';
+  p.money -= lar.preco;
+  d.store(); g.audio?.ui('caixa');
+  const casa = g.predios.lares.find(c => c.lar === lar);
+  if (casa) g.predios.abre(casa);
+  g.hud?.toast(texto(lar.nome), ['Téo e Nando receberam as chaves.', 'Téo and Nando have the keys.', 'Téo y Nando tienen las llaves.'], 'garagem');
+  return true;
+}
+export function casas(g: Game, d: Director): Place[] {
+  return g.lay.lares.filter(l => l.preco > 0).map((l): Place => ({
+    ...l.entrada, r: 2.65, kind: 'casa',
+    get name() { return texto(l.nome + (d.save.imoveis[l.id] ? '' : ' · ' + money(l.preco))); },
+    when: () => !d.save.imoveis[l.id] && !d.run && !g.police?.level && !g.player.enter,
+    verb: () => texto(tr(COMPRAR) + ' · ' + money(l.preco)),
+    use: () => g.hud?.open('loja', {
+      kind: 'garagem', title: texto(l.nome),
+      greet: ['Casa mobiliada com quarto, guarda-roupa e TV para os dois.', 'Furnished home with bedroom, wardrobe and TV for both.', 'Casa amueblada con dormitorio, armario y TV para los dos.'],
+      items: () => [{ name: COMPRAR, price: l.preco, stay: false, buy: () => comprarCasa(g, d, l) }],
+    } satisfies Shop),
+  }));
 }
 
 export function garagens(g: Game, d: Director): Place[] {

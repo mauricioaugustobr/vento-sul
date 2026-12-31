@@ -59,7 +59,7 @@ export class Car extends Vehicle {
     for (const w of W) { w.roll(this.P, b, h, this.lift); slip = Math.max(slip, w.slip); } this.slip = slip;
 
     // air resistance and downforce
-    const { v: V, u, l, f, w } = b, sp = this.speedAbs, dq = -0.6125 * s.cda * sp; b.force(V.x * dq, V.y * dq * 0.6, V.z * dq); if (this.ground > 1 && s.df) { const q = -s.df * v * v; b.force(u.x * q, u.y * q, u.z * q); }
+    const { u, l, f, w } = b, sp = this.speedAbs; this.arrasto(s.cda, 0.6); if (this.ground > 1 && s.df) { const q = -s.df * v * v; b.force(u.x * q, u.y * q, u.z * q); }
     if (this.ground >= 2) {
       this.air = 0; // stability control: gently steer the yaw rate towards what the front wheels ask for
       if (this.esp > 0 && av > 5 && !c.hand && !burn) { const want = clamp((v * Math.tan(this.st * lim)) / (this.wb * (1 + (v * v) / 900)), -1, 1) * 1, rate = w.x * u.x + w.y * u.y + w.z * u.z, cap = (s.mu * 9.81) / av, e = rate - clamp(want, -cap, cap), beta = Math.atan2(b.v.x * l.x + b.v.y * l.y + b.v.z * l.z, av), ex = Math.sign(beta) * Math.max(0, Math.abs(beta) - 0.17), k = this.I.y * (ex * 7.5 * Math.sign(v) - e * 2.4) * this.esp * this.assist * sat((av - 5) / 8); b.torque(u.x * k, u.y * k, u.z * k); }

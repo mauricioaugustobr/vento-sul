@@ -44,7 +44,7 @@ export class Boat extends Vehicle {
     b.at(this.motor[0], this.motor[1], this.motor[2], q); const sub = sea ? clamp((sea.height(q.x, q.z) - q.y + 0.25) / 0.3, 0, 1) : 0, a = this.st * 0.12, T = this.thr * this.T0 * Math.min(2.3, this.vt / Math.max(av, 1)) * 1.02 * sub, fx = f.x * Math.cos(a) - l.x * Math.sin(a), fz = f.z * Math.cos(a) - l.z * Math.sin(a), fy = f.y * Math.cos(a); if (T) b.force(fx * T, fy * T * 0.3, fz * T, b.at(this.motor[0], this.motor[1] + (s.h - this.motor[1]) * 0.62, this.motor[2], q));
     // A planing hull may touch the water with only the last pair of samples.
     this.wake = wakeStrength(wet, av);
-    this.load = Math.abs(this.thr); const goal = on ? s.idle + (s.red - s.idle) * Math.abs(this.thr) * (sub > 0.3 ? 0.55 + 0.45 * sat(av / this.vt) : 1) : 0; this.rpm += (goal - this.rpm) * Math.min(1, h * 5); const V = b.v, dq = -0.6125 * s.cda * 1.2 * this.speedAbs; b.force(V.x * dq, V.y * dq, V.z * dq); this.ground = wet > 0 ? 1 : 0;
+    this.load = Math.abs(this.thr); const goal = on ? s.idle + (s.red - s.idle) * Math.abs(this.thr) * (sub > 0.3 ? 0.55 + 0.45 * sat(av / this.vt) : 1) : 0; this.rpm += (goal - this.rpm) * Math.min(1, h * 5); this.arrasto(s.cda * 1.2, 1); this.ground = wet > 0 ? 1 : 0;
     if (!wet) b.torque(-w.x * this.I.x * 0.5, -w.y * this.I.y * 0.5, -w.z * this.I.z * 0.5); if (u.y < 0.2) { this.flipT += h; if (this.flipT > 1) { const L = Math.hypot(u.z, u.x) + 1e-3, k = this.I.z * 9; b.torque((u.z / L) * k + f.x * k * 0.3, 0, (-u.x / L) * k + f.z * k * 0.3); } } else this.flipT = 0;
   }
 }

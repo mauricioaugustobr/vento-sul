@@ -34,8 +34,31 @@ describe('buildings', () => {
   it('can be visited: through the door, up in the lift, into a flat, on to the roof and down again', async () => {
     const { g, c } = await street('pre_a'), E = g.predios, P = g.player, p = c.p; expect(E.casas.length).toBeGreaterThan(350); expect(E.casa).toBe(c); expect(E.nivel.k).toBe(0); expect(E.dentro).toBe(false);
     expect(walk(g, E.nivel.xd, p.porta[3] - 1.5)).toBe(true); expect(E.dentro).toBe(true); expect(Math.abs(E.L(P.walker.p).y - E.nivel.y)).toBeLessThan(0.05); expect(walk(g, p.xk, p.zk + 0.8)).toBe(true); expect(E.offer()?.name).toBeTruthy(); E.chama(); expect(run(g, 30, () => E.em === 0 && E.porta === 1)).toBe(true); expect(walk(g, p.xk, p.zk - CAB.r)).toBe(true); expect(E.cabine).toBe(true);
-    let worst = 0; const ride = (k: number) => { E.vai(k); const ok = run(g, 60, () => { worst = Math.max(worst, Math.abs(P.walker.p.y - E.y)); return E.em === k && E.fase === 'parado' && E.porta === 1; }); expect(ok, `ride to ${k}`).toBe(true); expect(E.cabine).toBe(true); }; ride(3); expect(worst).toBeLessThan(0.06); expect(E.nivel.k).toBe(3); expect(P.y - c.i.y).toBeGreaterThan(9.5);
-    const d = E.nivel.o.portas.find((q) => q.tipo === 'giro')!; expect(walk(g, p.xk, p.zk + 0.75)).toBe(true); expect(walk(g, d.mx, p.zk + 0.75)).toBe(true); expect(walk(g, d.mx, d.mz + 1.1)).toBe(true); expect(Math.abs(E.L(P.walker.p).y - E.nivel.y)).toBeLessThan(0.05); run(g, 0.5); expect(E.dentro).toBe(true);
+    const camera = g.set.camera;
+    const olhos = () => {
+      const q = E.L(g.cam.c.position);
+      expect(g.cam.first).toBe(true);
+      expect(g.cam.fixa).toBeNull();
+      expect(g.cam.c.near).toBeLessThan(.1);
+      expect(Math.abs(q.x - p.xk)).toBeLessThan(CAB.w);
+      expect(Math.abs(q.z - p.zk + CAB.r)).toBeLessThan(CAB.d);
+      expect(g.cam.c.position.y - E.y).toBeGreaterThan(1);
+      expect(g.cam.c.position.y - E.y).toBeLessThan(CAB.h);
+    };
+    for (const modo of ['traseira', 'mapa', 'cima', 'volante', 'olhos', 'livre'] as const) {
+      g.set.camera = modo;
+      g.cam.update(0);
+      olhos();
+      expect(g.set.camera).toBe(modo);
+    }
+    g.set.camera = 'mapa';
+    let worst = 0; const ride = (k: number) => { E.vai(k); const ok = run(g, 60, () => { olhos(); worst = Math.max(worst, Math.abs(P.walker.p.y - E.y)); return E.em === k && E.fase === 'parado' && E.porta === 1; }); expect(ok, `ride to ${k}`).toBe(true); expect(E.cabine).toBe(true); }; ride(3); expect(worst).toBeLessThan(0.06); expect(E.nivel.k).toBe(3); expect(P.y - c.i.y).toBeGreaterThan(9.5);
+    const d = E.nivel.o.portas.find((q) => q.tipo === 'giro')!; expect(walk(g, p.xk, p.zk + 0.75)).toBe(true);
+    expect(g.cam.first).toBe(false);
+    expect(g.cam.fixa).toBe('mapa');
+    expect(g.cam.c.near).toBe(.3);
+    g.set.camera = camera;
+    expect(walk(g, d.mx, p.zk + 0.75)).toBe(true); expect(walk(g, d.mx, d.mz + 1.1)).toBe(true); expect(Math.abs(E.L(P.walker.p).y - E.nivel.y)).toBeLessThan(0.05); run(g, 0.5); expect(E.dentro).toBe(true);
     // a wall is a wall
     walk(g, E.nivel.sala[0] - 3, d.mz + 1.1, 5); expect(E.L(P.walker.p).x).toBeGreaterThan(E.nivel.sala[0]); const w = E.W(p.xk, E.nivel.y, p.zk + 0.8); P.warp(w.x, w.y + 0.02, w.z, c.i.r + Math.PI); run(g, 0.3); E.chama(); expect(run(g, 40, () => E.em === 3 && E.porta === 1)).toBe(true); expect(walk(g, p.xk, p.zk - CAB.r)).toBe(true); ride(p.n + 1); expect(walk(g, p.xk, p.zk + 0.9)).toBe(true); expect(walk(g, p.xk + 1.6, p.zk + 1)).toBe(true); expect(P.y - c.i.y).toBeGreaterThan(teto(p) * c.i.s - 0.1); expect(P.y - c.i.y).toBeLessThan(teto(p) * c.i.s + 0.12);
     // back on the street the ground floor is there again, and far away everything is as before

@@ -135,8 +135,7 @@ function flight(g: Ground, lay: Layout, a: Section[]) {
 function handrail(g: Ground, steps: Step[], side: Side) {
   const other = side === 'r' ? 'l' : 'r', color = 0x376967;
   let last: number[] | undefined, station = -Infinity, joined = false;
-  const post = ([x, y, z]: number[], yaw: number) =>
-    g.box(x, y - .46, z, .034, .49, .034, yaw, T.concrete, { tint: color, solid: false, bottom: false });
+  const post = ([x, y, z]: number[]) => g.cable([x, y - .95, z, x, y, z], .034, color);
   for (let i = 0; i < steps.length; i++) {
     const { from, to, y } = steps[i], s = (from.s + to.s) / 2;
     if (s - station < 1.55 || s - steps[0].from.s < 1.6 || steps[steps.length - 1].to.s - s < 1.6) continue;
@@ -145,10 +144,10 @@ function handrail(g: Ground, steps: Step[], side: Side) {
     if (!exposed && (side === 'l' || delta < .5)) { last = undefined; joined = false; continue; }
     const point = (q: Section, axis: number) => lerp(q[side][axis], q[other][axis], .055);
     const x = (point(from, 0) + point(to, 0)) / 2, z = (point(from, 1) + point(to, 1)) / 2;
-    const top = [x, y + .92, z], yaw = Math.atan2(to.l[0] - from.l[0], to.l[1] - from.l[1]);
+    const top = [x, y + .92, z];
     if (last) {
-      if (!joined) post(last, yaw);
-      post(top, yaw);
+      if (!joined) post(last);
+      post(top);
       joined = true;
       g.cable([...last, ...top], .051, color);
       const lower = ([x, h, z]: number[]) => [x, h - .46, z];
