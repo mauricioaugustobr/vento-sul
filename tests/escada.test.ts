@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Auto } from '../src/actors/auto.ts';
 import type { Game } from '../src/game/game.ts';
 import { MOST, len, type Ladder, type Spot } from '../src/game/escada.ts';
+import { LAYER, mask } from '../src/physics/world.ts';
 import { newGame, run } from './headless.ts';
 
 let g: Game, a: Auto, L: Ladder;
@@ -32,7 +33,18 @@ describe('escada', () => {
   it('slides by hand with the wheel, never past its ends', () => { run(g, 0.3); beside(); E().offer()!.use(); run(g, 1.3); for (let i = 0; i < 18; i++) { g.input.tap('arma-', true); run(g, 0.05); g.input.tap('arma-', false); run(g, 0.05); } run(g, 2); expect(L.e).toBe(MOST); expect(len(L.e)).toBeCloseTo(9.6); for (let i = 0; i < 18; i++) { g.input.tap('arma+', true); run(g, 0.05); g.input.tap('arma+', false); run(g, 0.05); } run(g, 2); expect(L.e).toBe(0); });
   it('drops to the ground, stays there and can be picked up', () => { E().offer()!.alt!.use(); expect(L.st).toBe('solta'); expect(run(g, 6, () => parada())).toBe(true); expect(L.p.y).toBeLessThan(g.player.y + 1); g.player.warp(L.p.x, L.p.y + 0.3, L.p.z, 0); run(g, 0.4); expect(name()).toBe('Pegar a escada'); E().offer()!.use(); run(g, 1.4); expect(E().hand).toBe(L); expect(L.body).toBeNull(); });
   it('is knocked over by a car', () => {
-    wall(g.player.x, g.player.z, (s) => s.rest - s.y > 2.5 && [1, -1].every((k) => !g.phys.ray(s.x - s.dx * 0.3, s.y + 0.6, s.z - s.dz * 0.3, s.dz * k, 0, -s.dx * k, 8) && Math.abs(g.phys.floor(s.x + s.dz * k * 5, s.z - s.dx * k * 5, s.y + 3) - s.y) < 0.25)); E().offer()!.use(); expect(run(g, 6, () => L.st === 'posta')).toBe(true); const S = L.spot!, y = Math.atan2(S.dz, -S.dx), c = g.auto('hum', S.x - Math.sin(y) * 5, S.y + 0.15, S.z - Math.cos(y) * 5, y, { role: 'missao' }); g.player.warp(S.x - S.dx * 4, S.y + 0.1, S.z - S.dz * 4, 0); c.v.b.b.setLinvel({ x: Math.sin(y) * 9, y: 0, z: Math.cos(y) * 9 }, true); expect(run(g, 2, () => L.st === 'solta')).toBe(true); g.scrap(c);
+    // Keep the wheels on level ground all the way to the foot of the ladder.
+    // One clear ray can miss both a kerb and an obstacle beside the centreline.
+    const m = a.v.model;
+    wall(g.player.x, g.player.z, (s) => {
+      if (s.rest - s.y <= 2.5 || ![1, -1].every((k) => !g.phys.ray(s.x - s.dx * 0.3, s.y + 0.6, s.z - s.dz * 0.3, s.dz * k, 0, -s.dx * k, 8) && Math.abs(g.phys.floor(s.x + s.dz * k * 5, s.z - s.dx * k * 5, s.y + 3) - s.y) < 0.25)) return false;
+      for (let d = -7; d <= 1; d++) for (const w of [-m.W / 2, 0, m.W / 2]) {
+        const y = g.phys.floor(s.x + s.dz * d + s.dx * w, s.z - s.dx * d + s.dz * w, s.y + 3);
+        if (Math.abs(y - s.y) > 0.1) return false;
+      }
+      return g.phys.livre(s.x - s.dz * 2.5, s.y, s.z + s.dx * 2.5, Math.atan2(s.dz, -s.dx), m.W / 2 + 0.1, m.H / 2, 2.5 + m.L / 2, mask(LAYER.car, LAYER.world | LAYER.car | LAYER.tronco));
+    });
+    E().offer()!.use(); expect(run(g, 6, () => L.st === 'posta')).toBe(true); const S = L.spot!, y = Math.atan2(S.dz, -S.dx), c = g.auto('hum', S.x - Math.sin(y) * 5, S.y + 0.15, S.z - Math.cos(y) * 5, y, { role: 'missao' }); g.player.warp(S.x - S.dx * 4, S.y + 0.1, S.z - S.dz * 4, 0); c.v.b.b.setLinvel({ x: Math.sin(y) * 9, y: 0, z: Math.cos(y) * 9 }, true); expect(run(g, 2, () => L.st === 'solta')).toBe(true); g.scrap(c);
   });
   it('does not follow the player into a car: it is put on the rack or left behind', () => { const b = a.v.b; run(g, 5, () => parada()); g.player.warp(L.p.x, L.p.y + 0.4, L.p.z, 0); run(g, 0.6); E().offer()!.use(); run(g, 1.6); expect(E().hand).toBe(L); g.player.warp(b.p.x + b.l.x * 1.7, b.p.y + 0.1, b.p.z + b.l.z * 1.7, 0); run(g, 0.4); E().hands(a); expect(a.ladder).toBe(L); g.player.sitIn(a, 0); run(g, 0.5); expect(E().offer()).toBeNull(); });
 });

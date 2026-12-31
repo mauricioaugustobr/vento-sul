@@ -250,7 +250,20 @@ export class Layout {
   }
   /** The jumping school beside the airfield, and the wooden ramp of the hang glider on the hill. */
   private vooLivre() {
-    const keep = this.rng; this.rng = new Rng(81177); const e = { x: 440, z: -709.5, r: 0 }; if (this.isFree([e.x, e.z, 3.6, 2.8, e.r], 0)) { const i = this.put('escola_salto', e.x, e.z, e.r); this.spots.escola = { x: i.x - 1.5, y: i.y, z: i.z + 3.1, r: Math.PI }; this.spots.escolaT = { x: i.x, y: i.y, z: i.z, r: i.r }; } const a = { x: -328, z: -200, r: Math.PI / 2 }, y = this.ter.y(a.x + 4.4, a.z); this.put('rampa_voo', a.x, a.z, a.r, { y }); this.spots.rampa = { x: a.x, y: y + 0.9, z: a.z, r: a.r }; const limpa = (p: Inst) => { const dx = p.x - a.x, dz = p.z - a.z; return !(dx > -7 && dx < 70 && Math.abs(dz) < 5 + dx * 0.16 && p.y + 9 * p.s > y - 2 - dx * 0.35); }; this.plants = this.plants.filter(limpa); this.rng = keep;
+    const keep = this.rng; this.rng = new Rng(81177);
+    const i = this.put('escola_salto', 440, -709.5, 0);
+    this.spots.escola = { x: i.x - 1.5, y: i.y, z: i.z + 3.1, r: Math.PI };
+    this.spots.escolaT = { x: i.x, y: i.y, z: i.z, r: i.r };
+    const a = { x: -328, z: -200, r: Math.PI / 2 }, y = this.ter.y(a.x + 4.4, a.z);
+    this.put('rampa_voo', a.x, a.z, a.r, { y }); this.spots.rampa = { x: a.x, y: y + 0.9, z: a.z, r: a.r };
+    // Clear the fixed school lot and its door after wild() so the rest of the forest keeps its seed.
+    const [w, d] = this.meias(i.n);
+    this.plants = this.plants.filter(p => {
+      if (Math.abs(p.x - i.x) < w + 1.5 && p.z > i.z - d - 1.5 && p.z < i.z + d + 3) return false;
+      const dx = p.x - a.x, dz = p.z - a.z;
+      return !(dx > -7 && dx < 70 && Math.abs(dz) < 5 + dx * 0.16 && p.y + 9 * p.s > y - 2 - dx * 0.35);
+    });
+    this.rng = keep;
   }
   /** The cruise ship "Rainha do Atlântico", port side to the quay, and what stands around its gangway. */
   navio() {
