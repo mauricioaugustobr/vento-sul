@@ -1381,11 +1381,12 @@ void main(){
     float a1=textureLod(uDet,vec3(q.yx*.86-bend-uTime*vec2(.021,.034),5.),0.).a;
     float focus=smoothstep(0.,.32,path)*(1.-smoothstep(1.1,4.7,path));
     float energy=clamp(uSunC.y*uSun.y*.83,0.,1.)*focus*(1.-smoothstep(20.,66.,dist));
-    energy*=1.-.9*uTom[9].z;
-    a*=mix(vec3(1.),vec3(.55,.97,1.16)*(.75+.52*(a0+a1)+1.05*a0*a1),energy);
+    energy*=1.-.74*clamp(uTom[9].x-1.,0.,1.);
+    a*=mix(vec3(1.),vec3(.81,1.04,.97)*(.78+.46*(a0+a1)+1.05*a0*a1),energy);
   }
 #endif
-  r=mix(r,.32,wetb);
+  // The mirror is at the water surface. Keep the immersed sand diffuse.
+  r=mix(r,.32,wetb*smoothstep(-.22,.08,vP.y));
   float relief=mix(.25,.81,near)*mix(1.,.64-.42*wetb,sw);
   Surf s; s.a=a; s.n=bump(n,T,B,nn,relief); s.r=r; s.m=0.; s.ao=1.-b.a*.35; s.e=vec3(0.); s.cc=0.; s.trans=0.;
   float w=wetness(s.n,vP,1.)*(1.-sandWet); s.r=mix(s.r,.3,w*.6); s.a*=1.-w*.35;
@@ -1620,11 +1621,30 @@ ${WAVES}
 varying vec3 vP;
 varying vec4 vW;
 void main(){
+  if(position.y>0.){
+    vP=position;
+    vW=vec4(0.,0.,0.,-1.);
+    gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+    return;
+  }
   vec3 p=vec3(position.x+uCam.x,0.,position.z+uCam.z);
   float far=1.-smoothstep(250.,700.,length(position.xz));
   vW=waves(p.xz,uTime,seaMask(seaDepth(p.xz))*far);
   p.y=vW.x; vP=p;
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`;
+// Capture linear HDR and positive eye depth before drawing the water. The
+// packed image is independent of the MSAA/depth attachments being written.
+export const FUNDO_AGUA = /* glsl */ `
+precision highp float;
+varying vec2 vU;
+uniform sampler2D tA;
+uniform highp sampler2D tD;
+uniform vec2 uNF;
+void main(){
+  float d=texture(tD,vU).r;
+  float z=uNF.x*uNF.y/mix(uNF.y,uNF.x,d);
+  gl_FragColor=vec4(texture(tA,vU).rgb,min(z,16000.));
 }`;
 export const WATER_FRAG = /* glsl */ `
 precision highp float;
@@ -1634,6 +1654,8 @@ uniform vec3 uTom[13]; uniform vec4 uEnc; uniform vec4 uMapS;
 ${WAVES}
 varying vec3 vP; varying vec4 vW;
 #ifndef PROBE
+uniform highp sampler2D uFundoAgua;
+uniform vec4 uRefr, uNadador, uBracadas[4];
 uniform int uBoats;
 uniform vec4 uHull[4],uWash[4];
 // Darkness under a hull, scallops of water at the sides and the bow wave.
@@ -1668,12 +1690,13 @@ vec2 hullWater(vec2 q,float noise,float t){
 #endif
 void main(){
   vec2 q=vP.xz;
-  float dist=length(uCam-vP), t=uTime, bed=seaDepth(q), depth=max(bed+vP.y,0.);
+  bool basin=vW.w<0.;
+  float dist=length(uCam-vP), t=uTime, bed=seaDepth(q), depth=basin?1.38:max(bed+vP.y,0.);
   float nearWave=1.-smoothstep(12.,140.,dist), midWave=1.-smoothstep(70.,820.,dist);
 #if SHQ==0 || defined(PROBE)
   vec4 w=vW;
 #else
-  vec4 w=waves(q,t,seaMask(bed)*midWave);
+  vec4 w=basin?vW:waves(q,t,seaMask(bed)*midWave);
 #endif
   vec3 V=normalize(uCam-vP);
   // Stretch the fine chop across the wind. Two rotations and relative speeds
@@ -1686,6 +1709,38 @@ void main(){
   vec4 c=texture(uDet,vec3(uv*vec2(.49,.25)-t*vec2(.096,.014)+(b.gr-.5)*.023,13.));
   vec2 rip=(a.rg-.5)*.52*midWave+(b.gr-.5)*.42*midWave+(c.rg-.5)*.41*nearWave;
   rip*=gust*(.42+.53*min(uSeaAmp,1.3))*(.58+.42*smoothstep(0.,.42,depth));
+#ifndef PROBE
+  // Gravity ripples that are shorter than the buoyancy grid, running across
+  // the wind and around the swimmer, with no change to the mean sea level.
+  float swell=(.046+.064*min(uSeaAmp,1.45))*gust*(1.-smoothstep(6.,43.,dist));
+  vec2 crossWind=vec2(-wind.y,wind.x);
+  vec2 rippleUV=uv+sin(uv.yx*vec2(.93,.62)+vec2(-t*.94,t*.57))*.12+(a.rg-.5)*.98;
+  vec2 small=texture(uDet,vec3(rippleUV*vec2(.23,.16)-t*vec2(.11,.03),13.)).rg-.5;
+  vec3 wavePhase=vec3(dot(rippleUV,vec2(5.3,1.7)),dot(rippleUV,vec2(8.3,-3.7)),dot(rippleUV,vec2(4.8,8.6)));
+  vec3 waves3=sin(wavePhase+vec3(13.*b.b,4.8*c.b,8.8*a.b)-t*vec3(7.38,9.43,9.83));
+  vec2 fine=vec2(dot(waves3,vec3(.64,.46,.22)),dot(waves3,vec3(.23,-.21,.47)));
+  rip+=swell*(wind*fine.x+crossWind*fine.y+small*1.5);
+  if(basin) rip*=.47;
+  float broken=0.;
+  vec2 delta=q-uNadador.xy;
+  if(uNadador.z>0. && dot(delta,delta)<9.){
+    float d=length(delta);
+    float rings=sin(d*15.-t*8.9+1.9*b.b)+.46*sin(d*23.-t*13.4+4.6*c.b);
+    rip+=delta/max(d,.08)*rings*(.028+.032*uNadador.w)*uNadador.z*(1.-smoothstep(.29,2.6,d));
+  }
+  if(dist<26.){
+    for(int i=0;i<4;i++){
+      vec4 entry=uBracadas[i];
+      float age=t-entry.z;
+      if(age<0.||age>1.48||entry.w<.001) continue;
+      vec2 dir=q-entry.xy;
+      float d=length(dir), radius=d-.085-1.18*age;
+      float push=(1.-smoothstep(.0,.32,abs(radius)))*(1.-smoothstep(.05,1.48,age))*entry.w;
+      rip+=dir/max(.04,d)*sin(radius*29.+c.b)*.17*push;
+      broken+=push*(1.-smoothstep(.06,.45,age))*smoothstep(.38,.7,c.b);
+    }
+  }
+#endif
   if(uAtm.z>.55) rip+=(det(q*.9+t*vec2(.31,-.17),13.).rg-.5)*.42*nearWave;
   vec3 N=normalize(vec3(-w.y-rip.x,1.,-w.z-rip.y));
   float nv=clamp(dot(N,V),.02,1.);
@@ -1707,21 +1762,65 @@ void main(){
   float fresh=uTom[9].z, murk=clamp(uTom[9].x-1.,0.,1.);
   float clearSea=(1.-fresh)*(1.-murk);
   vec3 lit=amb*.88+sun*max(uSun.y,0.)*.62;
-  float crest=smoothstep(.035,.96,vP.y/(uSeaAmp+.05));
+  float crest=basin?0.:smoothstep(.035,.96,vP.y/(uSeaAmp+.05));
   // Green light travels farther through clean, sunlit shallows. Let river
   // sediment and the two-colour confluences retain the palette of their city.
-  float shoal=exp(-depth*mix(.29,.205,clearSea));
-  vec3 body=mix(deep,shal,shoal)*lit;
-  body*=mix(vec3(1.),vec3(.61,1.04,1.12),clearSea);
+  if(basin){ murk=0.;clearSea=0.; }
+  float clearWater=1.-.76*murk;
+  float shoal=exp(-depth*mix(.20,.09,clearWater));
+  vec3 lagoon=mix(shal,vec3(.219,.411,.190),clearWater*(.92-.44*fresh));
+  vec3 body=(basin?vec3(.021,.278,.36):mix(deep,lagoon,shoal))*lit;
   float through=pow(max(dot(uSun,-V),0.),3.)*crest;
   body+=shal*sun*(.10*crest+.57*through)*(.35+.65*clearSea);
   body*=1.+.21*(a.b-.5)*midWave;
+  float resolved=0.;
+#ifndef PROBE
+  // The nearest opaque object along this pixel may be a swimmer even if
+  // the water below is very deep. Use metres *behind* the surface, never
+  // treat the sea-floor height as the thickness in front of an arm.
+  resolved=uRefr.w*(1.-smoothstep(56.,104.,dist));
+  if(resolved>.001){
+    vec2 pixel=gl_FragCoord.xy*uRefr.xy;
+    vec4 back=texture(uFundoAgua,pixel);
+    float plane=max(-(viewMatrix*vec4(vP,1.)).z,.01);
+    float rayScale=dist/plane;
+    float gap=max(back.a-plane,0.)*rayScale;
+    // Project the angular difference between Snell rays on the moving
+    // surface and on its tangent plane. Never pull the sky, dry shore or
+    // the above-water part of a person into that refracted sample.
+    vec3 T=refract(-V,N,.7502);
+    vec3 T0=refract(-V,vec3(0.,1.,0.),.7502);
+    vec3 bend=mat3(viewMatrix)*(T-T0);
+    vec2 slope=(pixel-.5)*2./uRefr.z; slope.x*=uRefr.y/uRefr.x;
+    vec2 shift=(bend.xy+bend.z*slope)*vec2(uRefr.x/uRefr.y,1.)*.5*uRefr.z;
+    shift*=min(.49,min(1.9,.105+gap*.94)/plane)*smoothstep(0.,.063,gap);
+    vec2 edge=min(pixel,1.-pixel);
+    vec4 displaced=texture(uFundoAgua,pixel+shift*smoothstep(0.,.042,min(edge.x,edge.y)));
+    float warp=smoothstep(.008,.05,displaced.a-plane)*(1.-smoothstep(40.,74.,displaced.a-plane));
+    // Keep both sides of depth discontinuities intact. A large wave must
+    // neither duplicate a hand on the sand nor cut a hole in a moving leg.
+    warp*=1.-smoothstep(.27,.91,abs(back.a-displaced.a)*rayScale);
+    float path=mix(gap,max(0.,displaced.a-plane)*rayScale,warp);
+    path=clamp(path*(.79+.21*nv),0.,54.);
+    vec3 sampleRGB=mix(back.rgb,displaced.rgb,warp);
+    // Wavelength-dependent extinction and light scattered back to the eye.
+    // Keep familiar sediment colours at estuaries and in the two-tone rivers.
+    vec3 sigma=vec3(.52,.266,.371)*mix(1.,2.35,murk)*clamp(uTom[9].x,.68,1.32);
+    vec3 transmit=exp(-sigma*path);
+    vec3 tint=mix(vec3(1.),vec3(.58,.84,.83),smoothstep(0.,.43,path));
+    if(basin){
+      tint=mix(vec3(1.),vec3(.31,.83,.99),smoothstep(0.,.78,path));
+      transmit=exp(-vec3(.71,.23,.15)*path);
+    }
+    body=mix(body,sampleRGB*tint,transmit);
+  }
+#endif
   vec3 col=mix(body,sky,F);
   vec3 H=normalize(uSun+V);
-  float nh=clamp(dot(N,H),0.,1.), al=mix(.064,.021,nearWave)+.024*uAtm.z;
+  float nh=clamp(dot(N,H),0.,1.), al=mix(.052,.014,nearWave)+.024*uAtm.z;
   float fh=.021+.979*pow(max(1.-dot(V,H),0.),5.);
-  float lobe=ggx(nh,al)*.28+ggx(nh,.135)*.093;
-  col+=sun*min(lobe*fh,12.)*max(uSun.y+.04,0.);
+  float lobe=ggx(nh,al)*.29+ggx(nh,.108)*.027;
+  col+=sun*min(lobe*fh,14.)*max(uSun.y+.04,0.);
   if(uAtm.w>.01){
     vec3 l=texture(uLamp,(q+N.xz*14.-uMap.xy)*uMap.z).rgb;
     col+=l*l*uMap.w*uAtm.w*(.065+.45*F);
@@ -1737,10 +1836,11 @@ void main(){
   float fold=.5+.5*sin(phase);
   float breaker=smoothstep(.44,.99,fold)*(1.-smoothstep(.21,1.57,depth));
   float swash=lip*smoothstep(.28,.61,lace+.16*net)+breaker*smoothstep(.40,.79,lace+.34*net);
-  float foam=swash*clearSea*smoothstep(.03,.37,uSeaAmp);
+  float foam=swash*clearSea*smoothstep(.03,.37,uSeaAmp)*mix(.44,1.,smoothstep(.54,1.3,uSeaAmp));
   foam+=crest*crest*smoothstep(.45,.76,lace+.23*net)*smoothstep(.42,1.24,uSeaAmp);
 #ifndef PROBE
-  if(uBoats>0&&dist<52.){
+  foam+=broken*.73;
+  if(!basin&&uBoats>0&&dist<52.){
     vec2 hull=hullWater(q,lace+.12*(net-.4),t);
     col*=1.-.51*hull.x;
     foam+=hull.y;
@@ -1751,11 +1851,11 @@ void main(){
 #if NPL>0
   for(int i=0;i<NPL;i++){ vec4 p=uPL[i]; if(p.w<=0.) continue; vec3 L=p.xyz-vP; float d2=dot(L,L),k=max(1.-d2/(p.w*p.w),0.); col+=uPLC[i]*k*k/(1.+d2)*(.06+pow(max(dot(N,normalize(normalize(L)+V)),0.),60.)*3.); }
 #endif
-  float trans=exp(-depth*mix(.61,1.65,murk)*uTom[9].x/(.46+.54*nv));
+  float trans=exp(-depth*mix(.31,.72,murk)*uTom[9].x/(.46+.54*nv));
   // Clamp source alpha even on floating point targets. Thin the swash out
   // over wet sand, with a footprint for shorelines seen nearly edge-on.
   float lipWidth=.068+min(fwidth(depth)*.65,.105);
-  float opacity=(1.-trans*(1.-F)*(1.-foam))*smoothstep(0.,lipWidth,depth);
+  float opacity=(1.-trans*(1.-F)*(1.-foam)*(1.-resolved))*smoothstep(0.,lipWidth,depth);
 #ifndef PROBE
   if(uDive.w>0.){
     // Snell's window. At shallow angles the surface reflects the water
@@ -1768,7 +1868,12 @@ void main(){
     opacity=1.;
   }
 #endif
-  gl_FragColor=vec4(applyFog(col,vP),clamp(opacity,0.,1.));
+  opacity=clamp(opacity,0.,1.);
+  col=applyFog(col,vP);
+#ifndef PROBE
+  col*=opacity;
+#endif
+  gl_FragColor=vec4(col,opacity);
 }`;
 
 export const SKY_VERT = /* glsl */ `varying vec3 vD; uniform mat4 uIVP; void main(){ vec4 p=uIVP*vec4(position.xy,1.,1.); vec4 q=uIVP*vec4(position.xy,-1.,1.); vD=p.xyz/p.w-q.xyz/q.w; gl_Position=vec4(position.xy,1.,1.); }`;

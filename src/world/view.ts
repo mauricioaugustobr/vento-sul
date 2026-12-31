@@ -17,7 +17,8 @@ import type { Pipeline } from '../gfx/pipeline.ts';
 import { biomeMap, heightTexture, lampMap, rgba, type Lamp } from '../gfx/textures.ts';
 import { hideSigns, folhaUpa, signAtlas, signMesh } from '../gfx/signs.ts';
 import { APARELHO } from '../core/aparelho.ts';
-import { seaGrid, type Sea } from './sea.ts';
+import { seaGrid, type Bacia, type Sea } from './sea.ts';
+import { PISCINA } from './casco.ts';
 
 export const LEAFY = new Set(['coq_a', 'coq_b', 'coq_c', 'palm_a', 'palm_b', 'banana', 'arv_a', 'arv_b', 'arv_c', 'arv_d', 'arv_e', 'arv_f', 'arauc', 'arauc_b', 'arauc_j', 'macieira', 'hort_sa', 'hort_sb', 'mangue', 'mato_a', 'mato_b', 'flor_a', 'flor_b', 'capim', 'capim_b', 'restinga', 'vaso', /* other biomes */ 'cer_a', 'cer_b', 'cer_c', 'buriti', 'carnauba', 'caranda', 'acai', 'seca_a', 'seca_b', 'juazeiro', 'caju', 'cipreste', 'platano', 'hort_a', 'hort_b', 'sama', 'mata_a', 'videira', 'ipe_r', 'ipe_a', 'aguape', 'buriti_l', 'jucara_l', 'caju_l', 'salsa_p', 'arv_mg', 'acai_nz', 'sama_nz', 'cer_ga', 'cer_gb', 'cer_gc', 'buri_g', 'soja_q']);
 /** Street furniture that gives way when hit by a vehicle. */
@@ -58,7 +59,16 @@ export class WorldView {
       this.grass?.update(p.cam.position);
     };
     const sky = mats.sky(), sk = new Mesh(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), sky); sk.frustumCulled = false; sk.onBeforeRender = (_r, _s, c: Camera) => { U.uIVP.value.copy(c.matrixWorld).multiply(c.projectionMatrixInverse); }; p.add(sk, { env: env(sky) });
-    const wt = mats.water(), sea = new Mesh(seaGrid(), wt); sea.visible = !CIDADE.seca || CIDADE.rios.length > 0; sea.frustumCulled = false; p.add(sea, { env: env(wt) }, 1); this.makeSignals(p); this.makeHalos(p);
+    const bacias: Bacia[] = [];
+    for (const i of this.lay.inst) if (i.n === 'navio') {
+      bacias.push({ x: i.x, z: i.z, y: i.y + PISCINA.y, r: i.r, hx: PISCINA.hx, hz: PISCINA.hz });
+      for (const x of [-7.4, 7.4]) {
+        const c = Math.cos(i.r), s = Math.sin(i.r);
+        bacias.push({ x: i.x + c*x - 14*s, z: i.z - s*x - 14*c, y: i.y + PISCINA.y + .74,
+          r: i.r, hx: 1.23, hz: 1.23, redonda: true });
+      }
+    }
+    const wt = mats.water(), sea = new Mesh(seaGrid(110, 128, 5200, bacias), wt); sea.visible = !!bacias.length || !CIDADE.seca || CIDADE.rios.length > 0; sea.frustumCulled = false; p.add(sea, { env: env(wt) }, 1); this.makeSignals(p); this.makeHalos(p);
   }
   setSea(s: Sea) { U.uWv.value = s.wv; U.uWp.value = s.wp; }
 

@@ -61,3 +61,22 @@ export function waterlines(autos: readonly Auto[]) {
   }
   U.uBoats.value = count;
 }
+
+/** Only resolve the scene when looking at the water from above and close
+ * enough for the bottom to contribute. Fade before dropping the extra pass. */
+export function refracao(margem: number, altura: number, mergulho: boolean) {
+  return mergulho ? 0 : smooth(112, 75, margem) * smooth(76, 45, altura);
+}
+
+/** Four independent impact points. Each ripple stays at the hand entry
+ * position in world space even while the swimmer and camera move on. */
+export class Bracadas {
+  readonly pontos = new Float32Array(16);
+  private i = 0;
+  tocar(x: number, z: number, t: number, velocidade: number) {
+    const a = this.pontos, i = this.i;
+    a[i] = x; a[i + 1] = z; a[i + 2] = t;
+    a[i + 3] = smooth(.4, 3.5, velocidade);
+    this.i = (i + 4) % a.length;
+  }
+}

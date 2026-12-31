@@ -1,12 +1,12 @@
 // Shared uniforms and the material factory. Every material points at the same uniform objects, so one write reaches all shaders.
-import { AddEquation, CustomBlending, DoubleSide, FrontSide, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SrcAlphaFactor, Texture, Vector2, Vector3, Vector4, ZeroFactor, type IUniform, type ShaderMaterialParameters } from 'three';
+import { AddEquation, CustomBlending, DoubleSide, FrontSide, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Texture, Vector2, Vector3, Vector4, ZeroFactor, type IUniform, type ShaderMaterialParameters } from 'three';
 import * as G from './glsl.ts';
 
 export const MAXPL = 8, MAXSL = 6;
 const v3 = (x = 0, y = 0, z = 0): IUniform<Vector3> => ({ value: new Vector3(x, y, z) }), v4 = (x = 0, y = 0, z = 0, w = 0): IUniform<Vector4> => ({ value: new Vector4(x, y, z, w) }), tex = (): IUniform<Texture | null> => ({ value: null });
 export const TOM: [number, number, number][] = [[0.052, 0.088, 0.02], [0.175, 0.215, 0.062], [0.27, 0.235, 0.1], [0.14, 0.085, 0.045], [0.36, 0.235, 0.135], [0.5, 0.4, 0.26], [0.74, 0.62, 0.44], [0.004, 0.03, 0.046], [0.045, 0.29, 0.27], [1, 0, 0], [0.004, 0.03, 0.046], [0.045, 0.29, 0.27], /* rock: how green, how red */ [0, 0, 0]];
 export const U = {
-  uPainel: v4(), uHull: { value: new Float32Array(16) }, uWash: { value: new Float32Array(16) }, uBoats: { value: 0 }, uDive: v4(),
+  uPainel: v4(), uHull: { value: new Float32Array(16) }, uWash: { value: new Float32Array(16) }, uBoats: { value: 0 }, uDive: v4(), uFundoAgua: tex(), uRefr: v4(), uNadador: v4(), uBracadas: { value: new Float32Array(16) },
   uSun: v3(0.4, 0.8, 0.3), uSunC: v3(3.4, 3.1, 2.6), uZen: v3(0.13, 0.33, 0.8), uHor: v3(0.58, 0.74, 0.92), uGlow: v3(1, 0.9, 0.7), uAmbT: v3(0.4, 0.55, 0.85), uAmbS: v3(0.4, 0.45, 0.5), uAmbB: v3(0.18, 0.17, 0.15), uCam: v3(),
   uAtm: v4(0.0006, 0.01, 0, 0), /** part of town without electricity */ uApg: v4(0, 0, 0, 0), uApgK: { value: 0 } as IUniform<number>, uWind: v4(0.8, 0.6, 1, 0.5), uTime: { value: 0 } as IUniform<number>, uS0: tex(), uS1: tex(), uSM0: { value: new Matrix4() }, uSM1: { value: new Matrix4() }, uSh: v4(1 / 2048, 1 / 2048, 1, 0),
   uLamp: tex(), uHL: v4(), uHC: v4(0, 0, 0, 1), uHH: { value: 1 } as IUniform<number>, uMap: v4(), uMapS: v4(), uDet: tex(), uBio: tex(), uLeaf: tex(), uDepth: tex(), uEnv: tex(), uAtlas: tex(), uBones: tex(), uDent: tex(), uTA: tex(), uTB: tex(), uTC: tex(), /** whose head is left out (x, y, z: base of the skull at rest, w: row), for the view from inside a vehicle */ uSemC: v4(0, 0, 0, -1),
@@ -33,11 +33,11 @@ export const mats = {
   leaf: (a2c: boolean) => make(G.LEAF_VERT, G.LEAF_FRAG, [], { side: DoubleSide, alphaToCoverage: a2c }),
   grass: (a2c: boolean) => make(G.GRASS_VERT, G.GRASS_FRAG, [], { side: DoubleSide, alphaToCoverage: a2c }),
   terrain: (...own: string[]) => make(G.TERRAIN_VERT, G.TERRAIN_FRAG, own), ground: () => make(G.GROUND_VERT, G.GROUND_FRAG),
-  // Standard colour blending. Alpha below one marks open water for the
-  // reflection pass and fades naturally where the sand shows through.
+  // Premultiplied colour. On the shore, uncovered samples keep their
+  // own colour. Alpha below one still marks water for the reflections.
   water: () => make(G.WATER_VERT, G.WATER_FRAG, [], {
     transparent: true, depthWrite: true, side: DoubleSide, forceSinglePass: true,
-    blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
+    blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     blendSrcAlpha: ZeroFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
   }),
   sky: () => make(G.SKY_VERT, G.SKY_FRAG, [], { depthWrite: false }), sign: (extra: Record<string, IUniform> = {}) => make(G.SIGN_VERT, G.SIGN_FRAG, [], {}, extra), /** billboards and screens */ tela: (extra: Record<string, IUniform> = {}) => make(G.SIGN_VERT, G.TELA_FRAG, [], {}, extra),

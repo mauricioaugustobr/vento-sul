@@ -6,7 +6,7 @@ from carkit import M4
 D = [4.2, 7.5, 10.8, 14.1, 17.4, 20.9]           # floors of decks 1 to 6
 HALF, PASS, ROOF6 = 13., 11., 24.3               # half beam, inner wall of the promenade, roof of the bridge
 AFT, FORE = (-32., -26.), (24., 30.)             # stair halls
-WHT = Mat('f7f7f3', .6); WH = Mat('f3f2ec', .42); WH2 = Mat('e6e5de', .5); NAVY = Mat('17365c', .34); SEA = Mat('1f9fb3', .36); SUN = Mat('f2b52a', .4); LEAF_ = Mat('2f9e57', .4); BOOT = Mat('8c2a22', .55); TEAK = Mat('a87a4a', .72, 0, 31, 15 * 16 / 255); DECKG = Mat('3f6f73', .85); GREY = Mat('8c9296', .5, .3); OR = Mat('f26a1b', .42); BLK_ = Mat('16181a', .5); STEEL_ = Mat('b8bdc1', .3, .85); GLW = Mat('dff4ff', .3, 0, 'lamp'); POOL = Mat('39c0d6', .06, 0); TILEP = Mat('d8eef2', .3)
+WHT = Mat('f7f7f3', .6); WH = Mat('f3f2ec', .42); WH2 = Mat('e6e5de', .5); NAVY = Mat('17365c', .34); SEA = Mat('1f9fb3', .36); SUN = Mat('f2b52a', .4); LEAF_ = Mat('2f9e57', .4); BOOT = Mat('8c2a22', .55); TEAK = Mat('a87a4a', .72, 0, 31, 15 * 16 / 255); DECKG = Mat('3f6f73', .85); GREY = Mat('8c9296', .5, .3); OR = Mat('f26a1b', .42); BLK_ = Mat('16181a', .5); STEEL_ = Mat('b8bdc1', .3, .85); GLW = Mat('dff4ff', .3, 0, 'lamp'); TILEP = Mat('d8eef2', .3)
 V3 = lambda x, z, y: (x, -z, y)
 
 
@@ -148,12 +148,13 @@ def lido(b, L):
     P = PISCINA; furo(b, -HALF, HALF, -26, 24, D[4], TEAK, [P], 5 if L == 0 else 25); [b.grid(np.array([[V3(x, z, D[4]) for z in (z0, z1)] for x in (-HALF, HALF)]), DECKG) for z0, z1 in ((-84, -26), (24, 58))]
     # the basin, its coping and the water
     for F, w in ((Face(b, V3(P[0], P[3], D[4] - 1.6), (0, 1, 0), L), P[3] - P[2]), (Face(b, V3(P[1], P[2], D[4] - 1.6), (0, -1, 0), L), P[3] - P[2]), (Face(b, V3(P[1], P[3], D[4] - 1.6), (-1, 0, 0), L), P[1] - P[0]), (Face(b, V3(P[0], P[2], D[4] - 1.6), (1, 0, 0), L), P[1] - P[0])): F.rect(0, 0, w, 1.6, TILEP)
-    b.add([V3(P[0], P[2], D[4] - 1.6), V3(P[0], P[3], D[4] - 1.6), V3(P[1], P[3], D[4] - 1.6), V3(P[1], P[2], D[4] - 1.6)], [(0, 1, 2, 3)], TILEP); b.add([V3(P[0], P[2], D[4] - .22), V3(P[0], P[3], D[4] - .22), V3(P[1], P[3], D[4] - .22), V3(P[1], P[2], D[4] - .22)], [(0, 1, 2, 3)], POOL)
+    # The water surface (including the whirlpools) is drawn by seaGrid with real refraction.
+    b.add([V3(P[0], P[2], D[4] - 1.6), V3(P[0], P[3], D[4] - 1.6), V3(P[1], P[3], D[4] - 1.6), V3(P[1], P[2], D[4] - 1.6)], [(0, 1, 2, 3)], TILEP)
     if L < 2: # broad steps at the stern end to walk in and out
         for k in range(5): z0, top = P[2] + .32 * k, D[4] - .28 - .32 * k; b.box((0, -(z0 + .16), (top + D[4] - 1.6) / 2), (3.0, .32, max(.02, top - D[4] + 1.6)), TILEP, .015 if L == 0 else 0, 1)
     if L < 2:
         for x0, x1, z0, z1 in ((P[0] - .5, P[0], P[2] - .5, P[3] + .5), (P[1], P[1] + .5, P[2] - .5, P[3] + .5), (P[0], P[1], P[2] - .5, P[2]), (P[0], P[1], P[3], P[3] + .5)): b.box(((x0 + x1) / 2, -(z0 + z1) / 2, D[4] + .05), (x1 - x0, z1 - z0, .12), TILEP, .02 if L == 0 else 0, 1)
-        for x, z in OFURO: R_ = [(1.0, .0), (1.62, .0), (1.62, .62), (1.50, .70), (1.30, .70), (1.22, .60), (1.18, .30), (.0, .28)]; b.revolve([(1.62, 0), (1.62, .62), (1.52, .70), (1.30, .70), (1.22, .62), (1.20, .45)], TILEP, [28, 14][L], 'z', V3(x, z, D[4])); b.revolve([(1.21, .52), (.0, .52)], POOL, [28, 14][L], 'z', V3(x, z, D[4]))
+        for x, z in OFURO: R_ = [(1.0, .0), (1.62, .0), (1.62, .62), (1.50, .70), (1.30, .70), (1.22, .60), (1.18, .30), (.0, .28)]; b.revolve([(1.62, 0), (1.62, .62), (1.52, .70), (1.30, .70), (1.22, .62), (1.18, .28), (0., .28)], TILEP, [28, 14][L], 'z', V3(x, z, D[4]))
         if L == 0: # ladders of the pool and stripes on its floor
             for s in (1, -1):
                 for z in (-6.4, 7.4): [b.tube(catmull([V3(s * (P[1] - .28), z + e, D[4] - 1.0), V3(s * (P[1] - .28), z + e, D[4] + .55), V3(s * (P[1] + .10), z + e, D[4] + .78), V3(s * (P[1] + .38), z + e, D[4] + .5), V3(s * (P[1] + .38), z + e, D[4] + .1)], 3), .024, STEEL_, 6) for e in (-.25, .25)]

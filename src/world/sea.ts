@@ -31,10 +31,28 @@ export class Sea {
     return this.ter.y(x, z) < -.05 && (CIDADE.id !== 'saotelmo' || pisoMuseu(x, z) === undefined);
   }
 }
+/** Fixed basins share the water material, scene copy and draw call with the ocean. */
+export interface Bacia { x: number; z: number; y: number; r: number; hx: number; hz: number; redonda?: boolean }
 /** Polar grid: dense near the camera, reaching the horizon. */
-export function seaGrid(rings = 110, seg = 128, far = 5200): BufferGeometry {
-  const p: number[] = [0, 0, 0], ix: number[] = []; for (let r = 1; r <= rings; r++) { const u = r / rings, R = 0.9 * r + far * Math.pow(u, 5.2); for (let s = 0; s < seg; s++) { const a = ((s + (r & 1) * 0.5) / seg) * Math.PI * 2; p.push(Math.cos(a) * R, 0, Math.sin(a) * R); } }
+export function seaGrid(rings = 110, seg = 128, far = 5200, bacias: Bacia[] = []): BufferGeometry {
+  const p: number[] = [0, 0, 0], ix: number[] = []; for (let r = 1; r <= rings; r++) { const u = r / rings, R = (.39 + .51 * smooth(0, 38, r)) * r + far * Math.pow(u, 5.2); for (let s = 0; s < seg; s++) { const a = ((s + (r & 1) * 0.5) / seg) * Math.PI * 2; p.push(Math.cos(a) * R, 0, Math.sin(a) * R); } }
   const v = (r: number, s: number) => (r === 0 ? 0 : 1 + (r - 1) * seg + (s % seg)); for (let s = 0; s < seg; s++) ix.push(0, v(1, s + 1), v(1, s)); for (let r = 1; r < rings; r++) for (let s = 0; s < seg; s++) { const o = r & 1; if (o) ix.push(v(r, s), v(r + 1, s + 1), v(r + 1, s), v(r, s), v(r, s + 1), v(r + 1, s + 1)); else ix.push(v(r, s), v(r, s + 1), v(r + 1, s), v(r, s + 1), v(r + 1, s + 1), v(r + 1, s)); }
+  for (const b of bacias) {
+    const i = p.length / 3, c = Math.cos(b.r), s = Math.sin(b.r);
+    const at = (x: number, z: number) => p.push(b.x + c*x + s*z, b.y, b.z - s*x + c*z);
+    if (b.redonda) {
+      at(0, 0);
+      const n = 32;
+      for (let k = 0; k < n; k++) {
+        const a = k*2*Math.PI/n;
+        at(Math.cos(a)*b.hx, Math.sin(a)*b.hz);
+        ix.push(i, i+1+(k+1)%n, i+1+k);
+      }
+    } else {
+      at(-b.hx, -b.hz); at(-b.hx, b.hz); at(b.hx, b.hz); at(b.hx, -b.hz);
+      ix.push(i, i+1, i+2, i+2, i+3, i);
+    }
+  }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix); return g;
 }
 export { clamp };

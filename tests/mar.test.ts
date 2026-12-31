@@ -2,12 +2,50 @@ import { describe, expect, it } from 'vitest';
 import type { Auto } from '../src/actors/auto.ts';
 import { Fx } from '../src/gfx/fx.ts';
 import { U } from '../src/gfx/materials.ts';
-import { waterDetail, waterlines } from '../src/gfx/mar.ts';
+import { Bracadas, refracao, waterDetail, waterlines } from '../src/gfx/mar.ts';
 import { wakeStrength } from '../src/physics/boat.ts';
-import { Sea } from '../src/world/sea.ts';
+import { Sea, seaGrid } from '../src/world/sea.ts';
 import type { Terrain } from '../src/world/terrain.ts';
 
 describe('mar e embarcações', () => {
+  it('fixa a piscina e os ofurôs no convés sem deslocar os vértices do mar', () => {
+    const b = {x:12, z:50, y:17.18, r:Math.PI/2, hx:3.65, hz:9};
+    const g = seaGrid(15, 12, 200, [b, {...b, redonda:true}]);
+    const p = g.getAttribute('position'), start = 1 + 15*12;
+    expect(p.getY(start-1)).toBe(0);
+    expect(p.getY(start)).toBeCloseTo(b.y);
+    expect(p.getX(start)).toBeCloseTo(b.x-b.hz);
+    expect(p.getZ(start)).toBeCloseTo(b.z+b.hx);
+    expect(p.getX(start+4)).toBeCloseTo(b.x);
+    expect(p.getZ(start+4)).toBeCloseTo(b.z);
+    expect(Math.max(...g.index!.array)).toBe(p.count-1);
+    g.dispose();
+  });
+
+  it('só captura o fundo no litoral, lagos e mar próximos, com transição suave antes de desligar', () => {
+    expect(refracao(-330, 1.3, false)).toBe(1);
+    expect(refracao(25, 4, false)).toBe(1);
+    expect(refracao(93.5, 4, false)).toBeCloseTo(.5);
+    expect(refracao(-300, 60.5, false)).toBeCloseTo(.5);
+    expect(refracao(113, 3, false)).toBe(0);
+    expect(refracao(-2, 86, false)).toBe(0);
+    expect(refracao(-30, -.5, true)).toBe(0);
+  });
+
+  it('conserva os pontos de impacto das quatro mãos mais recentes no espaço da cena', () => {
+    const b = new Bracadas();
+    b.tocar(14, 20, 3, .35);
+    expect(b.pontos[3]).toBe(0);
+    b.tocar(13, 22, 3.25, 3.9);
+    b.tocar(15, 24, 4, 1.7);
+    b.tocar(13, 28, 4.75, 2.6);
+    b.tocar(15, 30, 5, 4.1);
+    expect([...b.pontos.subarray(0, 8)]).toEqual([15, 30, 5, 1, 13, 22, 3.25, 1]);
+    expect(b.pontos[11]).toBeGreaterThan(0);
+    expect(b.pontos[11]).toBeLessThan(b.pontos[15]);
+    expect(new Bracadas().pontos.some(Boolean)).toBe(false);
+  });
+
   it('reforça a onda no banco de areia e conserva as amplitudes da praia e do mar aberto', () => {
     const bed: Pick<Terrain, 'y'> = { y: x => -x };
     const sea = new Sea(bed as Terrain);
