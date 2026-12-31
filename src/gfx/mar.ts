@@ -2,6 +2,7 @@
 // The field tiles in both directions. No extra image download or texture unit.
 import { clamp, smooth } from '../core/math.ts';
 import type { Auto } from '../actors/auto.ts';
+import type { Boat } from '../physics/boat.ts';
 import { U } from './materials.ts';
 
 /** Project a periodic field of rays onto a flat sand bed. Areas where many
@@ -55,7 +56,7 @@ export function waterlines(autos: readonly Auto[]) {
     hull[offset + 2] = b.f.x * 2 / m.L; hull[offset + 3] = b.f.z * 2 / m.L;
     wash[offset] = b.f.z * 2 / m.W; wash[offset + 1] = -b.f.x * 2 / m.W;
     wash[offset + 2] = a.dist;
-    wash[offset + 3] = smooth(1, 12, a.v.speedAbs) * clamp(b.u.y, 0, 1);
+    wash[offset + 3] = smooth(1, 12, a.v.speedAbs) * clamp(b.u.y, 0, 1) * (a.v as Boat).wake;
     count = Math.min(4, count + 1);
   }
   U.uBoats.value = count;

@@ -169,8 +169,9 @@ export class Auto {
             life: .64, s0: .12, s1: .82, r: .95, g: .98, b: 1, a: .3, drag: .8, grav: 7,
           });
         }
-        g.foam?.(this, w);
       }
+      // A final dry sample closes the ribbon, including on jumps.
+      g.foam?.(this, w > .08 ? w : 0);
     }
     if (k === 'heli' && d < 260) { const h = v as Heli, y = g.phys.ter.y(b.p.x, b.p.z), alt = b.p.y - Math.max(0, y); if (h.rotor > 0.6 && alt < 14 && g.rnd() < dt * 40) { const a = g.rnd() * 6.28, r = 3 + g.rnd() * 3, x = b.p.x + Math.cos(a) * r, z = b.p.z + Math.sin(a) * r, water = y < -0.05, s = 1 - alt / 14; f.smoke.add({ x, y: Math.max(0, y) + 0.15, z, vx: Math.cos(a) * 7 * s, vy: 0.7, vz: Math.sin(a) * 7 * s, life: 1.1, s0: 0.4, s1: 2.4, r: water ? 0.9 : 0.66, g: water ? 0.95 : 0.58, b: water ? 1 : 0.46, a: 0.2 * s, drag: 1 }); } }
     if (this.id === 'carcara') { const j = v as Plane; if (j.throttle > 0.25 && v.engineOn && d < 700) { this.at(0, 1.35, -4.5, t); f.glow(t.x, t.y, t.z, 0.5 + j.throttle * 0.5, 4 * j.throttle, 1.9 * j.throttle, 0.8 * j.throttle, 1); if (j.throttle > 0.9) { for (let i = 0; i < 2; i++) f.spark.add({ x: t.x, y: t.y, z: t.z, vx: b.v.x - b.f.x * 26, vy: b.v.y - b.f.y * 26, vz: b.v.z - b.f.z * 26, life: 0.07, s0: 0.34, s1: 0.1, r: 3.4, g: 1.8, b: 1.1, a: 0.8, fade: 0 }); } } }

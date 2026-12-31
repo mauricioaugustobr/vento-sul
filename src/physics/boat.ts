@@ -11,6 +11,11 @@ const HULLS: Record<string, { wl: number; y0: number; dead: number; plane: numbe
 };
 /** Resting height of the model origin with the waterline at sea level. */
 export const mooredY = (id: string) => -HULLS[id].wl - HULLS[id].y0;
+/** Strength of the visible trail, independent of thrust and lift. */
+export function wakeStrength(wetHull: number, speed: number) {
+  return sat(speed / 6) * Math.sqrt(sat(wetHull / .2));
+}
+
 export class Boat extends Vehicle {
   pts: number[][] = []; st = 0; thr = 0; wetHull = 0; wake = 0; h0: (typeof HULLS)[string]; private kv: number; private cv: number; private T0: number; private vt: number; private motor: number[]; private cz = 0; flipT = 0;
   constructor(P: Phys, id: string, x: number, y: number, z: number, yaw: number, sea: SeaLike | null = null, asleep = false) {
@@ -36,7 +41,9 @@ export class Boat extends Vehicle {
       const roll = Math.atan2(-l.y, u.y), goal = this.st * 0.34 * pl * Math.min(1.2, H.turn), tr = -this.I.z * (16 * (goal - roll)) * Math.min(1, wet * 2), pitch = Math.asin(clamp(f.y, -1, 1)), over = Math.sign(pitch) * Math.max(0, Math.abs(pitch) - 0.12), tp = this.I.x * 16 * over; b.torque(f.x * tr + l.x * tp, 0, f.z * tr + l.z * tp);
     }
     // outboard
-    b.at(this.motor[0], this.motor[1], this.motor[2], q); const sub = sea ? clamp((sea.height(q.x, q.z) - q.y + 0.25) / 0.3, 0, 1) : 0, a = this.st * 0.12, T = this.thr * this.T0 * Math.min(2.3, this.vt / Math.max(av, 1)) * 1.02 * sub, fx = f.x * Math.cos(a) - l.x * Math.sin(a), fz = f.z * Math.cos(a) - l.z * Math.sin(a), fy = f.y * Math.cos(a); if (T) b.force(fx * T, fy * T * 0.3, fz * T, b.at(this.motor[0], this.motor[1] + (s.h - this.motor[1]) * 0.62, this.motor[2], q)); this.wake = wet > 0.15 ? sat(av / 6) : 0;
+    b.at(this.motor[0], this.motor[1], this.motor[2], q); const sub = sea ? clamp((sea.height(q.x, q.z) - q.y + 0.25) / 0.3, 0, 1) : 0, a = this.st * 0.12, T = this.thr * this.T0 * Math.min(2.3, this.vt / Math.max(av, 1)) * 1.02 * sub, fx = f.x * Math.cos(a) - l.x * Math.sin(a), fz = f.z * Math.cos(a) - l.z * Math.sin(a), fy = f.y * Math.cos(a); if (T) b.force(fx * T, fy * T * 0.3, fz * T, b.at(this.motor[0], this.motor[1] + (s.h - this.motor[1]) * 0.62, this.motor[2], q));
+    // A planing hull may touch the water with only the last pair of samples.
+    this.wake = wakeStrength(wet, av);
     this.load = Math.abs(this.thr); const goal = on ? s.idle + (s.red - s.idle) * Math.abs(this.thr) * (sub > 0.3 ? 0.55 + 0.45 * sat(av / this.vt) : 1) : 0; this.rpm += (goal - this.rpm) * Math.min(1, h * 5); const V = b.v, dq = -0.6125 * s.cda * 1.2 * this.speedAbs; b.force(V.x * dq, V.y * dq, V.z * dq); this.ground = wet > 0 ? 1 : 0;
     if (!wet) b.torque(-w.x * this.I.x * 0.5, -w.y * this.I.y * 0.5, -w.z * this.I.z * 0.5); if (u.y < 0.2) { this.flipT += h; if (this.flipT > 1) { const L = Math.hypot(u.z, u.x) + 1e-3, k = this.I.z * 9; b.torque((u.z / L) * k + f.x * k * 0.3, 0, (-u.x / L) * k + f.z * k * 0.3); } } else this.flipT = 0;
   }

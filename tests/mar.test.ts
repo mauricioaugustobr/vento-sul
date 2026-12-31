@@ -3,6 +3,7 @@ import type { Auto } from '../src/actors/auto.ts';
 import { Fx } from '../src/gfx/fx.ts';
 import { U } from '../src/gfx/materials.ts';
 import { waterDetail, waterlines } from '../src/gfx/mar.ts';
+import { wakeStrength } from '../src/physics/boat.ts';
 import { Sea } from '../src/world/sea.ts';
 import type { Terrain } from '../src/world/terrain.ts';
 
@@ -39,17 +40,46 @@ describe('mar e embarcações', () => {
   });
 
   it('limita a espuma às quatro embarcações próximas e limpa a lista ao sair', () => {
-    const boat = (d: number, speed = 0, y = 0) => ({
+    const boat = (d: number, speed = 0, y = 0, wet = 1) => ({
       kind: 'barco', dist: d, p: { x: d, y, z: 0 },
-      v: { model: { W: 2, L: 6 }, b: { f: { x: 0, z: 1 }, u: { y: 1 } }, speedAbs: speed },
-    }) as Auto;
+      v: { model: { W: 2, L: 6 }, b: { f: { x: 0, z: 1 }, u: { y: 1 } }, speedAbs: speed, wake: wakeStrength(wet, speed) },
+    }) as unknown as Auto;
     waterlines([boat(15), boat(5), boat(9), boat(30), boat(3, 16), boat(7), boat(1, 0, -4)]);
     expect(U.uBoats.value).toBe(4);
     expect([0, 4, 8, 12].map(i => U.uHull.value[i])).toEqual([3, 5, 7, 9]);
     expect(U.uWash.value[3]).toBe(1);
     expect(U.uWash.value[7]).toBe(0);
+    waterlines([boat(3, 21, .4, .05), boat(4, 21, .65, 0)]);
+    expect(U.uWash.value[3]).toBeCloseTo(.5);
+    expect(U.uWash.value[7]).toBe(0);
     waterlines([boat(60)]);
     expect(U.uBoats.value).toBe(0);
+  });
+
+  it('mantém a esteira com o casco parcialmente molhado e afina a ponta durante um salto', () => {
+    const wake = new Fx(null, .25).wakes, geo = wake.mesh.geometry;
+    const emit = (z: number, wet: number) => wake.add(1, 0, z, .9, wakeStrength(wet, 21), z / 21, 21);
+    emit(-1, 0);
+    emit(0, .64);
+    emit(1, .13);
+    emit(2, .05);
+    expect(geo.drawRange.count).toBe(24);
+    const a = geo.getAttribute('aC'), width = geo.getAttribute('aU');
+    expect(a.getW(4)).toBeGreaterThan(a.getW(10));
+    expect(a.getW(10)).toBeCloseTo(.5);
+    emit(3, 0);
+    emit(5, 0);
+    emit(9, .57);
+    expect(geo.drawRange.count).toBe(36);
+    expect(a.getW(13)).toBeCloseTo(.5);
+    expect(a.getW(16)).toBe(0);
+    expect(width.getZ(16)).toBeLessThan(width.getZ(13));
+    expect(geo.getAttribute('position').getZ(16)).toBeLessThan(4);
+    emit(10, .57);
+    expect(geo.drawRange.count).toBe(48);
+    expect(geo.getAttribute('position').getZ(19)).toBe(9);
+    expect(a.getW(19)).toBe(0);
+    expect(a.getW(22)).toBe(1);
   });
 
   it('suaviza só os respingos do mar e conserva o tipo de cada partícula após a reciclagem', () => {

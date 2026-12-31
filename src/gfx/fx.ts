@@ -136,10 +136,22 @@ class Wakes {
     }
   }
   add(id: number, x: number, z: number, w: number, k: number, t: number, speed: number) {
-    const q = this.last.get(id), spread = clamp(speed * .14, .55, 3.8);
+    const q = this.last.get(id);
+    if (!q && k <= 0) return;
+    let spread = clamp(speed * .14, .55, 3.8);
     if (!q || Math.hypot(x - q.x, z - q.z) > 25 || t - q.t > 1.5 || t < q.t) {
+      if (k <= 0) { this.last.delete(id); return; }
       this.last.set(id, { x, z, nx: 0, nz: 0, t, k: 0, w, spread });
       return;
+    }
+    if (k <= 0) {
+      // Taper only the end that was still in the water. The next contact
+      // starts a separate strip, even if the boat lands a few metres away.
+      this.last.delete(id);
+      if (!q.k) return;
+      const length = clamp(q.spread * .55, .8, 1.85);
+      x = q.x + q.nz * length; z = q.z - q.nx * length;
+      w = q.w * .48; spread = q.spread * .45;
     }
     const dx = x - q.x, dz = z - q.z, l = Math.hypot(dx, dz);
     if (l < .72) return;
