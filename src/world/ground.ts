@@ -1,12 +1,14 @@
 // Builds the meshes of roads, junctions, pavements, plazas, bridge, piers and stairs, plus the matching collision triangles.
-import { clamp, clipAxis, hypot, inPoly, lerp, polyArea, type V2 } from '../core/math.ts';
+import { clamp, clipAxis, hypot, inPoly, lerp, polyArea, segDist2, segT, type V2, type V3 } from '../core/math.ts';
 import { PITCH, type Block, type Inst, type Layout, type Zone } from './layout.ts';
 import { LARGURA_VAGA } from './imoveis.ts';
+import { escadaria, soleiras } from './escadaria.ts';
 import { CIDADE } from './map.ts';
-import { PENSIL, type Edge, type RoadNet, MIRANTE } from './roads.ts';
+import { insetPoly, PENSIL, type Edge, type Face, type RoadNet, MIRANTE } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 
 export const KERB = 0.15;
+const KERB_WIDTH = 0.16, KERB_BEVEL = 0.025, KERB_DEPTH = KERB + 0.1;
 export const CHUNK = 200;
 /** Surface ids understood by the ground shader. */
 export const T = { plain: 0, av: 1, rua: 2, rod: 3, est: 4, cross: 5, bridge: 6, runway: 7, taxi: 8, yard: 9, kerb: 10, wave: 11, paver: 12, sett: 13, lawn: 14, concrete: 15, plaza: 16, wood: 17, stairs: 18, helipad: 19, court: 20, dirt: 21, shoulder: 22, lime: 23, ondas: 24 };
@@ -22,6 +24,8 @@ export class Mesher {
   tri(a: number, b: number, c: number) { this.idx.push(a, b, c); }
 }
 export interface Chunk { cx: number; cz: number; m: Mesher }
+interface WalkSection { p: V2; q: V2; y: number; backY: number; run: number }
+const mix2 = (a: V2 | V3, b: V2 | V3, t: number): V2 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 
 /** The piece of a block's slab inside one cell of the draping grid; it is filled as a fan around its first corner. */
 function slabCell(p: V2[], i: number, j: number, cell: number): V2[] { const q = clipAxis(clipAxis(clipAxis(clipAxis(p, 0, i * cell, true), 0, (i + 1) * cell, false), 1, j * cell, true), 1, (j + 1) * cell, false); return q.length < 3 ? [] : q.filter((a, k, r) => { const b = r[(k + 1) % r.length]; return hypot(a[0] - b[0], a[1] - b[1]) > 0.01; }); }
@@ -41,7 +45,7 @@ export class Ground {
     list.forEach((i, n) => { const [a, b, c, e] = F[n]; if (Math.min(a.h, b.h, c.h, e.h) < -1e8) return; const k = Math.cos(i.r), s = Math.sin(i.r), gw = (b.h - a.h + e.h - c.h) / (4 * w), gd = (a.h - c.h + b.h - e.h) / (4 * d); i.y = (a.h + b.h + c.h + e.h) / 4; i.gx = gw * k + gd * s; i.gz = -gw * s + gd * k; });
   }
   private at(x: number, z: number): Mesher { const i = Math.floor((x + 2000) / CHUNK), j = Math.floor((z + 2000) / CHUNK), k = i * 64 + j; let c = this.chunks.get(k); if (!c) this.chunks.set(k, (c = { cx: (i + 0.5) * CHUNK - 2000, cz: (j + 0.5) * CHUNK - 2000, m: new Mesher() })); return c.m; }
-  private solidQuad(p: number[][], t: number) { const s = this.solid, o = s.pos.length / 3; for (const q of p) s.pos.push(q[0], q[1], q[2]); s.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); s.typ.push(t & 31, t & 31); }
+  solidQuad(p: number[][], t: number) { const s = this.solid, o = s.pos.length / 3; for (const q of p) s.pos.push(q[0], q[1], q[2]); s.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); s.typ.push(t & 31, t & 31); }
   /** Quad a-b-c-d counter-clockwise seen from the lit side. Each corner: [x, y, z, g0, g1, g2]. */
   quad(a: number[], b: number[], c: number[], d: number[], t: number, o: { solid?: boolean; tint?: number; ao?: number[]; up?: boolean } = {}) {
     const m = this.at((a[0] + c[0]) / 2, (a[2] + c[2]) / 2); let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return; nx /= l; ny /= l; nz /= l;
@@ -61,22 +65,51 @@ export class Ground {
     sections.push(end);
     return sections;
   }
+  /** Right-hand boundary of each half-edge, in the road graph's [x, z, height] order.
+   * Kept just until the last pavement is laid. On bridges the ground can be far below it. */
+  private verge: V3[][] = [];
   private roads() {
     for (const e of this.net.edges) {
       const h = e.id * 2, s0 = e.trim[0], s1 = e.len - e.trim[1]; if (s1 - s0 < 0.2) continue;
       const S = this.roadSections(e), t = (BAIXA.has(e.ponte ?? '') ? (e.ponte === 'arco' ? T.sett : e.ponte === 'ferro' ? T.bridge : T.wood) : e.bridge ? T.bridge : ROAD[e.cls]) + 32 * ((e.cw[0] ? 1 : 0) + (e.cw[1] ? 2 : 0));
-      let pl: number[] | null = null, pr: number[] = [], pc: number[] = []; for (const s of S) { const l = this.net.at(h, s, -e.hw), r = this.net.at(h, s, e.hw), c = this.net.at(h, s, 0), a = [l[0], l[2], l[1], -e.hw, s - s0, s1 - s], b = [r[0], r[2], r[1], e.hw, s - s0, s1 - s], m = [c[0], c[2] + 0.02, c[1], 0, s - s0, s1 - s]; if (pl) { this.quad(pl, a, m, pc, t, { up: true }); this.quad(pc, m, b, pr, t, { up: true }); } pl = a; pr = b; pc = m; }
+      const left: V3[] = [], right: V3[] = [];
+      let pl: number[] | null = null, pr: number[] = [], pc: number[] = [];
+      for (const s of S) {
+        const l = this.net.at(h, s, -e.hw), r = this.net.at(h, s, e.hw), c = this.net.at(h, s, 0), a = [l[0], l[2], l[1], -e.hw, s - s0, s1 - s], b = [r[0], r[2], r[1], e.hw, s - s0, s1 - s], m = [c[0], c[2] + 0.02, c[1], 0, s - s0, s1 - s];
+        left.push(l); right.push(r);
+        if (pl) { this.quad(pl, a, m, pc, t, { up: true }); this.quad(pc, m, b, pr, t, { up: true }); }
+        pl = a; pr = b; pc = m;
+      }
+      this.verge[h] = right;
+      this.verge[h ^ 1] = left.reverse();
     }
   }
   /** Heights of the rounded corners, so that the kerb follows the junction exactly. */
-  private corner = new Map<string, number>();
+  private corner = new Map<V2, number>();
+  private joined = new Map<number, V2>();
+  private slabs = new Map<Face, V2[]>();
   private junctions() {
     for (const n of this.net.nodes) {
       // the outline takes its height from the end of every street, so that no step is left at the seams
       const poly: number[][] = [], P = (q: number[], up = 0) => poly.push([q[0], q[1], q[2] + up]); let h = n.out[0].he ^ 1;
       for (let i = 0; i < n.out.length; i++) {
         const c = this.net.corners[h], e = this.net.edges[h >> 1], f = this.net.edges[c.nx >> 1], A = this.net.at(h, e.len - c.s1, e.hw), B = this.net.at(c.nx, c.s2, f.hw), K = c.arc.length;
-        P(this.net.at(h, e.len - this.net.trimEnd(h), e.hw)); if (c.s1 < this.net.trimEnd(h) - 0.05) P(A); c.arc.forEach((v, k) => { const y = lerp(A[2], B[2], K > 1 ? k / (K - 1) : 0.5); this.corner.set(`${v[0].toFixed(2)},${v[1].toFixed(2)}`, y); poly.push([v[0], v[1], y]); }); if (c.s2 < this.net.trimStart(c.nx) - 0.05) P(B); P(this.net.at(c.nx, this.net.trimStart(c.nx), f.hw)); P(this.net.at(c.nx, this.net.trimStart(c.nx), 0), 0.02); h = c.nx ^ 1;
+        const a = this.net.at(h, e.len - this.net.trimEnd(h), e.hw);
+        P(a);
+        // At a nearly straight T junction the two offset lines may run past
+        // each other. A backwards segment here folds the whole pavement.
+        const addA = c.s1 < this.net.trimEnd(h) - 0.05, addB = c.s2 < this.net.trimStart(c.nx) - 0.05;
+        if (!K && addA && addB && e.hw === f.hw && e.walk[h & 1] === f.walk[c.nx & 1] && e.walk[h & 1] &&
+            (B[0] - A[0]) * (A[0] - a[0]) + (B[1] - A[1]) * (A[1] - a[1]) < 0) {
+          const p = mix2(A, B, 0.5), v: V3 = [p[0], p[1], n.y];
+          P(v); this.verge[h].push(v); this.verge[c.nx].unshift(v);
+          this.joined.set(h, p);
+        } else {
+          if (addA) { P(A); this.verge[h].push(A); }
+          c.arc.forEach((v, k) => { const y = lerp(A[2], B[2], K > 1 ? k / (K - 1) : 0.5); this.corner.set(v, y); poly.push([v[0], v[1], y]); });
+          if (addB) { P(B); this.verge[c.nx].unshift(B); }
+        }
+        P(this.net.at(c.nx, this.net.trimStart(c.nx), f.hw)); P(this.net.at(c.nx, this.net.trimStart(c.nx), 0), 0.02); h = c.nx ^ 1;
       }
       const dirt = n.out.every((o) => this.net.edges[o.he >> 1].cls === 'terra'), pedra = n.out.some((o) => this.net.edges[o.he >> 1].cls === 'pedra'), d = this.net.dir(n.out[0].he, 1), big = n.sig && n.out.length > 3 && n.out.every((o) => this.net.edges[o.he >> 1].cls === 'av'), t = (dirt ? T.shoulder : pedra ? T.sett : T.cross) + (big ? 32 : 0), hs = 6.6;
       if (poly.length < 3) continue; const m = this.at(n.x, n.z), V = (x: number, y: number, z: number) => m.v(x, y, z, 0, 1, 0, (x - n.x) * d[0] + (z - n.z) * d[1], -(x - n.x) * d[1] + (z - n.z) * d[0], hs, t), vc = V(n.x, n.y + 0.02, n.z), vs = poly.map((p) => V(p[0], p[2], p[1])), so = this.solid, o = so.pos.length / 3; so.pos.push(n.x, n.y + 0.02, n.z); for (const p of poly) so.pos.push(p[0], p[2], p[1]);
@@ -84,22 +117,158 @@ export class Ground {
     }
   }
 
-  /** Height along the kerb: exact road profile at each boundary point. */
-  private kerbY(p: V2): number { return this.corner.get(`${p[0].toFixed(2)},${p[1].toFixed(2)}`) ?? this.ter.y(p[0], p[1]); }
-  /** Pavement ring with its kerb; `poly` runs along the road edge, `inner` is the matching inner line. */
-  private ring(poly: V2[], inner: (V2 | null)[], y: number[], type: (i: number) => number, closed: boolean, outerSkirt: boolean) {
-    const n = poly.length; let run = 0; for (let i = 0; i < (closed ? n : n - 1); i++) {
-      const j = (i + 1) % n, a = poly[i], b = poly[j], c = inner[i], d = inner[j], L = hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.02 || !c || !d) continue; const ya = y[i] + KERB, yb = y[j] + KERB, wa = hypot(c[0] - a[0], c[1] - a[1]), wb = hypot(d[0] - b[0], d[1] - b[1]); if (wa < 0.05 && wb < 0.05) { run += L; continue; } const k = 0.16, ka = Math.min(1, k / Math.max(wa, 0.01)), kb = Math.min(1, k / Math.max(wb, 0.01)), a2: V2 = [lerp(a[0], c[0], ka), lerp(a[1], c[1], ka)], b2: V2 = [lerp(b[0], d[0], kb), lerp(b[1], d[1], kb)], yc = outerSkirt ? ya : this.ter.y(c[0], c[1]) + KERB, yd = outerSkirt ? yb : this.ter.y(d[0], d[1]) + KERB;
-      const face = [[a[0], y[i] - 0.1, a[1], 0, run], [b[0], y[j] - 0.1, b[1], 0, run + L], [b[0], yb, b[1], 0.25, run + L], [a[0], ya, a[1], 0.25, run]], toRoad = (a[0] - c[0] + b[0] - d[0]) * (a[1] - b[1]) + (a[1] - c[1] + b[1] - d[1]) * (b[0] - a[0]) > 0; if (toRoad) this.quad(face[0], face[1], face[2], face[3], T.kerb, { ao: [150, 150, 235, 235] }); else this.quad(face[1], face[0], face[3], face[2], T.kerb, { ao: [150, 150, 235, 235] }); // the front of the kerb looks at the road
-      this.quad([a[0], ya, a[1], 0, run], [b[0], yb, b[1], 0, run + L], [b2[0], yb, b2[1], k, run + L], [a2[0], ya, a2[1], k, run], T.kerb, { up: true }); this.quad([a2[0], ya, a2[1], k, run], [b2[0], yb, b2[1], k, run + L], [d[0], yd, d[1], wb, run + L], [c[0], yc, c[1], wa, run], type(i), { up: true });
-      if (outerSkirt) { const k = [[d[0], yd - 0.9, d[1], 0, 0], [c[0], yc - 0.9, c[1], 0, 0], [c[0], yc, c[1], 0, 0], [d[0], yd, d[1], 0, 0]]; if (toRoad) this.quad(k[0], k[1], k[2], k[3], T.kerb); else this.quad(k[1], k[0], k[3], k[2], T.kerb); } run += L;
+  /** Some samples of a face fall between the trim of a road and the start of
+   * a rounded corner. Project them on that side of the actual road mesh. */
+  private kerbPoint(p: V2, he: number, from: number) {
+    if (he < 0) return { p, y: this.corner.get(p)!, k: 0 };
+    const line = this.verge[he];
+    let best = Infinity, k = 0, t = 0;
+    for (let i = from; i + 1 < line.length; i++) {
+      const a = line[i], b = line[i + 1], d = segDist2(p[0], p[1], a[0], a[1], b[0], b[1]);
+      if (d < best) { best = d; k = i; t = segT.t; if (d < 1e-12) break; }
     }
+    const a = line[k], b = line[k + 1];
+    return { p: mix2(a, b, t), y: lerp(a[2], b[2], t), k: k + t };
+  }
+
+  /** Join two cross sections from the road to the lot. The face and cap
+   * share their vertices with the bevel, so its normal turns smoothly.
+   * The same indices are used for collision and for the visible kerb. */
+  private pavement(a: WalkSection, b: WalkSection, type: number, joints: number[], outside: boolean, bridge: boolean) {
+    const dx = b.p[0] - a.p[0], dz = b.p[1] - a.p[1], l = hypot(dx, dz);
+    if (l < 0.001) return;
+    const side = ((a.q[0] - a.p[0] + b.q[0] - b.p[0]) * dz - (a.q[1] - a.p[1] + b.q[1] - b.p[1]) * dx) > 0 ? 1 : -1;
+    const m = this.at((a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2), s = this.solid;
+    const first = m.pos.length / 3, base = s.pos.length / 3, grade = (b.y - a.y) / l, ny = 1 / Math.sqrt(1 + grade * grade);
+    const section = ({ p, q, y, backY, run }: WalkSection) => {
+      const w = hypot(q[0] - p[0], q[1] - p[1]), width = Math.min(KERB_WIDTH, w), bevel = Math.min(KERB_BEVEL, width * 0.5);
+      const lip = mix2(p, q, bevel / (w || 1)), cap = mix2(p, q, width / (w || 1));
+      const put = (v: V2, h: number, u: number, ao: number, top: boolean) => {
+        const nx = top ? -dx * grade * ny : -dz * side, nz = top ? -dz * grade * ny : dx * side;
+        m.v(v[0], h, v[1], nx / l, top ? ny : 0, nz / l, u, run, 0, T.kerb, 0xffffff, ao);
+        s.pos.push(v[0], h, v[1]);
+      };
+      put(p, y - KERB_DEPTH, 0, 150, false);
+      put(p, y - bevel, KERB_DEPTH - bevel, 235, false);
+      put(lip, y, bevel, 255, true);
+      put(cap, y, width, 242, true);
+      return { w, cap: [cap[0], y, cap[1], width, run, -1], back: [q[0], backY, q[1], w, run, -1] };
+    };
+    const A = section(a), B = section(b);
+    const tri = (i: number, j: number, k: number) => {
+      if (side < 0) [j, k] = [k, j];
+      m.tri(first + i, first + j, first + k);
+      s.idx.push(base + i, base + j, base + k); s.typ.push(T.kerb);
+    };
+    for (let i = 0; i < 3; i++) {
+      if (!i || B.w > 0.001) tri(i, i + 4, i + 5);
+      if (!i || A.w > 0.001) tri(i, i + 5, i + 1);
+    }
+    // Only the paving has to be split at the grid of the yard. The straight
+    // kerb can span several of its cells without any extra vertices.
+    let cap = A.cap, back = A.back;
+    for (const t of joints) {
+      const c = A.cap.map((v, i) => lerp(v, B.cap[i], t)), d = A.back.map((v, i) => lerp(v, B.back[i], t));
+      d[1] = this.ter.y(d[0], d[2]) + KERB;
+      this.quad(cap, c, d, back, type, { up: true });
+      cap = c; back = d;
+    }
+    // Ground.quad takes its normal from the first three points. Keep those
+    // distinct also where the pavement tapers to a point.
+    if (B.w > KERB_WIDTH) this.quad(cap, B.cap, B.back, back, type, { up: true });
+    else if (A.w > KERB_WIDTH) this.quad(B.cap, cap, back, B.back, type, { up: true });
+    if (!outside) return;
+    const foot = ({ q, y, run }: WalkSection) => [q[0], bridge ? y - 0.55 : Math.min(y - 0.4, this.ter.y(...q) - 0.25), q[1], 0, run];
+    const u = foot(a), v = foot(b);
+    if (side > 0) this.quad(v, u, A.back, B.back, T.kerb);
+    else this.quad(u, v, B.back, A.back, T.kerb);
+    if (bridge) {
+      const x = [a.p[0], u[1], a.p[1]], z = [b.p[0], v[1], b.p[1]];
+      if (side > 0) this.quad(x, u, v, z, T.concrete);
+      else this.quad(z, v, u, x, T.concrete);
+    }
+  }
+
+  /** Match both boundaries of the pavement. An inset discards duplicate
+   * corner points, and the yard slab has extra vertices on its cell grid. */
+  private ring(f: Face, type: (i: number) => number, cell = 0) {
+    let poly = f.poly;
+    if (f.loop.some(h => this.joined.has(h))) {
+      poly = f.poly.slice();
+      f.he.forEach((h, i) => {
+        const j = (i + 1) % poly.length, p = this.joined.get(h);
+        if (h !== f.he[j] && p) poly[i] = poly[j] = p;
+      });
+    }
+    let from = 0;
+    const edge = poly.map((p, i) => {
+      const v = this.kerbPoint(p, f.he[i], i && f.he[i - 1] === f.he[i] ? from : 0);
+      from = Math.max(0, Math.floor(v.k) - 1);
+      return v;
+    });
+    const inner = f.block && poly === f.poly ? f.inner : insetPoly(poly, f.walk);
+    if (f.block && inner !== f.inner) this.slabs.set(f, inner);
+    const ids = poly.map((_, i) => i).filter(i => {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      return hypot(a[0] - b[0], a[1] - b[1]) > 0.05; // same filter as insetPoly
+    });
+    let run = 0;
+    for (let k = 0; k < ids.length; k++) {
+      const next = (k + 1) % ids.length, i = ids[k], j = ids[next];
+      const a = edge[i], b = edge[j], c = f.walk[i] ? inner[k] : a.p, d = f.walk[j] ? inner[next] : b.p, he = f.he[i];
+      const L = hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]);
+      if (f.walk[i] < 0.05 && f.walk[j] < 0.05) { run += L; continue; }
+      const cuts = [{ u: 0, p: a.p, y: a.y }];
+      // A junction can cut one side of a street farther back than the other.
+      const endIndex = (i + 1) % poly.length;
+      if (he >= 0 && he === f.he[endIndex]) for (let n = Math.floor(a.k) + 1; n < edge[endIndex].k - 1e-6; n++) {
+        const [x, z, y] = this.verge[he][n];
+        segDist2(x, z, ...a.p, ...b.p);
+        if (segT.t > cuts[cuts.length - 1].u + 1e-6 && segT.t < 1 - 1e-6) cuts.push({ u: segT.t, p: [x, z], y });
+      }
+      cuts.push({ u: 1, p: b.p, y: b.y });
+      const joints: number[] = [];
+      const h0 = cell ? this.ter.y(...c) : a.y, h1 = cell ? this.ter.y(...d) : b.y;
+      if (cell) {
+        let straight = true;
+        for (const axis of [0, 1]) {
+          const start = Math.min(c[axis], d[axis]), end = Math.max(c[axis], d[axis]);
+          for (let x = (Math.floor(start / cell) + 1) * cell; x < end; x += cell) {
+            const u = (x - c[axis]) / (d[axis] - c[axis]);
+            joints.push(u);
+            if (Math.abs(this.ter.y(...mix2(c, d, u)) - lerp(h0, h1, u)) >= 0.001) straight = false;
+          }
+        }
+        if (straight) joints.length = 0;
+      }
+      if (joints.length > 1) joints.sort((l, r) => l - r);
+      const bridge = he >= 0 && this.net.edgeOf(he).bridge;
+      let prev: WalkSection = { p: a.p, q: c, y: a.y + KERB, backY: h0 + KERB, run };
+      for (let n = 1; n < cuts.length; n++) {
+        const { u, p, y } = cuts[n], start = cuts[n - 1].u;
+        let backY = cell ? h1 : y, inside = joints;
+        if (cuts.length > 2) {
+          // A trim need not coincide with a grid line. Interpolate on the
+          // slab edge there, just as the triangles inside the block do.
+          const lo = joints.findLast(t => t <= u) ?? 0, hi = joints.find(t => t > u) ?? 1;
+          if (cell && u < 1) backY = lerp(this.ter.y(...mix2(c, d, lo)), this.ter.y(...mix2(c, d, hi)), (u - lo) / (hi - lo));
+          inside = joints.filter(t => t > start && t < u).map(t => (t - start) / (u - start));
+        }
+        const end = { p, q: mix2(c, d, u), y: y + KERB, backY: backY + KERB, run: run + u * L };
+        this.pavement(prev, end, type(i), inside, !f.block, bridge);
+        prev = end;
+      }
+      run += L;
+    }
+    return edge.map(a => a.y);
   }
 
   private blocks() {
     for (const b of this.lay.blocks) {
       const P = CIDADE.pisos?.[b.zone], N = T as Record<string, number>, w = P ? N[P[0]] : WALK[b.zone], quintal = P ? N[P[1]] : YARD[b.zone]; let front = new Set<number>(); if (b.zone === 'orla') for (const he of b.f.loop) if (this.net.edges[he >> 1].name === 'Av. Beira-Mar') front.add(he); const orla = b.zone === 'orla';
-      this.ring(b.poly, b.inner, b.poly.map((p) => this.kerbY(p)), (i) => (orla && !front.has(b.f.he[i]) ? T.paver : w), true, false); this.fillPoly(b.inner, quintal, KERB, 0xffffff, true, this.celula(b));
+      const cell = this.celula(b);
+      this.ring(b.f, (i) => (orla && !front.has(b.f.he[i]) ? T.paver : w), cell);
+      this.fillPoly(this.slabs.get(b.f) ?? b.inner, quintal, KERB, 0xffffff, true, cell);
       if (b.zone === 'parque') { const X = b.inner.map((p) => p[0]), Z = b.inner.map((p) => p[1]), pa: V2[] = [], pb: V2[] = []; for (let x = Math.min(...X); x <= Math.max(...X); x += 5) { const p: V2 = [x, b.cz + Math.sin(x / 21) * 9]; if (inPoly(b.inner, p[0], p[1])) pa.push(p); } for (let z = Math.min(...Z); z <= Math.max(...Z); z += 5) { const p: V2 = [b.cx + Math.sin(z / 18) * 7, z]; if (inPoly(b.inner, p[0], p[1])) pb.push(p); } this.ribbon(pa, 3.6, T.plaza, KERB + 0.025, false); this.ribbon(pb, 3.6, T.plaza, KERB + 0.03, false); const q = this.lay.spots.quadra; if (q && inPoly(b.inner, q.x, q.z)) this.drape([[q.x - 9, q.z - 15.5], [q.x + 9, q.z - 15.5], [q.x + 9, q.z + 15.5], [q.x - 9, q.z + 15.5]], b, T.court + 32, KERB + 0.04, 0xffffff, q); }
     }
   }
@@ -165,7 +334,8 @@ export class Ground {
   }
   /** Lays a convex polygon exactly on the triangles of a block's slab, so that nothing pokes through. With `o` the surface gets the local coordinates of that frame. */
   private drape(poly: V2[], b: Block, t: number, dy: number, tint: number, o?: { x: number; z: number; r: number }, cell = 10) {
-    const p = polyArea(b.inner) < 0 ? b.inner.slice().reverse() : b.inner, X = poly.map((q) => q[0]), Z = poly.map((q) => q[1]), c = Math.cos(o?.r ?? 0), s = Math.sin(o?.r ?? 0), i1 = Math.floor(Math.max(...X) / cell), j1 = Math.floor(Math.max(...Z) / cell);
+    const slab = this.slabs.get(b.f) ?? b.inner;
+    const p = polyArea(slab) < 0 ? slab.slice().reverse() : slab, X = poly.map((q) => q[0]), Z = poly.map((q) => q[1]), c = Math.cos(o?.r ?? 0), s = Math.sin(o?.r ?? 0), i1 = Math.floor(Math.max(...X) / cell), j1 = Math.floor(Math.max(...Z) / cell);
     const cut = (q: V2[], a: V2, d: V2): V2[] => { const r: V2[] = [], side = (v: V2) => (d[0] - a[0]) * (v[1] - a[1]) - (d[1] - a[1]) * (v[0] - a[0]); for (let i = 0; i < q.length; i++) { const u = q[i], v = q[(i + 1) % q.length], su = side(u), sv = side(v); if (su >= 0) r.push(u); if (su > 0 !== sv > 0 && su !== sv) { const k = su / (su - sv); r.push([lerp(u[0], v[0], k), lerp(u[1], v[1], k)]); } } return r; };
     for (let i = Math.floor(Math.min(...X) / cell); i <= i1; i++) for (let j = Math.floor(Math.min(...Z) / cell); j <= j1; j++) {
       const q = slabCell(p, i, j, cell); for (let k = 1; k + 1 < q.length; k++) {
@@ -190,14 +360,28 @@ export class Ground {
   /** Pavements that border open country and the shoulders of roads without pavement. */
   private edges() {
     for (const f of this.net.faces) {
-      if (f.block) continue; const n = f.poly.length, q = f.poly, inner: (V2 | null)[] = q.map((v, i) => { const w = f.walk[i], a = q[(i - 1 + n) % n], b = q[(i + 1) % n], l1 = hypot(v[0] - a[0], v[1] - a[1]) || 1, l2 = hypot(b[0] - v[0], b[1] - v[1]) || 1, n1 = [-(v[1] - a[1]) / l1, (v[0] - a[0]) / l1], n2 = [-(b[1] - v[1]) / l2, (b[0] - v[0]) / l2]; let mx = n1[0] + n2[0], mz = n1[1] + n2[1]; const m = hypot(mx, mz) || 1; mx /= m; mz /= m; const k = w / Math.max(0.55, mx * n1[0] + mz * n1[1]); return [v[0] + mx * k, v[1] + mz * k]; });
-      const y = q.map((p) => this.kerbY(p)); this.ring(q, inner, y, (i) => (f.walk[i] > 6 ? T.wave : T.concrete), true, true);
+      if (f.block) continue;
+      const n = f.poly.length, q = f.poly;
+      const y = this.ring(f, (i) => (f.walk[i] > 6 ? T.wave : T.concrete));
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (f.walk[i] > 0.05 || f.walk[j] > 0.05) continue; const he = f.he[i] >= 0 ? f.he[i] : f.he[j]; if (he >= 0 && this.net.edges[he >> 1].bridge) continue; const a = q[i], b = q[j], l = hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.02) continue; const O = (k: number): V2 => { const p = q[k], u = q[(k - 1 + n) % n], v = q[(k + 1) % n], d = hypot(v[0] - u[0], v[1] - u[1]) || 1; return [p[0] - ((v[1] - u[1]) / d) * 1.5, p[1] + ((v[0] - u[0]) / d) * 1.5]; }, c = O(i), d = O(j); this.quad([a[0], y[i], a[1], 0, 0], [b[0], y[j], b[1], 0, 0], [d[0], y[j] - 0.5, d[1], 1.5, 0], [c[0], y[i] - 0.5, c[1], 1.5, 0], T.shoulder, { up: true }); }
     }
+    this.corner.clear();
+    this.joined.clear();
+    this.slabs.clear();
+    this.verge.length = 0;
   }
   private strips() {
-    const K = { escada: T.stairs, taxi: T.taxi, pista: T.runway, patio: T.yard, trilha: T.dirt, trilho: T.shoulder, calcada: (T as Record<string, number>)[CIDADE.pisos?.praca?.[0] ?? 'plaza'], madeira: T.wood } as const; for (const s of this.lay.strips) if (s.kind === 'trilho') this.trilhos(s.p, s.y ?? 0);
-    for (const s of this.lay.strips) { if (s.kind === 'patio' && s.y === undefined) { /* laid over the ground as it is */ const a = s.p[0], b = s.p[1], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (-(b[1] - a[1]) / l) * s.w * 0.5, v = ((b[0] - a[0]) / l) * s.w * 0.5; this.fillPoly([[a[0] - u, a[1] - v], [b[0] - u, b[1] - v], [b[0] + u, b[1] + v], [a[0] + u, a[1] + v]], T.yard, 0.05, 0xffffff, true, 4); continue; } const p: V2[] = []; for (let i = 0; i + 1 < s.p.length; i++) { const a = s.p[i], b = s.p[i + 1], L = hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / (s.kind === 'escada' ? 3 : 60))); for (let j = i ? 1 : 0; j <= m; j++) p.push([lerp(a[0], b[0], j / m), lerp(a[1], b[1], j / m)]); } if (s.kind === 'escada') { const q = p.filter((v) => this.lay.roadDist(v[0], v[1]) > 0.4); let run: V2[] = []; for (let i = 0; i < q.length; i++) { if (run.length && hypot(q[i][0] - run[run.length - 1][0], q[i][1] - run[run.length - 1][1]) > 5) { this.ribbon(run, s.w, T.stairs, 0.1, true); run = []; } run.push(q[i]); } if (run.length > 1) this.ribbon(run, s.w, T.stairs, 0.1, true); } else this.ribbon(p, s.w, K[s.kind], s.kind === 'pista' ? 0.06 : s.kind === 'patio' ? 0.035 : 0.05, false, s.y); }
+    const K = { taxi: T.taxi, pista: T.runway, patio: T.yard, trilha: T.dirt, trilho: T.shoulder, calcada: (T as Record<string, number>)[CIDADE.pisos?.praca?.[0] ?? 'plaza'], madeira: T.wood } as const; for (const s of this.lay.strips) if (s.kind === 'trilho') this.trilhos(s.p, s.y ?? 0);
+    for (const s of this.lay.strips) {
+      if (s.kind === 'escada') { escadaria(this, this.lay, s); continue; }
+      if (s.kind === 'patio' && s.y === undefined) { /* laid over the ground as it is */ const a = s.p[0], b = s.p[1], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (-(b[1] - a[1]) / l) * s.w * 0.5, v = ((b[0] - a[0]) / l) * s.w * 0.5; this.fillPoly([[a[0] - u, a[1] - v], [b[0] - u, b[1] - v], [b[0] + u, b[1] + v], [a[0] + u, a[1] + v]], T.yard, 0.05, 0xffffff, true, 4); continue; }
+      const p: V2[] = [];
+      for (let i = 0; i + 1 < s.p.length; i++) {
+        const a = s.p[i], b = s.p[i + 1], L = hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / 60));
+        for (let j = i ? 1 : 0; j <= m; j++) p.push([lerp(a[0], b[0], j / m), lerp(a[1], b[1], j / m)]);
+      }
+      this.ribbon(p, s.w, K[s.kind], s.kind === 'pista' ? 0.06 : s.kind === 'patio' ? 0.035 : 0.05, false, s.y);
+    }
     const h = this.lay.spots.helipad; if (h) { const P = (a: number, c: number) => [h.x + a, h.y + 0.08, h.z + c, a, c, 0]; this.quad(P(-11, -11), P(11, -11), P(11, 11), P(-11, 11), T.helipad, { up: true, solid: false }); } for (const l of this.lay.guias) this.ribbon(l, 0.42, T.taxi, 0.075, false, this.lay.spots.pista?.y); for (const k of ['heli0', 'heli1', 'heli2', 'heli3']) { const q = this.lay.spots[k], P = (a: number, c: number) => [q.x + a, q.y + 0.07, q.z + c, a, c, 0]; if (q) this.quad(P(-10.5, -10.5), P(10.5, -10.5), P(10.5, 10.5), P(-10.5, 10.5), T.helipad, { up: true, solid: false }); }
     // lime lines of the pitch on the hill
     { const { x, y, z, l, w } = PITCH, lime = (a: number, b: number, c: number, d: number) => { const L = hypot(c - a, d - b) || 1, u = ((d - b) / L) * 0.07, v = ((c - a) / L) * 0.07, P = (p: number, q: number, e: number, s: number) => [x + p + u * e, y + 0.03, z + q - v * e, e, s, 0]; this.quad(P(a, b, -1, 0), P(a, b, 1, 0), P(c, d, 1, L), P(c, d, -1, L), T.lime, { up: true, solid: false }); }; const loop = (p: number[][]) => p.forEach((q, i) => { const n = p[(i + 1) % p.length]; lime(q[0], q[1], n[0], n[1]); });
@@ -369,7 +553,10 @@ export class Ground {
     for (const k of [-1, 1]) for (let i = 0, m = Math.max(1, Math.round((s1 - s0) / 4)); i < m; i++) { const a = s0 + ((s1 - s0) * i) / m, b = s0 + ((s1 - s0) * (i + 1)) / m, p = this.net.at(h, (a + b) / 2, k * (W - 0.1)), d = this.net.dir(h, (a + b) / 2), y = (deck(a) + deck(b)) / 2, yaw = Math.atan2(d[0], d[1]); for (const u of [0.5, 0.98]) this.box(p[0], y + u, p[1], 0.05, 0.08, (b - a) / 2 + 0.05, yaw, T.wood, { tint, solid: false }); this.box(p[0], y - 0.3, p[1], 0.12, 0.2, (b - a) / 2 + 0.05, yaw, T.wood, { tint, solid: false }); this.boxes.push([p[0], y + 0.55, p[1], 0.1, 0.55, (b - a) / 2, yaw]); }
   }
   /** Below houses on a slope: a wall down to the lowest corner. */
-  private bases() { for (const b of this.lay.bases) this.box(b.x, b.y, b.z, b.hx, b.hy, b.hz, b.r, b.pedra ? T.sett : T.concrete, { tint: b.pedra ? 0xcfc0a6 : 0xe6e0d4, bottom: false }); }
+  private bases() {
+    for (const b of this.lay.bases) this.box(b.x, b.y, b.z, b.hx, b.hy, b.hz, b.r, b.pedra ? T.sett : T.concrete, { tint: b.pedra ? 0xcfc0a6 : 0xe6e0d4, bottom: false });
+    if (CIDADE.id === 'saotelmo') soleiras(this, this.lay);
+  }
   cable(c: number[], r: number, tint = 0xf2f2ee, t: number = T.concrete) { const d = [c[3] - c[0], c[4] - c[1], c[5] - c[2]], l = Math.hypot(d[0], d[1], d[2]), u = [d[2] / hypot(d[0], d[2]), 0, -d[0] / hypot(d[0], d[2])], w = [(d[1] * u[2]) / l, (d[2] * u[0] - d[0] * u[2]) / l, (-d[1] * u[0]) / l], P = (k: number, e: number) => { const a = (k * Math.PI) / 2 + 0.785, x = Math.cos(a) * r, y = Math.sin(a) * r; return [c[e * 3] + u[0] * x + w[0] * y, c[e * 3 + 1] + u[1] * x + w[1] * y, c[e * 3 + 2] + u[2] * x + w[2] * y, 0, e * l, 0]; }; for (let k = 0; k < 4; k++) this.quad(P(k, 0), P(k + 1, 0), P(k + 1, 1), P(k, 1), t, { solid: false, tint }); }
   /** Ramp from the quay down to a pier, with painted handrails. */
   private gangway(p: { w: number; y: number; r: number }, Q: (a: number, b: number) => V2) {

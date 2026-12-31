@@ -3,6 +3,7 @@ import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBuf
 import { CIDADE, SIZE, X0, Z0, CELL, N } from './map.ts';
 import { horizonte } from './horizonte.ts';
 import { Ground } from './ground.ts';
+import { Grass } from './grass.ts';
 import { SceneryContacts } from './contacts.ts';
 import { PREFABS, type Inst, type Layout } from './layout.ts';
 import type { RoadNet } from './roads.ts';
@@ -25,8 +26,8 @@ export type Lib = Map<string, Geo>;
 const quad = (g: BufferGeometry) => { g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 
 export class WorldView {
-  private updateContacts?: () => void;
-  ground: Ground; solid!: StaticBatch; plants!: StaticBatch; slot!: Int32Array; plantSlot!: Int32Array; plantRef: Inst[] = []; solidRef: Inst[] = []; lamps: Lamp[] = []; bio!: Uint8Array; grass: Mesh | null = null; private tlc!: InstancedBufferAttribute; private tl: { he: number; i: number }[] = []; private t = 0; net: RoadNet; ter: Terrain; lay: Layout;
+  private updateNearby?: () => void;
+  ground: Ground; solid!: StaticBatch; plants!: StaticBatch; slot!: Int32Array; plantSlot!: Int32Array; plantRef: Inst[] = []; solidRef: Inst[] = []; lamps: Lamp[] = []; bio!: Uint8Array; grass: Grass | null = null; private tlc!: InstancedBufferAttribute; private tl: { he: number; i: number }[] = []; private t = 0; net: RoadNet; ter: Terrain; lay: Layout;
   constructor(net: RoadNet, ter: Terrain, lay: Layout) { this.net = net; this.ter = ter; this.lay = lay; this.ground = new Ground(net, ter, lay); this.ground.settle(lay.inst.filter((i) => i.n === 'cacamba'), 1.25, 0.7); }
 
   signs: BufferGeometry | null = null;
@@ -42,22 +43,24 @@ export class WorldView {
     const gm = mats.ground(), gb: ChunkBatch = groundBatch(this.ground.chunks.values(), gm); p.add(gb, { env: env(gm), far: false }); const tm = mats.terrain(), tb = terrainBatch(this.ter, tm); p.add(tb, { depth: mats.depth(), env: env(tm) }); const hz = horizonte(this.ter); if (hz) { const g = new BufferGeometry(), lm = mats.terrain('LONGE'); g.setAttribute('position', new BufferAttribute(hz.pos, 3)); g.setAttribute('normal', new BufferAttribute(hz.nor, 4, true)); g.setIndex(new BufferAttribute(hz.idx, 1)); const m = new Mesh(g, lm); m.frustumCulled = false; p.add(m, { env: env(lm), far: false }); }
     const names = [...new Set(this.net.edges.map((e) => e.name))], at = await signAtlas(names, small ? 0.5 : 1, this.lay.imoveis); U.uAtlas.value = at.tex; const sm = mats.sign(), sg = new Mesh(signMesh(this.lay, at.cells, this.net, names), sm); this.signs = sg.geometry; sg.frustumCulled = false; p.add(sg, { env: env(sm) }); { const f = folhaUpa(this.lay, small ? 0.5 : 1); if (f) { const um = mats.sign({ uAtlas: { value: f.tex } }), ug = new Mesh(f.geo, um); ug.frustumCulled = false; p.add(ug, { env: env(um) }); } }
     const lf = mats.leaf(a2c); this.plants = new StaticBatch(pool(new Set(green.map((i) => i.n))), lf, green.length, true); this.plantSlot = this.plants.fill(green); p.add(this.plants, { depth: mats.depth('PLACED', 'LEAF'), env: env(lf) });
-    this.grass = this.makeGrass(a2c); p.add(this.grass);
+    if (p.q.shq > 0) {
+      this.grass = new Grass(this.ter, this.ground, list, this.bio, small || p.q.shq === 1, a2c);
+      p.add(this.grass);
+    }
     const contacts = new SceneryContacts(
       { items: list, slot: this.slot, hidden: this.solid.hidden },
       { items: green, slot: this.plantSlot, hidden: this.plants.hidden }, this.ter, small,
     );
     p.add(contacts.shadow.mesh);
-    this.updateContacts = () => contacts.update(p.longe ?? p.cam.position);
+    this.updateNearby = () => {
+      contacts.update(p.longe ?? p.cam.position);
+      this.grass?.update(p.cam.position);
+    };
     const sky = mats.sky(), sk = new Mesh(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), sky); sk.frustumCulled = false; sk.onBeforeRender = (_r, _s, c: Camera) => { U.uIVP.value.copy(c.matrixWorld).multiply(c.projectionMatrixInverse); }; p.add(sk, { env: env(sky) });
     const wt = mats.water(), sea = new Mesh(seaGrid(), wt); sea.visible = !CIDADE.seca || CIDADE.rios.length > 0; sea.frustumCulled = false; p.add(sea, { env: env(wt) }, 1); this.makeSignals(p); this.makeHalos(p);
   }
   setSea(s: Sea) { U.uWv.value = s.wv; U.uWp.value = s.wp; }
 
-  private makeGrass(a2c: boolean): Mesh {
-    const g = new InstancedBufferGeometry(), pos: number[] = [], ix: number[] = []; for (let k = 0; k < 2; k++) { const a = (k * Math.PI) / 2 + 0.4, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5, o = k * 4; pos.push(-x, 0, -z, x, 0, z, x, 1, z, -x, 1, -z); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); } g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(ix);
-    const S = 62, st = 0.62, n = Math.floor(S / st), o: number[] = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) o.push(i * st, j * st); g.setAttribute('iO', new InstancedBufferAttribute(new Float32Array(o), 2)); g.instanceCount = n * n; (U.uGr.value as Vector4).set(st, n * st, 0.62, 1.1); const m = new Mesh(g, mats.grass(a2c)); m.frustumCulled = false; return m;
-  }
   /** Lit discs on every traffic light, recoloured a few times per second. */
   private makeSignals(p: Pipeline) {
     const pos: number[] = [], sig = this.lay.signals, tl = PREFABS.semaforo.tl!; for (const s of sig) { const c = Math.cos(s.r), q = Math.sin(s.r); for (const l of tl) { pos.push(s.x + l[0] * c + (l[2] - 0.05) * q, s.y + l[1], s.z - l[0] * q + (l[2] - 0.05) * c, 0.14); this.tl.push({ he: s.he, i: l[3] }); } } this.tlp = pos;
@@ -82,7 +85,7 @@ export class WorldView {
     const rr = L.r * 1.5, sm = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); }, w = sm((d2 - d1) / 3.5) * (twin ? sm((dt - d1) / 1.3) : 1) * sm((rr - d1) / 5) * sm((night - 0.55) / 0.3); if (w < 0.01) return null; const h = Math.max(1.5, L.y - this.ter.y(L.x, L.z)), lin = (v: number) => Math.pow(v / 255, 2.2), g = (Math.min(1, 0.35 + h * 0.1) / 2.2) * (U.uMap.value as Vector4).w * night * (twin ? 1.7 : 1), c = U.uHC.value as Vector4; W.set(L.x, L.y, L.z, w); c.set(lin((L.c >> 16) & 255) * g, lin((L.c >> 8) & 255) * g, lin(L.c & 255) * g, rr * rr); U.uHH.value = h * h; return { x: L.x, y: L.y, z: L.z, r: Math.min(rr, 18), h };
   }
   update(time: number, dt: number, pixelAt1m: number) {
-    this.updateContacts?.();
+    this.updateNearby?.();
     for (const h of this.halos) (h.uniforms.uHalo.value as Vector4).x = pixelAt1m; this.t -= dt; if (this.t > 0) return; this.t = 0.15; const a = this.tlc.array as Float32Array; this.tl.forEach((q, i) => { const o = i * 4, on = this.net.signal(q.he, time) === q.i && !(this.escuro && this.semLuz(this.tlp[o], this.tlp[o + 2])); a[o] = q.i === 2 ? 0.05 : 1; a[o + 1] = q.i === 0 ? 0.05 : q.i === 1 ? 0.55 : 1; a[o + 2] = q.i === 2 ? 0.35 : 0.02; a[o + 3] = on ? 1.6 : 0; }); this.tlc.needsUpdate = true;
   }
 }

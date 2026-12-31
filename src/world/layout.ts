@@ -69,6 +69,7 @@ export class Layout {
     const s = this.spots.igreja, c = Math.cos(s.r), q = Math.sin(s.r);
     this.bancoBinho = this.put('banco', s.x - 2.9 * c - 4.45 * q, s.z + 2.9 * q - 4.45 * c, s.r);
     this.bancoBinho.firme = true;
+    this.acessosCandeia();
     this.passeios();
   }
   /** The way of the people on foot past everything that stands on the pavements. */ calcadas!: Calcadas; private bancas: { i: Inst; he: number; s: number }[] = []; /** This stands on a pavement and goes again if nobody gets past it. */ estreita(i: Inst, he: number, s: number) { this.bancas.push({ i, he, s }); } /** what carries advertising */ midia: Inst[] = [];
@@ -329,13 +330,56 @@ export class Layout {
 
   /** Morro da Candeia: homes stepped on the slope between the loops of the road, stairways, football pitch and cable car. */
   private hillside() {
-    const r = this.rng, h = HILLS[0], cx = h.x, cz = h.z; for (let k = 0; k < 7; k++) { const a = -0.9 + k * 0.62, p: V2[] = []; for (let q = 48; q < 262; q += 6) { const w = a + Math.sin(q / 30 + k) * 0.05; p.push([cx + Math.cos(w) * q, cz + Math.sin(w) * q]); } this.strips.push({ kind: 'escada', p, w: 2.4 }); for (let i = 0; i + 1 < p.length; i++) this.reserve([(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2, 1.5, 3.2, Math.atan2(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1])]); }
+    const r = this.rng, h = HILLS[0], cx = h.x, cz = h.z;
+    for (let k = 0; k < 7; k++) {
+      const a = -0.9 + k * 0.62, p: V2[] = [];
+      for (let q = 48; q < 262; q += 6) {
+        const w = a + Math.sin(q / 30 + k) * 0.05;
+        p.push([cx + Math.cos(w) * q, cz + Math.sin(w) * q]);
+      }
+      for (let i = 1; i < p.length; i++) {
+        const [x, z] = p[i - 1], [u, v] = p[i];
+        this.reserve([(x + u) / 2, (z + v) / 2, 1.5, 3.2, Math.atan2(u - x, v - z)]);
+      }
+      // Extend the upper alley through the gap by the cable car after
+      // marking the original lots, so the seeded houses stay in place.
+      if (k === 0) p.unshift([-338, -130], [-331, -132], [-324, -133]);
+      this.strips.push({ kind: 'escada', p, w: 2.4 });
+    }
+    // Descend obliquely to the south touchline, clear of the goal and pitch.
+    this.strips.push({ kind: 'escada', w: 2.4, p: [
+      [-225, -149], [-214, -150], [-205, -153], [-195, -157], [-185, -161], [-178, -168], [-175, -176], [-175, -183],
+    ] });
     this.reserve([-191, -200, 38, 30, 0]); for (const s of [-1, 1]) this.put('trave', PITCH.x + s * PITCH.l, PITCH.z, (s * -Math.PI) / 2, { y: PITCH.y, solid: false }); this.spots.campo = { x: -191, y: 58, z: -200, r: 0 }; this.put('bola', PITCH.x, PITCH.z, 0, { y: PITCH.y, solid: false });
     const st = this.spotNear(-345, -150, 'estacao', 1.5), sb = this.spotNear(-92, -205, 'estacao', 2), ya = Math.atan2(sb[0] - st[0], sb[1] - st[1]); this.spots.bondeTopo = this.door('bondeTopo', this.put('estacao', st[0], st[1], ya, { y: this.ter.y(st[0], st[1]) + 0.6, c1: C('e9c46a') }), 1); this.spots.bondeBase = this.door('bondeBase', this.put('estacao', sb[0], sb[1], ya + Math.PI, { y: this.ter.y(sb[0], sb[1]) + 0.6, c1: C('e9c46a') }), 1);
     const homes = ['mor_a', 'mor_b', 'mor_c', 'mor_d', 'mor_e', 'mor_f'], put = (x: number, z: number, a: number, pad: number) => { const sl = this.ter.slope(x, z); if (sl > 0.98 || this.roadDist(x, z) < 4.3) return false; const n = sl > 0.5 ? r.pick(['mor_a', 'mor_b', 'mor_c']) : r.pick(homes), m = PREFABS[n], s = r.range(0.93, 1.06), b: Obb = [x, z, (m.w * s) / 2, (m.d * s) / 2, a]; if (!this.isFree(b, pad)) return false; let hi = -1e9, lo = 1e9; for (const [p, q] of [[-3, 3], [3, 3], [-3, -3], [3, -3]]) { const y = this.ter.y(...this.local({ x, z, r: a }, p, q)); hi = Math.max(hi, y); lo = Math.min(lo, y); } if (hi - lo > 4.9) return false; const [c1, c2] = this.colours(n); this.put(n, x, z, a, { s, y: Math.min(hi - 0.15, lo + 2.8), c1, c2 }); return true; };
     for (const e of this.net.edges) if (e.name === 'Estrada da Candeia') for (const d of [0, 1]) for (let s = 8; s < e.len - 6; s += 7.6) { const p = this.net.at(e.id * 2 + d, s, e.hw + 5.6 + r.range(0, 1)), t = this.net.dir(e.id * 2 + d, s); if (r.chance(0.86) && this.ter.y(p[0], p[1]) > 14) put(p[0], p[1], Math.atan2(t[1], -t[0]) + r.range(-0.07, 0.07), 0.25); }
     for (let q = 30; q < 285; q += 8.3) for (let a = 0; a < TAU; a += 7.7 / q) { const w = a + r.range(-0.15, 0.15) * (8 / q), x = cx + Math.cos(w) * (q + r.range(-1, 1)), z = cz + Math.sin(w) * (q + r.range(-1, 1)); if (this.ter.y(x, z) < 15 || fbm2(x / 60 + 5, z / 60, 2) < (Math.cos(w) > -0.25 ? 0.2 : 0.44) || r.chance(0.06)) continue; put(x, z, Math.atan2(x - cx, z - cz) + r.range(-0.12, 0.12), r.range(0.3, 0.9)); }
     this.spots.morro = { x: -338, y: this.ter.y(-338, -128), z: -128, r: 0 };
+  }
+
+  /** Finish the alleys after placing houses and trees so the existing neighbourhood,
+   * rooftops and mission locations keep the same seed. */
+  private acessosCandeia() {
+    // Wild rocks and roadside barriers are placed outside the lot reservation system.
+    const passagens = new Buckets<Obb>(16);
+    for (const { kind, p, w } of this.strips) if (kind === 'escada') {
+      for (let i = 1; i < p.length; i++) {
+        const [x, z] = p[i - 1], dx = p[i][0] - x, dz = p[i][1] - z;
+        const trecho: Obb = [x + dx / 2, z + dz / 2, w / 2, hypot(dx, dz) / 2, Math.atan2(dx, dz)];
+        passagens.add(trecho[0], trecho[1], trecho);
+        this.reserve(trecho); // Keep doorsteps clear of the full route, including both extensions.
+      }
+    }
+    const livre = (o: Inst) => {
+      const m = PREFABS[o.n], trunk = m.g === 'flora' && m.h > 2 && !o.n.startsWith('ped_');
+      const b: Obb = [o.x, o.z, (trunk ? .55 : m.w / 2) * o.s, (trunk ? .55 : m.d / 2) * o.s, o.r];
+      let ok = true;
+      passagens.near(o.x, o.z, 7 + hypot(b[2], b[3]), p => { if (obbHit(b, p, .15)) ok = false; });
+      return ok;
+    };
+    this.plants = this.plants.filter(o => Math.abs(o.x + 350) > 280 || Math.abs(o.z + 100) > 280 || livre(o));
+    this.inst = this.inst.filter(o => o.n !== 'guardrail' || livre(o));
   }
 
   // ---- pavements
