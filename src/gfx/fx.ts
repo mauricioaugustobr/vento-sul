@@ -8,7 +8,7 @@ import { Raios } from './raios.ts';
 
 const quad = () => { const g = new InstancedBufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 const rnd = Math.random, spread = (s: number) => (rnd() - 0.5) * 2 * s;
-export interface P { x: number; y: number; z: number; vx?: number; vy?: number; vz?: number; life?: number; s0?: number; s1?: number; r?: number; g?: number; b?: number; a?: number; drag?: number; grav?: number; spin?: number; /** drawn as a line along its velocity, this many seconds long */ streak?: number; /** seconds before it fades in fully */ fade?: number; bounce?: boolean; wind?: number }
+export interface P { x: number; y: number; z: number; vx?: number; vy?: number; vz?: number; life?: number; s0?: number; s1?: number; r?: number; g?: number; b?: number; a?: number; drag?: number; grav?: number; spin?: number; /** drawn as a line along its velocity, this many seconds long */ streak?: number; /** fade a droplet into the moving sea */ seaSpray?: boolean; /** seconds before it fades in fully */ fade?: number; bounce?: boolean; wind?: number }
 const F = 20; // numbers per particle
 
 /** Fixed-size particle pool drawn as one instanced quad. */
@@ -16,7 +16,7 @@ class Pool {
   d: Float32Array; n = 0; cap: number; iP: InstancedBufferAttribute; iC: InstancedBufferAttribute; iD: InstancedBufferAttribute; g: InstancedBufferGeometry; mesh: Mesh; floor: ((x: number, z: number) => number) | null = null;
   constructor(cap: number, m: ShaderMaterial) { this.cap = cap; this.d = new Float32Array(cap * F); const A = () => { const a = new InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(DynamicDrawUsage); return a; }; this.g = quad(); this.g.setAttribute('iP', (this.iP = A())); this.g.setAttribute('iC', (this.iC = A())); this.g.setAttribute('iD', (this.iD = A())); this.g.instanceCount = 0; this.mesh = new Mesh(this.g, m); this.mesh.frustumCulled = false; }
   add(p: P) {
-    let i = this.n; if (i >= this.cap) i = (rnd() * this.cap) | 0; else this.n++; const d = this.d, o = i * F, s0 = p.s0 ?? 0.1; d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = p.vx ?? 0; d[o + 4] = p.vy ?? 0; d[o + 5] = p.vz ?? 0; d[o + 6] = 0; d[o + 7] = p.life ?? 1; d[o + 8] = s0; d[o + 9] = p.s1 ?? s0; d[o + 10] = p.r ?? 1; d[o + 11] = p.g ?? 1; d[o + 12] = p.b ?? 1; d[o + 13] = p.a ?? 1; d[o + 14] = p.drag ?? 0; d[o + 15] = p.grav ?? 0; d[o + 16] = p.streak ?? 0; d[o + 17] = p.fade ?? 0.08; d[o + 18] = rnd() * 6.28; d[o + 19] = (p.bounce ? 100 : 0) + (p.wind ?? 0) + (p.spin ?? 0) * 0.001;
+    let i = this.n; if (i >= this.cap) i = (rnd() * this.cap) | 0; else this.n++; const d = this.d, o = i * F, s0 = p.s0 ?? 0.1; d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = p.vx ?? 0; d[o + 4] = p.vy ?? 0; d[o + 5] = p.vz ?? 0; d[o + 6] = 0; d[o + 7] = p.life ?? 1; d[o + 8] = s0; d[o + 9] = p.s1 ?? s0; d[o + 10] = p.r ?? 1; d[o + 11] = p.g ?? 1; d[o + 12] = p.b ?? 1; d[o + 13] = p.a ?? 1; d[o + 14] = p.drag ?? 0; d[o + 15] = p.grav ?? 0; d[o + 16] = p.seaSpray ? -1 : (p.streak ?? 0); d[o + 17] = p.fade ?? 0.08; d[o + 18] = rnd() * 6.28; d[o + 19] = (p.bounce ? 100 : 0) + (p.wind ?? 0) + (p.spin ?? 0) * 0.001;
   }
   update(dt: number) {
     const { d } = this, P = this.iP.array as Float32Array, C = this.iC.array as Float32Array, D = this.iD.array as Float32Array, W = U.uWind.value as Vector4; let n = this.n;
@@ -24,7 +24,8 @@ class Pool {
       let o = i * F; d[o + 6] += dt; if (d[o + 6] >= d[o + 7]) { n--; if (i < n) { d.copyWithin(o, n * F, n * F + F); i--; } continue; } o = i * F; const k = Math.exp(-d[o + 14] * dt), flag = d[o + 19], b = flag >= 50, w = b ? flag - 100 : flag; d[o + 3] = (d[o + 3] - W.x * W.z * w * 2.2) * k + W.x * W.z * w * 2.2; d[o + 4] = d[o + 4] * k - d[o + 15] * dt; d[o + 5] = (d[o + 5] - W.y * W.z * w * 2.2) * k + W.y * W.z * w * 2.2; d[o] += d[o + 3] * dt; d[o + 1] += d[o + 4] * dt; d[o + 2] += d[o + 5] * dt;
       if (b && this.floor && d[o + 4] < 0) { const f = this.floor(d[o], d[o + 2]); if (d[o + 1] < f + 0.02) { d[o + 1] = f + 0.02; d[o + 4] *= -0.35; d[o + 3] *= 0.6; d[o + 5] *= 0.6; } }
       const t = d[o + 6] / d[o + 7], q = i * 4, a = Math.min(1, d[o + 6] / Math.max(1e-3, d[o + 17] * d[o + 7])) * (1 - t) * (1 + t * 0.4); P[q] = d[o]; P[q + 1] = d[o + 1]; P[q + 2] = d[o + 2]; P[q + 3] = lerp(d[o + 8], d[o + 9], 1 - (1 - t) * (1 - t)); C[q] = d[o + 10]; C[q + 1] = d[o + 11]; C[q + 2] = d[o + 12]; C[q + 3] = d[o + 13] * a; const st = d[o + 16];
-      if (st > 0) { const f = d[o + 4] < 0 ? -st : st; D[q] = 0; D[q + 1] = d[o + 3] * f; D[q + 2] = d[o + 4] * f + 2; D[q + 3] = d[o + 5] * f; } else { D[q] = d[o + 18] + d[o + 6] * 0.35 * (d[o + 18] > 3.14 ? 1 : -1); D[q + 1] = 0; D[q + 2] = 0; D[q + 3] = d[o + 18]; }
+      // iD.z > 0 identifies a streak, 0 a billboard, -1 a water-clipped billboard.
+      if (st > 0) { const f = d[o + 4] < 0 ? -st : st; D[q] = 0; D[q + 1] = d[o + 3] * f; D[q + 2] = d[o + 4] * f + 2; D[q + 3] = d[o + 5] * f; } else { D[q] = d[o + 18] + d[o + 6] * 0.35 * (d[o + 18] > 3.14 ? 1 : -1); D[q + 1] = 0; D[q + 2] = st; D[q + 3] = d[o + 18]; }
     }
     this.n = n; this.g.instanceCount = n; this.mesh.visible = n > 0; if (n) for (const a of [this.iP, this.iC, this.iD]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
   }

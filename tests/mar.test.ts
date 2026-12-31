@@ -52,6 +52,24 @@ describe('mar e embarcações', () => {
     expect(U.uBoats.value).toBe(0);
   });
 
+  it('suaviza só os respingos do mar e conserva o tipo de cada partícula após a reciclagem', () => {
+    const pool = new Fx(null, .25).smoke;
+    const pos = { x: 10, y: .15, z: 12 };
+    pool.add({ ...pos, life: .1 });
+    pool.add({ ...pos, streak: .03, vy: -2 });
+    pool.add({ ...pos, seaSpray: true, life: .25 });
+    pool.update(.04);
+    const kinds = () => Array.from({ length: pool.n }, (_, i) => Math.sign(pool.iD.getZ(i)));
+    // The sea surface is tested only for negative iD.z. Zero is smoke, positive a streak.
+    expect(kinds()).toEqual([0, 1, -1]);
+    pool.update(.08);
+    expect(kinds()).toEqual([-1, 1]);
+    pool.update(.16);
+    pool.add(pos);
+    pool.update(.01);
+    expect(kinds()).toEqual([1, 0]);
+  });
+
   it('só desenha a esteira em movimento e não liga dois trechos separados por um salto', () => {
     const wake = new Fx(null, .25).wakes, mesh = wake.mesh;
     const emit = (z: number, t: number) => wake.add(1, 0, z, .8, .9, t, 18);

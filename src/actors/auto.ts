@@ -148,7 +148,30 @@ export class Auto {
       }); if (v.P.wet > 0.7) this.dirt = Math.max(0, this.dirt - dt * 0.03); if (this.scrape > 0) { this.scrape -= dt; }
       if (v.under > 0.05 && sp > 2 && near && g.rnd() < dt * 26) { const w = W[(g.rnd() * W.length) | 0]; b.at(w.d.x, 0.3, w.d.z, t); f.splash(t.x, Math.max(0, t.y), t.z, Math.min(3.5, sp * 0.3), b.v.x, b.v.z); }
     }
-    if (k === 'barco' && d < 220) { const c = v as Boat, w = c.wake, m = v.model; if (w > 0.08) { const n = g.rnd() < dt * 46 * w ? 1 : 0; if (n) { b.at((g.rnd() - 0.5) * m.W * 0.5, 0.1, -m.L * 0.5, t); f.smoke.add({ x: t.x, y: g.sea.height(t.x, t.z) + 0.05, z: t.z, vx: b.v.x * 0.35 + (g.rnd() - 0.5), vy: 1.2 + g.rnd() * 2.2 * w, vz: b.v.z * 0.35 + (g.rnd() - 0.5), life: 0.9 + g.rnd() * 0.5, s0: 0.25, s1: 1.4, r: 0.95, g: 0.98, b: 1, a: 0.42, drag: 0.7, grav: 5 }); } if (g.rnd() < dt * 40 * w) { const s = g.rnd() < 0.5 ? 1 : -1; b.at(s * m.W * 0.42, 0.25, m.L * (0.1 + g.rnd() * 0.15), t); f.smoke.add({ x: t.x, y: g.sea.height(t.x, t.z) + 0.1, z: t.z, vx: b.v.x * 0.75 + b.l.x * s * 3.2, vy: 1.4 + w * 1.6, vz: b.v.z * 0.75 + b.l.z * s * 3.2, life: 0.7, s0: 0.12, s1: 0.85, r: 0.95, g: 0.98, b: 1, a: 0.36, drag: 0.8, grav: 7 }); } g.foam?.(this, w); } }
+    if (k === 'barco' && d < 220) {
+      const w = (v as Boat).wake, m = v.model;
+      if (w > .08) {
+        if (g.rnd() < dt * 46 * w) {
+          b.at((g.rnd() - .5) * m.W * .5, .1, -m.L * .5, t);
+          f.smoke.add({
+            seaSpray: true, x: t.x, y: g.sea.height(t.x, t.z) + .05, z: t.z,
+            vx: b.v.x * .35 + (g.rnd() - .5), vy: 1.12 + g.rnd() * 1.95 * w, vz: b.v.z * .35 + (g.rnd() - .5),
+            life: .74 + g.rnd() * .39, s0: .25, s1: 1.18, r: .95, g: .98, b: 1, a: .34, drag: .7, grav: 5.6,
+          });
+        }
+        if (g.rnd() < dt * 40 * w) {
+          const s = g.rnd() < .5 ? 1 : -1;
+          // With the bow lifted the spray leaves the chines nearer midships.
+          b.at(s * m.W * .42, .25, m.L * (.1 + g.rnd() * .15 - .1 * w), t);
+          f.smoke.add({
+            seaSpray: true, x: t.x, y: g.sea.height(t.x, t.z) + .1, z: t.z,
+            vx: b.v.x * .72 + b.l.x * s * 3.2, vy: 1.25 + w * 1.34, vz: b.v.z * .72 + b.l.z * s * 3.2,
+            life: .64, s0: .12, s1: .82, r: .95, g: .98, b: 1, a: .3, drag: .8, grav: 7,
+          });
+        }
+        g.foam?.(this, w);
+      }
+    }
     if (k === 'heli' && d < 260) { const h = v as Heli, y = g.phys.ter.y(b.p.x, b.p.z), alt = b.p.y - Math.max(0, y); if (h.rotor > 0.6 && alt < 14 && g.rnd() < dt * 40) { const a = g.rnd() * 6.28, r = 3 + g.rnd() * 3, x = b.p.x + Math.cos(a) * r, z = b.p.z + Math.sin(a) * r, water = y < -0.05, s = 1 - alt / 14; f.smoke.add({ x, y: Math.max(0, y) + 0.15, z, vx: Math.cos(a) * 7 * s, vy: 0.7, vz: Math.sin(a) * 7 * s, life: 1.1, s0: 0.4, s1: 2.4, r: water ? 0.9 : 0.66, g: water ? 0.95 : 0.58, b: water ? 1 : 0.46, a: 0.2 * s, drag: 1 }); } }
     if (this.id === 'carcara') { const j = v as Plane; if (j.throttle > 0.25 && v.engineOn && d < 700) { this.at(0, 1.35, -4.5, t); f.glow(t.x, t.y, t.z, 0.5 + j.throttle * 0.5, 4 * j.throttle, 1.9 * j.throttle, 0.8 * j.throttle, 1); if (j.throttle > 0.9) { for (let i = 0; i < 2; i++) f.spark.add({ x: t.x, y: t.y, z: t.z, vx: b.v.x - b.f.x * 26, vy: b.v.y - b.f.y * 26, vz: b.v.z - b.f.z * 26, life: 0.07, s0: 0.34, s1: 0.1, r: 3.4, g: 1.8, b: 1.1, a: 0.8, fade: 0 }); } } }
     if (k === 'aviao' && b.p.y > 60 && Math.abs((v as Plane).nz) > 2.4) for (const s of [1, -1]) { b.at((v.model.span ?? v.model.W) * 0.49 * s, this.id === 'carcara' ? 1.3 : 2.3, -0.2, u); f.smoke.add({ x: u.x, y: u.y, z: u.z, life: 0.9, s0: 0.08, s1: 0.4, r: 1, g: 1, b: 1, a: 0.24, wind: 0.2 }); }

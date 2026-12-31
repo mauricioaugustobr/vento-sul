@@ -1379,9 +1379,12 @@ vec2 hullWater(vec2 q,float noise,float t){
     float fade=1.-smoothstep(21.,42.,w.z);
     float edge=length(vec2(side,along*mix(.67,1.17,smoothstep(-.6,.7,along))))-1.;
     float contact=(1.-smoothstep(-.28,.61,edge))*smoothstep(-1.43,-.83,along);
-    float wash=abs(edge-.045-.085*sin(along*14.+t*3.)-.18*(noise-.5));
-    float rim=(1.-smoothstep(.02,.22+.19*w.w,wash))*smoothstep(-1.1,-.66,along);
-    float froth=rim*(.12+.81*w.w)*smoothstep(.3,.66,noise+.21*w.w);
+    // As the bow rises out of the water, the two breaking waves start
+    // farther aft. Keep the shading under the full length of the hull.
+    float nose=max(along,0.);
+    float wash=abs(edge+nose*(.04+.53*w.w)-.045-.072*sin(along*14.+t*3.)-.34*(noise-.5));
+    float rim=(1.-smoothstep(.02,.22+.16*w.w,wash))*smoothstep(-1.1,-.66,along);
+    float froth=rim*(.12+.76*w.w)*smoothstep(.34,.72,noise+.10*w.w);
     // Continue the wash under the stern into the first few metres of the
     // moving trail. A stationary boat only has a thin waterline.
     float stern=max(-along-.76,0.)/max(length(h.zw),.1);
@@ -1795,16 +1798,28 @@ void main(){
 // ---- sprites (smoke, sparks, splashes), ribbons (tyre marks) and signs
 export const SPR_VERT = /* glsl */ `
 ${COMMON}
+uniform vec4 uMapS;
+${WAVES}
+varying float vClearance;
 attribute vec4 iP; attribute vec4 iC; attribute vec4 iD; varying vec2 vU; varying vec4 vC; varying vec3 vP; flat varying float vT;
-void main(){ vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); vec2 p=position.xy; float c=cos(iD.x), s=sin(iD.x); if(iD.z>0.){ vec3 v=vec3(iD.y,iD.z-2.,iD.w); vec3 f=normalize(uCam-iP.xyz); vec3 a=normalize(v+1e-4), b=normalize(cross(f,a)); /* this way round the strip looks at the camera: the other way it was culled, and no spark was ever seen */ vP=iP.xyz+a*p.x*length(v)+b*p.y*iP.w; } else { p=mat2(c,s,-s,c)*p; vP=iP.xyz+(r*p.x+u*p.y)*iP.w; } vU=position.xy; vC=iC; if(iD.z<=0.) vC.a*=smoothstep(iP.w*.2,iP.w*1.1+.25,distance(iP.xyz,uCam)); vT=iD.z>0.?-1.:iD.w; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+void main(){ vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); vec2 p=position.xy; float c=cos(iD.x), s=sin(iD.x); if(iD.z>0.){ vec3 v=vec3(iD.y,iD.z-2.,iD.w); vec3 f=normalize(uCam-iP.xyz); vec3 a=normalize(v+1e-4), b=normalize(cross(f,a)); /* this way round the strip looks at the camera: the other way it was culled, and no spark was ever seen */ vP=iP.xyz+a*p.x*length(v)+b*p.y*iP.w; } else { p=mat2(c,s,-s,c)*p; vP=iP.xyz+(r*p.x+u*p.y)*iP.w; } vU=position.xy; vC=iC; if(iD.z<=0.) vC.a*=smoothstep(iP.w*.2,iP.w*1.1+.25,distance(iP.xyz,uCam)); vT=iD.z>0.?-1.:iD.w;
+  // Only sea spray samples the surface. Interpolate the four signed heights
+  // before fading in the fragment shader so oblique views have no cut edge.
+  vClearance=1.;
+  if(iD.z<0.){
+    float h=waves(vP.xz,uTime,seaMask(seaDepth(vP.xz))).x;
+    vClearance=(vP.y-h)/(.12+.22*iP.w);
+  }
+  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 export const SPR_FRAG = /* glsl */ `
 precision highp float;
 ${COMMON}
+varying float vClearance;
 uniform highp sampler2DArray uDet; uniform sampler2D uLamp; uniform vec4 uMap; uniform float uAdd; varying vec2 vU; varying vec4 vC; varying vec3 vP; flat varying float vT;
 void main(){ float r=length(vU); if(r>1.) discard; float n=vT<0.?.5:texture(uDet,vec3(vU*.23+vT*.37,5.)).b*.6+texture(uDet,vec3(vU*.55+vT*.71,1.)).b*.5;
   if(uAdd>.5){ float f=1.-clamp(fogAmt(vP),0.,1.); if(vT<0.){ float a=pow(max(1.-r,0.),1.6); gl_FragColor=vec4(vC.rgb*vC.a*a*(1.+2.*smoothstep(.5,0.,r))*f,0.); return; }
     float a=smoothstep(1.,.1,r+(n-.5)*1.25), k=smoothstep(.35,1.,a*(.55+n*.9)); vec3 c=vC.rgb*mix(vec3(.55,.3,.22),vec3(1.,1.15,1.6),k)*(.35+1.9*k*k)*a*vC.a; gl_FragColor=vec4(c*f,a*vC.a*.5); return; }
-  float a=smoothstep(1.,.25,r+(n-.5)*.7)*vC.a; float l=.62+.38*vU.y;
+  float a=(1.-smoothstep(.25,1.,r+(n-.5)*.7))*vC.a*smoothstep(.015,1.,vClearance); float l=.62+.38*vU.y;
   // Spray scatters more skylight than the heavier dust.
   vec3 am=uAmbT*.9+uAmbS*.5;
   float spray=step(.86,vC.b)*step(.025,vC.b-vC.r);
