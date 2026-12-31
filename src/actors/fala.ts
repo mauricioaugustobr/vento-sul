@@ -1,6 +1,7 @@
 // One utterance, owned by the speaker. The clock belongs to the sound source,
 // so pausing or dropping a render frame cannot make the lips lag behind it.
 import { articular, fonemas, type Boca, type Fonema } from './fonemas.ts';
+import { amostrarExpressao, analisarEmocoes, zerarExpressao, type Expressao, type TrechoEmocao } from './expressoes.ts';
 import { sat } from '../core/math.ts';
 
 type Relogio = Pick<BaseAudioContext, 'currentTime'>;
@@ -73,7 +74,9 @@ function alinhar(f: Fonema[], e: Energia) {
 
 export class Fala {
   readonly boca: Boca = { abertura: 0, largura: 0, bico: 0, labio: 0 };
+  readonly emocao: Expressao = { alegria: 0, raiva: 0, surpresa: 0, tristeza: 0, medo: 0, ironia: 0, enfase: 0, inclinacao: 0 };
   private sons: Fonema[];
+  private trechos: TrechoEmocao[];
   private duracao: number;
   private tempo = 0;
   private espera = 0;
@@ -81,6 +84,7 @@ export class Fala {
   private terminou = false;
   constructor(texto: string, segundos: number) {
     this.sons = fonemas(texto);
+    this.trechos = analisarEmocoes(texto);
     this.duracao = Math.max(0.01, segundos);
   }
   get ativa() { return !this.terminou; }
@@ -88,6 +92,7 @@ export class Fala {
     this.terminou = true;
     this.audio = undefined;
     articular(this.sons, 1, this.boca);
+    zerarExpressao(this.emocao);
   }
   /** Hold a closed pose during decoding. If a device never replies, fall back
    * to the source text rather than leaving the actor waiting indefinitely. */
@@ -125,7 +130,11 @@ export class Fala {
     }
     if (this.tempo >= this.duracao) { this.parar(); return 0; }
     const t = this.tempo / this.duracao, b = this.boca;
-    if (!a) { articular(this.sons, t, b); return this.duracao - this.tempo; }
+    if (!a) {
+      articular(this.sons, t, b);
+      amostrarExpressao(this.trechos, t, b.abertura, b.abertura, this.emocao);
+      return this.duracao - this.tempo;
+    }
     const { nivel, inicio, fim } = a.e, pos = nivel.length * t;
     // Slight anticipation of the sound, with a short release into pauses.
     const i = Math.floor(pos);
@@ -133,11 +142,13 @@ export class Fala {
     for (let j = -2; j <= 3; j++) energia += (nivel[i + j] ?? 0) * (4 - Math.abs(j - 1));
     energia /= 15;
     const peso = sat(energia * 4.8);
-    articular(this.sons, (pos + 0.8 - inicio) / Math.max(1, fim - inicio), b);
+    const tu = (pos + 0.8 - inicio) / Math.max(1, fim - inicio);
+    articular(this.sons, tu, b);
     b.abertura *= peso * (0.53 + 0.47 * energia);
     b.largura *= peso;
     b.bico *= peso;
     b.labio *= peso;
+    amostrarExpressao(this.trechos, sat(tu), energia, b.abertura, this.emocao);
     return (this.duracao - this.tempo) / a.taxa;
   }
 }

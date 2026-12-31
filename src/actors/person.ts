@@ -54,6 +54,7 @@ export class Person {
     this.talkT = f ? f.avancar(dt) : Math.max(0, this.talkT - dt);
     if (f && !f.ativa) this.fala = null;
     an.boca = this.fala?.boca ?? null;
+    an.emocao = this.fala?.emocao ?? null;
     an.fala = this.talkT;
     an.talk = an.boca ? Math.min(1, an.boca.abertura * 1.4 + an.boca.labio * 0.28)
       : this.talkT > 0 ? 0.6 + 0.4 * Math.sin(this.age * 11 + this.n)
@@ -66,10 +67,10 @@ export class Person {
   /** Advances the animation and hands the skeleton to the renderer. */
   tick(dt: number) {
     const an = this.an, r = an.r, g = this.g; this.age += dt; this.voz(dt); if (this.frozen || this.slot < 0) { this.held(); return; } const c = g.eye, d = (this.dist = Math.hypot(this.p.x - c.x, this.p.y - c.y, this.p.z - c.z)); this.stun = Math.max(0, this.stun - dt);
-    if (this.rag) { this.fromRag(dt); g.crowd.put(this.slot, r); this.held(); return; } if (this.riseT > 0) this.riseT -= dt; an.far = d > 70;
+    if (this.rag) { this.fromRag(dt); g.crowd.put(this.slot, r, an.expr); this.held(); return; } if (this.riseT > 0) this.riseT -= dt; an.far = d > 70;
     // people far away are animated less often
     this.acc += dt; const every = d > 90 ? 4 : d > 45 ? 2 : 1; if (++this.skip % every === 0) { const h = this.acc; this.acc = 0; if (this.boarding) this.climbIn(h); else if (this.auto) this.sit(h); else { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), turn = wrapPi(this.yaw - this.pyaw), yr = turn / Math.max(h, 1e-3), S = Math.sin(this.pyaw), C = Math.cos(this.pyaw), mx = this.p.x - this.lx, mz = this.p.z - this.lz; this.pyaw = this.yaw; this.lx = this.p.x; this.lz = this.p.z; const G = this.carried; an.moved = [(mx - G.x * h) * C - (mz - G.z * h) * S, (mx - G.x * h) * S + (mz - G.z * h) * C, turn]; an.limp = this.hp < this.max * 0.28 && !this.dead; an.update(h, this.v.x * k - this.v.z * s, this.v.x * s + this.v.z * k, clamp(yr, -6, 6)); } }
-    if (this.boarding) { const b = this.boarding; b.a.seatRoot(b.seat, r); r.point(0, 0, 0, 0, t3); this.p.x = t3[0]; this.p.z = t3[2]; this.p.y = Math.max(this.p.y - dt * 3, b.a.p.y + b.into.gy * (b.into.t < 1 ? 1 : 0)); g.crowd.put(this.slot, r); this.held(); return; } if (this.auto) this.auto.seatRoot(this.seat, r); else { r.setRoot(this.p.x, this.p.y, this.p.z, this.yaw); const q = this.giro; if (q) { r.rq[0] = q.x; r.rq[1] = q.y; r.rq[2] = q.z; r.rq[3] = q.w; } } if (this.auto) { this.p.x = r.root.x; this.p.y = r.root.y; this.p.z = r.root.z; } g.crowd.put(this.slot, r); this.held();
+    if (this.boarding) { const b = this.boarding; b.a.seatRoot(b.seat, r); r.point(0, 0, 0, 0, t3); this.p.x = t3[0]; this.p.z = t3[2]; this.p.y = Math.max(this.p.y - dt * 3, b.a.p.y + b.into.gy * (b.into.t < 1 ? 1 : 0)); g.crowd.put(this.slot, r, an.expr); this.held(); return; } if (this.auto) this.auto.seatRoot(this.seat, r); else { r.setRoot(this.p.x, this.p.y, this.p.z, this.yaw); const q = this.giro; if (q) { r.rq[0] = q.x; r.rq[1] = q.y; r.rq[2] = q.z; r.rq[3] = q.w; } } if (this.auto) { this.p.x = r.root.x; this.p.y = r.root.y; this.p.z = r.root.z; } g.crowd.put(this.slot, r, an.expr); this.held();
   }
   private feet = [[0, 0, 0], [0, 0, 0]];
   private climbIn(h: number) { const b = this.boarding!, a = b.a, m = a.v.model, an = this.an, R = an.ride, s = a.seats[b.seat]; an.body = 'entra'; an.into = b.into; R.seat = s.p; R.steer = b.seat === 0 ? m.steer : undefined; R.bars = m.bars; R.pegs = m.pegs; R.crank = undefined; R.floor = m.floor; R.teto = TETO[a.id]; R.encosto = b.seat < 2 ? m.encosto : undefined; R.helm = m.helm; R.hands = undefined; R.turn = R.lean = R.tilt = 0; an.update(h, 0, 0, 0); this.lx = this.p.x; this.lz = this.p.z; }

@@ -1,5 +1,6 @@
 // Asset loading with progress. Paths are relative so that the game also works from a sub-folder (GitHub Pages) or offline.
 import { parseGLB, type Geo, type Malha } from '../gfx/glb.ts';
+import { ROSTOS } from '../gfx/inteiros.ts';
 import { APARELHO } from './aparelho.ts';
 import { FROTA } from '../physics/frota.ts';
 import { loadMoves } from '../actors/clips.ts';
@@ -18,6 +19,17 @@ export interface Assets { world: Map<string, Geo>; cars: Map<string, Geo>; peopl
 /** Everything is in the graphics card: the packed bytes can go, names and notes stay. */
 export function solta(a: Assets) { for (const m of [a.world, a.cars, a.people]) for (const g of m.values()) (g as Partial<Malha>).fim?.(); a.world.clear(); a.people.clear(); }
 export class Loader {
+  private readonly elencoCompleto: boolean;
+  constructor(elencoCompleto = true) { this.elencoCompleto = elencoCompleto && !APARELHO.fraco; }
+  /** The two protagonists have no light file. Even in recovery, keep their rig and drop the finest mesh at upload. */
+  modeloPessoa(id: string) {
+    const inteiro = !APARELHO.movel || id === 'teo' || id === 'nando' || (this.elencoCompleto && ROSTOS.has(id + '/body.0'));
+    return (inteiro ? 'p/' : 'm/p/') + id + '.glb';
+  }
+  /** A full cast download only helps if the mobile vertex budget also keeps the close-up mesh. */
+  simplifica(g: Geo, key: string, teto: number) {
+    return g.nv > teto && !(this.elencoCompleto && ROSTOS.has(key));
+  }
   done = 0; total = 0; onProgress: (f: number) => void = () => {};
   async track<T>(p: Promise<T>): Promise<T> { this.total++; const r = await p; this.done++; this.onProgress(this.done / this.total); return r; }
   private livres = APARELHO.movel ? 6 : 64; private fila: (() => void)[] = [];
@@ -28,7 +40,7 @@ export class Loader {
     const m = APARELHO.movel ? 'm/' : ''; /* lighter copies, see tools/leves.ts */ for (const g of groups) J.push(this.track(this.glb(`${m}b/${g}.glb`)).then((l) => { for (const q of l) world.set(`${q.name}.${q.lod}`, q); })); for (const v of [...FIXOS, 'wheels']) J.push(this.track(this.glb(`${m}v/${v}.glb`)).then((l) => { for (const q of l) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); }));
     for (const v of PEOPLE) {
       if (v === 'prefeito' && !groups.includes('x_prefeitura')) continue;
-      J.push(this.track(this.glb(`${v === 'teo' || v === 'nando' ? '' : m}p/${v}.glb`)).then((l) => { for (const q of l) people.set(`${v}/${q.name}.${q.lod}`, q); }));
+      J.push(this.track(this.glb(this.modeloPessoa(v))).then((l) => { for (const q of l) people.set(`${v}/${q.name}.${q.lod}`, q); }));
     }
     J.push(this.track(this.glb('frota.glb')).then(l => { for (const q of l) cars.set(`${q.name}.${q.lod}`, q); }));
     J.push(this.track(loadMoves())); await Promise.all(J); return { world, cars, people };

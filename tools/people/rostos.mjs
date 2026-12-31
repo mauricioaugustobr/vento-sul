@@ -16,7 +16,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '../..');
 const cache = join(here, '.cache/rostos'), assets = 'public/assets/p/';
-const cast = ['teo','nando','binho','zefa','kenji','iara','valadares','brito','dico'];
+const cast = (process.env.ONLY ? process.env.ONLY.split(',').filter(Boolean) : ['teo','nando','binho','zefa','kenji','iara','valadares','brito','dico']);
 const [, , action, ref] = process.argv;
 const source = file => ref ? execFileSync('git', ['show', ref + ':' + assets + file], { cwd: root, maxBuffer: 5000000 }) : readFileSync(join(root, assets, file));
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
@@ -107,7 +107,9 @@ if (action==='prepare') {
   writeFileSync(join(cache,'15c.webp'),source('t1024/15c.webp'));
   writeFileSync(join(cache,'cast.json'),JSON.stringify(cast));
 }
-if (action==='pack' || action==='texture') await complexion();
+if (action==='pack' || action==='texture') {
+  if (!process.env.ONLY) await complexion();
+}
 for (const id of action==='texture' ? [] : cast) {
   const path = join(cache, id);
   if (action === 'prepare') {

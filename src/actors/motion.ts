@@ -4,6 +4,7 @@ import { REF, clip, fade, lay, planted, shift, type Clip } from './clips.ts';
 import { GOLE, type Copo } from './copo.ts';
 import { PianoHands, type PianoPose } from './piano.ts';
 import type { Boca } from './fonemas.ts';
+import type { Expressao } from './expressoes.ts';
 import type { Teto } from '../physics/specs.ts';
 import { B, NB, Rig, qAxis, qEuler, qMul, qRot, type Arr, type RigDef } from './rig.ts';
 
@@ -54,6 +55,12 @@ const pin = (): Pin => ({ on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, y:
 export class Anim {
   /** Current articulation from the voice track. Null for ambient motion. */
   boca: Boca | null = null;
+  /** Phrase-driven live emotion vector from the active utterance (or listener reaction). */
+  emocao: Expressao | null = null;
+  /** GPU shader expression weights: [smileWrinkles, browTension(+frown/-surprise), blinkShadow, emotionalFlush] */
+  readonly expr: [number, number, number, number] = [0, 0, 0, 0];
+  private ex: Expressao = { alegria: 0, raiva: 0, surpresa: 0, tristeza: 0, medo: 0, ironia: 0, enfase: 0, inclinacao: 0 };
+  private prevEmocao = 0;
   /** Front crawl alternates left (0) and right (1). Breaststroke pulls with both hands (-1). */
   stroke: ((side: number, speed: number) => void) | null = null;
   private together = false;
@@ -601,23 +608,62 @@ export class Anim {
     this.tel += ((this.hold === 'ligar' ? this.hw : 0) - this.tel) * damp(5, dt); if (this.tel > 0.01) { this.r.add(neck, 0.02 * this.tel, 0, 0.05 * this.tel); this.r.add(head, 0.03 * this.tel, 0, 0.08 * this.tel); }
     if (this.pm === 'ouve' && (this.simT -= dt) < 0) { this.simT = 2.4 + Math.random() * 5; this.sim = 0.95; } if (this.sim > 0) { /* yes, yes, go on */ this.sim = Math.max(0, this.sim - dt); const u = 1 - this.sim / 0.95; this.r.add(head, 0.13 * Math.sin(Math.PI * u) * Math.sin(Math.PI * 2 * u) ** 2, 0, 0); }
     const L = this.look; let y = 0, p = 0; if (this.aimW > 0.3 && this.hold) { y = Math.atan2(this.aim[0], this.aim[2]); p = -Math.asin(clamp(this.aim[1], -1, 1)); } else if (L) { y = Math.atan2(L[0], L[2]); p = -Math.atan2(L[1] - this.r.d.hipY * 1.72, Math.hypot(L[0], L[2])); if (Math.abs(y) > 2.1) y = 0; } else if (this.body === 'entra') { p = 0; } else if (this.hold === 'celular') { /* eyes on the screen; whoever walks looks up now and then */ const up = this.mw > 0.5 && Math.sin(this.t * 0.9 + this.wob) > 0.72; y = up ? 0 : -0.07; p = up ? 0.02 : 0.46; } else if (this.body === 'pe' && !this.loop) { y = clamp(this.yr * .095, -.32, .32) + .18 * (1 - .8 * this.mw) * Math.sin(this.t * .31 + this.wob) * Math.sin(this.t * .17); } if (this.gole > 0) { y *= 1 - 0.85 * this.gole; p *= 1 - 0.7 * this.gole; } this.wy = y; this.wp = p; const k = damp(6, dt); this.lx += (clamp(y, -1.25, 1.25) - this.lx) * k; this.ly += (clamp(p, -0.6, 0.6) - this.ly) * k; const r = this.r, a = this.aimW; if (a > 0 && this.hold && this.body === 'pe') { const off = this.hold === 'fuzil' ? -0.35 : -0.05; r.add(spine, this.ly * 0.25 * a, (this.lx + off) * 0.45 * a, 0); r.add(chest, this.ly * 0.3 * a, (this.lx + off) * 0.5 * a, 0); r.add(neck, this.ly * 0.2 * a, -off * 0.5 * a, 0); r.add(head, this.ly * 0.25 * a, -off * 0.45 * a, 0); if (a >= 1) return; } const w = 1 - a; r.add(chest, 0, this.lx * 0.12 * w, 0); r.add(neck, this.ly * 0.35 * w, this.lx * 0.36 * w, 0); r.add(head, this.ly * 0.5 * w, this.lx * 0.46 * w, 0);
+    // Subtle living speech head cadence: gentle emotional tilt + stressed-syllable micro-nod
+    const ex = this.ex;
+    if (a < 0.3 && (ex.enfase > 0.02 || Math.abs(ex.inclinacao) > 0.02 || ex.tristeza > 0.15 || ex.raiva > 0.25)) {
+      const pitchBeat = (0.045 * ex.enfase * (1 + 0.4 * ex.raiva) + 0.04 * ex.tristeza - 0.03 * ex.surpresa) * w;
+      const rollTilt = (0.068 * ex.inclinacao + 0.02 * ex.enfase * Math.sin(this.t * 3.7)) * w;
+      r.add(neck, pitchBeat * 0.35, 0, rollTilt * 0.35);
+      r.add(head, pitchBeat * 0.65, 0, rollTilt * 0.65);
+    }
   }
-  /** Blinking, glances, speech and mood: smile above zero, frown below. */
+  /** Blinking, glances, speech, phrase emotions and mood: smile above zero, frown below. */
   private face(dt: number) {
-    const r = this.r, t = this.t, S = r.d.smile, m = r.mv;
+    const r = this.r, t = this.t, S = r.d.smile, m = r.mv, ex = this.ex;
+    // Smoothly track active phrase emotions (quick natural onset, gentle linger after speaking)
+    const src = this.emocao;
+    const rate = src ? damp(9.5, dt) : damp(3.4, dt);
+    const ta = src ? src.alegria : 0, tr = src ? src.raiva : 0, ts = src ? src.surpresa : 0;
+    const tt = src ? src.tristeza : 0, tm = src ? src.medo : 0, ti = src ? src.ironia : 0;
+    const te = src ? src.enfase : 0, tc = src ? src.inclinacao : 0;
+    ex.alegria += (ta - ex.alegria) * rate;
+    ex.raiva += (tr - ex.raiva) * rate;
+    ex.surpresa += (ts - ex.surpresa) * rate;
+    ex.tristeza += (tt - ex.tristeza) * rate;
+    ex.medo += (tm - ex.medo) * rate;
+    ex.ironia += (ti - ex.ironia) * rate;
+    ex.enfase += (te - ex.enfase) * damp(15, dt);
+    ex.inclinacao += (tc - ex.inclinacao) * damp(5.5, dt);
+    // Natural clause-transition micro-blink when emotional tone shifts abruptly
+    const sig = ta * 1.1 - tr * 1.3 + ts * 1.4 - tt * 1.2 + tm * 1.5;
+    if (src && Math.abs(sig - this.prevEmocao) > 0.55 && this.blinkT > 0.25) this.blinkT = 0;
+    this.prevEmocao = sig;
+
     this.blinkT -= dt;
     if (this.blinkT < -0.16) this.blinkT = 1.6 + Math.random() * 3.6;
     const shut = this.blinkT < 0 ? Math.sin((Math.PI * Math.min(0.16, -this.blinkT)) / 0.16) : 0;
     const k = clamp(this.mood + (this.mood > -0.2 ? this.calm : 0), -1, 1), up = Math.max(0, k), dn = Math.max(0, -k), tk = Math.max(0, this.talk);
-    if ((this.glT -= dt) <= 0) { /* eyes never rest: they jump from point to point, and a wide jump often comes with a blink */ const L = this.look, w = L ? 0.05 : 0.24; this.glT = (L ? 0.35 : 0.6) + Math.random() * (L ? 1.3 : 2.4); const x = (Math.random() - 0.5) * 2 * w, y = (Math.random() - 0.45) * w * 0.8; if (Math.abs(x - this.jx) > 0.2 && Math.random() < 0.4) this.blinkT = Math.min(this.blinkT, 0); this.jx = x; this.jy = y; }
-    { const q = Math.min(1, dt * 26); this.gx += (clamp(this.wy - this.lx + this.jx, -0.5, 0.5) - this.gx) * q; this.gy += (clamp(this.wp - this.ly + this.jy, -0.3, 0.35) - this.gy) * q; } r.set(lids, (r.d.id === 'prefeito' ? .615 : .57) * Math.max(shut, 0.16 * dn + 0.1 * up + clamp(this.gy, 0, 0.35) * 0.9));
-    const br = 0.35 * tk * Math.max(0, Math.sin(t * 1.9)) + 0.25 * up - 0.75 * dn;
+    const joy = sat(Math.max(up, ex.alegria));
+    const ang = sat(Math.max(dn, ex.raiva));
+    const sur = ex.surpresa, sad = ex.tristeza, fear = ex.medo, iro = ex.ironia, emph = ex.enfase;
+    if ((this.glT -= dt) <= 0) { /* eyes never rest: they jump from point to point, and a wide jump often comes with a blink */ const L = this.look, w = L ? 0.05 : 0.24; this.glT = ((L ? 0.35 : 0.6) + Math.random() * (L ? 1.3 : 2.4)) * (1 - 0.35 * fear); const x = (Math.random() - 0.5) * 2 * w, y = (Math.random() - 0.45) * w * 0.8; if (Math.abs(x - this.jx) > 0.2 && Math.random() < 0.4) this.blinkT = Math.min(this.blinkT, 0); this.jx = x; this.jy = y; }
+    { const q = Math.min(1, dt * 26); this.gx += (clamp(this.wy - this.lx + this.jx, -0.5, 0.5) - this.gx) * q; this.gy += (clamp(this.wp - this.ly + this.jy, -0.3, 0.35) - this.gy) * q; }
+    // Eyelid follow + Duchenne smile squint + focused anger narrowing + alert surprise widening
+    const wide = 0.15 * Math.max(sur, fear);
+    const squint = 0.19 * ang + 0.15 * joy + 0.12 * sad + clamp(this.gy, -0.18, 0.35) * 0.85 - wide;
+    const lidClose = clamp(Math.max(shut, squint), -0.16, 1);
+    r.set(lids, (r.d.id === 'prefeito' ? .615 : .57) * lidClose);
+
     const pose = this.boca;
-    let w = up * 0.9 - dn * 0.55, lift = r.d.id === 'prefeito' ? 0 : up * 0.25, width = 0, drop = 0, round = 0;
+    // Mouth expression blends cleanly with active speech visemes
+    const emoSmile = ex.alegria * 0.88 - ex.raiva * 0.42 - ex.tristeza * 0.48 - ex.medo * 0.32;
+    let w = (src ? emoSmile + (up * 0.35 - dn * 0.35) * (1 - 0.5 * sat(ex.alegria + ex.raiva + ex.tristeza)) : up * 0.9 - dn * 0.55);
+    let lift = r.d.id === 'prefeito' ? 0 : Math.max(up, ex.alegria) * 0.25 + ex.raiva * 0.18;
+    let width = 0, drop = 0, round = 0;
     if (pose) {
       // +Z is forward. Opening rotates the mandible down and slightly back.
       // For rounded vowels bring the corners in and both lips forward.
-      const open = sat(pose.abertura);
+      const open = sat(pose.abertura * (1 + 0.14 * ex.raiva + 0.12 * ex.surpresa + 0.08 * ex.alegria - 0.14 * ex.tristeza));
       round = sat(pose.bico);
       width = clamp(pose.largura, -1, 1);
       r.set(jaw, .15 * open);
@@ -634,13 +680,21 @@ export class Anim {
       lift += .5 * a;
       if (this.gole > 0.6) { const q = (this.gole - 0.6) / 0.4; if (this.copo?.canudo) { round = .95 * q; width = -.8 * q; } else { round = .5 * q; width = -.35 * q; r.set(jaw, .05 * q); } }
     }
+    const baseBr = (src ? 0.36 * emph : 0.35 * tk * Math.max(0, Math.sin(t * 1.9)))
+      + 0.25 * joy + 1.05 * sur + 0.58 * fear + 0.22 * sad - 0.85 * ang;
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, c = (i ? B.lipR : B.lipL) * 3, e = (i ? B.browR : B.browL) * 3;
-      m[c] = s * S[0][0] * clamp(w + width, -1.2, 1.5);
-      m[c + 1] = S[0][1] * w - drop + .0015 * width;
-      m[c + 2] = S[0][2] * w + .004 * round - .001 * width;
-      m[e + 1] = S[2][1] * br;
-      r.set(i ? B.browR : B.browL, 0, 0, s * 0.16 * dn);
+      // Subtle asymmetric smirk & single-brow skepticism on irony (zero when neutral/symmetric!)
+      const smirk = iro * s > 0 ? Math.abs(iro) * 0.42 : -Math.abs(iro) * 0.08;
+      const browAsym = iro * s > 0 ? Math.abs(iro) * 0.62 : -Math.abs(iro) * 0.16;
+      const wSide = w + (pose ? smirk * (1 - 0.7 * Math.abs(width)) : smirk);
+      m[c] = s * S[0][0] * clamp(wSide + width, -1.2, 1.5);
+      m[c + 1] = S[0][1] * wSide - drop + .0015 * width;
+      m[c + 2] = S[0][2] * wSide + .004 * round - .001 * width;
+      m[e + 1] = S[2][1] * clamp(baseBr + browAsym, -1.25, 1.45);
+      // Brow tilt: +s rotates inner brow DOWN (anger/frown), -s rotates inner brow UP (sadness AU1+AU4 / fear / surprise)
+      const tilt = s * (0.26 * ang - 0.27 * sad - 0.16 * fear - 0.08 * sur);
+      r.set(i ? B.browR : B.browL, 0, 0, tilt);
     }
     const u = B.lipU * 3;
     m[u] = S[1][0] * lift;
@@ -648,6 +702,12 @@ export class Anim {
     m[u + 2] = S[1][2] * lift + .007 * round;
     r.set(eyeL, this.gy, this.gx, 0); r.set(eyeR, this.gy, this.gx, 0);
     if (r.d.id !== 'prefeito') r.set(hair, 0.05 * this.g * Math.sin(this.phase * TAU * 2), 0.04 * this.g * Math.sin(this.phase * TAU), 0);
+
+    // Pack dynamic facial shader weights: [smileWrinkles, browTension(+frown/-surprise), blinkShadow, emotionalFlush]
+    this.expr[0] = sat(joy * 0.95);
+    this.expr[1] = clamp((ang * 0.95 + fear * 0.30) - (sur * 0.95 + sad * 0.35 + emph * 0.30), -1, 1);
+    this.expr[2] = sat(lidClose);
+    this.expr[3] = sat(joy * 0.42 + ang * 0.65 + fear * 0.35);
   }
 }
 /** Normalised blend of quaternions: b = mix(a, b, w), both at the same offset. */

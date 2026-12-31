@@ -20,7 +20,7 @@ export function juntaIguais(gl: WebGL2RenderingContext) {
 const TETO = 16384;
 
 /** The graphics card, once there is a picture; and, on phones, which models do without their finest level. */
-export const PLACA: { gl: WebGL2RenderingContext | null; /** tells the renderer that somebody else has touched the card */ mexeu: () => void; simples: ((g: Geo) => boolean) | null } = { gl: null, mexeu: () => {}, simples: null };
+export const PLACA: { gl: WebGL2RenderingContext | null; /** tells the renderer that somebody else has touched the card */ mexeu: () => void; simples: ((g: Geo, key: string) => boolean) | null } = { gl: null, mexeu: () => {}, simples: null };
 type Lista = Float32Array | Int8Array | Uint8Array | Uint16Array | Uint32Array;
 /** Attribute, where it is in a model, GL type, numbers per vertex, bytes per number, whether it is a fraction, its array. */
 const CAMPOS: [string, 'pos' | 'nor' | 'col' | 'pbr' | 'joints' | 'weights' | 'uv', number, number, number, boolean, new (n: number) => Lista][] = [['position', 'pos', 5126, 3, 4, false, Float32Array], ['normal', 'nor', 5120, 4, 1, true, Int8Array], ['acol', 'col', 5121, 4, 1, true, Uint8Array], ['_pbr', 'pbr', 5121, 4, 1, true, Uint8Array], ['skinIndex', 'joints', 5121, 4, 1, false, Uint8Array], ['skinWeight', 'weights', 5121, 4, 1, true, Uint8Array], ['uv', 'uv', 5123, 2, 2, true, Uint16Array]];
@@ -58,7 +58,7 @@ export class GeoPool {
   replace?: (slot: number, parts: PoolItem[]) => void;
   constructor(list: PoolItem[], pele = false, slots?: Slots) {
     // where a simpler level has to do, it answers to both names
-    const tem = new Set(list.map((q) => q.key)), troca: [string, string][] = [], L = list.filter(({ key, g }) => { const b = key.replace(/\.0$/, '.1'); if (b === key || !tem.has(b) || !PLACA.simples?.(g) || INTEIROS.has(key)) return true; troca.push([key, b]); return false; });
+    const tem = new Set(list.map((q) => q.key)), troca: [string, string][] = [], L = list.filter(({ key, g }) => { const b = key.replace(/\.0$/, '.1'); if (b === key || !tem.has(b) || !PLACA.simples?.(g, key) || INTEIROS.has(key)) return true; troca.push([key, b]); return false; });
     let nv = 0, ni = 0;
     for (const { g } of L) { nv += g.nv; ni += g.ni; }
     const reserved = (field: keyof SlotSize) => slots ? slots[field] * slots.capacity + (slots.driver?.[field] ?? 0) : 0;

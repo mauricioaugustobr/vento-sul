@@ -182,7 +182,17 @@ export class Run {
   /** Lines the script waits for. */
   *say(...l: Line[]): Flow { this.chat(...l); yield () => !this.talking; }
   private speech(dt: number) {
-    const c = this.cur, g = this.g; if (c) { c.t -= dt; if (c.t <= 0 && !g.audio?.dialoguePlaying(c.l[0], c.l[1])) { this.cur = null; this.hush = 0.14; if (!this.queue.length) g.hud?.line(null); } return; } if ((this.hush -= dt) > 0 || !this.queue.length) return; const q = this.queue.shift()!, l = q.l, S = CAST[l[0]], s = tr([l[1], l[2], l[3]]), p = q.p && !q.p.gone ? q.p : this.who(l[0]), t = Math.max((1.05 + s.length * 0.052) / (S?.speed ? 0.5 + S.speed * 0.5 : 1), (g.audio?.dub.secs(l[0], l[1]) ?? 0) + 0.12); this.cur = { l, p, t }; p?.say(t - 0.15, l[1]); if (this.film && p) for (const a of [...this.cast.values()]) if (a.p !== p && !a.goal) a.eyes = p; if (this.film && p && p !== this.me) this.me.watch(p.headPos(E1)); g.hud?.line(S ? tr(S.name) : l[0], s, S?.col ?? '#fff', t, l[0]); g.audio?.speak(l[0], l[1], p, t);
+    const c = this.cur, g = this.g;
+    if (c) {
+      // Listeners in a cutscene subtly mirror the speaker's emotional tone while watching them.
+      if (this.film && c.p?.fala) {
+        const em = c.p.fala.emocao;
+        const react = em.alegria * 0.45 - em.raiva * 0.35 - em.tristeza * 0.4 - em.medo * 0.45;
+        for (const a of this.cast.values()) if (a.p !== c.p && !a.goal) a.p.mood(react, dt);
+        if (c.p !== this.me) this.me.mood(react, dt);
+      }
+      c.t -= dt; if (c.t <= 0 && !g.audio?.dialoguePlaying(c.l[0], c.l[1])) { this.cur = null; this.hush = 0.14; if (!this.queue.length) g.hud?.line(null); } return;
+    } if ((this.hush -= dt) > 0 || !this.queue.length) return; const q = this.queue.shift()!, l = q.l, S = CAST[l[0]], s = tr([l[1], l[2], l[3]]), p = q.p && !q.p.gone ? q.p : this.who(l[0]), t = Math.max((1.05 + s.length * 0.052) / (S?.speed ? 0.5 + S.speed * 0.5 : 1), (g.audio?.dub.secs(l[0], l[1]) ?? 0) + 0.12); this.cur = { l, p, t }; p?.say(t - 0.15, l[1]); if (this.film && p) for (const a of [...this.cast.values()]) if (a.p !== p && !a.goal) a.eyes = p; if (this.film && p && p !== this.me) this.me.watch(p.headPos(E1)); g.hud?.line(S ? tr(S.name) : l[0], s, S?.col ?? '#fff', t, l[0]); g.audio?.speak(l[0], l[1], p, t);
   }
 
   // ---- film

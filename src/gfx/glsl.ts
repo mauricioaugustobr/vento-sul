@@ -107,13 +107,13 @@ float shadow(vec3 P,vec3 N){
 #if SHQ>0
   float nl=max(dot(N,uSun),0.); if(nl<=0.) return 0.;
 #ifdef SKIN
-  vec3 o=(N*.8+uSun)*.42; // the shadow map holds a simpler model: stay clear of it
+  vec3 o=(N*1.10+uSun*1.25)*.60; // keep smooth cheeks clear of low-res self-shadow mottling in direct sun
 #else
   vec3 o=N*(1.-nl);
 #endif
   vec3 p=(uSM0*vec4(P+o*.07,1.)).xyz, q=abs(p-.5)*2.; float m=uHL.w>0.?1.:max(q.x,q.y), a=1., b=1.;
 #ifdef SKIN
-  if(m<.98) a=.45*pcf(uS0,p,uSh.x*1.3)+.55*pcf(uS0,p,uSh.x*3.2); // light scatters under the skin: soft edges on faces
+  if(m<.98) a=.38*pcf(uS0,p,uSh.x*2.1)+.62*pcf(uS0,p,uSh.x*4.8); // light scatters under the skin: soft edges on faces
 #else
   if(m<.98) a=pcf(uS0,p,uSh.x);
 #endif
@@ -185,9 +185,11 @@ vec3 shade(Surf s,vec3 P){
   float sh=shadow(P,normalize(N+uSun*.5*s.trans))*(1.-.15*ins), a=max(s.r*s.r,.012), rl=dot(N,uSun), nl=max(rl,0.);
   // The brow and the folds of the ear stay shaded even on the low preset.
   sh*=mix(1.,.51+.39*smoothstep(.04,.89,s.ao),s.trans);
-  vec3 sob=vec3(.245,.162,.112)*s.trans*vec3(mix(.96,1.36,gC),mix(.94,1.13,gC),.97);
+  vec3 sob=vec3(.232,.166,.126)*s.trans*vec3(mix(.96,1.32,gC),mix(.94,1.12,gC),.97);
   vec3 wr=clamp((rl+sob)/(1.+sob),0.,1.);
-  c+=uSunC*sh*D*max(wr*mix(vec3(1.),wr,.24*s.trans)-nl,vec3(-.2*nl));
+  // Subtle warm hemoglobin scatter right along the shadow terminator keeps shaded skin alive without orange banding.
+  vec3 termGlow=vec3(.018,.006,.002)*s.trans*exp(-rl*rl*12.)*(.45+.55*gC)*smoothstep(.15,.85,s.ao);
+  c+=uSunC*sh*D*(max(wr*mix(vec3(1.),wr,.22*s.trans)-nl,vec3(-.2*nl))+termGlow);
 #else
   float rl=dot(N,uSun), nl=max(rl,0.);
   float sh=shadow(P,s.trans>0.&&rl<0.?-N:N)*(1.-.15*ins), a=max(s.r*s.r,.012);
@@ -200,16 +202,17 @@ vec3 shade(Surf s,vec3 P){
   if(sh>0.&&nl>0.){ vec3 H=normalize(uSun+V); float nh=max(dot(N,H),0.),vh=max(dot(V,H),0.); float fk=pow(max(1.-vh,0.),5.); vec3 F=F0+(1.-F0)*fk*(1.-s.r*.7); c+=uSunC*nl*sh*(D+F*min(ggx(nh,a)*vis(nl,nv,a),40.)); if(s.cc>0.) c+=uSunC*nl*sh*s.cc*(.04+.96*fk)*min(ggx(nh,max(.004,coatR*coatR))*vis(nl,nv,.05),120.); }
 #ifdef SKIN
   if(s.trans>.5){
-    // the film of oil on forehead, nose and lips: a second, tighter highlight over the soft one
-    float oleo=(.31+.54*smoothstep(-.15,.55,N.y))*(.55+.45*gC)*(1.-smoothstep(.41,.65,s.r));
+    // the film of oil on forehead, nose and lips: a second, tighter highlight over the soft one,
+    // broken up by micro-pore cavity (s.ao) so skin never reads as waxy plastic.
+    float oleo=(.28+.50*smoothstep(-.15,.55,N.y))*(.52+.48*gC)*(1.-smoothstep(.41,.65,s.r))*smoothstep(.30,.96,s.ao);
     if(sh>0.&&nl>0.){
       vec3 H=normalize(uSun+V);
       float shine=ggx(clamp(dot(N,H),0.,1.),.122)*vis(nl,nv,.12);
-      c+=uSunC*nl*sh*.024*oleo*.31*min(shine,25.);
+      c+=uSunC*nl*sh*.022*oleo*.30*min(shine,25.);
     }
-    // Light transmitted at the rim of the ears.
-    float tras=max(dot(-N,uSun),0.);
-    if(gO*tras>.02) c+=uSunC*D*vec3(1.12,.32,.17)*gO*tras*.29*shadow(P+uSun*.09,uSun)*(1.-ins);
+    // Deep crimson backlight transmitted only through thin outer ear cartilage.
+    float tras=pow(max(dot(-N,uSun),0.),2.);
+    if(gO*tras>.02) c+=uSunC*D*vec3(1.0,.21,.09)*gO*tras*.15*shadow(P+uSun*.09,uSun)*(1.-ins);
   }
 #endif
 #ifndef SKIN
@@ -354,7 +357,7 @@ ${ASAS}
 attribute vec4 _pbr; attribute vec4 acol;
 varying vec3 vP,vN,vLp,vLn,vLv; varying vec4 vC,vB; flat varying float vK; flat varying vec3 vC1,vC2; flat varying float vS; flat varying mat3 vR;
 #ifdef SKIN
-centroid varying vec2 vU; flat varying float vL;
+centroid varying vec2 vU; flat varying float vL; flat varying vec4 vExpr;
 #endif
 uniform vec3 uC1,uC2; uniform float uState;
 #ifdef SKIN
@@ -425,6 +428,7 @@ void main(){
   vK=floor(_pbr.z*255.+.5); vB=_pbr; vC=vec4(vK>19.5&&vK<20.5||vK>17.5&&vK<18.5?acol.rgb:toLin(acol.rgb),acol.a); vS=st;
 #ifdef SKIN
   vC1=vK<16.5?texelFetch(uBones,ivec2(90+int(vK-9.5),row),0).rgb:vec3(.5); vC2=texelFetch(uBones,ivec2(vK<10.5?91:95,row),0).rgb; // own tint; second one is the hair colour on skin and the accent colour on clothes
+  vExpr=vec4(texelFetch(uBones,ivec2(90,row),0).a,texelFetch(uBones,ivec2(93,row),0).a,texelFetch(uBones,ivec2(94,row),0).a,texelFetch(uBones,ivec2(95,row),0).a)-1.;
   if(abs(vK-10.)<.5) vB.w=texelFetch(uBones,ivec2(96,row),0).a-1.;
   if(abs(vK-48.)<.5){
     // Shadow cast by the upper lid stays above the eye as the iris turns.
@@ -465,7 +469,7 @@ ${COMMON}
 ${LIGHT}
 varying vec3 vP,vN,vLp,vLn,vLv; varying vec4 vC,vB; flat varying float vK; flat varying vec3 vC1,vC2; flat varying float vS; flat varying mat3 vR;
 #ifdef SKIN
-centroid varying vec2 vU; flat varying float vL; uniform highp sampler2DArray uTA,uTB,uTC; // colour + tint mask or opacity; normal xy, shade, second mask
+centroid varying vec2 vU; flat varying float vL; flat varying vec4 vExpr; uniform highp sampler2DArray uTA,uTB,uTC; // colour + tint mask or opacity; normal xy, shade, second mask
 // Clothing coordinates follow the undeformed body. Cylinder wraps meet on
 // the back and the two sleeves have their own grain. Keep the derivatives
 // continuous when repeating one tile within the shared driver sheet.
@@ -972,6 +976,9 @@ void main(){
   } else if(abs(vK-47.)<.5){
     // Pigment is per fibre. Avoid the sheet's fabric normal and metal channels.
     s.a=vec3(1.); s.ao=mix(.68,1.,vU.x); s.r=.76;
+  } else if(abs(vK-49.)<.5){
+    // Wet tear meniscus and lacrimal caruncle: glossy translucent tissue catching a fine sky glint.
+    s.a=vec3(1.); s.ao=clamp(vC.a,0.,1.); s.r=.085; s.trans=.45; s.cc=1.; nt=vec2(0.);
   } else if(bicho){
     s.a=vec3(1.); s.ao=clamp(vC.a,0.,1.); nt=vec2(0.); if(vK<40.5) pelagem(s,ln,dist); else if(vK<41.5) s.cc=1.;
   }
@@ -983,7 +990,7 @@ void main(){
     s.a*=1.+.42*(1.-smoothstep(.012,.085,dot(s.a,vec3(.3,.6,.1))))*(1.-beard);
     s.a*=1.-.27*smoothstep(.20,.52,dot(s.a,vec3(.3,.6,.1)))*(1.-beard); // fair skin is still darker than a white shirt
     gC=clamp(length(fwidth(N))/max(length(fwidth(vP)),1e-5)*.0125-.12,0.,1.);
-    gO=smoothstep(.068,.078,abs(vLp.x))*smoothstep(1.585,1.605,vLp.y)*(1.-smoothstep(1.70,1.72,vLp.y))*step(vLp.z,.07);
+    gO=smoothstep(.073,.085,abs(vLp.x))*smoothstep(1.595,1.615,vLp.y)*(1.-smoothstep(1.69,1.71,vLp.y))*step(vLp.z,.055);
     float rain=uAtm.z*(1.-inside(vP));
     float film=clamp(.84*s.r+.165-.042*gC,.435,.77);
     s.r=mix(film-.064*rain,.95,beard);
@@ -993,10 +1000,51 @@ void main(){
       float lado=sqrt(length(cross(dFdx(vP),dFdy(vP)))/max(abs(dFdx(vU).x*dFdy(vU).y-dFdx(vU).y*dFdy(vU).x),1e-12))/25., oit=clamp(log2(lado/.0125),0.,3.99), oi=floor(oit);
       vec4 pores=mix(texture(uDet,vec3(vU*25.*exp2(oi),16.)),texture(uDet,vec3(vU*25.*exp2(oi+1.),16.)),smoothstep(.2,.8,oit-oi));
       float blush=texture(uDet,vec3(vU*9.,16.)).a-.5;
+      // Dedicated cast sheets (layers 23..31) already bake regional 1024px pores & cavity; keep a fine micro-grain complement.
+      float heroSheet=step(22.5,vL)*step(vL,31.5);
       float skin=w*(1.-beard);
-      nt+=(pores.rg*2.-1.)*.40*skin;
-      s.r=clamp(s.r+(.60-pores.b)*.24*skin,.385,1.);
-      s.a*=(1.+(pores.b-.62)*.19*skin)*(1.+blush*skin*vec3(.05,-.048,-.046));
+      nt+=(pores.rg*2.-1.)*mix(.40,.16,heroSheet)*skin;
+      s.r=clamp(s.r+(.60-pores.b)*mix(.24,.12,heroSheet)*skin,.385,1.);
+      s.a*=(1.+(pores.b-.62)*mix(.19,.08,heroSheet)*skin)*(1.+blush*skin*vec3(.045,-.042,-.040));
+      // Real-time expression-driven micro-wrinkles & emotional flush in bind-pose head coordinates.
+      vec3 fp=vLp-vec3(0.,1.655,.123);
+      float faceFront=smoothstep(-.015,.012,fp.z)*smoothstep(-.10,-.07,fp.y)*skin;
+      if(faceFront>.01){
+        float fr=clamp(vExpr.y,0.,1.), su=clamp(-vExpr.y,0.,1.), sm=clamp(vExpr.x,0.,1.), fl=clamp(vExpr.w,0.,1.);
+        if(fr>.02){
+          // Subtle glabella "11" vertical frown furrows between the brows.
+          float gx=abs(fp.x)-.0062;
+          float gMask=exp(-gx*gx/.000014)*exp(-pow(abs(fp.y-.019)/.009,2.))*faceFront;
+          float w11=sin(fp.x*480.);
+          nt.y+=w11*fr*gMask*.16;
+          s.ao*=1.-.10*fr*gMask*max(-w11,0.);
+        }
+        if(su>.02){
+          // Delicate, natural horizontal forehead creases when raising brows (never loud stripes!).
+          float fhMask=exp(-pow(abs(fp.x)/.030,2.))*exp(-pow(abs(fp.y-.045)/.013,2.))*faceFront;
+          float wl=sin(fp.y*460.+cos(fp.x*60.)*.9);
+          nt.x+=wl*su*fhMask*.075;
+          s.ao*=1.-.035*su*fhMask*max(-wl,0.);
+        }
+        if(sm>.02){
+          // Subtle Duchenne crow's feet at outer eye corners + natural nasolabial smile crease.
+          vec2 cf=vec2(abs(fp.x)-.048,fp.y+.003);
+          float cfMask=exp(-dot(cf/vec2(.011,.010),cf/vec2(.011,.010)))*faceFront;
+          float ang=atan(cf.y,max(cf.x,.001));
+          float cr=sin(ang*14.);
+          nt.x+=cr*sm*cfMask*.11;
+          s.ao*=1.-.05*sm*cfMask*max(-cr,0.);
+          float nlD=abs(fp.x)-(.019+.42*max(-.034-fp.y,0.));
+          float nlMask=exp(-nlD*nlD/.000012)*(1.-smoothstep(-.038,-.028,fp.y))*smoothstep(-.076,-.055,fp.y)*faceFront;
+          nt.y+=sign(fp.x)*sm*nlMask*.13;
+          s.ao*=1.-.08*sm*nlMask;
+        }
+        if(fl>.02){
+          // Subtle hemoglobin blush on cheekbones & ears during strong emotion.
+          float ch=exp(-pow(abs(abs(fp.x)-.038)/.026,2.)-pow(abs(fp.y+.024)/.020,2.))*faceFront;
+          s.a*=1.+fl*ch*vec3(.045,-.030,-.032);
+        }
+      }
     }
     // Nails in millimetres on Téo's bind mesh. vLp is mirrored for the
     // second hand and the skinning moves the paint with each finger joint.
@@ -1076,18 +1124,21 @@ void main(){
     vec4 ti=mix(tc,texture(uTA,vec3(CI-q.yx*RI,vL)),1.-smoothstep(.96,1.06,r0));
     float rq=length(q), perto=1.-smoothstep(1.1,3.2,dist), pr=mix(.29,.47,max(uAtm.w,inside(vP)*.6)), borda=fwidth(rq)+.03, pupila=smoothstep(pr-borda,pr+borda,rq), an=atan(q.y,q.x+1e-5);
     s.a=ti.rgb*mix(vec3(1.),2.*vC1,ti.a);
-    // fibres, a dark rim, light gathered on the side away from the sun, the pupil wider at night
-    float fibra=.5*sin(an*41.+2.2*sin(rq*8.+an*3.))+.35*sin(an*73.+rq*11.)+.15*sin(an*17.);
+    // fibres, warm collarette ring, crisp dark limbal ring, caustic scatter away from the sun, dynamic pupil
+    float fibra=.48*sin(an*41.+2.2*sin(rq*8.+an*3.))+.34*sin(an*73.+rq*11.)+.18*sin(an*19.-rq*5.);
     fibra*=1.-smoothstep(.018,.064,fwidth(an));
-    s.a*=1.+ti.a*(.20*fibra*perto*smoothstep(pr,pr+.12,rq)*(1.-smoothstep(.8,1.,rq))+.55*smoothstep(.25,.8,rq)*max(dot(q/max(rq,.01),-sl.xy),0.)*step(0.,sl.z));
-    s.a*=mix(1.,1.-.62*smoothstep(.74,1.02,rq),ti.a); s.a*=mix(1.,mix(.03,1.,pupila),smoothstep(.4,.6,ti.a));
+    float collarette=exp(-pow(abs(rq-(pr+.16))/.085,2.))*ti.a*perto;
+    s.a*=1.+ti.a*(.24*fibra*perto*smoothstep(pr,pr+.12,rq)*(1.-smoothstep(.82,1.,rq))+.68*smoothstep(.25,.82,rq)*max(dot(q/max(rq,.01),-sl.xy),0.)*step(0.,sl.z));
+    s.a*=1.+collarette*vec3(.24,.15,.04);
+    s.a*=mix(1.,1.-.68*smoothstep(.76,1.02,rq),ti.a); s.a*=mix(1.,mix(.02,1.,pupila),smoothstep(.4,.6,ti.a));
     s.cc=1.; nt=vec2(0.);
-    // Soft occlusion from upper lid and corners; the white is never white.
-    s.a*=mix(vec3(1.),vec3(.26,.21,.19),smoothstep(.06,.50,ln.y));
-    s.a*=mix(vec3(.62,.50,.47),vec3(1.),smoothstep(-.60,-.22,ln.y));
-    s.a*=mix(vec3(.74,.54,.50),vec3(1.),max(ti.a,1.-smoothstep(.45,.90,abs(ln.x))));
-    s.a*=mix(vec3(.80,.755,.735),vec3(1.22,1.16,1.10),ti.a);
-    s.ao=mix(.34,1.,s.ao)*.93;
+    // Dynamic cast shadow from the upper lid (deepens as the eyelid blinks or squints); natural warm sclera.
+    float lidSh=clamp(vExpr.z,0.,1.);
+    s.a*=mix(vec3(1.),vec3(.24,.19,.18),smoothstep(.04-.20*lidSh,.48-.16*lidSh,ln.y));
+    s.a*=mix(vec3(.68,.55,.52),vec3(1.),smoothstep(-.62,-.20,ln.y));
+    s.a*=mix(vec3(.80,.58,.54),vec3(1.),max(ti.a,1.-smoothstep(.46,.92,abs(ln.x))));
+    s.a*=mix(vec3(.92,.89,.86),vec3(1.26,1.18,1.10),ti.a);
+    s.ao=mix(.38,1.,s.ao)*.95;
   }
   else {
     if(vK>17.5&&vK<18.5&&vC2.x>1.5) s.a=dicoCloth(floor(vC.b*3.984+.5));

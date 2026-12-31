@@ -5,11 +5,16 @@ remain Y-up throughout. UV seams get identical displacements on both sides.
 """
 import json
 import math
+import os
+import sys
 from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import herois
 
 CACHE = Path(__file__).resolve().parent / '.cache' / 'rostos'
 FIELDS = dict(pos=3, nor=3, uv=2, col=4, pbr=4, weights=4, joints=4, idx=3)
@@ -342,12 +347,113 @@ def groom(data, female):
         if len(extra[k]): data[k] = np.concatenate((data[k],np.array(extra[k])))
 
 
+def finish_hero(mesh, origin, label, marks, slot, bones):
+    data = {k: np.asarray(mesh[k], dtype=int if k in ('idx', 'weights', 'joints') else float).reshape(-1, n) for k, n in FIELDS.items()}
+    data['pos'] = (data['pos'] - origin) * 1000.0
+    data['nor'] = unit(data['nor'])
+
+    if mesh['lod'] == 0:
+        herois.refine_hero(data, label, marks)
+
+    p, n, pb, col = data['pos'], data['nor'], data['pbr'], data['col']
+    skin = (pb[:, 2] == 10) & (p[:, 1] > -140.0)
+    # Only deform brow cards (r in 156..194), never afro hair (r ~ 205)!
+    brow_cards = (pb[:, 2] == 11) & (pb[:, 0] > 155) & (pb[:, 0] < 195)
+    select = skin | (pb[:, 2] == 31) | brow_cards
+    n[select] = herois.normals_after_sculpt(p[select], n[select], label, marks)
+    p[select] += herois.sculpt_hero(p[select], label, marks)
+
+    # Keep the inside of the cheek/mouth bag behind the skin at both moustache and lower lip!
+    throat = skin & (col[:, 0] < 100)
+    p[throat, 2] -= 4.0 * smooth(6.0, 15.0, p[throat, 1] - marks[0])
+    if label == 'kenji':
+        p[throat, 2] -= 3.8 * smooth(-1.5, -6.0, p[throat, 1] - marks[0])
+
+    # Seamless split normals & AO along face <-> skull seam (eliminates diagonal cheek seam!)
+    herois.weld_face_skull_seam(data, label)
+
+    if mesh['lod'] == 0:
+        herois.build_eyes_hero(data, label, bones)
+        herois.build_mouth_hero(data, label, bones, marks)
+        herois.groom_hero(data, label, bones, marks)
+    else:
+        # Match gentle upper-lid resting drape & cornea normals on LOD 1/2
+        lid_bone = bones.index('lids')
+        lid_w = (data['weights'] * (data['joints'] == lid_bone)).sum(1) / 255.0
+        drape_amt = herois.LID_DRAPE[label]
+        eye_cx = herois.EYE_CX[label]
+        in_lid = ((pb[:, 2] == 10) | (pb[:, 2] == 31)) & (lid_w > 0.08) & (p[:, 1] > -4.0) & (p[:, 1] < 12.0)
+        if in_lid.any():
+            ux = np.abs(p[in_lid, 0]) - eye_cx
+            span = np.clip(1.0 - (ux / 11.5) ** 2, 0.0, 1.0) ** 0.8
+            p[in_lid, 1] -= drape_amt * lid_w[in_lid] * span
+        for side in (-1, 1):
+            eye = (pb[:, 2] == 16) & (p[:, 0] * side > 0)
+            ball = p[eye]
+            if len(ball) < 6:
+                continue
+            center = np.linalg.lstsq(np.column_stack((2.0 * ball, np.ones(len(ball)))), (ball * ball).sum(1), rcond=None)[0][:3]
+            normal = unit(ball - center)
+            q = ((np.array([0.0864, 0.4034]) - data['uv'][eye])[:, ::-1]) / 0.0345
+            radius = np.linalg.norm(q, axis=1)
+            inside = radius < 1.1
+            if inside.sum() >= 5:
+                basis = np.column_stack((q[inside], np.ones(inside.sum())))
+                iris = np.linalg.lstsq(basis, ball[inside], rcond=None)[0][2]
+                cornea = iris - np.array([0.0, 0.0, 9.5])
+                k = smooth(1.40, 0.65, radius)[:, None]
+                normal = unit(normal * (1.0 - k) + unit(ball - cornea) * k)
+            n[eye] = normal
+
+    p, n, pb, col, faces = data['pos'], data['nor'], data['pbr'], data['col'], data['idx']
+    head_skin = herois.face_mask_of(data, label) | herois.skull_mask_of(data, label)
+    # Include both regular hair (<155) and afro hair (>195) as AO occluders, excluding brow cards (~180)
+    hair = (pb[:, 2] == 11) & ((pb[:, 0] < 155) | (pb[:, 0] > 195))
+
+    # Remap face + skull/ears onto dedicated 1024x1024 cast sheet (23..31)
+    herois.remap_hero_uvs(data, label)
+
+    if mesh['lod'] == 0:
+        # High-resolution raytraced AO across the full head (baked into strip 2!)
+        occluders = (pb[:, 2] == 10) | hair | (pb[:, 2] == 16)
+        occ = occlusion(p, n, faces[occluders[faces].all(axis=1)], head_skin)
+        col[head_skin, 3] = np.clip(255.0 * (0.88 + 0.12 * occ[head_skin]), 180.0, 255.0)
+        herois.export_bake_packet(data, label, marks, occ, CACHE / f'{label}-bake.npz')
+    else:
+        col[head_skin, 3] = 240.0
+
+    herois.apply_hero_vertex_complexion(p, n, col, pb, label, marks)
+
+    data['pos'] = data['pos'] * 0.001 + origin
+    if mesh['lod'] == 0:
+        model = bpy.data.meshes.new(label)
+        model.from_pydata(data['pos'].tolist(), [], data['idx'].tolist())
+        model.update()
+        model.normals_split_custom_set_from_vertices(data['nor'].tolist())
+        obj = bpy.data.objects.new(label, model)
+        bpy.context.collection.objects.link(obj)
+        obj.rotation_euler.x = math.pi / 2
+        obj.location.x = (slot - 4) * 0.85
+    for k, v in data.items():
+        if k in ('col', 'pbr'):
+            v = np.clip(np.rint(v), 0, 255).astype(int)
+        mesh[k] = v.ravel().tolist()
+    print('HERO', label, mesh['lod'], len(data['pos']), len(data['idx']))
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
+only = set(os.environ.get('ONLY', '').split(',')) - {''}
 for slot, name in enumerate(json.loads((CACHE / 'cast.json').read_text('utf-8'))):
-    doc = json.loads((CACHE / (name+'.json')).read_text('utf-8'))
+    if only and name not in only:
+        continue
+    doc = json.loads((CACHE / (name + '.json')).read_text('utf-8'))
     origin = np.array(doc['extras']['joints']['lids'])
     marks = landmarks(doc, origin)
+    bones = doc['extras']['bones']
     for mesh in doc['meshes']:
-        finish(mesh, origin, name, marks, slot)
-    (CACHE / (name+'-final.json')).write_text(json.dumps(doc,separators=(',',':'),allow_nan=False),'utf-8')
+        if name in herois.HERO_LAYER:
+            finish_hero(mesh, origin, name, marks, slot, bones)
+        else:
+            finish(mesh, origin, name, marks, slot)
+    (CACHE / (name + '-final.json')).write_text(json.dumps(doc, separators=(',', ':'), allow_nan=False), 'utf-8')
 bpy.ops.wm.save_as_mainfile(filepath=str(CACHE / 'Rostos.blend'), compress=True)

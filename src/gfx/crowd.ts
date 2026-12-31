@@ -30,7 +30,19 @@ export class Crowd extends BatchBase {
   release(i: number) { if (i < 0 || !this.lods[i]) return; this.solta(i); this.lods[i] = null; this.vis[i] = 0; this.free.push(i); }
   /** Colours of skin, hair, top, bottom, shoes, accessories and eyes (kinds 10..16); `o` overrides the model's own as 0xRRGGBB. */
   dress(i: number, d: RigDef, o: Outfit = {}) { for (let s = 0; s < 7; s++) { const c = o[s + 10], k = (i * ROW + COLS + s) * 4, v = c === undefined ? d.slots[s] : [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]; for (let j = 0; j < 3; j++) this.data[k + j] = lin(v[j]); this.data[k + 3] = 1; } }
-  put(i: number, r: Rig) { if (i < 0) return; r.write(this.data, i * ROW * 4); this.pos[i * 3] = r.root.x; this.pos[i * 3 + 1] = r.root.y + r.P[1]; this.pos[i * 3 + 2] = r.root.z; }
+  put(i: number, r: Rig, expr?: readonly [number, number, number, number]) {
+    if (i < 0) return;
+    r.write(this.data, i * ROW * 4);
+    if (expr) {
+      // Four spare outfit-slot alphas (skin 90, bottom 93, shoes 94, acc 95) carry live facial expression weights.
+      const k = (i * ROW + COLS) * 4;
+      this.data[k + 3] = 1 + expr[0];
+      this.data[k + 15] = 1 + expr[1];
+      this.data[k + 19] = 1 + expr[2];
+      this.data[k + 23] = 1 + expr[3];
+    }
+    this.pos[i * 3] = r.root.x; this.pos[i * 3 + 1] = r.root.y + r.P[1]; this.pos[i * 3 + 2] = r.root.z;
+  }
   private esp: number[] = [];
   /** People seen in a mirror: copies of their rows that the shader turns around on the plane U.uEsp. */
   espelha(src: number[]) {
