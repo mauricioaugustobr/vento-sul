@@ -1,0 +1,96 @@
+/* Classifieds and dealership share the same sports-car listing. */
+.classificados .resumo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.classificados .resumo .cashline{white-space:nowrap;font-size:calc(22px*var(--k))}
+.classificados .resumo .dim{font-size:calc(15px*var(--k))}
+#ui .aba.destaque{background:#ffc83d18!important;color:var(--way)!important}
+#ui .aba.destaque.on,#ui .destaque[aria-pressed=true]{background:var(--way)!important;color:var(--deep)!important}
+#ui .esportes .oferta-sport{
+  display:grid!important;grid-template-columns:39% minmax(0,1fr);grid-template-rows:auto auto;
+  gap:4px 10px;padding:12px 2px!important;text-align:left
+}
+#ui .esportes .oferta-sport img{
+  grid-row:1 / 3;width:100%;height:auto;aspect-ratio:2;
+  border-radius:7px;background:linear-gradient(170deg,#b3c9d0,#f2f3e8 57%,#a8c0c8)
+}
+.esportes .oferta-sport .in>span{font-weight:700}
+.esportes .oferta-sport .in{align-self:end}
+.esportes .oferta-sport b{align-self:start}
+@media(max-height:500px) and (min-width:600px){
+  #ui .classificados .categorias{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .classificados .categorias .aba:nth-child(2){grid-column:span 2}
+  .classificados .items.esportes{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+}
+
+.page.esportivo{
+  background:rgba(4,18,25,.84);overflow:auto;display:flex;
+  padding:calc(12px + var(--st)) calc(14px + var(--sr)) calc(12px + var(--sb)) calc(14px + var(--sl))
+}
+.esportivo section{
+  display:grid;grid-template-columns:1.2fr 1fr;width:min(920px,100%);margin:auto;
+  border-radius:18px;overflow:hidden;background:var(--deep);box-shadow:0 12px 70px #051b2488
+}
+.esportivo header{
+  grid-column:1/-1;display:flex;align-items:center;gap:12px;background:var(--panel);padding:8px 22px 8px 10px
+}
+.esportivo header span,.esportivo nav span,.esportivo .modelo>span{
+  font:600 calc(19px*var(--k))/1 var(--num);letter-spacing:.03em
+}
+.esportivo header span{margin-left:auto;color:var(--mist)}
+.esportivo button{
+  display:flex;justify-content:center;align-items:center;min-width:44px;min-height:44px;
+  border-radius:10px;background:var(--panel2);text-align:center;font-weight:700
+}
+.esportivo button:not(:disabled):is(:hover,:focus-visible){filter:brightness(1.18)}
+.esportivo button:disabled{opacity:.44;cursor:default}
+.esportivo .estudio{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
+  background:radial-gradient(ellipse farthest-side at 46% 76%,#20415866,transparent 85%) center 56%/80% 19% no-repeat,
+    linear-gradient(166deg,#92aeb6,#faf6e9 52%,#bfced0 67%,#829ca8)
+}
+.esportivo .estudio img{
+  position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);
+  width:96%;height:68%;object-fit:contain;filter:drop-shadow(0 12px 6px #061c2b40)
+}
+.esportivo nav{
+  display:flex;align-items:center;gap:14px;justify-content:center;position:absolute;bottom:16px;color:var(--deep)
+}
+.esportivo nav button{background:#f6fafaf0}
+.esportivo nav span{min-width:3.4em;text-align:center}
+.esportivo .modelo{padding:28px 26px;align-self:center;overflow-wrap:anywhere}
+.esportivo .modelo>span{color:var(--way)}
+.esportivo h2{font:700 calc(clamp(30px,4vw,42px)*var(--k))/1.05 var(--num)}
+.esportivo p,.esportivo .dados{color:var(--mist);font-size:calc(15px*var(--k));line-height:1.25}
+.esportivo .dados{
+  display:flex;justify-content:space-around;align-items:center;text-align:center;
+  border-block:1px solid #eef5f024;margin:18px 0;padding:12px 0
+}
+.esportivo .dados span{flex:1}
+.esportivo .dados span + span{border-left:1px solid #eef5f024}
+.esportivo b{display:block;color:var(--foam);font:600 calc(25px*var(--k))/1.05 var(--num)}
+.esportivo .modelo>b{color:var(--way);font-size:calc(30px*var(--k))}
+.esportivo .acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 8px}
+.esportivo .teste{background:var(--way);color:var(--deep)}
+.esportivo .acoes button{padding:5px;overflow-wrap:anywhere;line-height:1.15}
+.esportivo .aviso{font-size:calc(14px*var(--k))}
+@media(max-width:579px){
+  .esportivo section{grid-template-columns:minmax(0,1fr);max-width:420px}
+  .esportivo .estudio{height:clamp(165px,31vh,260px)}
+  .esportivo .modelo{padding:15px 20px}
+  .esportivo .dados{margin:10px 0;padding:8px 0}
+  .esportivo nav{bottom:6px}
+  .esportivo .estudio img{top:38%}
+}
+@media(max-height:490px) and (min-width:580px){
+  .page.esportivo{padding-block:calc(4px + var(--st)) calc(4px + var(--sb))}
+  .esportivo section{grid-template-columns:1fr 1fr;max-width:840px}
+  .esportivo header{padding:3px 14px 3px 6px}
+  .esportivo button{min-height:38px}
+  .esportivo .modelo{padding:8px 14px}
+  .esportivo .modelo>span{float:right;line-height:1.6}
+  .esportivo .dados{margin:8px 0;padding:6px 0}
+  .esportivo b{font-size:calc(20px*var(--k))}
+  .esportivo .modelo>b{font-size:calc(24px*var(--k))}
+  .esportivo .acoes{margin:7px 0}
+  .esportivo nav{bottom:8px}
+  .esportivo .estudio img{top:39%}
+}

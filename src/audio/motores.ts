@@ -1,5 +1,7 @@
 // Escolhas de motorização para os carros do jogo. As rotações e as
 // ressonâncias são ajustes de jogo, não medições de motores de fábrica.
+import { ESPORTIVOS } from '../physics/esportivos.ts';
+
 type Familia = 'aspirado' | 'multivalvulas' | 'turbo' | 'diesel' | 'turbodiesel' | 'boxer' | 'carburado' | 'eletrico';
 export interface MotorBR {
   familia: Familia; litros: number; cyl: number; idle: number; red: number;
@@ -138,3 +140,19 @@ export const MOTORES: Record<string, MotorBR> = {
   br110: perfil('aspirado',      2.0, 4, 850, 6100,  68,  427, .51,  .86), // Quantum
   br111: { ...perfil('eletrico', 0.0, 0,   0,16000,   0,    0, .00,  .92), rotor2: .846 }, // BYD Seal AWD
 };
+
+// The worker synthesises each car on demand. Intake resonance follows
+// engine dimensions, while the exhaust pulse pattern follows the banks.
+for (const {id, motor, litros, cyl, red, m, hp} of ESPORTIVOS) {
+  if (motor==='eletrico') {
+    MOTORES[id]={...perfil(motor,0,0,0,red,0,0,0,red/20000),rotor2:.74+hp/10000};
+    continue;
+  }
+  const tipo=motor==='hibrido'?'turbo':motor;
+  const idle=Math.round(760+(red-6800)*.063);
+  const escape=Math.round(52+red/174-litros*4.7);
+  const admissao=Math.round(red/12+hp/15-m/32);
+  const aspereza=tipo==='boxer'?.48:tipo==='turbo'?.21:.35;
+  const timbre=red/7900*Math.sqrt(6/cyl);
+  MOTORES[id]=perfil(tipo,litros,cyl,idle,red,escape,admissao,aspereza,timbre);
+}

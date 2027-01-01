@@ -189,10 +189,34 @@ export class Cam {
     this.snapT -= dt; this.fov += (fov - this.fov) * damp(pl.aiming ? 14 : 5, dt); this.apply(this.fov, roll, dt);
   }
   /** Where the eyes are in the vehicle, evened out so that the body may move and the picture does not. */ private olhoL = new Vector3(); private doVolante: Auto | null = null; private vy = 0; private vp = 0;
+  private anteriorV = new Vector3();
+  private inercia = new Vector3();
+  /** A restrained head, not a rigid extension of the chassis. Work with
+   * velocity changes, so an origin shift cannot jolt the camera. */
+  private apoio(a:Auto, dt:number, entrou:boolean) {
+    const b=a.v.b, v=this.anteriorV, offset=this.inercia;
+    if(entrou || a.kind!=='carro'||a.v.rail||!this.g.set.shake) {
+      offset.set(0,0,0);
+    } else if (dt>0) {
+      const x=(b.v.x-v.x)/dt,y=(b.v.y-v.y)/dt,z=(b.v.z-v.z)/dt;
+      const filtra=damp(6.5,dt), intensidade=Math.min(1,this.g.set.shake);
+      // Body-frame acceleration in g, including braking, cornering and
+      // vertical impacts. Keep the eye inside the seat's head clearance.
+      const lateral=clamp(-(x*b.l.x+y*b.l.y+z*b.l.z)/9.81,-1,1);
+      const frente=clamp(-(x*b.f.x+y*b.f.y+z*b.f.z)/9.81,-1,1);
+      const vertical=clamp(-(x*b.u.x+y*b.u.y+z*b.u.z)/9.81,-1,1);
+      offset.x=lerp(offset.x,lateral*.027*intensidade,filtra);
+      offset.y=lerp(offset.y,vertical*.012*intensidade,filtra);
+      offset.z=lerp(offset.z,frente*.036*intensidade,filtra);
+    }
+    v.set(b.v.x,b.v.y,b.v.z);
+    return offset;
+  }
   /** At the wheel: hands, dashboard and road in one picture. The mouse looks around for a moment, then the eyes go back to the road. */
   private aoVolante(a: Auto, dt: number, look: { x: number; y: number }, voa: boolean, heading: number, air: boolean) {
+    const apoio=this.apoio(a,dt,this.doVolante!==a);
     const g = this.g, me = g.player.me, b = a.v.b, k = a.kind; me.headPos(v3 as unknown as Vec); const dx = v3.x - a.p.x, dy = v3.y - a.p.y, dz = v3.z - a.p.z, X = dx * b.l.x + dy * b.l.y + dz * b.l.z, Z = dx * b.f.x + dy * b.f.y + dz * b.f.z, Y = Math.min(dx * b.u.x + dy * b.u.y + dz * b.u.z, forro(a.id, X, Z) - 0.155), o = this.olhoL; if (this.doVolante !== a) { this.doVolante = a; o.set(X, Y, Z); this.vy = this.vp = 0; } else { const q = damp(k === 'moto' ? 9 : 3.5, dt); o.x += (X - o.x) * q; o.y += (Y - o.y) * q; o.z += (Z - o.z) * q; }
-    a.at(o.x, o.y + (k === 'moto' ? 0.07 : 0.035), o.z + (k === 'moto' ? 0.02 : -0.07), v3 as unknown as Vec); this.pos.copy(v3); if (voa) { this.aimAt(this.back ? this.yaw + Math.PI : this.yaw, this.pitch); } else {
+    a.at(o.x + apoio.x, o.y + apoio.y + (k === 'moto' ? 0.07 : 0.035), o.z + apoio.z + (k === 'moto' ? 0.02 : -0.07), v3 as unknown as Vec); this.pos.copy(v3); if (voa) { this.aimAt(this.back ? this.yaw + Math.PI : this.yaw, this.pitch); } else {
       this.vy = clamp(this.vy - look.x, -2.3, 2.3); this.vp = clamp(this.vp - look.y, -0.7, 0.7); if (this.idle > 1.1) { const q = damp(3.4, dt); this.vy -= this.vy * q; this.vp -= this.vp * q; } const curva = air ? 0 : clamp(a.steer, -1, 1) * (k === 'moto' ? 0.1 : 0.16), rel = this.vy + curva + (this.back ? Math.PI : 0), p = this.vp - (k === 'moto' ? 0.5 : air ? 0.12 : 0.17), cp = Math.cos(p), lx = Math.sin(rel) * cp, ly = Math.sin(p), lz = Math.cos(rel) * cp; this.dir.set(b.l.x * lx + b.u.x * ly + b.f.x * lz, b.l.y * lx + b.u.y * ly + b.f.y * lz, b.l.z * lx + b.u.z * ly + b.f.z * lz).normalize(); this.yaw = wrapPi(heading + this.vy); this.pitch = Math.asin(clamp(this.dir.y, -1, 1)); }
     this.look.copy(this.pos).add(this.dir); this.rollA = Math.atan2(-b.l.y, b.u.y) * (k === 'moto' ? 0.75 : 0.95); this.fov += ((k === 'moto' ? 88 : clamp(g.set.fov + 10, 62, 80)) - this.fov) * damp(8, dt); if (a.v.speedAbs > 30 && !air) this.sh = Math.max(this.sh, (a.v.speedAbs - 30) * 0.0016 * g.set.shake); this.apply(this.fov, this.rollA, dt);
   }

@@ -7,7 +7,7 @@ import { Input } from '../src/core/input.ts';
 import { DEFAULTS, PRESETS, type Settings } from '../src/core/settings.ts';
 import { Game } from '../src/game/game.ts';
 import { parseGLB, type Geo } from '../src/gfx/glb.ts';
-import { FROTA } from '../src/physics/frota.ts';
+import { FROTA_COMPLETA as FROTA } from '../src/physics/esportivos.ts';
 import { Layout } from '../src/world/layout.ts';
 import { RoadNet } from '../src/world/roads.ts';
 import { Terrain } from '../src/world/terrain.ts';
@@ -24,7 +24,7 @@ const streaming = new Set(FROTA.map(c => c.id));
 
 /** A city only needs the distant body. The camera tests also inspect the
  * steering column. Keep the actual decoded geometry of those two parts,
- * without retaining the loader closures over 110 compressed files. */
+ * without retaining the loader closures over the compressed fleet. */
 async function carsForTests(cars: Map<string, Geo>) {
   for (const id of [...CARS, 'wheels']) for (const g of await glb('v/' + id + '.glb')) {
     const key = (id === 'wheels' ? 'w_' : id + '/') + g.name + '.' + g.lod;

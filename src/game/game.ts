@@ -241,7 +241,7 @@ export class Game {
   draw(dt: number) {
     const p = this.pipe; if (!p) return;
     const current = this.player.auto?.v;
-    painel(current?.spec.evBase ? current as Car : null, this.set.units);
+    painel(current?.spec.evBase || current?.spec.esportivo ? current as Car : null, this.set.units);
     const t0 = now(), c = p.cam, px = (2 * Math.tan((c.fov * Math.PI) / 360)) / p.size.y, f = this.player.pos, air = this.player.auto && (this.player.auto.kind === 'aviao' || this.player.auto.kind === 'heli'); p.focus.set(f.x, f.y, f.z); if (this.cam.shot || this.cam.free) p.focus.set(c.position.x + this.cam.dir.x * 8, c.position.y, c.position.z + this.cam.dir.z * 8); p.probePos.set(f.x, f.y + (air ? 2 : 1.6), f.z); this.view.update(this.time, dt, px); (this.beacon ??= new Beacon(this)).update(); this.fx.update(dt, px, this.env.rain * (this.cam.under ? 0 : 1), this.cam.vel); this.crowd.touch(); this.fleet.touch(); this.props.touch(); this.predios.touch(); this.ground(dt); p.lamp = this.view.hero(p.focus.x, p.focus.y, p.focus.z, this.env.night);
     const u = p.final.uniforms, me = this.player.me, G = u.uG.value as { z: number; w: number }; G.z = this.cam.under; const low = this.player.me.dead ? 1 : sat((28 - me.hp) / 28); G.w += (low * 0.75 - G.w) * 0.08; p.render((this.expo = this.env.exposure * (1 + 0.3 * this.shade * (1 - this.env.night))), this.ter.shore(p.cam.position.x, p.cam.position.z)); this.timing.draw += (now() - t0 - this.timing.draw) * 0.05;
   }

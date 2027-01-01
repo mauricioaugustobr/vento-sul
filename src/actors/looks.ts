@@ -1,6 +1,6 @@
 // Wardrobe of the city: who lives where, what they wear and what colour their cars are.
 import type { Outfit } from '../gfx/crowd.ts';
-import { FROTA } from '../physics/frota.ts';
+import { FROTA_COMPLETA as FROTA } from '../physics/esportivos.ts';
 import { CIDADE } from '../world/map.ts';
 type Rnd = () => number;
 const pick = <T,>(l: readonly T[], r: Rnd): T => l[(r() * l.length) | 0];
@@ -26,6 +26,7 @@ const PAINT: [number, number][] = [[0xe9e9e6, 5], [0xb9bcbf, 5], [0x25272a, 4], 
 const catalogo = new Map<string, (typeof FROTA)[number]>(FROTA.map(v => [v.id, v]));
 export function paint(id: string, r: Rnd): [number, number] {
   const carro = catalogo.get(id);
+  if (carro?.tipo === 'esportivo') return [weighted(HOT, r), 0x191e24];
   if (carro?.tipo === 'classico') return [weighted(POP, r), 0xf0ece0];
   if (carro?.tipo === 'van') id = 'carreto';
   else if (carro && carro.ano < 2000) return [weighted(OLD, r), 0x1c1c1e];
@@ -42,13 +43,13 @@ function base(zone: string, cls: string): Mix {
 // motorcycles, or the electrician's ladder car. Parked and moving cars
 // draw from the same distribution, with just one random draw per model.
 const locais: Record<string, Record<string, number>> = {
-  orla: { suv: 2.4, sedan: 1.5, classico: 1.6, van: .35, compacto: .65 },
-  centro: { sedan: 1.8, van: 2, compacto: 1.2 },
+  orla: { esportivo: 4, suv: 2.4, sedan: 1.5, classico: 1.6, van: .35, compacto: .65 },
+  centro: { esportivo: 1.8, sedan: 1.8, van: 2, compacto: 1.2 },
   velha: { classico: 4, perua: 1.6 },
-  morro: { compacto: 1.9, perua: 1.4, suv: .4, van: .5 },
-  porto: { van: 8, picape: 5, sedan: .5, compacto: .55 },
-  rod: { picape: 2, suv: 1.7, sedan: 1.4, classico: .4 },
-  terra: { picape: 6, suv: 3, sedan: .35, van: .3, compacto: .6 },
+  morro: { esportivo: .12, compacto: 1.9, perua: 1.4, suv: .4, van: .5 },
+  porto: { esportivo: .25, van: 8, picape: 5, sedan: .5, compacto: .55 },
+  rod: { esportivo: 2.4, picape: 2, suv: 1.7, sedan: 1.4, classico: .4 },
+  terra: { esportivo: .05, picape: 6, suv: 3, sedan: .35, van: .3, compacto: .6 },
 };
 const misturas = new Map<string, Mix>(), comuns = new Set(['marujo', 'pipoca', 'jangada', 'boiadeiro', 'carreto', 'joaninha']);
 export function model(zone: string, cls: string, r: Rnd): string {

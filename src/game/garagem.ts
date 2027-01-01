@@ -122,6 +122,7 @@ export function garagem(g: Game, d: Director, im: Imovel): Shop {
   const entrada = (v: Auto, p: Spot, numero: number): Item => {
     const troca = !g.garage.has(v) && v.stolen, price = troca ? placas(v) : 0;
     const bloqueio = (): Txt | undefined => {
+      if (v.tag === 'teste') return ['Test drive', 'Test drive', 'Prueba de manejo'];
       if (v.kit === 'patrol' || v.role === 'policia') return ['Viatura não dá', 'Not a patrol car', 'Una patrulla no'];
       if (!pode() || !terrestre(v.id) || v.tag === 'missao' || v.gone || v.v.broken || v.v.speedAbs > 2.5 || v.driver !== P.me) return AGORA_NAO;
       if (indice(numero) >= 0 || !livre(g, p, v)) return OCUPADA;

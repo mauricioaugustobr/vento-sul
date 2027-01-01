@@ -1,7 +1,7 @@
 // Sounds that go on: engines, tyres, wind, rain, sea, city, birds, sirens. Each one repeats without a seam.
 import { SR, brown, buf, env, filt, fin, modes, nz, put, ring, rnd, rr, seam, tone, verb, white, type Buf } from './dsp.ts';
 import type { MotorBR } from './motores.ts';
-import { assobio, ronco } from './ronco.ts';
+import { assobio, eixoHibrido, ronco } from './ronco.ts';
 
 const TAU = Math.PI * 2;
 /** Slow random curve between 0 and 1 with about `per` changes per second. */
@@ -36,6 +36,7 @@ const wail = (T: number, f: (u: number) => number, two = 0): Buf => { const n = 
 
 export const LOOPS: Record<string, () => Buf> = {
   compressor: assobio,
+  hibrido: eixoHibrido,
   derrapa: () => { const T = 1.9, x = white(T), n = x.length, a = filt(x.slice(), 'bp', 940, 9), b = filt(x.slice(), 'bp', 1420, 8), c = filt(x.slice(), 'bp', 640, 5), d = drift(n, 7), o = new Float32Array(n); let p = 0; for (let i = 0; i < n; i++) { p += (760 + 210 * d[i] + 26 * Math.sin(i * 0.012)) / SR; const s = (p % 1) * 2 - 1; o[i] = a[i] * 5 + b[i] * 3 + c[i] * 2.4 + s * 0.5 * (0.6 + 0.4 * d[i]) + x[i] * 0.05; } return seam(filt(filt(o, 'bp', 1050, 0.6), 'lp', 3800), 0.3, 0.8); },
   cascalho: () => { const T = 1.8, o = filt(white(T), 'lp', 900, 0.7), d = drift(o.length, 14); for (let i = 0; i < o.length; i++) o[i] *= 0.6 + 0.8 * d[i]; for (let i = 0; i < 260; i++) put(o, nz(0.03, rr(0.002, 0.007), 'bp', rr(1300, 4200), 1.8), rnd() * (T - 0.05), rr(0.1, 0.5)); return seam(o, 0.3); },
   rolagem: () => { const o = filt(filt(brown(2.4), 'hp', 70), 'lp', 900, 0.6); return seam(o, 0.4); }, ar: () => { const x = filt(filt(white(4.4), 'lp', 1500, 0.6), 'hp', 170), d = drift(x.length, 3); for (let i = 0; i < x.length; i++) x[i] *= 0.7 + 0.5 * d[i]; return seam(x, 0.6); },

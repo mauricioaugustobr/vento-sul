@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { make } from '../src/audio/make.ts';
 import { MOTORES, giros } from '../src/audio/motores.ts';
-import { FROTA } from '../src/physics/frota.ts';
+import { FROTA_COMPLETA as FROTA } from '../src/physics/esportivos.ts';
 import { Audio } from '../src/core/audio.ts';
 import type { Game } from '../src/game/game.ts';
 
@@ -57,6 +57,14 @@ it('o elétrico parte sem lenta e o compressor dos turbos é uma camada separada
   const { out } = make({ id: 2, kind: 'loop', name: 'compressor' });
   expect(out[0].some(x => x > .2)).toBe(true);
   expect(out[0].every(Number.isFinite)).toBe(true);
+});
+
+it('mantém a assistência elétrica dos híbridos independente das trocas de marcha', () => {
+  const { out:[x], rate } = make({ id:3, kind:'loop', name:'hibrido' });
+  expect(x.length).toBe(rate);
+  expect(x.some(v => v > .25)).toBe(true);
+  expect(x.every(v => Math.abs(v) < .7)).toBe(true);
+  expect(Math.abs(x[x.length-1] - x[0])).toBeLessThan(.09);
 });
 
 it('limita os motores gerados em memória sem expulsar sons dos carros antigos', () => {

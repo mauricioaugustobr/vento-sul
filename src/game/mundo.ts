@@ -250,6 +250,17 @@ export class Mundo {
     const estado:Continuidade={p:this.posicao(),yaw:a?a.v.b.yaw():P.me.yaw};
     if(bilhete)estado.bilhete={...bilhete};
     else if(a)estado.veiculo=motorista(g,a);
+    // A roadside stop is still part of a test drive. A save made on foot
+    // resumes at the wheel so the loan isn't lost between two cities.
+    else if(this.exterior&&P.lastAuto?.tag==='teste'){
+      const ultimo=P.lastAuto;
+      if(!ultimo.gone&&!ultimo.locked&&!ultimo.v.broken&&!ultimo.v.dead){
+        const p=ultimo.v.b.p;
+        estado.p={x:this.origem.x+p.x,y:p.y,z:this.origem.z+p.z};
+        estado.yaw=ultimo.v.b.yaw();
+        estado.veiculo=motorista(g,ultimo);
+      }
+    }
     if(guia){
       const {rota,...rest}=guia;
       estado.guia={...rest,cidades:rota?.trechos.length?rota.cidades.map(q=>q.id):undefined};

@@ -53,6 +53,19 @@ describe('luz e sombra nas ruas', () => {
     }
   });
 
+  it('preserva detalhes dos carros e a profundidade da pista longe da origem', () => {
+    // WebGL usa float32. No km 100, somar 2 mm ao mundo antes de subtrair
+    // a câmera já basta para fundir uma lente com a carroceria.
+    const f = Math.fround, km = f(100_000), eye = f(km - 4), lens = f(.002);
+    expect(f(km + lens)).toBe(km);
+    expect(f(lens + f(km - eye)) - f(km - eye)).toBeCloseTo(lens, 6);
+    expect(G.OBJ_VERT).toContain('R*pos+(M[3].xyz-cameraPosition)');
+    for (const stage of [G.GROUND_VERT, G.TERRAIN_VERT, G.LEAF_VERT, G.WATER_VERT, G.SIGN_VERT, G.GRASS_VERT, G.SPR_VERT]) {
+      expect(stage).toContain('mat3(viewMatrix)*(p-cameraPosition)');
+      expect(stage).toContain('gl_Position=worldClip(');
+    }
+  });
+
   it('encaixa a sombra nos eixos e limpa os pneus quando um pedestre reutiliza a vaga', () => {
     const contact = new Contact(1), m = MODEL.vendaval;
     const tire = contact.mesh.geometry.getAttribute('iTire');

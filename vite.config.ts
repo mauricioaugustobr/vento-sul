@@ -3,7 +3,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { publicacao } from './tools/publicacao.ts';
 import { faz, lista } from './tools/leves.ts';
 import { frota } from './tools/frota.ts';
-import { FROTA } from './src/physics/frota.ts';
+import { FROTA_COMPLETA as FROTA } from './src/physics/esportivos.ts';
 
 /** The font packages bring an old format (woff) and alphabets that no text of the game uses; every browser that can run the game reads woff2. */
 const slimFonts = (): Plugin => ({

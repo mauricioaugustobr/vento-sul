@@ -96,6 +96,12 @@ class Motor {
       }
       const lp = (700 + 2600 * u + (1500 + 6500 * u) * power) * lpAll * (mine && closed ? .6 : 1) + 160;
       for (let i = 0; i < 3; i++) this.e[i].set(g * w[i], pan, clamp((rpm / B[i]) * dop, .25, 3), lp, shift ? .018 : .045);
+      if (spec.esportivo?.eletrico) {
+        const active = on && (v as Car).box.gear > 0;
+        const assist = L * smooth(.5, 5, v.speedAbs) * (1 - .6 * smooth(25, 65, v.speedAbs));
+        const rate = clamp(v.speedAbs / 24, .20, 3.8) * dop;
+        this.loop('hibrido').set(active ? level * assist * .065 : 0, pan, rate, 4100 * lpAll + 250, .04);
+      }
       if (p && temTurbo(p)) {
         const goal = on ? power * smooth(.18, .67, u) : 0;
         this.pressao += (goal - this.pressao) * Math.min(1, dt * (goal > this.pressao ? 5 : 8));
@@ -172,8 +178,8 @@ export class Audio {
     if (!k.startsWith('voz:')) this.bank.set(k, L);
     // Seven vehicles in earshot plus recently heard ones. A live source keeps
     // its own buffer even after eviction, so traffic never cuts off mid-note.
-    if (k.startsWith('motor:m_br')) {
-      const cars = [...this.bank.keys()].filter(n => n.startsWith('motor:m_br'));
+    if (/^motor:m_(br|sp)\d+$/.test(k)) {
+      const cars = [...this.bank.keys()].filter(n => /^motor:m_(br|sp)\d+$/.test(n));
       if (cars.length > 16) this.bank.delete(cars[0]);
     }
     const w = this.wait.get(k); this.wait.delete(k); w?.forEach((f) => f(L));

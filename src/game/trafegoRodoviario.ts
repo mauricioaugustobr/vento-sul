@@ -2,10 +2,11 @@
 // in town. The route and following distance stay in world metres, including
 // across a change of the physics origin.
 import type { Auto } from '../actors/auto.ts';
-import { paint } from '../actors/looks.ts';
+import { paint, weighted } from '../actors/looks.ts';
 import { APARELHO } from '../core/aparelho.ts';
 import { clamp, Rng, wrapPi } from '../core/math.ts';
 import type { Car } from '../physics/car.ts';
+import { ESPORTIVOS } from '../physics/esportivos.ts';
 import { MODEL } from '../physics/specs.ts';
 import { RAPIER, type Vec } from '../physics/world.ts';
 import { naRodovia } from '../world/leito.ts';
@@ -20,6 +21,7 @@ type Motorista={
   v:number; limite:number; trecho?:Curva; parada:number; pago?:number;
 };
 const leves=['marujo','pipoca','jangada','boiadeiro','vendaval','trovao','relampago'];
+const esportivos=ESPORTIVOS.map(q=>[q.id,q.peso] as const);
 const carga=['estradeiro','circular','carreto','boiadeiro','apressado','joaninha','hum','jangada'];
 const faixas=[4,-8,-4,8];
 const raio=62;
@@ -178,7 +180,11 @@ export class TrafegoRodoviario {
       if(this.carros.filter(o=>o.sentido*o.faixa===lado).length>=max)continue;
       // The scheduled bus has a fixed line and uses the inner lane.
       if(g.mundo.bilhete&&faixa===4)continue;
-      const modelos=faixa===4?leves:carga,id=modelos[rng.int(modelos.length)];
+      // Um único sorteio mantém o espaçamento e a sequência de tráfego da rodovia.
+      const sorteio=rng.next(), chance=.14;
+      const id=faixa!==4?carga[Math.floor(sorteio*carga.length)]
+        :sorteio<chance?weighted(esportivos,()=>sorteio/chance)
+        :leves[Math.floor((sorteio-chance)*leves.length/(1-chance))];
       const grande=MODEL[id].L>6;
       const frente=rng.next()<.68?-sentido:sentido;
       const d=rng.range(125,320),m0=pista.m+frente*d;

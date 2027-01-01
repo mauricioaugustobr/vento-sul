@@ -13,6 +13,7 @@ import { Fleet, Look, painel } from '../src/gfx/fleet.ts';
 import { U } from '../src/gfx/materials.ts';
 import type { Car } from '../src/physics/car.ts';
 import { parseGLB, type Geo } from '../src/gfx/glb.ts';
+import { ESPORTIVOS, FROTA_COMPLETA } from '../src/physics/esportivos.ts';
 import { FROTA } from '../src/physics/frota.ts';
 import { SPEC } from '../src/physics/specs.ts';
 import { frota } from '../tools/frota.ts';
@@ -152,17 +153,18 @@ it('mantém as especialidades de cada bairro e põe todos os novos veículos nas
   for (const id of ['taxi', 'hum', 'magrela', 'circular', 'ferrao']) expect(vistos.has(id)).toBe(true);
 });
 
-it('oferece os 111 carros e mantém a garagem antiga no mesmo formato', () => {
+it('oferece os 111 carros brasileiros e os 30 esportivos e mantém a garagem antiga no mesmo formato', () => {
   const buyCar = vi.fn(() => true), save = fresh();
   const shop = veiculos({} as Game, { buyCar } as unknown as Director, 'terra'), all = shop.items();
   const tabs = shop.abas!.slice(1).flatMap((_, i) => shop.items(i + 1));
   expect(FROTA).toHaveLength(111);
   expect(new Set(CARS).size).toBe(CARS.length);
   expect(all.map(i => i.pic).sort()).toEqual(tabs.map(i => i.pic).sort());
-  expect(all).toHaveLength(FROTA.length + 16);
+  expect(ESPORTIVOS).toHaveLength(30);
+  expect(all).toHaveLength(FROTA_COMPLETA.length + 16);
   expect(all.every((item, i) => i === 0 || item.price >= all[i - 1].price)).toBe(true);
   for (const item of all) expect(statSync('public/' + item.pic).size).toBeGreaterThan(100);
-  for (const { id, preco, ano } of FROTA) {
+  for (const { id, preco, ano } of FROTA_COMPLETA) {
     expect(CARS).toContain(id);
     expect(SPEC[id].kind).toBe('carro');
     const item = all.find(i => i.pic === 'assets/classificados/' + id + '.webp')!;
@@ -215,17 +217,17 @@ it('sincroniza o mostrador do Seal com velocidade, unidade, ré e regeneração'
   expect(screen.w).toBe(0);
 });
 
-it.each(['br001','br111'])('entrega %s, preserva a pintura e o banco do motorista ao reabrir a garagem', async id => {
+it.each(['br001','br111','sp07','sp30'])('entrega %s, preserva a pintura e o banco do motorista ao reabrir a garagem', async id => {
   const g = await newGame(), s = g.lay.spots.praca;
   g.spawnPlayer('teo', s.x, s.y, s.z, 0);
   const d = g.dir = new Director(g);
-  d.load({ ...fresh(), money: 200_000 });
+  d.load({ ...fresh(), money: 2_000_000 });
   g.traffic!.paused = true;
   const item = veiculos(g, d, 'terra').items().find(it => it.pic?.endsWith('/' + id + '.webp'))!;
   expect(item.buy()).toBe(true);
   const a = d.owned.get(0)!;
   expect(a.id).toBe(id);
-  expect(a.seats).toHaveLength(4);
+  expect(a.seats).toHaveLength(id.startsWith('sp') ? 2 : 4);
   expect(a.look.wheels).toHaveLength(4);
   a.paint(0xaaddff);
   expect(d.keep(a)).toBe(true);
@@ -234,7 +236,7 @@ it.each(['br001','br111'])('entrega %s, preserva a pintura e o banco do motorist
   const b = d.owned.get(0)!;
   expect(b.id).toBe(a.id);
   expect(b.c1).toBe(0xaaddff);
-  expect(g.player.money).toBe(200_000 - item.price);
+  expect(g.player.money).toBe(2_000_000 - item.price);
   g.player.sitIn(b);
   expect(b.look.hero).toBe(true);
   expect(b.who[0]).toBe(g.player.me);

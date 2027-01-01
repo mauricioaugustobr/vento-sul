@@ -36,7 +36,12 @@ def lamp_points(b):
 
 
 def export_car(nm):
-    if nm.startswith('br') and nm[2:].isdigit():
+    if nm.startswith('sp') and nm[2:].isdigit():
+        from esportivos import modelo, Esportivo
+        fn = lambda: modelo(nm)
+        sp = fn()
+        g = Esportivo(sp)
+    elif nm.startswith('br') and nm[2:].isdigit():
         from catalogo_br import FROTA
         from frota_br import modelo, CarroBR
         fn = lambda: modelo(FROTA[nm])
@@ -171,12 +176,14 @@ def export_craft(nm):
 
 
 def export_wheels():
+    from rodas_esportivas import add_sports_wheels
     g = Glb()
     for st in ('five', 'multi', 'star', 'mesh', 'steel', 'off', 'moon', 'truck', 'aero'):
         for lod in (0, 1, 2):
             reset(); g.mesh(f'{st}.{lod}', bake_wheel(st, lod))
     for lod in (0, 1, 2):
         reset(); ob = bike_wheel(lod).to_obj('w', weld=1e-5, orient=True); g.mesh(f'bike.{lod}', bake(ob, angle=44, rays=16, dist=.5, fan=lod == 0)); reset(); from bike import spoke_wheel; ob = spoke_wheel(lod).to_obj('w', weld=1e-5, orient=True); g.mesh(f'bici.{lod}', bake(ob, angle=44, rays=16, dist=.5, fan=lod == 0))
+    add_sports_wheels(g)
     g.save(f'{OUT}/wheels.glb')
 
 

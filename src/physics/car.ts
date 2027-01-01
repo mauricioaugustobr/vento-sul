@@ -51,15 +51,33 @@ export class Car extends Vehicle {
         w.brake *= sat((0.25 - slip) / 0.13);
       }
     }
-    // limited-slip differentials share the torque of each driven axle
-    for (let a = 0; a < nd; a += 2) { const l = W[dr[a]], q = W[dr[a + 1]], share = (T * (nd === 4 ? (a === 0 ? 0.42 : 0.58) : 1)) / 2, k = clamp((l.om - q.om) * 26, -1, 1) * (Math.abs(share) * 0.42 + 25); l.drive = share - k; q.drive = share + k; l.extraI = q.extraI = Ie / nd; }
+    // Bias the centre differential toward the loaded axle. If the driver
+    // keeps accelerating out of a bend, transfer torque away from wheelspin.
+    let front=.42;
+    if(nd===4&&s.esportivo){
+      const carga=W[0].fz+W[1].fz,total=carga+W[2].fz+W[3].fz;
+      const normal=total>s.m*2?carga/total:s.wf;
+      const giro=(W[2].om+W[3].om-W[0].om-W[1].om)*.5*r;
+      front=clamp(lerp(s.esportivo.dianteira,normal,.68)+clamp(giro*.013,-.12,.12),.19,.62);
+    }
+    // Limited-slip differentials share the torque of each driven axle.
+    for (let a=0;a<nd;a+=2) {
+      const l=W[dr[a]],q=W[dr[a+1]];
+      const share=T*(nd===4?(a===0?front:1-front):1)*.5;
+      const k=clamp((l.om-q.om)*26,-1,1)*(Math.abs(share)*.42+25);
+      l.drive=share-k; q.drive=share+k; l.extraI=q.extraI=Ie/nd;
+    }
 
     this.ground = 0; let slip = 0; for (const w of W) { w.probe(this.P, b, this.fine); if (w.touch) this.ground++; }
     for (let a = 0; a < 4; a += 2) { const l = W[a], q = W[a + 1], k = l.k * (a === 0 ? 0.42 : 0.32) * ((l.touch ? l.hub : -l.rest) - (q.touch ? q.hub : -q.rest)); l.load(b, k); q.load(b, -k); }
     for (const w of W) { w.roll(this.P, b, h, this.lift); slip = Math.max(slip, w.slip); } this.slip = slip;
 
     // air resistance and downforce
-    const { u, l, f, w } = b, sp = this.speedAbs; this.arrasto(s.cda, 0.6); if (this.ground > 1 && s.df) { const q = -s.df * v * v; b.force(u.x * q, u.y * q, u.z * q); }
+    const { u, l, f, w } = b, sp = this.speedAbs; this.arrasto(s.cda, 0.6); if (this.ground > 1 && s.df) { // Aerodynamic load comes from airspeed, not the speedometer.
+      const headwind=this.P.wind.x*f.x+this.P.wind.z*f.z;
+      const air=v-clamp(headwind,-av*.8,av*.8);
+      const q=-s.df*air*air*this.P.ar.densidade/1.225;
+      b.force(u.x * q, u.y * q, u.z * q); }
     if (this.ground >= 2) {
       this.air = 0; // stability control: gently steer the yaw rate towards what the front wheels ask for
       if (this.esp > 0 && av > 5 && !c.hand && !burn) { const want = clamp((v * Math.tan(this.st * lim)) / (this.wb * (1 + (v * v) / 900)), -1, 1) * 1, rate = w.x * u.x + w.y * u.y + w.z * u.z, cap = (s.mu * 9.81) / av, e = rate - clamp(want, -cap, cap), beta = Math.atan2(b.v.x * l.x + b.v.y * l.y + b.v.z * l.z, av), ex = Math.sign(beta) * Math.max(0, Math.abs(beta) - 0.17), k = this.I.y * (ex * 7.5 * Math.sign(v) - e * 2.4) * this.esp * this.assist * sat((av - 5) / 8); b.torque(u.x * k, u.y * k, u.z * k); }

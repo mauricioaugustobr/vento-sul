@@ -41,6 +41,7 @@ export function validaMundo(s:Save){
     (g.cidades!==undefined&&(!Array.isArray(g.cidades)||g.cidades.at(-1)!==g.id||!itinerario(g.cidades)))))return false;
   if(c===undefined)return true;
   return !!c&&typeof c.id==='string'&&Object.hasOwn(SPEC,c.id)&&Number.isInteger(c.dono)&&
+    (c.teste===undefined||c.teste===true&&c.dono===-1)&&
     (c.dono===-1||s.garage[c.dono]?.id===c.id)&&[c.hp,c.c1,c.c2,c.dirt,c.placa,c.rpm].every(Number.isFinite)&&
     typeof c.kit==='string'&&[c.motor,c.box,c.roubado].every(k=>typeof k==='boolean')&&
     vetor(c.q)&&Math.abs(Math.hypot(c.q.w,c.q.x,c.q.y,c.q.z)-1)<.01&&vetor(c.v)&&vetor(c.w)&&
@@ -62,6 +63,7 @@ export function motorista(g:Game,a:Auto):NoVolante{
     placa:a.plate,roubado:a.stolen,rodas:v.wheels?.map(w=>[w.om,w.flat])??[],
     amassados:v.dents.map(d=>d.slice())
   };
+  if(a.tag==='teste')c.teste=true;
   if('box' in v)c.marcha=(v as {box:{gear:number}}).box.gear;
   if('throttle' in v) {
     const t=v as unknown as {throttle:number;gearOut:number;flaps:number};
@@ -72,7 +74,7 @@ export function motorista(g:Game,a:Auto):NoVolante{
 }
 export function restaurarVeiculo(g:Game,c:NoVolante,p:Vec){
   for(const a of [...g.autos])if(!g.owned(a)&&Math.hypot(a.v.b.p.x-p.x,a.v.b.p.y-p.y,a.v.b.p.z-p.z)<6)g.scrap(a);
-  const a=g.auto(c.id,p.x,p.y,p.z,0,{c1:c.c1,c2:c.c2,kit:c.kit,box:c.box,role:'parado',tag:c.dono<0?'emprestado':'meu'});
+  const a=g.auto(c.id,p.x,p.y,p.z,0,{c1:c.c1,c2:c.c2,kit:c.kit,box:c.box,role:c.teste?'jogador':'parado',tag:c.teste?'teste':c.dono<0?'emprestado':'meu'});
   const v=a.v,b=v.b;
   b.b.setRotation(c.q,true);b.b.setLinvel(c.v,true);b.b.setAngvel(c.w,true);b.read();b.keep();
   if(c.dono>=0){

@@ -1,7 +1,7 @@
 // Téo's phone: messages, garage, classifieds, contacts for a taxi ride home, camera and the rest of the menus.
 import { fmt, money, tr, type Txt } from '../core/i18n.ts';
 import { SIDES } from '../game/activities.ts';
-import { classificados } from '../game/shops.ts';
+import { classificados, ESPORTE } from '../game/shops.ts';
 import { avisoDeBoleto } from '../game/pedagio.ts';
 import { NOME_TAG, tagPanel } from './tag.ts';
 import { GARAGEM, garagePanel } from './imoveis.ts';
@@ -34,17 +34,22 @@ export function phonePage(H: Hud): Page {
     const s = classificados(g, D), w = h('p', 'cashline', money(g.player.money));
     let aba = 0;
     const list = itemList(H, s, () => { w.textContent = money(g.player.money); }, () => H.pages.clear(), () => aba);
-    const tabs = h('div', 'categorias');
+    const tabs = h('div', 'categorias'), resumo = h('p', 'dim', tr(s.greet));
     for (const [i, t] of s.abas!.entries()) {
       const b = button(tr(t), () => {
         tabs.children[aba].setAttribute('aria-pressed', 'false');
         aba = i; b.setAttribute('aria-pressed', 'true');
+        list.classList.toggle('esportes', t === ESPORTE);
         g.audio?.ui('passa'); list.dispatchEvent(new Event('aba'));
+        resumo.textContent = t === ESPORTE
+          ? tr(T('Test drive grátis em {n} modelos', 'Free test drive for {n} models', 'Prueba gratis {n} modelos'), {n: list.childElementCount})
+          : tr(s.greet);
         scr.scrollTop = 0;
       }, 'aba');
+      if (t === ESPORTE) b.classList.add('destaque');
       b.setAttribute('aria-pressed', String(i === aba)); tabs.append(b);
     }
-    view(s.title, h('div', 'classificados', h('p', 'dim', tr(s.greet)), w, tabs, list));
+    view(s.title, h('div', 'classificados', h('div', 'resumo', resumo, w), tabs, list));
   };
   const ride = () => view(CHAMAR, taxiPanel(H));
   /** The passport: the stamps of every city. */

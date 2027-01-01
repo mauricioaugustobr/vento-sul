@@ -7,7 +7,7 @@ import { SR } from '../../src/audio/dsp.ts';
 import { make } from '../../src/audio/make.ts';
 import { MOTORES, giros, temTurbo } from '../../src/audio/motores.ts';
 import { clamp, sat, smooth } from '../../src/core/math.ts';
-import { FROTA } from '../../src/physics/frota.ts';
+import { FROTA_COMPLETA as FROTA } from '../../src/physics/esportivos.ts';
 
 const DESTINO = resolve(import.meta.dirname, '../../assets-src/roncos');
 const N = 4 * SR;

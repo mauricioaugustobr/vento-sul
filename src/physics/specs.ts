@@ -2,6 +2,7 @@
 import MODELS from './models.json' with { type: 'json' };
 import HULLS from './hulls.json' with { type: 'json' };
 import TETOS from './tetos.json' with { type: 'json' };
+import { ESPORTIVOS } from './esportivos.ts';
 import { FROTA } from './frota.ts';
 import { MOTORES } from '../audio/motores.ts';
 
@@ -21,6 +22,8 @@ export interface Spec {
   cyl: number; /** engine character for the synthesiser */ tone: number; seats: number; price: number; travel: number; tough: number;
   /** Rotor speed / redline where an electric drive changes from constant torque to constant power. */
   evBase?: number;
+  /** Track-oriented driveline, tuned independently of the commuter fleet. */
+  esportivo?: { troca:number; eletrico:number; dianteira:number };
 }
 const car = (name: string, m: number, hp: number, top: number, v1: number, gears: number, drv: 'f' | 'r' | 'a', wf: number, mu: number, h: number, o: Partial<Spec> = {}): Spec => ({ kind: 'carro', name, m, hp, top, v1, gears, drv, wf, mu, h, cda: 0.62, df: 0.12, freq: 1.5, zeta: 0.32, lock: 36, red: 6300, idle: 820, off: 0.1, cyl: 4, tone: 1, seats: 4, price: 20000, travel: 0.17, tough: 1, ...o });
 /** Name and price with the equipment: the power company's car has its ladder on the roof. */
@@ -68,4 +71,17 @@ for (const { id, nome, ano, tipo, preco, m, hp, top, gears, drv } of FROTA) {
   });
   if (id === 'br111') Object.assign(SPEC[id], { wf: .50, h: .445, cda: .51 });
   if (id === 'br103') model.encosto = 20;
+}
+
+for (const p of ESPORTIVOS) {
+  const {id,nome,m,hp,top,drv,v1,gears,wf,mu,cda,df,freq}=p;
+  const {cyl,idle,red,tone}=MOTORES[id], ev=p.motor==='eletrico';
+  const centro=Math.min(.49,.45-(freq-1.8)*.105-(ev?.055:0));
+  SPEC[id]=car(nome,m,hp,top,ev?v1*1.023:v1,gears,drv,wf,mu,centro,{
+    cyl,idle,red,tone,price:p.preco,seats:2,cda,df,freq,off:.025,
+    travel:.145-(freq-1.76)*.055,lock:34-4*(freq-1.76),zeta:.43+(freq-1.76)*.07,
+    evBase:ev?.34:undefined,
+    esportivo:{troca:gears===6?.19:hp<600?.108:.075,eletrico:p.motor==='hibrido'?.21:0,dianteira:wf-.08},
+  });
+  MODEL[id].encosto=p.encosto;
 }

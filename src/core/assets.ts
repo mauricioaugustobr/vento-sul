@@ -3,7 +3,7 @@ import { parseGLB, type Geo, type Malha } from '../gfx/glb.ts';
 import { ROSTOS } from '../gfx/inteiros.ts';
 import { arquivo } from './arquivos.ts';
 import { APARELHO } from './aparelho.ts';
-import { FROTA } from '../physics/frota.ts';
+import { FROTA_COMPLETA as FROTA } from '../physics/esportivos.ts';
 import { loadMoves } from '../actors/clips.ts';
 import PREFABS from '../world/prefabs.json' with { type: 'json' };
 

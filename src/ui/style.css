@@ -1,3 +1,4 @@
+@import './esportivos.css';
 :root{--deep:#0b2731;--panel:#10313b;--panel2:#184652;--foam:#eef5f0;--mist:#a9c3c2;--story:#ff6f2c;--way:#ffc83d;--good:#39b28a;--bad:#ff4a52;--sky:#5cc3ea;--num:'Barlow Condensed','Fira Sans Condensed','Arial Narrow',sans-serif;--txt:'Barlow','Fira Sans',system-ui,sans-serif;--big:'Righteous','Russo One','Barlow Condensed',sans-serif;--k:1;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 #ui{position:fixed;inset:0;overflow:hidden;pointer-events:none;color:var(--foam);font:500 calc(17px*var(--k))/1.35 var(--txt);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #ui.big{--k:1.22}#ui *{box-sizing:border-box}#ui [hidden]{display:none!important}

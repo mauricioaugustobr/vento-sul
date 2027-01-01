@@ -42,7 +42,14 @@ export class Wheel {
     if (this.fz <= 0) { // free wheel in the air
       this.u = this.v = 0; this.g = 1; this.fx = this.fy = this.slip = this.sx = this.sy = 0; let w = w0 + (h * T) / I; const br = (h * (Tb + 1.5)) / I; w = Math.abs(w) <= br ? 0 : w - Math.sign(w) * br; this.om = w; this.ang += w * h; return;
     }
-    const F = this.fz, S = SURF[this.surf], base = S.mu * P.ar.aderencia * (1 - P.wet * S.wet), mu = (base + (0.98 - base) * (S.dust > 0 || this.surf === 'grama' ? d.off : 0)) * d.mu * this.grip * (this.flat ? 0.6 : 1) * (1.06 - 0.06 * Math.min(4, F / (d.load * 9.81))), Fm = mu * F; b.vel(this.p, vp); const { t, s } = this, vx = vp.x * t.x + vp.y * t.y + vp.z * t.z, vy = vp.x * s.x + vp.y * s.y + vp.z * s.z; this.vx = vx; this.vy = vy;
+    const F = this.fz, S = SURF[this.surf];
+    // A film of water on pavement unloads a wide, fast moving tyre.
+    // Use road speed rather than wheelspin. At parking speeds the base
+    // wet-surface coefficient remains the only correction.
+    const agua = this.surf === 'asfalto' && P.wet > .45
+      ? Math.min(1,Math.max(0,(Math.abs(this.vx)-18)/32)) * (P.wet-.45) : 0;
+    const filme = agua * agua * Math.min(1.05,d.w*3);
+    const base = S.mu * P.ar.aderencia * (1 - P.wet * S.wet) * (1-filme), mu = (base + (0.98 - base) * (S.dust > 0 || this.surf === 'grama' ? d.off : 0)) * d.mu * this.grip * (this.flat ? 0.6 : 1) * (1.06 - 0.06 * Math.min(4, F / (d.load * 9.81))), Fm = mu * F; b.vel(this.p, vp); const { t, s } = this, vx = vp.x * t.x + vp.y * t.y + vp.z * t.z, vy = vp.x * s.x + vp.y * s.y + vp.z * s.z; this.vx = vx; this.vy = vy;
     const kx = (CX * F) / SX, ky = (CY * F) / SY, m = Math.max(40, F / 9.81), g = this.g, sp = Math.max(Math.abs(vx), Math.abs(w0 * r)), Ax = 1 + (sp * h) / SX, Ay = 1 + (Math.abs(vx) * h) / SY, low = Math.max(0, 1 - Math.abs(vx) / 2.5);
     if (this.abs && !this.lock && Tb > 0 && Math.abs(vx) > 3) T -= 0; const Tq = this.abs && Math.abs(vx) > 2.5 && !this.lock ? Math.min(Tb, Fm * r * 1.03) : Tb;
     // longitudinal: implicit in the slip velocity, so stiff rubber never rings

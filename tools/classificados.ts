@@ -4,13 +4,14 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { COR_PINCA } from '../src/physics/esportivos.ts';
 import { ANUNCIOS } from '../src/game/classificados.ts';
 import { parseGLB, type Geo } from '../src/gfx/glb.ts';
 import type { Model } from '../src/physics/specs.ts';
 import models from '../src/physics/models.json' with { type: 'json' };
 
 const dir = fileURLToPath(new URL('../public/assets/', import.meta.url));
-const W = 576, H = W / 2, stride = 6;
+const stride = 6;
 const sat = (v: number) => Math.max(0, Math.min(1, v));
 const yaw = 1.01, pitch = .235, sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
 const eye = [sy * cp, sp, cy * cp];
@@ -50,7 +51,8 @@ function project(g: Geo, paint: number[], origin: number[], scale: number[]) {
   return { p, idx: g.idx };
 }
 
-function draw(car: ReturnType<typeof project>[]) {
+function draw(car: ReturnType<typeof project>[], width: number) {
+  const W = width * 3, H = W / 2;
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   for (const { p } of car) for (let j = 0; j < p.length; j += stride) {
     left = Math.min(left, p[j]); right = Math.max(right, p[j]);
@@ -82,7 +84,7 @@ function draw(car: ReturnType<typeof project>[]) {
       }
     }
   }
-  return sharp(Buffer.from(img.buffer), { raw: { width: W, height: H, channels: 4 } }).resize(W / 3).webp({ quality: 88 });
+  return sharp(Buffer.from(img.buffer), { raw: { width: W, height: H, channels: 4 } }).resize(width).webp({ quality: 88 });
 }
 
 async function shot(key: string) {
@@ -104,13 +106,16 @@ async function shot(key: string) {
   }
   if (m.wheel) {
     const rim = wheels.find(g => g.name === m.wheel && g.lod === 0)!;
+    const cor = COR_PINCA[m.wheel], pinca = cor !== undefined ? wheels.find(g => g.name === 'pinca' && !g.lod) : undefined;
     const hubs = m.axles?.flatMap(z => [[m.track!, m.wr!, z], [-m.track!, m.wr!, z]]) ?? m.wheels!;
     for (const hub of hubs) {
       const sign = hub[0] < 0 ? -1 : 1;
       car.push(project(rim, [0xaaaaaa, 0x202022], hub, [m.ww! * sign, m.wr!, m.wr! * sign]));
+      if (pinca) car.push(project(pinca, [cor!, 0x202022], hub, [m.ww! * sign, m.wr! * sign, m.wr!]));
     }
   }
-  await draw(car).toFile(dir + 'classificados/' + key + '.webp');
+  // A ficha dos esportivos mostra a imagem ampliada, inclusive em telas de alta densidade.
+  await draw(car, ANUNCIOS[key].tipo === 'esportivo' ? 768 : 192).toFile(dir + 'classificados/' + key + '.webp');
 }
 
 mkdirSync(dir + 'classificados', { recursive: true });

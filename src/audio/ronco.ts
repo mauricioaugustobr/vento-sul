@@ -48,6 +48,18 @@ function eletrico(m: MotorBR, rpm: number, carga: number): Buf {
   return nivel(x, .22);
 }
 
+/** O eixo elétrico auxiliar continua sob carga enquanto a caixa troca a marcha.
+ * Período fechado de um segundo para a camada poder seguir a velocidade da roda. */
+export function eixoHibrido(): Buf {
+  const x = new Float32Array(SR);
+  for (let i = 0; i < x.length; i++) {
+    const t = TAU * i / SR;
+    x[i] = .27 * Math.sin(353*t) + .19 * Math.sin(706*t + .12*Math.sin(43*t))
+         + .063 * Math.sin(1412*t) + .035 * Math.sin(2087*t);
+  }
+  return x;
+}
+
 /** O compressor tem inércia própria e continua girando entre as marchas. */
 export function assobio(): Buf {
   const x = ring(white(1), y => filt(y, 'bp', 3140, .8));
@@ -62,6 +74,9 @@ export function assobio(): Buf {
 // duas saídas de escape é maior, alterando o intervalo ouvido na ponteira.
 const PULSOS: Record<number, number[]> = {
   3: [1, -.86, .21], 4: [.9, -.72, .32, -.48], 6: [1, -.52, .17, .58, -.76, -.19],
+  8: [1, -.34, -.71, .48, -.27, .84, .12, -.92],
+  10: [1, -.52, .38, -.85, .65, -.14, .81, -.38, .12, -.96],
+  12: [1, -.5, .33, -.9, .68, -.26, .44, -.81, .18, -.38, .83, -.61],
 };
 
 /** Ciclos inteiros de 720 graus. Filtros circulares e pulsos que atravessam

@@ -1,9 +1,12 @@
-// Derives a few convex collision hulls for every vehicle from its lightest mesh: node tools/hulls.ts
+// Derives a few convex collision hulls for every vehicle from its lightest mesh: node tools/hulls.ts [id ...]
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { parseGLB } from '../src/gfx/glb.ts';
-import { FROTA } from '../src/physics/frota.ts';
+import { FROTA_COMPLETA as FROTA } from '../src/physics/esportivos.ts';
 
-const dir = new URL('../public/assets/v/', import.meta.url), out: Record<string, number[][]> = {}, meta = JSON.parse(readFileSync(new URL('../src/physics/models.json', import.meta.url), 'utf8'));
+// With IDs, regenerate only those meshes and preserve the other vehicles.
+const ids = new Set(process.argv.slice(2));
+const target = new URL('../src/physics/hulls.json', import.meta.url);
+const dir = new URL('../public/assets/v/', import.meta.url), out: Record<string, number[][]> = ids.size ? JSON.parse(readFileSync(target, 'utf8')) : {}, meta = JSON.parse(readFileSync(new URL('../src/physics/models.json', import.meta.url), 'utf8'));
 type Rule = (x: number, y: number, z: number) => boolean;
 const car = (belt: number, low = 0.2): Rule[] => [(_x, y) => y >= low && y <= belt, (_x, y) => y >= belt - 0.06];
 const RULES: Record<string, Rule[]> = {
@@ -20,15 +23,16 @@ for (const { id, tipo } of FROTA) {
   if (!m) continue;
   const pickup = tipo === 'picape' || id === 'br105';
   const belt = m.door.belt + (pickup ? .02 : .045);
-  RULES[id] = car(belt, m.wr * (pickup ? .9 : .65));
+  RULES[id] = car(belt, m.wr * (pickup ? .9 : tipo === 'esportivo' ? .46 : .65));
   // A separate upper hull over the cab keeps the cargo bed open.
   if (pickup) RULES[id][1] = (_, y, z) => y >= belt - .045 && z > m.door.rear - (m.atras ? m.atras[0] + .4 : .32);
 }
 const DIR: number[][] = []; for (const x of [-1, -0.4, 0, 0.4, 1]) for (const y of [-1, -0.35, 0, 0.35, 1]) for (const z of [-1, -0.4, 0, 0.4, 1]) if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) === 1) DIR.push([x, y, z]);
 for (const f of readdirSync(dir)) {
+  if (ids.size && !ids.has(f.replace('.glb', ''))) continue;
   const k = f.replace('.glb', ''), rules = RULES[k]; if (!rules) continue; const b = readFileSync(new URL(f, dir)), geos = await parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer), names = k === 'ferrao' ? ['body', 'steer'] : k === 'andorinha' ? ['body', 'elev'] : ['body', 'glass', 'bodyglass'], P: number[][] = [];
   for (const n of names) { const g = geos.filter((q) => q.name === n).sort((a, c) => c.lod - a.lod)[0]; if (!g) continue; const pv = g.ex.pivot ?? [0, 0, 0]; for (let i = 0; i < g.pos.length; i += 3) P.push([g.pos[i] + pv[0], g.pos[i + 1] + pv[1], g.pos[i + 2] + pv[2]]); }
   out[k] = rules.map((r) => { const q = P.filter((p) => r(p[0], p[1], p[2])), s = new Set<number>(); let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const p of q) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], p[c]); hi[c] = Math.max(hi[c], p[c]); } const e = [0, 1, 2].map((c) => Math.max(0.05, hi[c] - lo[c])); for (const d of DIR) { let m = -1e9, a = 0; q.forEach((p, i) => { const v = (p[0] * d[0]) / e[0] + (p[1] * d[1]) / e[1] + (p[2] * d[2]) / e[2]; if (v > m) { m = v; a = i; } }); s.add(a); } const o: number[] = []; for (const i of s) { const p = q[i]; o.push(...p.map((v) => Math.round(v * 100) / 100)); if (Math.abs(p[0]) > 0.02) o.push(-Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100, Math.round(p[2] * 100) / 100); } console.log(k, q.length, '->', o.length / 3, lo.map((v) => v.toFixed(2)).join(' '), '|', hi.map((v) => v.toFixed(2)).join(' ')); return o; });
 }
 for (const k in meta) if (!out[k]) console.log('no hull for', k);
-writeFileSync(new URL('../src/physics/hulls.json', import.meta.url), JSON.stringify(out)); console.log((JSON.stringify(out).length / 1024).toFixed(1), 'KB');
+writeFileSync(target, JSON.stringify(out)); console.log((JSON.stringify(out).length / 1024).toFixed(1), 'KB');

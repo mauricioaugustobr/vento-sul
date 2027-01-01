@@ -3279,5 +3279,17 @@
  "Voo livre": "自由飛行",
  "Ritmo": "速度",
  "Pagar pedágio · {v}": "通行料を支払う · {v}",
- "28 cidades": "28都市"
+ "28 cidades": "28都市",
+ "Test drive": "試乗",
+ "Esportivos": "スポーツカー",
+ "cv": "馬力",
+ "Aspirado": "自然吸気",
+ "Boxer": "水平対向",
+ "Híbrido": "ハイブリッド",
+ "Grátis até você sair do carro na cidade.": "街中で車を降りるまで無料です。",
+ "Para testar, vá a pé até uma rua da cidade fora de missão ou perseguição.": "ミッション中や追跡中でないときに、街の通りまで歩いて行くと試乗できます。",
+ "Comprar": "購入",
+ "Anterior": "前へ",
+ "Próximo": "次へ",
+ "Test drive grátis em {n} modelos": "{n}モデルを無料で試乗"
 }

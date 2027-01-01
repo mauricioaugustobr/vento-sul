@@ -4,7 +4,7 @@ import { clamp } from '../core/math.ts';
 import { fmt, money, tr, type Txt } from '../core/i18n.ts';
 import type { Auto } from '../actors/auto.ts';
 import { SPEC, nameOf, priceOf } from '../physics/specs.ts';
-import { ANUNCIOS, type Categoria } from './classificados.ts';
+import { ANUNCIOS, type Categoria, type Esportivo } from './classificados.ts';
 import { OUTFITS } from '../story/cast.ts';
 import { CAMADAS, MODELOS, conjunto, corDe, doConjunto, doTipo, partes, precoDe, retratoDe, tingidas, tom, vestir, type Camada, type Look, type Quem } from './roupas.ts';
 import type { Director } from './director.ts';
@@ -25,7 +25,7 @@ const aqui = (n: string, t: Txt): Txt => { const q = CIDADE.placas?.troca?.[n]; 
 const SAGUAO = { x: CAIS.x + 4, z: CAIS.z - 11 };
 export interface Place { x: number; y: number; z: number; r: number; verb: Txt | (() => Txt); use: () => void; car?: boolean | 'ambos'; when?: () => boolean; kind: ShopKind | 'sabor' | 'casa' | 'academia'; name: Txt; imovel?: Imovel; /** index of the food stall */ sabor?: number }
 export type ShopKind = 'salao' | 'garagem' | 'bar' | 'oficina' | 'posto' | 'roupas' | 'armas' | 'aereo' | 'marina' | 'hospital' | 'carros' | 'salto' | 'pipa' | 'navio' | 'viagem' | 'postal' | 'mirante' | 'mercado';
-export interface Item { name: Txt; note?: Txt | string; price: number; /** what it says instead of a price of nothing */ gratis?: Txt; /** dyes to choose from, the one on show, and how to go to another */ tons?: { c: string; nome: Txt; tem: boolean }[]; tom?: number; tinge?: (n: number) => void; /** already owned or not needed */ off?: Txt; /** colour sample */ swatch?: string; /** picture, or a drawn symbol */ pic?: string; icone?: string; /** shows the effect before paying */ peek?: () => void; buy: () => void | boolean; stay?: boolean }
+export interface Item { esportivo?: Esportivo; name: Txt; note?: Txt | string; price: number; /** what it says instead of a price of nothing */ gratis?: Txt; /** dyes to choose from, the one on show, and how to go to another */ tons?: { c: string; nome: Txt; tem: boolean }[]; tom?: number; tinge?: (n: number) => void; /** already owned or not needed */ off?: Txt; /** colour sample */ swatch?: string; /** picture, or a drawn symbol */ pic?: string; icone?: string; /** shows the effect before paying */ peek?: () => void; buy: () => void | boolean; stay?: boolean }
 export interface Shop { kind: ShopKind; title: Txt; greet: Txt; /** shelves of a big shop; `items` gets the number of the open one */ abas?: Txt[]; items: (aba?: number) => Item[]; /** what the view of a clothes shop looks at */ olha?: (aba: number) => 'corpo' | 'pernas' | 'pes' | 'cabelo' | 'maos'; leave?: () => void }
 
 const T = (a: string, b: string, c: string): Txt => [a, b, c];
@@ -55,7 +55,7 @@ export function oficina(g: Game, d: Director, a: Auto): Shop {
   const c1 = a.c1, c2 = a.c2, now = { c1, c2 }; const hurt = () => 1 - a.v.hp / 1000, mine = () => [...d.owned.values()].includes(a), paint = (c: number, two: boolean): Item => ({ name: PAINTS.find((p) => p[0] === c)![1], note: two ? T('Detalhe', 'Trim', 'Detalle') : T('Pintura', 'Paint', 'Pintura'), price: two ? 120 : 250, swatch: hex(c), off: (two ? now.c2 : now.c1) === c ? T('Cor atual', 'Current colour', 'Color actual') : undefined, peek: () => a.paint(two ? now.c1 : c, two ? c : now.c2), buy: () => { if (two) now.c2 = c; else now.c1 = c; a.paint(now.c1, now.c2); g.audio?.at('spray', a.v.b.p.x, a.v.b.p.y, a.v.b.p.z, 1, 1, 40); if (mine()) d.keep(a); }, stay: true });
   return { kind: 'oficina', title: T('Oficina', 'Workshop', 'Taller'), greet: T('Encosta aí que eu dou um trato.', 'Pull over, I’ll take care of it.', 'Estaciona ahí, que lo dejo como nuevo.'), leave: () => a.paint(now.c1, now.c2), items: () => {
     const h = hurt(), l: Item[] = [{ name: T('Consertar tudo', 'Repair everything', 'Reparar todo'), note: fmt(T('Dano: {n}%', 'Damage: {n}%', 'Daño: {n}%'), { n: Math.round(clamp(h, 0, 1) * 100) }), price: Math.max(40, Math.round(h * 700)), off: h < 0.01 && !a.v.broken && !a.v.flatTyre ? FULL : undefined, buy: () => { a.fix(); d.saveService(a); g.audio?.at('conserto', a.v.b.p.x, a.v.b.p.y, a.v.b.p.z, 1, 1, 40); }, stay: true }, { name: T('Lavar', 'Wash', 'Lavar'), price: 15, off: a.dirt < 0.05 ? T('Já está limpo', 'Already clean', 'Ya está limpio') : undefined, buy: () => { a.dirt = 0; d.saveService(a); }, stay: true }];
-    if (a.tag !== 'missao' && !d.run) { if (mine()) l.push({ name: T('Guardar na garagem', 'Store in the garage', 'Guardar en el garaje'), price: 0, off: HAVE, buy: () => {} }); else l.push({ name: T('Trocar as placas e guardar na garagem', 'Swap the plates and keep it', 'Cambiar placas y guardarlo'), note: T('Passa a ser seu', 'It becomes yours', 'Pasa a ser tuyo'), price: placas(a), off: a.kit === 'patrol' ? T('Viatura não dá', 'Not a patrol car', 'Una patrulla no') : undefined, buy: () => { d.keep(a); }, stay: true }); }
+    if (a.tag !== 'missao' && a.tag !== 'teste' && !d.run) { if (mine()) l.push({ name: T('Guardar na garagem', 'Store in the garage', 'Guardar en el garaje'), price: 0, off: HAVE, buy: () => {} }); else l.push({ name: T('Trocar as placas e guardar na garagem', 'Swap the plates and keep it', 'Cambiar placas y guardarlo'), note: T('Passa a ser seu', 'It becomes yours', 'Pasa a ser tuyo'), price: placas(a), off: a.kit === 'patrol' ? T('Viatura não dá', 'Not a patrol car', 'Una patrulla no') : undefined, buy: () => { d.keep(a); }, stay: true }); }
     for (const [c] of PAINTS) l.push(paint(c, false)); for (const [c] of PAINTS) l.push(paint(c, true)); return l;
   } };
 }
@@ -93,9 +93,11 @@ export function armas(g: Game): Shop {
     const o = P.guns.get(P.gun); if (!o || !GUNS[P.gun].prop) return []; const now = o.tinta ?? 0; return PINTURAS.map((c, i): Item => ({ name: c.name, note: GUNS[P.gun].name, swatch: hex(c.c1 >= 0 ? c.c1 : GUNS[P.gun].c1), price: i ? 180 : 0, off: now === i ? T('Cor atual', 'Current colour', 'Color actual') : undefined, peek: () => { P.vitrine = null; P.me.pinta = c; P.me.repinta(); }, buy: () => { o.tinta = i; P.me.pinta = c; P.me.repinta(); g.audio?.at('spray', P.x, P.y + 1, P.z, 0.8, 1.2, 30); }, stay: true }));
   } };
 }
+export const ESPORTE = T('Esportivos', 'Sports cars', 'Deportivos');
+export const CV = T('cv', 'hp', 'CV');
 const CATEGORIAS: [Categoria | '', Txt][] = [
-  ['', T('Todos', 'All', 'Todos')], ['compacto', T('Compactos', 'Compacts', 'Compactos')],
-  ['sedan', T('Sedãs', 'Sedans', 'Sedanes')], ['suv', T('SUVs', 'SUVs', 'SUV')],
+  ['', T('Todos', 'All', 'Todos')], ['esportivo', ESPORTE],
+  ['sedan', T('Sedãs', 'Sedans', 'Sedanes')], ['compacto', T('Compactos', 'Compacts', 'Compactos')], ['suv', T('SUVs', 'SUVs', 'SUV')],
   ['picape', T('Picapes', 'Pickups', 'Camionetas')], ['perua', T('Peruas', 'Wagons', 'Familiares')],
   ['van', T('Vans', 'Vans', 'Furgonetas')], ['classico', T('Clássicos', 'Classics', 'Clásicos')],
   ['outro', T('Outros', 'Others', 'Otros')],
@@ -133,13 +135,15 @@ export function veiculos(g: Game, d: Director, k: 'terra' | 'mar' | 'ar'): Shop 
       const ano = oferta?.ano ? oferta.ano + ' · ' : '';
       const electric = S.evBase ? tr(T('Elétrico', 'Electric', 'Eléctrico')) + (S.drv === 'a' ? ' AWD · ' : ' · ') : '';
       return {
-        name: T(n, n, n), note: `${ano}${electric}${Math.round(S.top)}\u00a0km/h`, price: priceOf(id, kit), stay: false,
+        esportivo: oferta?.esportivo,
+        name: T(n, n, n), note: oferta?.esportivo ? `${ano}${S.hp}\u00a0${tr(CV)} · ${Math.round(S.top)}\u00a0km/h` : `${ano}${electric}${Math.round(S.top)}\u00a0km/h`, price: priceOf(id, kit), stay: false,
         pic: oferta ? `assets/classificados/${q}.webp` : undefined,
         buy: () => {
+          const emTeste = g.player?.auto?.tag === 'teste' && g.player.auto.id === id;
           if (!d.buyCar(id, ...(oferta?.cores ?? C[q]), kit)) {
             g.audio?.ui('erro'); g.hud?.toast(SEM_ENTREGA, '', 'erro'); return false;
           }
-          g.hud?.toast(fmt(T('{n} comprado', '{n} bought', '{n} comprado'), { n }), k === 'terra' ? T('Está na rua, aqui perto', 'It’s on the street nearby', 'Está en la calle, aquí cerca') : k === 'mar' ? T('Está na marina', 'It’s at the marina', 'Está en la marina') : T('Está no aeroclube', 'It’s at the airfield', 'Está en el aeroclub'), 'carro');
+          g.hud?.toast(fmt(T('{n} comprado', '{n} bought', '{n} comprado'), { n }), emTeste ? T('Passa a ser seu', 'It becomes yours', 'Pasa a ser tuyo') : k === 'terra' ? T('Está na rua, aqui perto', 'It’s on the street nearby', 'Está en la calle, aquí cerca') : k === 'mar' ? T('Está na marina', 'It’s at the marina', 'Está en la marina') : T('Está no aeroclube', 'It’s at the airfield', 'Está en el aeroclub'), 'carro');
           return true;
         },
       };
