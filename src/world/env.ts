@@ -6,6 +6,12 @@ import { CIDADE } from './map.ts';
 import type { Sea } from './sea.ts';
 
 export type Weather = 'limpo' | 'nublado' | 'neblina' | 'chuva' | 'temporal';
+/** Only the live crossing keeps the weather in flight. The checkpoint
+ * still owns the calendar, the time of day and the forecast. */
+export interface Frente {
+  tempo: number; deriva: number; clima: Weather; mistura: number[];
+  chuva: number; umidade: number; espera: number;
+}
 /** cloud cover, cloud density, fog, rain, wind, sea height, light loss */
 const WX: Record<Weather, number[]> = { limpo: [0.3, 0.45, 1, 0, 0.8, 0.45, 0], nublado: [0.86, 0.85, 1.6, 0, 1.2, 0.75, 0.72], neblina: [0.75, 0.6, 7.5, 0, 0.35, 0.3, 0.72], chuva: [1, 1, 3, 0.65, 1.7, 1.1, 0.9], temporal: [1.12, 1.25, 4.4, 1, 3, 1.9, 0.97] };
 // sun elevation in degrees -> zenith, horizon, glow, direct light, ambient top, ambient side, ambient bottom, exposure, night
@@ -24,12 +30,28 @@ export class Env {
   private w = WX.limpo.slice(); private out = new Array(23).fill(0); private tick = 0; sea: Sea; sunY = 1; secondsPerHour = 75;
   readonly ar = new Atmosfera();
   private chegada = 0;
+  private drift = 0;
+  private tempoAnterior = 0;
   constructor(sea: Sea) { this.sea = sea; }
   /** Nearest region while moving between cities. */
   regiao?: string;
+  frente(gameTime: number): Frente {
+    return { tempo: this.tempoAnterior + gameTime, deriva: this.drift, clima: this.weather,
+      mistura: this.w.slice(), chuva: this.rain, umidade: this.wet, espera: this.chegada };
+  }
+  continuar(f: Frente, gameTime: number) {
+    this.tempoAnterior = f.tempo - gameTime;
+    this.drift = f.deriva;
+    if (this.weather !== f.clima) return;
+    this.w = f.mistura.slice();
+    this.rain = f.chuva;
+    this.wet = f.umidade;
+    this.chegada = f.espera;
+    this.amostra(gameTime);
+  }
   private amostra(tempo: number) {
     this.wind = this.w[4];
-    this.ar.atualizar(this.regiao ?? CIDADE.id, this.time, tempo, this.weather, this.wind, this.w[0], this.rain);
+    this.ar.atualizar(this.regiao ?? CIDADE.id, this.time, tempo + this.tempoAnterior, this.weather, this.wind, this.w[0], this.rain);
   }
   set(w: Weather, now = false) {
     if (now || !WX[w][3]) this.chegada = 0;
@@ -46,7 +68,7 @@ export class Env {
   setTime(h: number) { this.time = ((h % 24) + 24) % 24; }
   /** Natural weather changes: mostly good, with the occasional storm. */
   random(r: number) { const order: [Weather, number][] = CIDADE.clima ? (Object.entries(CIDADE.clima) as [Weather, number][]) : [['limpo', 0.56], ['nublado', 0.18], ['neblina', 0.07], ['chuva', 0.12], ['temporal', 0.07]]; for (const [w, p] of order) { r -= p; if (r <= 0) { this.set(w); return; } } }
-  update(dt: number, gameTime: number) {
+  update(dt: number, gameTime: number, origin?: { x: number; z: number }) {
     if (!this.frozen) this.avanca(dt / this.secondsPerHour); const T = WX[this.weather], k = damp(0.12, dt); const w = this.w;
     for (let i = 0; i < 7; i++) w[i] = lerp(w[i], T[i], i === 4 ? damp(0.55, dt) : k);
     // A rajada precede as primeiras gotas. Uma mudança de previsão cancela a frente.
@@ -54,6 +76,15 @@ export class Env {
     this.chegada -= inicio;
     this.rain = approach(this.rain, T[3], (dt - inicio) * 0.08);
     this.amostra(gameTime);
+    U.uRainRate.value = this.rain;
+    // Integrate gusts so changes in speed do not move the whole sky at once.
+    this.drift += dt * (.52 * this.ar.velocidade + 2.1 * this.wind);
+    const x = origin?.x ?? 0, z = origin?.z ?? 0;
+    const skyTime = this.tempoAnterior + gameTime;
+    U.uSkyTime.value = skyTime;
+    const low = skyTime * 3.6 + this.drift, high = skyTime * 11 + this.drift * .42;
+    U.uSkyShift.value.set(x - this.ar.dx * low, z - this.ar.dz * low,
+      x - this.ar.dx * high, z - this.ar.dz * high);
     this.wet = approach(this.wet, this.rain > 0.05 ? 1 : 0, dt * (this.rain > 0.05 ? 0.09 : this.ar.secagem));
     this.flash = Math.max(0, this.flash - dt * 5);
     this.sea.amp = w[5] * (CIDADE.costa.length ? 1 : 0.3); this.sea.time = gameTime;
@@ -97,9 +128,23 @@ export class Env {
     }
     const f = this.flash * this.flash; for (const p of [12, 15]) for (let q = 0; q < 3; q++) o[p + q] += f * [0.7, 0.78, 1][q] * 1.2;
     U.uZen.value.set(o[0], o[1], o[2]); U.uHor.value.set(o[3], o[4], o[5]); U.uGlow.value.set(o[6], o[7], o[8]); U.uSunC.value.set(o[9], o[10], o[11]); U.uAmbT.value.set(o[12], o[13], o[14]); U.uAmbS.value.set(o[15], o[16], o[17]); U.uAmbB.value.set(o[18], o[19], o[20]);
-    // at night the moon takes over as the shadow-casting light
-    const moon = el < -5, ma = a + Math.PI, mx = Math.cos(ma) * 0.8, my = Math.max(0.35, Math.sin(ma)), mz = 0.45, ml = Math.hypot(mx, my, mz); U.uMoon.value.set(mx / ml, my / ml, mz / ml); if (moon) U.uSun.value.copy(U.uMoon.value); else U.uSun.value.set(sx, Math.max(sy, 0.03), sz).normalize();
-    if (moon) U.uGlow.value.set(0, 0, 0);
+    // The sky always follows the actual sun, even below the horizon.
+    // Hand the single shadow map over while both direct lights are dark.
+    U.uSolar.value.set(sx, sy, sz);
+    const lunar = (this.day + this.time / 24) * 2 * Math.PI / 29.53;
+    const ma = a + Math.PI - lunar;
+    const moon = U.uMoon.value.set(Math.cos(ma), Math.sin(ma) * Math.cos(tilt),
+      -Math.sin(ma) * Math.sin(tilt) + .12).normalize();
+    if (el < -5) {
+      const phase = clamp(.5 - .5 * moon.dot(U.uSolar.value), 0, 1);
+      const gain = smooth(-5, -14, el) * smooth(0, .19, moon.y) * phase;
+      U.uSun.value.set(moon.x, Math.max(moon.y, .035), moon.z).normalize();
+      U.uSunC.value.set(.085, .115, .185).multiplyScalar(gain * (1 - loss));
+    } else {
+      U.uSun.value.set(sx, Math.max(sy, .012), sz).normalize();
+      U.uSunC.value.multiplyScalar(smooth(-3.5, 1, el));
+    }
+    U.uGlow.value.multiplyScalar(smooth(-12, -3, el));
     this.exposure = ex * (.92 + .27 * g * day + (.13 + .12 * g) * this.night);
     const fog = w[2] * this.fogMul * (CIDADE.ar ?? 1) * (1 + 0.5 * smooth(8, -2, Math.abs(el)) * 0.6); U.uAtm.value.set(0.00036 * fog, 0.0075 / Math.sqrt(fog), this.wet, this.night); U.uWind.value.set(this.ar.dx, this.ar.dz, this.wind, this.ar.rajada); U.uCloud.value.set(w[0], w[1], lerp(1, 0.9, g), f); U.uTime.value = gameTime; U.uSeaAmp.value = this.sea.amp; this.tick++;
   }

@@ -1,7 +1,7 @@
 // Puts the generated world on screen: scenery batches, terrain, roads, sea, sky, lamps, signals, signs, grass.
 import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, DynamicDrawUsage, ShaderMaterial, type Camera, type Vector4 } from 'three';
 import { CIDADE, SIZE, X0, Z0, CELL, N } from './map.ts';
-import { horizonte } from './horizonte.ts';
+import { faixaExterna, horizonte } from './horizonte.ts';
 import { Ground } from './ground.ts';
 import { Grass } from './grass.ts';
 import { SceneryContacts } from './contacts.ts';
@@ -36,7 +36,7 @@ export class WorldView {
   /** `small`: half-size sign atlas for weak machines. */
   async build(p: Pipeline, lib: Lib, a2c: boolean, small = false) {
     TOM.forEach((c, i) => U.uTom.value[i].set(...(CIDADE.tons?.[i] ?? c))); /* lakes and rivers have no surf */ if (!CIDADE.costa.length) U.uTom.value[9].z = 1; U.uFolha.value.set(...(CIDADE.folha ?? [1, 1, 1])); (U.uEnc.value as Vector4).set(...(CIDADE.encontro ?? [0, 0, 0, 0]));
-    const inv = 1 / SIZE, M = (N + 1) * CELL; (U.uMap.value as Vector4).set(X0, Z0, inv, 3.1); (U.uMapS.value as Vector4).set(X0 - CELL / 2, Z0 - CELL / 2, 1 / M, 0); U.uDepth.value = heightTexture(this.ter); this.bio = biomeMap(this.ter, this.lay); U.uBio.value = rgba(this.bio, N + 1); const lm = lampMap(this.ter, this.lay, APARELHO.movel ? 512 : 1024); U.uLamp.value = lm.tex; this.lamps = lm.lamps;
+    const inv = 1 / SIZE, M = (N + 1) * CELL; (U.uMap.value as Vector4).set(X0, Z0, inv, 3.1); (U.uMapS.value as Vector4).set(X0 - CELL / 2, Z0 - CELL / 2, 1 / M, faixaExterna()); U.uDepth.value = heightTexture(this.ter); this.bio = biomeMap(this.ter, this.lay); U.uBio.value = rgba(this.bio, N + 1); const lm = lampMap(this.ter, this.lay, APARELHO.movel ? 512 : 1024); U.uLamp.value = lm.tex; this.lamps = lm.lamps;
     const env = (vs: ShaderMaterial): ShaderMaterial => { const m = new ShaderMaterial({ uniforms: vs.uniforms, vertexShader: vs.vertexShader, fragmentShader: vs.fragmentShader, defines: { ...vs.defines, SHQ: 0, NPL: 0, NSL: 0, PROBE: 1 }, side: vs.side, transparent: vs.transparent, depthWrite: vs.depthWrite }); delete m.defines.ENVMAP; return m; };
     const list: Inst[] = [], green: Inst[] = []; for (const i of [...this.lay.inst, ...this.lay.plants]) (LEAFY.has(i.n) ? green : list).push(i); /* the leaves of a house are a model of their own */ for (const i of [...list]) if (lib.has(i.n + '_f.0')) green.push({ ...i, n: i.n + '_f' }); this.solidRef = list; this.plantRef = green;
     const pool = (names: Set<string>) => { const l: { key: string; g: Geo }[] = []; for (const [key, g] of lib) if (names.has(g.name)) l.push({ key, g }); return new GeoPool(l); };
@@ -45,8 +45,9 @@ export class WorldView {
     const gm = mats.ground(), gb: ChunkBatch = groundBatch(this.ground.chunks.values(), gm); p.add(gb, { env: env(gm), far: false }); const tm = mats.terrain(), tb = terrainBatch(this.ter, tm); p.add(tb, { depth: mats.depth(), env: env(tm) }); const hz = horizonte(this.ter); if (hz) { const g = new BufferGeometry(), lm = mats.terrain('LONGE'); g.setAttribute('position', new BufferAttribute(hz.pos, 3)); g.setAttribute('normal', new BufferAttribute(hz.nor, 4, true)); g.setIndex(new BufferAttribute(hz.idx, 1)); const m = new Mesh(g, lm); m.frustumCulled = false; p.add(m, { env: env(lm), far: false }); }
     const names = [...new Set(this.net.edges.map((e) => e.name))], at = await signAtlas(names, small ? 0.5 : 1, this.lay.imoveis); U.uAtlas.value = at.tex; const sm = mats.sign(), sg = new Mesh(signMesh(this.lay, at.cells, this.net, names), sm); this.signs = sg.geometry; sg.frustumCulled = false; p.add(sg, { env: env(sm) }); { const f = folhaUpa(this.lay, small ? 0.5 : 1); if (f) { const um = mats.sign({ uAtlas: { value: f.tex } }), ug = new Mesh(f.geo, um); ug.frustumCulled = false; p.add(ug, { env: env(um) }); } }
     const lf = mats.leaf(a2c); this.plants = new StaticBatch(pool(new Set(green.map((i) => i.n))), lf, green.length, true); this.plantSlot = this.plants.fill(green); p.add(this.plants, { depth: mats.depth('PLACED', 'LEAF'), env: env(lf) });
-    if (p.q.shq > 0) {
-      this.grass = new Grass(this.ter, this.ground, list, this.bio, small || p.q.shq === 1, a2c);
+    if (p.q.shq > 0 || p.q.shadow > 0) {
+      const detail = p.q.shq === 0 ? 'baixo' : small || p.q.shq === 1 ? 'medio' : 'alto';
+      this.grass = new Grass(this.ter, this.ground, list, this.bio, detail, a2c);
       p.add(this.grass);
     }
     const contacts = new SceneryContacts(
@@ -58,7 +59,13 @@ export class WorldView {
       contacts.update(p.longe ?? p.cam.position);
       this.grass?.update(p.cam.position);
     };
-    const sky = mats.sky(), sk = new Mesh(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), sky); sk.frustumCulled = false; sk.onBeforeRender = (_r, _s, c: Camera) => { U.uIVP.value.copy(c.matrixWorld).multiply(c.projectionMatrixInverse); }; p.add(sk, { env: env(sky) });
+    const sky = mats.sky(), sk = new Mesh(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), sky);
+    sk.frustumCulled = false;
+    sk.onBeforeRender = (_r, _s, c: Camera) => {
+      // Only the orientation matters. Keep subpixel stars steady far from town.
+      U.uIVP.value.copy(c.matrixWorld).setPosition(0, 0, 0).multiply(c.projectionMatrixInverse);
+    };
+    p.add(sk, { env: env(sky) });
     const bacias: Bacia[] = [];
     for (const i of this.lay.inst) if (i.n === 'navio') {
       bacias.push({ x: i.x, z: i.z, y: i.y + PISCINA.y, r: i.r, hx: PISCINA.hx, hz: PISCINA.hz });

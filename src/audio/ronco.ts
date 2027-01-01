@@ -79,6 +79,10 @@ const PULSOS: Record<number, number[]> = {
   12: [1, -.5, .33, -.9, .68, -.26, .44, -.81, .18, -.38, .83, -.61],
 };
 
+// Os pulsos continuam faseados pelo virabrequim. Na saída de uma bancada
+// cruzada, os intervalos passam por 270°, 180°, 90° e 180° a cada ciclo.
+const CRUZADA = [0, 1, 1, 0, 1, 0, 0, 1];
+
 /** Ciclos inteiros de 720 graus. Filtros circulares e pulsos que atravessam
  * a borda conservam a fase mesmo quando o loop reinicia em plena aceleração. */
 export function ronco(m: MotorBR, rpm: number): Buf {
@@ -89,8 +93,13 @@ export function ronco(m: MotorBR, rpm: number): Buf {
   const diesel = m.familia === 'diesel' || m.familia === 'turbodiesel', boxer = m.familia === 'boxer';
   const carb = m.familia === 'carburado', multi = m.familia === 'multivalvulas';
   const escape = new Float32Array(n), ar = new Float32Array(n), metal = new Float32Array(n);
+  const entrada = m.bancadas ? new Float32Array(n) : null;
   const largura = Math.min(.64 * passo, TAXA_RONCO * (.0026 + .002 * m.litros / m.cyl) / m.tone);
   const tremor = (.008 + .047 * ruido) * (1 - .65 * r), padrao = PULSOS[m.cyl];
+  // O segundo tubo é um pouco mais comprido. Só o escape sofre o atraso
+  // do coletor. A admissão e os ruídos mecânicos conservam a fase original.
+  const percurso = Math.round(TAXA_RONCO * (.00021 + .000024 * m.litros));
+  const diferenca = m.bancadas === 'cruzadas' ? .18 : .135;
   const tam = Math.round(Math.min(TAXA_RONCO * .018, passo * 1.65)), tempo = Math.round(passo * .37);
   const pulso = new Float32Array(tam), puff = new Float32Array(tam), queda = new Float32Array(tam);
   for (let j = 0; j < tam; j++) {
@@ -101,13 +110,18 @@ export function ronco(m: MotorBR, rpm: number): Buf {
     queda[j] = Math.exp(-10 * j / tam);
   }
   for (let i = 0; i < ciclos * m.cyl; i++) {
-    const cil = i % m.cyl, atraso = boxer && (cil === 1 || cil === 2) ? Math.round(.0025 * TAXA_RONCO) : 0;
+    const cil = i % m.cyl;
+    const lado = m.bancadas === 'cruzadas' ? CRUZADA[cil] : cil % 2;
+    const atraso = m.bancadas ? lado * percurso :
+      boxer && (cil === 1 || cil === 2) ? Math.round(.0025 * TAXA_RONCO) : 0;
     const inicio = Math.round((i + rr(-tremor, tremor)) * passo) + n;
     const forca = 1 + ruido * (.40 * padrao[cil] + rr(-.21, .21));
+    const saida = m.bancadas ? forca * (1 + (lado ? -1 : 1) * diferenca) : forca;
     const batida = (diesel ? .44 : boxer ? .22 : .05) * (1 + ruido) * (1 - .28 * r);
     const f = TAU * rr(.94, 1.06) * (diesel ? 2040 : boxer ? 3220 : 3820) / TAXA_RONCO;
     for (let j = 0; j < tam; j++) {
-      escape[(inicio + atraso + j) % n] += forca * pulso[j];
+      escape[(inicio + atraso + j) % n] += saida * pulso[j];
+      if (entrada) entrada[(inicio + j) % n] += forca * pulso[j];
       ar[(inicio + j) % n] += forca * rr(-1, 1) * puff[j];
       metal[(inicio + j + tempo) % n] += batida * Math.sin(f * j) * queda[j];
     }
@@ -115,7 +129,7 @@ export function ronco(m: MotorBR, rpm: number): Buf {
 
   const grave = ring(escape, y => filtro(y, 'bp', m.tubo, 2.1));
   const medio = ring(escape, y => filtro(y, 'bp', m.tubo * (boxer ? 2.6 : 2.1), 2.7));
-  const admissao = ring(escape, y => filtro(y, 'bp', m.caixa, multi ? 3.8 : 2.6));
+  const admissao = ring(entrada ?? escape, y => filtro(y, 'bp', m.caixa, multi ? 3.8 : 2.6));
   const sopro = ring(ar, y => filtro(y, 'bp', m.caixa * (1.8 + 2.3 * r), diesel ? 1.4 : .9));
   // Fluxo contínuo sob os ataques, mais aparente com o duplo corpo aberto.
   const fluxo = ring(white(n / SR), y => filtro(y, 'bp', m.caixa * (1.07 + .7 * r), .72));

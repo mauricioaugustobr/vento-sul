@@ -65,7 +65,15 @@ export function waterlines(autos: readonly Auto[]) {
 /** Only resolve the scene when looking at the water from above and close
  * enough for the bottom to contribute. Fade before dropping the extra pass. */
 export function refracao(margem: number, altura: number, mergulho: boolean) {
-  return mergulho ? 0 : smooth(112, 75, margem) * smooth(76, 45, altura);
+  // Below the deepest trough, a dry camera is inside a tunnel.
+  return mergulho ? 0 : smooth(112, 75, margem) * smooth(76, 45, altura) * smooth(-2.85, -2.28, altura);
+}
+
+/** Close to a swimmer at the surface, reuse the same scene copy to show
+ * the body mirrored on the underside. Ordinary dives need no extra copy. */
+export function reflexoNadador(olho: { x: number; y: number; z: number }, nadador: { x: number; y: number; z: number }) {
+  if (nadador.z <= .001 || olho.y < -6) return 0;
+  return nadador.z * smooth(6, 3.7, Math.hypot(olho.x - nadador.x, olho.z - nadador.y, Math.min(0, olho.y)));
 }
 
 /** Four independent impact points. Each ripple stays at the hand entry

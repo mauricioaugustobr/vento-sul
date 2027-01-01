@@ -3,6 +3,8 @@ import { approach, clamp, damp, lerp, sat, smooth, wrapPi } from '../core/math.t
 import { REF, clip, fade, lay, planted, shift, type Clip } from './clips.ts';
 import { GOLE, type Copo } from './copo.ts';
 import { PianoHands, type PianoPose } from './piano.ts';
+import { Olhar } from './olhar.ts';
+import type { Apoio } from './apoio.ts';
 import type { Boca } from './fonemas.ts';
 import type { Expressao } from './expressoes.ts';
 import type { Teto } from '../physics/specs.ts';
@@ -57,6 +59,17 @@ export class Anim {
   boca: Boca | null = null;
   /** Phrase-driven live emotion vector from the active utterance (or listener reaction). */
   emocao: Expressao | null = null;
+  /** A listener responds to the speaker's emotion without copying the words. */
+  escuta: Expressao | null = null;
+  /** Driver's eye point in the front passenger's seat frame during a line. */
+  companhia: number[] | null = null;
+  private get alvo() { return this.look ?? (this.body === 'carona' ? this.companhia : null); }
+  /** Close enough to resolve eye and finger detail. */
+  detalhe = true;
+  piso: Apoio | null = null;
+  private olhos = new Olhar();
+  private piscar = 0;
+  private tela = false;
   /** GPU shader expression weights: [smileWrinkles, browTension(+frown/-surprise), blinkShadow, emotionalFlush] */
   readonly expr: [number, number, number, number] = [0, 0, 0, 0];
   private ex: Expressao = { alegria: 0, raiva: 0, surpresa: 0, tristeza: 0, medo: 0, ironia: 0, enfase: 0, inclinacao: 0 };
@@ -75,7 +88,7 @@ export class Anim {
   copo: Copo | null = null; gole = 0; goleT = -3; /** height of the table it stands on between two sips */ mesa = 0;
   r: Rig; /** somersault and spin of a free fall, radians, and how far the wings of the suit are spread */ giro = [0, 0]; asas = 0; t = Math.random() * 60; phase = Math.random(); body: Body = 'pe'; hold: Hold = ''; loop: Loop = ''; act: Act = ''; at = 0; side = 0; crouch = 0; /** aiming direction in model space and weight */ aim = [0, 0, 1]; aimW = 0; aiming = false; /** where the left hand holds a long weapon, and how far its stock keeps the right one from the shoulder */ apoio = 0.33; alto = 0.02; coronha = 0; /** how far the hand has pulled the kite line in, 0..1 */ puxao = 0; /** look target in model space (metres) or null */ look: Arr | null = null; talk = 0; mood = 0; ride: Ride = { seat: [0, 0.5, 0], turn: 0, lean: 0, tilt: 0 }; climb = 0; climbH = 1; swim = 0; /** on a ladder: distance climbed, speed, sine and cosine of its slope */ stair = { s: 0, v: 0, sn: 0.956, cs: 0.292 }; /** what the hands hold on to, in model space: left, right */ grab = [[0.2, 1.2, 0.4], [-0.2, 1.2, 0.4]]; /** ground height under each foot relative to the root */ gl = 0; gr = 0; steps: ((side: number, force: number) => void) | null = null;
   /** getting in or out */ into: Into | null = null; /** vertical speed, for jumps */ vy = 0; /** how far the root really moved since the last update (left, forward) and turned; null = use the speeds */ moved: number[] | null = null; /** far from the camera: no work on feet and hands */ far = false; /** how badly hurt: changes the walk */ limp = false; /** talking: 0 = nobody to talk to, 1 = listening, 2 = speaking */ vez = 0; /** seconds of speech left */ fala = 0; style: Style; /** hands up for a fight */ guard = 0;
-  private vx = 0; private vz = 0; private yr = 0; private g = 0; private lx = 0; private ly = 0; private blinkT = 2; /** where the eyes want to go beyond the head, the current glance and when the next one comes */ private wy = 0; private wp = 0; private gx = 0; private gy = 0; private jx = 0; private jy = 0; private glT = 1; private readonly calm = 0.06 + 0.16 * Math.random(); private lw = 0; private hw = 0; private cr = 0; private land = 0; private sg = 0; private from = new Float32Array(NB * 4); private off = new Float32Array(NB * 4); private snap = false; private inT = 0; private inD = 0; private fromH = [0, 0, 0]; private last = new Float32Array(NB * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)); private lastH = [0, 0, 0]; private mid = false; private wasLoop: Loop = ''; /** hands on their way from one pose to the next: what they do now, seconds, how long it takes; then for each arm the elbow, the hand and its rotation as last drawn and as they were when it began */ private hk = ''; /** counts the transitions */ private nova = 0; private ht = 9; private hd = 0.3; private hl = [new Float32Array(10), new Float32Array(10)]; private hs = [new Float32Array(10), new Float32Array(10)]; private offH = [0, 0, 0]; private wob = Math.random() * 9; recoil = 0; private hurt = [0, 0]; private bank = 0; private prevBody: Body = 'pe';
+  private vx = 0; private vz = 0; private yr = 0; private g = 0; private lx = 0; private ly = 0; private blinkT = .54 + this.phase * 3.1; /** where the eyes want to go beyond the head, the current glance and when the next one comes */ private wy = 0; private wp = 0; private jx = 0; private jy = 0; private glT = .22 + (this.t % 1) * 1.7; private readonly calm = 0.06 + 0.16 * Math.random(); private lw = 0; private hw = 0; private cr = 0; private land = 0; private sg = 0; private from = new Float32Array(NB * 4); private off = new Float32Array(NB * 4); private snap = false; private inT = 0; private inD = 0; private fromH = [0, 0, 0]; private last = new Float32Array(NB * 4).map((_, i) => (i % 4 === 3 ? 1 : 0)); private lastH = [0, 0, 0]; private mid = false; private wasLoop: Loop = ''; /** hands on their way from one pose to the next: what they do now, seconds, how long it takes; then for each arm the elbow, the hand and its rotation as last drawn and as they were when it began */ private hk = ''; /** counts the transitions */ private nova = 0; private ht = 9; private hd = 0.3; private hl = [new Float32Array(10), new Float32Array(10)]; private hs = [new Float32Array(10), new Float32Array(10)]; private offH = [0, 0, 0]; private wob = Math.random() * 9; recoil = 0; private hurt = [0, 0]; private bank = 0; private prevBody: Body = 'pe';
   private pc: Clip | null = null; private pt = 0; private pl = 0; private pw = 0; private pa = 0; private pm = ''; private ps = 0; /** head leaning towards the phone */ private tel = 0; private pf = false; private readonly gesto = 0.46 + 0.26 * Math.random(); private sim = 0; private simT = 1 + 3 * Math.random(); private mw = 0; private way = 0; private idle = 'parado'; private idleT = Math.random() * 20; private loopT = Math.random() * 8; private loopC: Clip | null = null; private loopFor: Loop = ''; private loopLeft = 0; private acc = 0; private pz = 0; private drop = 0; private pins = [pin(), pin()]; private con = [true, true]; private warp = 1; private wx = 0; private wz = 1; private v0 = 0; private airT = 0; private run = 0; private lt = 9; private gd = 0; private still = 0;
   constructor(d: RigDef) {
     this.r = new Rig(d);
@@ -94,6 +107,7 @@ export class Anim {
   update(dt: number, vx: number, vz: number, yr: number) {
     const r = this.r, k = damp(14, dt);
     this.t += dt;
+    if (this.body !== 'pe' && this.body !== 'leme') this.effort *= Math.exp(-dt * .4);
     if (this.body !== this.prevBody) {
       const quick = this.body === 'ar' || this.prevBody === 'ar';
       // A directly assigned passenger already has a seat-space root. Blending the
@@ -110,6 +124,7 @@ export class Anim {
     const pz = this.vz; this.vx += (vx - this.vx) * k; this.vz += (vz - this.vz) * k; this.acc += (clamp((this.vz - pz) / Math.max(dt, 1e-3), -16, 16) - this.acc) * damp(9, dt); this.yr += (yr - this.yr) * damp(8, dt); this.cr += (this.crouch - this.cr) * damp(8, dt); if (this.cr < 0.004) this.cr = 0; this.aimW = approach(this.aimW, this.aiming ? 1 : 0, dt * 5.5); this.lw = approach(this.lw, this.loop ? 1 : 0, dt * 3); this.hw = approach(this.hw, this.hold ? 1 : 0, dt * 5); this.land = Math.max(0, this.land - dt * 2.6); this.lt += dt; this.recoil *= Math.exp(-dt * 14); this.guard = Math.max(0, this.guard - dt); this.gd = approach(this.gd, this.guard > 0 && !this.hold ? 1 : 0, dt * 4); if (this.loop !== this.wasLoop) { if (this.wasLoop) this.ease(0.45); this.wasLoop = this.loop; } this.last.set(r.q); for (let i = 0; i < 3; i++) this.lastH[i] = r.hip[i]; this.mid = true; r.clear(); this.legs = false;
     let entry: number | undefined;
     if (this.body !== 'nado') this.together = false;
+    if (this.body === 'carona') this.acento(dt, this.fala > 0 || this.vez === 2);
     switch (this.body) { case 'pe': this.stand(dt); break; case 'ar': this.air(dt); break; case 'nado': entry = this.swimming(dt); break; case 'queda': this.freefall(); break; case 'paraquedas': this.canopy(); break; case 'asa': this.glider(); break; case 'escala': this.climbing(); break; case 'degrau': this.rungs(); break; case 'entra': this.getIn(); break; default: this.riding(); }
     if (this.act) { this.at += dt; if (this.at > (ACTS[this.act]?.d ?? 0.5)) this.act = ''; } if (this.hold === 'fuzil' && this.aimW > 0 && (this.body === 'pe' || this.body === 'ar')) { /* side-on behind the stock: the left shoulder comes forward, the eyes stay on the target */ const w = smooth(0, 1, this.aimW) * sat((this.apoio - 0.1) / 0.12); r.add(spine, 0, -0.2 * w, 0); r.add(chest, 0, -0.27 * w, 0); r.add(neck, 0, 0.22 * w, 0); r.add(head, 0, 0.25 * w, 0); } this.palmaW += (this.palmas - this.palmaW) * damp(7, dt); this.sorve(dt); this.headLook(dt); this.face(dt); this.settle(dt);
     const seated = this.body === 'pe' && (this.piano ? this.piano.seat > 0 : this.loop === 'toca');
@@ -120,6 +135,7 @@ export class Anim {
     r.fk(); if (this.ride.teto) this.clearRoof(this.ride.teto); this.solve(dt); this.flow(dt);
     if (entry !== undefined && vx * vx + vz * vz > 0.36) this.stroke?.(entry, Math.hypot(vx, vz));
     if (seated) this.pianist!.reach(r, this.t);
+    if (!this.far) this.fixarOlhar(dt);
     this.moved = null; this.mid = false;
   }
   /** Carries the pose on from where it was: the offset between the old and the new movement fades out. */
@@ -136,15 +152,18 @@ export class Anim {
   private sideReach = [0, 0];
   private breath = 0;
   private effort = 0;
+  private beatTime = 1;
+  private beat = 0;
+  private stress = 0;
 
   // ---- on foot
   private stand(dt: number) {
     const r = this.r, d = r.d, q = r.q, H = r.hip, s = Math.hypot(this.vx, this.vz), go = s > 0.14, kk = d.hipY / REF.hip, leg = (d.L1 + d.L2) / REF.leg; this.mw = approach(this.mw, go ? 1 : 0, dt * (go ? 6.5 : 4.5)); const mv = smooth(0, 1, this.mw), cr = this.cr; this.g = approach(this.g, smooth(2.05, 2.85, s), dt * 6); this.still = go || this.loop || this.act || this.hold || cr > 0 || this.guard > 0 ? 0 : this.still + dt;
     // standing: each person has a few ways of waiting
-    this.idleT += dt; let ic = clip(this.idle); const papear = this.vez > 0 || this.fala > 0 || PAPO.has(this.loop); if (this.idleT > ic.n / ic.fps || (papear && this.style.fuss.includes(this.idle))) { this.idleT -= ic.n / ic.fps; const S = this.style, f = S.fuss, set = mv === 0 && !papear && f.length && !f.includes(this.idle) && Math.random() < 0.3 ? f : S.idle, n = set[(Math.random() * set.length) | 0]; if (n !== this.idle) { this.idle = n; this.idleT = 0; if (mv < 1) this.ease(0.7); ic = clip(n); } }
+    this.idleT += dt; let ic = clip(this.idle); const papear = this.vez > 0 || this.fala > 0 || PAPO.has(this.loop) || this.hold === 'ligar' || this.hold === 'celular'; if (this.idleT > ic.n / ic.fps || (papear && this.style.fuss.includes(this.idle))) { this.idleT -= ic.n / ic.fps; const S = this.style, f = S.fuss, set = mv === 0 && !papear && f.length && !f.includes(this.idle) && Math.random() < 0.3 ? f : S.idle, n = set[(Math.random() * set.length) | 0]; if (n !== this.idle) { this.idle = n; this.idleT = 0; if (mv < 1) this.ease(0.7); ic = clip(n); } }
     let fc: Clip = ic, ff = this.idleT * ic.fps, fm = false; if (mv < 1) { lay(ic, ff, 1, q, H); const a = this.aimW * 0.85; if (a > 0) { const c = clip('pronto'); lay(c, this.t * c.fps, a, q, H); } if (this.gd > 0) { const c = clip('guarda'); lay(c, this.t * c.fps, this.gd * (1 - a), q, H); } if (cr > 0) { const c = clip('agachado'), e = clip('pronto'); lay(c, this.t * c.fps, cr, q, H); lay(e, this.t * e.fps, cr * 0.7, q, null, ARMS); } if (cr > 0.5) { fc = clip('agachado'); ff = this.t * fc.fps; } else if (a > 0.5) { fc = clip('pronto'); ff = this.t * fc.fps; } else if (this.gd > 0.5) { fc = clip('guarda'); ff = this.t * fc.fps; } }
     const lc = this.pick(dt), lw = lc ? this.lw : 0; if (lc && mv < 1) { lay(lc, this.loopT * lc.fps, smooth(0, 1, lw), q, H); if (lw > 0.5) { fc = lc; ff = this.loopT * lc.fps; } }
-    this.papo(dt, mv); this.sideStep = false; this.warp = 1; let turn = 0; if (mv > 0) {
+    this.sideStep = false; this.warp = 1; let turn = 0; if (mv > 0) {
       // which way: 0 forwards, 1 backwards, 2 to the left, 3 to the right
       const an = Math.atan2(this.vx, this.vz), aa = Math.abs(an), fast = s > 2.7;
       const side = fast ? 9 : this.way >= 2 ? .95 : 1.2, back = fast ? 1.9 : this.way === 1 ? 1.95 : 2.2;
@@ -237,6 +256,8 @@ export class Anim {
       if (s > .05) { this.wx = this.vx / s; this.wz = this.vz / s; }
       if (lc) lay(lc, this.loopT * lc.fps, lw * mv * 0.85, q, null, TOP);
     } else this.pz = 0;
+    // Overlay the conversation last so a full walk cycle cannot erase it.
+    this.papo(dt, mv);
     if (mv <= .5) for (let i = 0; i < 2; i++) this.con[i] = planted(fc, ff, i);
     for (let i = 0; i < 3; i++) H[i] *= kk;
     // The pelvis follows the stride. Most of the lean belongs above the
@@ -260,18 +281,79 @@ export class Anim {
       r.add(clavL, 0, 0, inhale * 1.6);
       r.add(clavR, 0, 0, -inhale * 1.6);
     }
+    // Settle on one leg for a moment, with shoulders counterbalancing the hip.
+    // Shift the body before foot IK so both contact points stay in place.
+    const balance = (1 - mv) * (1 - this.aimW) * (1 - this.gd) * (1 - cr) *
+      (PAPO.has(this.loop) ? this.lw : 1 - this.lw) * (1 - this.hw);
+    if (balance > 0 && !this.act && !this.conviva && !this.palmas && this.detalhe) {
+      const shift = balance * Math.tanh(1.8 * Math.sin(.69 * this.t + this.wob + .6 * Math.sin(this.t * .31)));
+      H[0] += .015 * d.h * shift;
+      r.add(hips, 0, 0, .023 * shift);
+      r.add(spine, 0, .028 * shift, -.034 * shift);
+      r.add(chest, 0, -.017 * shift, -.014 * shift);
+      r.add(neck, 0, 0, .018 * shift);
+    }
     H[1] -= kk * (.12 * Math.abs(lean) + .08 * Math.abs(this.bank));
     const sp = this.style.stoop; if (sp) { r.add(spine, sp * .45); r.add(chest, sp * .65); r.add(neck, -sp * .3); r.add(head, -sp * .55); }
     const dip = this.land * smooth(0, .07, this.lt) * (this.act === 'pouso' ? .05 : .2);
     H[1] -= dip; if (dip > .02) r.add(spine, dip * .8);
-    for (let i = 0; i < 2; i++) r.grip(i, lerp(lerp(0.34, 0.72, this.g) + this.gd * 0.6 * (1 - this.g), 0.17, this.ps)); this.legs = true; this.gw = this.lw * (1 - mv); if (this.loop && !lc && this.lw > 0) this.gesture(this.lw * (this.loop === 'sentado' || this.loop === 'deitado' ? 1 : 1 - mv * 0.8)); this.action(mv);
+    this.maos(mv);
+    this.legs = true; this.gw = this.lw * (1 - mv);
+    if (this.loop && !lc && this.lw > 0) this.gesture(this.lw * (this.loop === 'sentado' || this.loop === 'deitado' ? 1 : 1 - mv * .8));
+    this.action(mv);
     if (this.conviva?.(r, dt)) this.legs = false;
   }
   /** The hands of somebody who speaks go along with the words; a listener stands still and nods now and then. Legs and hips stay with the pose underneath. */
   private papo(dt: number, mv: number) {
     const L = this.loop, tel = this.hold === 'ligar', on = (PAPO.has(L) || ((!L || tel) && this.fala > 0.2)) && (!this.hold || tel) && !this.act && this.aimW < 0.1 && this.cr < 0.5, m = !on ? '' : this.vez === 2 || this.fala > 0 ? 'fala' : L === 'ouve' || this.vez === 1 ? 'ouve' : ''; this.pl -= dt;
     if (m && (m !== this.pm || this.pl < 0)) { const c = clip(m === 'ouve' ? 'ouve' : FALA[(Math.random() * FALA.length) | 0]), T = c.n / c.fps; if (this.pw > 0.05) this.ease(0.6); this.pc = c; this.pf = Math.random() < 0.5; this.pt = m === 'ouve' ? Math.random() * T : 0; this.pl = m === 'ouve' ? 4 + Math.random() * 6 : T; } this.pm = m; this.pw = approach(this.pw, m ? 1 : 0, dt * (m ? 2.4 : 1.7));
-    this.ps += ((m === 'fala' ? 1 : 0) - this.ps) * damp(4, dt); if (!this.pc || this.pw <= 0) return; const want = m === 'ouve' ? 0.8 : this.gesto * (L === 'discute' ? 1.3 : L === 'explica' ? 1.12 : L ? 1 : 0.86); this.pa += (want - this.pa) * damp(3.5, dt); this.pt += dt * (L === 'discute' ? 1 : 0.88); const w = smooth(0, 1, this.pw); lay(this.pc, this.pt * this.pc.fps, w * Math.min(0.9, this.pa) * (1 - 0.35 * mv), this.r.q, null, tel ? ESQ : TOP, this.pf);
+    this.ps += ((m === 'fala' ? 1 : 0) - this.ps) * damp(4, dt);
+    this.acento(dt, m === 'fala');
+    if (!this.pc || this.pw <= 0) return;
+    const want = m === 'ouve' ? .8 : this.gesto * (L === 'discute' ? 1.3 : L === 'explica' ? 1.12 : L ? 1 : .86);
+    this.pa += (want - this.pa) * damp(3.5, dt);
+    this.pt += dt * (L === 'discute' ? 1 : .88);
+    const w = smooth(0, 1, this.pw) * Math.min(.9, this.pa) * (1 - .35 * mv) * (1 - .76 * this.g);
+    lay(this.pc, this.pt * this.pc.fps, w, this.r.q, null, tel ? ESQ : TOP, this.pf);
+  }
+
+  /** A burst of syllables is one gesture. The next accent needs both a
+   * fresh attack and enough time for the previous hand stroke to finish. */
+  private acento(dt: number, falando: boolean) {
+    this.beatTime += dt;
+    const stress = falando ? this.emocao?.enfase ?? this.talk * .55 : 0;
+    if (this.beatTime > .52 && stress > .26 && this.stress <= .26) {
+      this.beatTime = 0;
+      this.beat = sat(.43 + .45 * stress + .19 * this.ex.raiva - .28 * this.ex.tristeza);
+    }
+    this.stress = stress;
+  }
+
+  /** Relaxed hands do not form identical fists. Carry the stroke from shoulder
+   * to wrist, open the leading hand and let the index return a little later. */
+  private maos(mv: number) {
+    const r = this.r, t = this.beatTime;
+    const grip = lerp(lerp(.34, .72, this.g) + this.gd * .6 * (1 - this.g), .17, this.ps);
+    const free = this.detalhe && !this.act && !this.conviva && !this.palmas && !this.guard && this.aimW < .1 &&
+      (!this.loop || PAPO.has(this.loop)) && (!this.hold || this.hold === 'ligar');
+    if (!free) { r.grip(0, grip); r.grip(1, grip); return; }
+    const change = this.beat * this.ps * (1 - .47 * mv) * (1 - this.g);
+    const arm = change * smooth(0, .11, t) * (1 - smooth(.14, .39, t));
+    const wrist = change * smooth(.045, .15, t) * (1 - smooth(.20, .50, t));
+    const side = this.hold === 'ligar' || this.pf ? 0 : 1;
+    for (let i = 0; i < 2; i++) {
+      if (i && this.hold) { r.grip(i, grip); continue; }
+      const sign = i ? -1 : 1, w = i === side ? 1 : .31;
+      const breathe = .021 * Math.sin(this.breath * TAU + this.wob + i * 2.1);
+      const swing = sign * .045 * mv * Math.sin(this.phase * TAU - .3);
+      const curl = clamp(grip + breathe + swing - .12 * w * wrist, .05, .85);
+      r.grip(i, curl, Math.max(.012, curl - .058 - .06 * w * arm), curl * .66 + .055 + .10 * w * wrist);
+      if (arm > 0) {
+        r.add(i ? clavR : clavL, 0, -sign * .045 * w * arm, sign * .072 * w * arm);
+        r.add(i ? armR : armL, -.107 * w * arm, 0, sign * .04 * w * arm);
+      }
+      if (wrist > 0) r.add(i ? handR : handL, .077 * w * wrist, sign * .142 * w * wrist, sign * .09 * w * wrist);
+    }
   }
   /** Recording for the current loop; people change it when it is over. */
   private pick(dt: number): Clip | null {
@@ -289,14 +371,24 @@ export class Anim {
       }
       const fy = Math.atan2(2 * (W[e] * W[e + 2] + W[e + 3] * W[e + 1]), 1 - 2 * (W[e] * W[e] + W[e + 1] * W[e + 1]));
       if (F.on) { const qx = F.x - mx, qz = F.z - mz; F.x = qx * ca - qz * sa; F.z = qx * sa + qz * ca; F.yaw -= a; F.oy = clamp(wrapPi(F.yaw - fy), -0.8, 0.8); F.yaw = fy + F.oy; } if (!down) F.oy *= Math.exp(-dt * 9);
-      if (F.oy) { const h = F.oy / 2; tmp[0] = 0; tmp[1] = Math.sin(h); tmp[2] = 0; tmp[3] = Math.cos(h); qMul(W, e, tmp, 0, W, e); } qRot(va, 0, W, e, 0, -d.ank, -0.045 * H); qRot(vb, 0, W, e, 0, -d.ank, 0.128 * H);
+      if (F.oy) { const h = F.oy / 2; tmp[0] = 0; tmp[1] = Math.sin(h); tmp[2] = 0; tmp[3] = Math.cos(h); qMul(W, e, tmp, 0, W, e); }
+      // A planted heel/ball already has a stable point in the moving frame.
+      // During the swing, measure where that same point is about to land.
+      if (this.piso && !F.on) qRot(va, 0, W, e, 0, -d.ank, (F.ball ? .128 : -.045) * H);
+      const plano = this.piso?.medir(i, F.on ? F.x : x + F.ox + va[0], F.on ? F.z : z + F.oz + va[2], dt);
+      plano?.alinhar(W, e);
+      qRot(va, 0, W, e, 0, -d.ank, -.045 * H); qRot(vb, 0, W, e, 0, -d.ank, .128 * H);
+      const heel = va[1] - (plano?.altura(x + F.ox + va[0], z + F.oz + va[2]) ?? gy);
+      const toe = vb[1] - (plano?.altura(x + F.ox + vb[0], z + F.oz + vb[2]) ?? gy);
       // the point that rolls on the ground: heel or ball, whichever is lower
-      const ball = F.ball ? vb[1] < va[1] + 0.006 : vb[1] < va[1] - 0.006, c = ball ? vb : va, q = ball ? va : vb; if (F.on && ball !== F.ball) { F.x += c[0] - q[0]; F.z += c[2] - q[2]; } F.ball = ball; x += c[0]; z += c[2];
+      const ball = F.ball ? toe < heel + .006 : toe < heel - .006, c = ball ? vb : va, q = ball ? va : vb;
+      if (F.on && ball !== F.ball) { F.x += c[0] - q[0]; F.z += c[2] - q[2]; }
+      F.ball = ball; x += c[0]; z += c[2];
       if (mv < 0.35 && down && F.on) { /* standing: a foot that ended up in a bad place takes a small step */ const G = this.pins[1 - i], er = Math.hypot(F.x - x, F.z - z) + Math.abs(F.oy) * 0.22, eg = G.on ? Math.hypot(G.ox, G.oz) + Math.abs(G.oy) * 0.22 : 0; if (F.st < 0 && G.st < 0 && er > 0.07 && er >= eg) F.st = 0; if (F.st >= 0) { F.st += dt / 0.28; const k = F.st >= 1 ? 1 : damp(5 + 26 * F.st, dt); F.x += (x - F.x) * k; F.z += (z - F.z) * k; F.yaw += wrapPi(fy - F.yaw) * k; lift = 0.05 * Math.sin(Math.PI * Math.min(1, F.st)); if (F.st >= 1) { F.st = -1; this.steps?.(i, 0.4); } } } else if (mv >= 0.35) F.st = -1;
       if (down) { if (!F.on) { F.on = true; F.x = x + F.ox; F.z = z + F.oz; F.yaw = fy + F.oy; if (mv > 0.4 && !F.down) this.steps?.(i, Math.hypot(this.vx, this.vz)); } let dx = F.x - x, dz = F.z - z; const l = Math.hypot(dx, dz), lim = (mv > 0.35 ? 0.24 : 0.42) * H; if (l > lim) { dx *= lim / l; dz *= lim / l; F.x = x + dx; F.z = z + dz; } F.ox = dx; F.oz = dz; } else { F.on = false; const k = Math.exp(-dt * 14); F.ox *= k; F.oz *= k; } F.down = down; F.X = x; F.Z = z;
       // the sole touches the ground and never goes through it
-      const g = gy - Math.min(c[1], q[1]), clearance = this.sideStep ? .012 : .004 + .006 * this.g;
-      const swing = Math.max(clearance, (P[o + 1] + gy - g) * Math.min(1, this.warp));
+      const g = -Math.min(heel, toe), clearance = this.sideStep ? .012 : .004 + .006 * this.g;
+      const swing = Math.max(clearance, (P[o + 1] + (plano?.y ?? gy) - g) * Math.min(1, this.warp));
       let y = g + (down ? lift : swing);
       F.y = F.y === 0 ? y : y + (F.y - y) * Math.exp(-dt * 34); y = Math.max(F.y, g + (down ? -.004 : .005)); x += F.ox - c[0]; z += F.oz - c[2]; this.tx[i * 3] = x; this.tx[i * 3 + 1] = y; this.tx[i * 3 + 2] = z;
       if (down) { const u = up * 3, hx = P[u] - x, hz = P[u + 2] - z, q = L * L - hx * hx - hz * hz; need = Math.max(need, P[u + 1] - y - Math.sqrt(Math.max(q, 0.04))); }
@@ -332,9 +424,43 @@ export class Anim {
   private canopy() { const r = this.r, t = this.t, n = this.ride.turn, b = this.ride.lean, sw = Math.sin(t * 1.4) * 0.05; r.set(hips, -0.1 - b * 0.25 + sw, 0, n * 0.12); r.set(spine, 0.05); r.set(head, 0.1); for (let i = 0; i < 2; i++) { const pull = sat(b + (i ? -n : n) * 0.8); r.arm(i, 2.85 - pull * 0.9, 0.22 + pull * 0.15, 0); r.elbow(i, 0.25 + pull * 1.5); r.grip(i, 1); const th = i ? thighR : thighL; r.set(th, -0.35 - b * 0.4 + sw * (i ? 2 : -1), 0, (i ? -1 : 1) * 0.06); r.set(th + 1, 0.45 - b * 0.2); r.set(th + 2, 0.35); } }
   private swimming(dt: number) {
     const previous = this.phase;
-    const r = this.r, q = r.q, H = r.hip, s = Math.hypot(this.vx, this.vz), k = (this.sg += (sat((s - 0.5) / 0.7) - this.sg) * damp(3.5, dt)), f = smooth(1.5, 2.6, s), c = clip('crawl'), b = clip('peito'), kk = r.d.hipY / REF.hip; this.phase = fr(this.phase + dt * lerp(0.42, lerp(0.5, 0.42 + s * 0.09, f), k)); const p = this.phase; lay(b, p * b.n, 1, q, H); if (f > 0) lay(c, p * c.n, f * k, q, H); H[0] *= kk * k; H[2] *= kk * k; H[1] = lerp(.068 + .033 * Math.sin(p * TAU), H[1] * kk + 0.05, k); r.add(head, -0.35 * k, 0, 0); r.add(hips, -this.swim * 0.4 * k, 0, 0);
-    // treading water: upright, the arms scull in front and the legs pedal
-    if (k < 1) this.overlay(1 - k, ALLB, () => { const t = this.t; r.set(hips, 0.16, 0.05 * Math.sin(t * 1.3), 0); r.set(spine, 0.06); r.set(chest, 0.04, 0.06 * Math.sin(t * 1.3 + 1), 0); r.set(neck, -0.06); r.set(head, -0.1); for (let i = 0; i < 2; i++) { const a = t * 2.5 + i * 0.5, sd = i ? -1 : 1, g = t * 4.2 + i * Math.PI, th = i ? thighR : thighL; r.set(i ? clavR : clavL, 0); r.arm(i, .51 + .19 * Math.sin(a * 2), 1.03 + .22 * Math.cos(a), .16 * Math.sin(a)); r.elbow(i, .48 + .29 * Math.sin(a)); r.set(i ? handR : handL, 0, 0, sd * 0.2 * Math.sin(a)); r.set(th, -0.62 + 0.34 * Math.sin(g), 0, sd * 0.14); r.set(th + 1, 0.95 + 0.42 * Math.cos(g)); r.set(th + 2, 0.55); } }); for (let i = 0; i < 2; i++) r.grip(i, 0.08);
+    const r = this.r, q = r.q, H = r.hip, s = Math.hypot(this.vx, this.vz);
+    const k = (this.sg += (sat((s - .5) / .7) - this.sg) * damp(3.5, dt));
+    const f = smooth(1.5, 2.6, s), c = clip('crawl'), b = clip('peito'), kk = r.d.hipY / REF.hip;
+    this.phase = fr(this.phase + dt * lerp(.42, lerp(.5, .42 + s * .09, f), k));
+    const p = this.phase;
+    lay(b, p * b.n, 1, q, H);
+    if (f > 0) lay(c, p * c.n, f * k, q, H);
+    H[0] *= kk * k;
+    H[2] *= kk * k;
+    // A tall swimmer settles deeper at rest. The water supports the
+    // shoulders, and the head follows a slower cycle than the legs.
+    const flotation = .068 - .9 * (r.d.h - .96) + .026 * Math.sin(p * TAU) + .007 * Math.sin(this.t * 4.2);
+    H[1] = lerp(flotation, H[1] * kk + .05, k);
+    r.add(head, -.35 * k, 0, 0);
+    r.add(hips, -this.swim * .4 * k, 0, 0);
+    if (k < 1) this.overlay(1 - k, ALLB, () => {
+      const t = this.t, roll = .036 * Math.sin(t * 2.08);
+      r.set(hips, .16, .05 * Math.sin(t * 1.3), roll);
+      r.set(spine, .06, 0, -.44 * roll);
+      r.set(chest, .04, .06 * Math.sin(t * 1.3 + 1), -.39 * roll);
+      r.set(neck, -.06);
+      r.set(head, -.1, 0, -.17 * roll);
+      for (let i = 0; i < 2; i++) {
+        const a = t * 2.5 + i * .5, sd = i ? -1 : 1;
+        const g = t * 4.2 + .19 * Math.sin(t * .73) + i * Math.PI, th = i ? thighR : thighL;
+        r.set(i ? clavR : clavL, .025 * Math.sin(2 * a));
+        r.arm(i, .54 + .1 * Math.sin(a * 2), .89 + .19 * Math.cos(a), .16 * Math.sin(a));
+        r.elbow(i, .85 + .25 * Math.sin(a));
+        r.set(i ? handR : handL, 0, 0, sd * .2 * Math.sin(a));
+        // Counter-rotating kicks sweep outwards, then fold at the knee.
+        r.set(th, -.74 + .32 * Math.sin(g), -sd * (.23 + .16 * Math.cos(g - .34)),
+          sd * (.255 + .145 * Math.sin(g - .54)));
+        r.set(th + 1, 1.11 + .39 * Math.cos(g));
+        r.set(th + 2, .31 + .19 * Math.cos(g + .5), sd * (.13 - .17 * Math.sin(g)));
+      }
+    });
+    for (let i = 0; i < 2; i++) r.grip(i, .08);
     // In the recordings the fingers sweep down in front at 4% and 53% of crawl,
     // or together at 67% of breaststroke. Use the phase actually sampled, including wrap.
     if (k < 0.25 || s <= 0.6) { this.together = false; return; }
@@ -397,7 +523,7 @@ export class Anim {
     const sway = banco ? .13 * k.lean : k.lean;
     // Steering is measured in wheel radians. The shoulders follow only the
     // visible wheel's range, even while manoeuvring at full steering lock.
-    const turn = banco ? clamp(k.turn, -1.1, 1.1) : k.turn;
+    const turn = b === 'carona' ? 0 : banco ? clamp(k.turn, -1.1, 1.1) : k.turn;
     r.set(hips, fw * 0.5 - (moto || jet ? 0 : 0.06), 0, sway * 0.35); r.set(spine, fw * 0.35 + br, 0, sway * 0.3); r.set(chest, fw * 0.25 + 0.05, turn * 0.06, 0); r.set(neck, -fw * 0.55 - (moto ? 0 : -0.1), 0, -sway * 0.3); r.set(head, -fw * 0.4, turn * 0.25, -sway * 0.3); if (bici) { const s = Math.sin(k.crank!), w = 0.35 + up; r.hip[0] = -s * 0.016 * w; r.hip[1] += up * 0.17 + 0.006 * Math.cos(2 * k.crank!) * w; r.hip[2] += up * 0.24; const F = (this.down += ((k.foot ?? 0) - this.down) * 0.14); r.hip[0] += 0.05 * F; r.hip[1] -= 0.07 * F; r.hip[2] += 0.10 * F; r.add(hips, 0, s * 0.05 * w, s * 0.055 * w); r.add(chest, 0, -s * 0.05 * w, -s * 0.05 * w); }
     for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, th = i ? thighR : thighL; if (moto || jet) { r.set(th, -1.3, 0, s * 0.42); r.set(th + 1, 1.75); r.set(th + 2, 0); } else { r.set(th, -1.42 + (i ? -0.04 : 0.03), 0, s * 0.1); r.set(th + 1, 1.15); r.set(th + 2, -0.1); } r.arm(i, 0.55, 0.2, 0); r.elbow(i, 1.1); r.grip(i, 0.75); if (b === 'carona' || b === 'garupa') { r.arm(i, b === 'garupa' ? 0.7 : 0.45, 0.1, -0.2); r.elbow(i, b === 'garupa' ? 1.15 : 0.95); r.grip(i, 0.3); } }
     if (banco) this.acomoda();
@@ -500,8 +626,26 @@ export class Anim {
     }); if (a === 'come') r.add(jaw, 0.1 * Math.max(0, Math.sin(u * 46)));
   }
 
+  /** A bent elbow keeps the wrist below the surface. The palm feathers at
+   * each end of the figure eight before pushing water the other way. */
+  private scull(weight: number) {
+    const w = weight * (1 - smooth(.06, .86, this.sg));
+    if (w < .001) return;
+    const span = (this.r.d.A1 + this.r.d.A2) * 2;
+    for (let i = 0; i < 2; i++) {
+      const a = this.t * 2.5 + .14 * Math.sin(this.t * .69) + i * .53;
+      const sd = i ? -1 : 1, c = Math.cos(a), s = Math.sin(a);
+      const x = sd * span * (.414 + .124 * c);
+      const y = 1.303 + .038 * Math.sin(2 * a + .48) + .014 * c;
+      const z = span * (.361 - .076 * c + .035 * Math.sin(2 * a));
+      this.reach(i, x, y, z, w, sd * .84, -.62, -.73,
+        sd * (.21 + .49 * c), -.17 + .12 * Math.sin(2 * a), 1, -sd, .46 * s, -.08);
+    }
+  }
+
   /** Inverse kinematics after the forward pass: feet, then hands on weapons, phones, wheels. */
   private solve(dt: number) {
+    if (this.body === 'nado' && this.detalhe) this.scull(this.blend);
     const r = this.r, P = r.P, w = this.blend, b = this.body; if (this.far) return; if (this.legs) this.feet(dt); else for (const p of this.pins) { p.on = false; p.ox = p.oz = p.oy = p.y = 0; } if (b === 'degrau') { this.hang(w); return; } if (b === 'entra') { this.getInSolve(); return; } if (b === 'volante' || b === 'manche' || b === 'moto' || b === 'jet' || b === 'leme' || b === 'carona' || b === 'garupa') { this.drive(w); return; }
     if (this.loop && !this.act && b === 'pe') this.posed(this.gw); if (this.palmaW > 0.01 && b === 'pe') { this.aplaude(this.palmaW); return; } const h = this.hold, k = this.hw * (b === 'pe' || b === 'ar' ? 1 : w); /* on foot the hands keep what they hold while the body changes its stance */ if (!h || (this.act && this.act !== 'atira' && this.act !== 'dano' && this.act !== 'recarrega') || b === 'escala' || b === 'nado') return; const A = this.aim, cx = (P[armL * 3] + P[armR * 3]) / 2, cy = (P[armL * 3 + 1] + P[armR * 3 + 1]) / 2, cz = (P[armL * 3 + 2] + P[armR * 3 + 2]) / 2, a = this.aimW, rx = A[2], rz = -A[0], rl = Math.hypot(rx, rz) || 1, lx = rx / rl, lz = rz / rl, kick = this.recoil;
     // (lx, lz) points to the left of the aiming direction
@@ -546,11 +690,20 @@ export class Anim {
   /** where the left wrist should be, so that a test can tell whether it gets there */ alvoE = [0, 0, 0];
   /** The phone lies against the cheek: loudspeaker on the ear, microphone by the mouth, palm towards the face, thumb behind, elbow down in front of the ribs. */
   private fone(k: number) {
-    const r = this.r, W = r.W, H = head * 4, o = head * 3, s = r.d.h, w = [0, 0, 0], a = [0, 0, 0], u = [0, 0, 0], e = [0, 0, 0]; qRot(e, 0, W, chest * 4, -0.42, -0.75, 0.9); qRot(w, 0, W, H, -0.119 * s, -0.048 * s, 0.066 * s); qRot(a, 0, W, H, -0.2, 0.87, -0.45); qRot(u, 0, W, H, 0, -0.46, -0.89); this.reach(1, r.P[o] + w[0], r.P[o + 1] + w[1], r.P[o + 2] + w[2], k, e[0], e[1], e[2], a[0], a[1], a[2], u[0], u[1], u[2]); r.grip(1, 0.42); r.tail(handR + 1, 3);
+    const r = this.r, W = r.W, H = head * 4, o = head * 3, s = r.d.h;
+    const w = va, a = vb, u = vc, e = tmp;
+    // Keep the elbow below the wrist as the torso twists. The other hand is
+    // still free to gesture and the loudspeaker remains on the ear.
+    qRot(e, 0, W, chest * 4, -.26, -1.28, .72);
+    qRot(w, 0, W, H, -.108 * s, -.052 * s, .069 * s);
+    qRot(a, 0, W, H, -.2, .87, -.45);
+    qRot(u, 0, W, H, 0, -.46, -.89);
+    this.reach(1, r.P[o] + w[0], r.P[o + 1] + w[1], r.P[o + 2] + w[2], k, e[0], e[1], e[2], a[0], a[1], a[2], u[0], u[1], u[2]);
+    r.grip(1, .42); r.tail(handR + 1, 3);
   }
   /** A hand never jumps: when it takes up something else, it travels there from where it was last seen. */
   private flow(dt: number) {
-    if (this.far) { this.hk = ''; return; } const r = this.r, P = r.P, W = r.W, k = this.body + '|' + this.hold + '|' + (this.gw > 0 || this.hold ? this.loop : '') + '|' + this.nova; if (k !== this.hk) { const [b, h] = this.hk.split('|'), same = b === this.body; this.hk = k; this.ht = same ? 0 : 9; this.hd = this.hold === 'pistola' || this.hold === 'fuzil' || this.hold === 'sinal' || this.aiming ? 0.17 : this.hold === 'ligar' || h === 'ligar' ? 0.55 : 0.4; if (same) for (let i = 0; i < 2; i++) this.hs[i].set(this.hl[i]); }
+    if (this.far) { this.hk = ''; return; } const r = this.r, P = r.P, W = r.W, k = this.hold === 'ligar' ? this.body + '|ligar' : this.body + '|' + this.hold + '|' + (this.gw > 0 || this.hold ? this.loop : '') + '|' + this.nova; if (k !== this.hk) { const [b, h] = this.hk.split('|'), same = b === this.body; this.hk = k; this.ht = same ? 0 : 9; this.hd = this.hold === 'pistola' || this.hold === 'fuzil' || this.hold === 'sinal' || this.aiming ? 0.17 : this.hold === 'ligar' || h === 'ligar' ? 0.55 : 0.4; if (same) for (let i = 0; i < 2; i++) this.hs[i].set(this.hl[i]); }
     const go = this.ht < this.hd; if (go) { this.ht += dt; const w0 = smooth(0, 1, this.ht / this.hd); for (let i = 0; i < 2; i++) { const w = i ? Math.max(w0, this.gole) : w0; /* a straw stays between the lips */ if (w >= 1) continue; const up = i ? armR : armL, e = (up + 1) * 3, h = (up + 2) * 3, s = this.hs[i], q = (up + 2) * 4, S = up * 3; for (let j = 0; j < 4; j++) sv[j] = s[6 + j]; const x = lerp(s[3], P[h], w), y = lerp(s[4], P[h + 1], w), z = lerp(s[5], P[h + 2], w), ex = lerp(s[0], P[e], w), ey = lerp(s[1], P[e + 1], w), ez = lerp(s[2], P[e + 2], w); for (let j = 0; j < 4; j++) sv[4 + j] = W[q + j]; r.ik(up, x, y, z, ex - (P[S] + x) / 2, ey - (P[S + 1] + y) / 2, ez - (P[S + 2] + z) / 2); mixTo(sv, 0, sv, 4, w); for (let j = 0; j < 4; j++) W[q + j] = sv[4 + j]; r.tail(up + 3, 3); } }
     for (let i = 0; i < 2; i++) { const up = i ? armR : armL, l = this.hl[i]; for (let j = 0; j < 3; j++) { l[j] = P[(up + 1) * 3 + j]; l[3 + j] = P[(up + 2) * 3 + j]; } for (let j = 0; j < 4; j++) l[6 + j] = W[(up + 2) * 4 + j]; }
   }
@@ -578,6 +731,32 @@ export class Anim {
     const sd = i ? -1 : 1; let l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l; const d = ux * ax + uy * ay + uz * az; ux -= ax * d; uy -= ay * d; uz -= az * d; l = Math.hypot(ux, uy, uz) || 1; ux /= l; uy /= l; uz /= l; const mx = -sd * (uy * az - uz * ay), my = -sd * (uz * ax - ux * az), mz = -sd * (ux * ay - uy * ax);
     this.reach(i, x - ax * 0.074 - mx * 0.028, y - ay * 0.074 - my * 0.028, z - az * 0.074 - mz * 0.028, w, px, py, pz, ax, ay, az, ux, uy, uz); this.r.grip(i, k * w + 0.3 * (1 - w), undefined, thumb * w + 0.3 * (1 - w)); this.r.tail((i ? handR : handL) + 1, 3);
   }
+  /** The seat, roof and floor have already moved the hip and both knees.
+   * Rest the palm on that actual thigh, fingers following its upward slope.
+   * Keep one hand planted even when the passenger is making a point. */
+  private colo(w: number) {
+    const r = this.r, P = r.P, h = r.d.h, k = this.ride, t = this.beatTime;
+    const brake = smooth(.15, .8, -k.tilt), turn = clamp(k.lean, -1, 1);
+    const beat = this.beat * smooth(0, .16, t) * (1 - smooth(.20, .5, t)) * (1 - brake);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? -1 : 1, a = (i ? thighR : thighL) * 3, b = a + 3;
+      const rise = (P[b + 1] - P[a + 1]) / Math.max(.2, P[b + 2] - P[a + 2]);
+      const brace = Math.max(brake, sat(s * turn));
+      const lift = i === (this.gesto > .59 ? 1 : 0) ? beat : 0;
+      const u = .59 + s * .031 * Math.sin(this.wob) + .049 * brace - .07 * lift;
+      // The radial offset is perpendicular to the thigh, even in low cars
+      // with the passenger's knees up against the dashboard.
+      qRot(va, 0, r.W, (i ? thighR : thighL) * 4, 0, 0, r.d.coxa + .017 * h);
+      const x = lerp(P[a], P[b], u) + va[0] - s * h * .039 * lift;
+      const y = lerp(P[a + 1], P[b + 1], u) + va[1] + h * .136 * lift;
+      const z = lerp(P[a + 2], P[b + 2], u) + va[2];
+      const curl = .058 + .035 * brace - .035 * lift;
+      r.grip(i, curl, curl * .65, .24 + .12 * lift);
+      this.reach(i, x, y, z, w, s * .49, -.82, -.47, -s * (.12 + .23 * lift),
+        rise - .105 + .28 * lift, 1, -s * (1 - .88 * lift), .14 + lift, 0);
+    }
+  }
+
   private drive(w: number) {
     const r = this.r, k = this.ride, b = this.body, s = k.seat, ox = -s[0], oy = -s[1], oz = -s[2], h = r.d.h; if (b === 'moto' || b === 'jet' || b === 'garupa') {
       // the bars turn with the fork: around a tilted axis through the steering head on the motorbike, not at all on the jet ski
@@ -585,7 +764,8 @@ export class Anim {
       for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1; if (k.bars && b !== 'garupa') { const p = k.bars[i]; spin(va, p[0], p[1] - 0.86, p[2] - 0.42); spin(vb, sd * 0.44, -0.42, 0.79); spin(vc, -sd * 0.87, 0.02, 0.49); this.clutch(i, va[0] + ox, va[1] + 0.86 + oy, va[2] + 0.42 + oz, w, sd * 0.8, -0.35, -0.4, vb[0], vb[1], vb[2], vc[0], vc[1], vc[2]); } const g = k.pegs?.[i] ?? [sd * 0.24, s[1] - 0.5, s[2] + 0.2]; if (k.crank !== undefined && b === 'moto') { /* ball of the foot on the pedal, heel up at the back of the turn */ const a = k.crank + (i ? Math.PI : 0), D = r.d, f = i ? footR : footL, toe = (D.rest[(f + 1) * 3 + 2] - D.rest[f * 3 + 2]) * 0.92, pit = 0.30 - 0.24 * Math.sin(a - 0.5), cp = Math.cos(pit), sp = Math.sin(pit), hy = D.ank * 0.96 + 0.022, F = i ? 0 : this.down, lift = 0.10 * Math.sin(Math.PI * F); r.ik(i ? thighR : thighL, lerp(g[0], 0.27, F) + ox, lerp(g[1] + hy * cp + toe * sp, D.ank + 0.03, F) + lift + oy, lerp(g[2] - toe * cp + hy * sp, k.pegs![1][2] * 0 + 0.0, F) + oz, sd * (0.10 + 0.2 * F), 0.45, 1); this.flat(i, pit * (1 - F)); continue; } r.ik(i ? thighR : thighL, g[0] + ox, g[1] + oy + r.d.ank * 0.9, g[2] + oz - 0.03, sd * 0.45, 0.5, 1); this.flat(i, 0.05); } return;
     }
     for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1; if (b !== 'leme') { const f0 = k.floor ?? Math.max(s[1] - 0.31, 0.16), fl = f0 + oy + r.d.ank * 0.95, dz = (b === 'carona' ? 0.5 : 0.58) * h + clamp(0.31 - s[1] + f0, 0, 0.2) * 0.75 + (i ? 0.03 : 0); r.ik(i ? thighR : thighL, sd * 0.1, fl, dz, sd * 0.15, 0.6, 0.6); this.flat(i, -0.45); } }
-    if (b === 'carona') return; const st = k.steer ?? [s[0], s[1] + 0.42, s[2] + 0.44]; if (b === 'manche') {
+    if (b === 'carona') { this.colo(w); return; }
+    const st = k.steer ?? [s[0], s[1] + 0.42, s[2] + 0.44]; if (b === 'manche') {
       const H = k.hands ?? [[s[0] + 0.24, s[1] + 0.14, s[2] + 0.4], [s[0], s[1] + 0.26, s[2] + 0.42]], yoke = k.grip === 'manche', col = k.grip === 'coletivo', L = H[0], Q = H[1], tu = k.turn, ti = k.tilt; this.clutch(1, Q[0] + ox + (yoke ? -tu * 0.01 : tu * 0.03), Q[1] + oy + (yoke ? tu * 0.05 : 0), Q[2] + oz - ti * 0.04, w, -0.7, -0.75, -0.2, 0.18, -0.12, 0.97, 0.1, 1, yoke ? 0.55 : 0.12);
       if (yoke) this.clutch(0, L[0] + ox - tu * 0.01, L[1] + oy - tu * 0.05, L[2] + oz - ti * 0.04, w, 0.7, -0.75, -0.2, -0.18, -0.12, 0.97, -0.1, 1, 0.55); else if (col) this.clutch(0, L[0] + ox, L[1] + oy, L[2] + oz, w, 0.8, -0.3, -0.4, -0.75, -0.62, 0.2, -0.05, 0.32, 0.95); else this.clutch(0, L[0] + ox, L[1] + oy, L[2] + oz, w, 0.8, -0.5, -0.2, -0.35, -0.3, 0.9, 0, 0.9, 0.3); return;
     }
@@ -605,9 +785,81 @@ export class Anim {
   private flat(i: number, pitch: number) { const e = i ? footR : footL; qEuler(tmp, 0, pitch, (i ? -1 : 1) * 0.12, 0); for (let k = 0; k < 4; k++) this.r.W[e * 4 + k] = tmp[k]; this.r.bone(e + 1); }
 
   private headLook(dt: number) {
-    this.tel += ((this.hold === 'ligar' ? this.hw : 0) - this.tel) * damp(5, dt); if (this.tel > 0.01) { this.r.add(neck, 0.02 * this.tel, 0, 0.05 * this.tel); this.r.add(head, 0.03 * this.tel, 0, 0.08 * this.tel); }
-    if (this.pm === 'ouve' && (this.simT -= dt) < 0) { this.simT = 2.4 + Math.random() * 5; this.sim = 0.95; } if (this.sim > 0) { /* yes, yes, go on */ this.sim = Math.max(0, this.sim - dt); const u = 1 - this.sim / 0.95; this.r.add(head, 0.13 * Math.sin(Math.PI * u) * Math.sin(Math.PI * 2 * u) ** 2, 0, 0); }
-    const L = this.look; let y = 0, p = 0; if (this.aimW > 0.3 && this.hold) { y = Math.atan2(this.aim[0], this.aim[2]); p = -Math.asin(clamp(this.aim[1], -1, 1)); } else if (L) { y = Math.atan2(L[0], L[2]); p = -Math.atan2(L[1] - this.r.d.hipY * 1.72, Math.hypot(L[0], L[2])); if (Math.abs(y) > 2.1) y = 0; } else if (this.body === 'entra') { p = 0; } else if (this.hold === 'celular') { /* eyes on the screen; whoever walks looks up now and then */ const up = this.mw > 0.5 && Math.sin(this.t * 0.9 + this.wob) > 0.72; y = up ? 0 : -0.07; p = up ? 0.02 : 0.46; } else if (this.body === 'pe' && !this.loop) { y = clamp(this.yr * .095, -.32, .32) + .18 * (1 - .8 * this.mw) * Math.sin(this.t * .31 + this.wob) * Math.sin(this.t * .17); } if (this.gole > 0) { y *= 1 - 0.85 * this.gole; p *= 1 - 0.7 * this.gole; } this.wy = y; this.wp = p; const k = damp(6, dt); this.lx += (clamp(y, -1.25, 1.25) - this.lx) * k; this.ly += (clamp(p, -0.6, 0.6) - this.ly) * k; const r = this.r, a = this.aimW; if (a > 0 && this.hold && this.body === 'pe') { const off = this.hold === 'fuzil' ? -0.35 : -0.05; r.add(spine, this.ly * 0.25 * a, (this.lx + off) * 0.45 * a, 0); r.add(chest, this.ly * 0.3 * a, (this.lx + off) * 0.5 * a, 0); r.add(neck, this.ly * 0.2 * a, -off * 0.5 * a, 0); r.add(head, this.ly * 0.25 * a, -off * 0.45 * a, 0); if (a >= 1) return; } const w = 1 - a; r.add(chest, 0, this.lx * 0.12 * w, 0); r.add(neck, this.ly * 0.35 * w, this.lx * 0.36 * w, 0); r.add(head, this.ly * 0.5 * w, this.lx * 0.46 * w, 0);
+    this.tel += ((this.hold === 'ligar' ? this.hw : 0) - this.tel) * damp(5, dt);
+    if (this.tel > .01) {
+      // Some idle performances look far over the shoulder. A phone call limits
+      // that twist so the wrist cannot pass behind the shoulder joint.
+      this.overlay(.88 * this.tel, [neck, head], () => {
+        this.r.set(neck, .037, -.046, .059);
+        this.r.set(head, .067, -.028, .085);
+      });
+    }
+    const listening = (this.pm === 'ouve' || this.vez === 1) && !this.act && !this.aiming && this.body === 'pe';
+    if (listening && (this.simT -= dt) < 0) {
+      this.simT = 2.4 + Math.random() * 5; this.sim = .95;
+    }
+    if (this.sim > 0) {
+      this.sim = Math.max(0, this.sim - dt);
+      const t = .95 - this.sim;
+      const first = smooth(0, .19, t) * (1 - smooth(.2, .43, t));
+      const second = smooth(.35, .58, t) * (1 - smooth(.59, .95, t));
+      const down = .119 * first + .067 * second;
+      this.r.add(neck, .32 * down, 0, .21 * down * Math.sin(this.wob));
+      this.r.add(head, .68 * down);
+    }
+    const L = this.alvo;
+    let y = 0, p = 0;
+    this.tela = false;
+    if (this.aimW > .3 && this.hold) {
+      y = Math.atan2(this.aim[0], this.aim[2]);
+      p = -Math.asin(clamp(this.aim[1], -1, 1));
+    } else if (L) {
+      y = Math.atan2(L[0], L[2]);
+      if (Math.abs(y) > 2.1) y = 0;
+      else {
+        const d = this.r.d;
+        // The root of a seated driver is on the cushion. For standing,
+        // sitting and crouching alike start from the actual eye level.
+        const h = this.r.P[eyeL * 3 + 1] || d.rest[eyeL * 3 + 1];
+        p = -Math.atan2(L[1] - h, Math.hypot(L[0], L[2]));
+        // A low roof limits head pitch. The eyes complete the movement.
+        if (this.ride.teto && (this.body === 'volante' || this.body === 'carona' || this.body === 'manche')) {
+          p = clamp(p, -.18, .29);
+          // riding() already turns the shoulder and head into the bend.
+          // Do not add that turn again when looking at an explicit target.
+          if (this.body !== 'carona') y -= .31 * clamp(this.ride.turn, -1.1, 1.1);
+        }
+        if (this.tel > .01) { p *= 1 - .65 * this.tel; y *= 1 - .8 * this.tel; }
+      }
+    } else if (this.hold === 'celular' && this.body === 'pe') {
+      this.tela = this.mw < .5 || Math.sin(this.t * .9 + this.wob) < .72;
+      y = this.tela ? -.07 : 0;
+      p = this.tela ? .54 : .02;
+    } else if (this.body === 'pe' && !this.loop) {
+      y = (1 - this.tel * .77) * (clamp(this.yr * .095, -.32, .32) + .18 * (1 - .8 * this.mw) * Math.sin(this.t * .31 + this.wob) * Math.sin(this.t * .17));
+    }
+    if (this.gole > 0) { y *= 1 - .85 * this.gole; p *= 1 - .7 * this.gole; }
+    this.wy = y; this.wp = p;
+    const k = damp(6, dt);
+    this.lx += (clamp(y, -1.25, 1.25) - this.lx) * k;
+    this.ly += (clamp(p, -.6, .6) - this.ly) * k;
+    const r = this.r, a = this.aimW;
+    if (a > 0 && this.hold && this.body === 'pe') {
+      const off = this.hold === 'fuzil' ? -.35 : -.05;
+      r.add(spine, this.ly * .25 * a, (this.lx + off) * .45 * a);
+      r.add(chest, this.ly * .3 * a, (this.lx + off) * .5 * a);
+      r.add(neck, this.ly * .2 * a, -off * .5 * a);
+      r.add(head, this.ly * .25 * a, -off * .45 * a);
+      if (a >= 1) return;
+    }
+    const w = 1 - a;
+    r.add(chest, 0, this.lx * .12 * w);
+    r.add(neck, this.ly * .35 * w, this.lx * .36 * w);
+    r.add(head, this.ly * .5 * w, this.lx * .46 * w);
+    if (this.body === 'pe' && this.detalhe && !this.act && !this.conviva && !this.piano && this.loop !== 'deitado') {
+      const focus = (!!L || this.tela) && this.gole < .2 && this.tel < .2 && a < .1;
+      this.olhos.cabeca(r, dt, focus, this.lx * .94, this.ly * .88);
+    }
     // Subtle living speech head cadence: gentle emotional tilt + stressed-syllable micro-nod
     const ex = this.ex;
     if (a < 0.3 && (ex.enfase > 0.02 || Math.abs(ex.inclinacao) > 0.02 || ex.tristeza > 0.15 || ex.raiva > 0.25)) {
@@ -617,14 +869,56 @@ export class Anim {
       r.add(head, pitchBeat * 0.65, 0, rollTilt * 0.65);
     }
   }
-  /** Blinking, glances, speech, phrase emotions and mood: smile above zero, frown below. */
+  /** Eyelid and two-eye fixation use the same post-IK gaze, including a glance
+   * at a phone moving with the hand. The blink closes faster than it reopens. */
+  private fixarOlhar(dt: number) {
+    const r = this.r, L = this.alvo, eyes = this.olhos, aim = this.aimW > .3 && this.hold;
+    const focused = !!(L || aim || this.tela);
+    if ((this.glT -= dt) <= 0) {
+      const active = focused || this.body === 'volante' || this.mw > .4;
+      const scale = active ? .56 : 1;
+      this.glT = (.55 + Math.random() * 2.1) * scale * (1 - .3 * this.ex.medo);
+      // Occasionally a listener's attention drops from the eyes to the mouth.
+      const x = (Math.random() * 2 - 1) * (focused ? .024 : active ? .065 : .20);
+      const y = L && this.vez === 1 && Math.random() < .25 ? .044 : (Math.random() - .48) * (focused ? .030 : active ? .056 : .13);
+      if (Math.abs(x - this.jx) > .18 && this.blinkT > .3) this.blinkT = .02;
+      this.jx = x; this.jy = y;
+    }
+    const dx = focused ? clamp(this.jx, -.025, .025) : this.jx;
+    const dy = focused ? clamp(this.jy, -.025, .044) : this.jy;
+    if (this.detalhe && aim) {
+      eyes.alvo(r, dt, this.aim[0], this.aim[1], this.aim[2], dx * .2, dy * .2, true);
+    } else if (this.detalhe && L && this.gole < .2 && this.body !== 'entra') {
+      eyes.alvo(r, dt, L[0], L[1], L[2], dx, dy);
+    } else if (this.detalhe && this.tela && this.hw > .7) {
+      eyes.tela(r, dt, dx * .65, dy * .4);
+    } else if (this.detalhe && this.body === 'volante') {
+      // The wheel and the shoulders move. Keep the eyes on the road ahead.
+      eyes.alvo(r, dt, clamp(this.ride.turn * .39, -.50, .50), -.045, 1, dx, dy, true);
+    } else {
+      eyes.mover(r, dt, this.wy - this.lx + dx, this.wp - this.ly + dy);
+    }
+    const e = this.ex;
+    const squint = .19 * Math.max(-this.mood, e.raiva) + .15 * this.expr[0] + .12 * e.tristeza
+      + clamp(eyes.pitch, -.18, .35) * .85 - .15 * Math.max(e.surpresa, e.medo);
+    const shut = lerp(clamp(squint, -.15, .75), 1, this.piscar);
+    r.set(lids, (r.d.id === 'prefeito' ? .615 : .57) * shut);
+    r.bone(lids);
+    this.expr[2] = sat(shut);
+  }
+  /** Speech, phrase emotions and mood: smile above zero, frown below. */
   private face(dt: number) {
     const r = this.r, t = this.t, S = r.d.smile, m = r.mv, ex = this.ex;
     // Smoothly track active phrase emotions (quick natural onset, gentle linger after speaking)
     const src = this.emocao;
-    const rate = src ? damp(9.5, dt) : damp(3.4, dt);
-    const ta = src ? src.alegria : 0, tr = src ? src.raiva : 0, ts = src ? src.surpresa : 0;
-    const tt = src ? src.tristeza : 0, tm = src ? src.medo : 0, ti = src ? src.ironia : 0;
+    const ouvido = this.vez === 1 ? this.escuta : null;
+    const rate = damp(src ? 9.5 : ouvido ? 4.7 : 3.4, dt);
+    const ta = src ? src.alegria : this.loop === 'ri' || this.act === 'festeja' ? .82 : (ouvido?.alegria ?? 0) * .52;
+    const tr = src ? src.raiva : this.act === 'dano' ? .78 : this.loop === 'discute' ? .32 : 0;
+    const ts = src ? src.surpresa : ouvido ? .36 * ouvido.surpresa + .23 * ouvido.raiva : 0;
+    const tt = src ? src.tristeza : this.loop === 'chora' ? .88 : (ouvido?.tristeza ?? 0) * .52;
+    const tm = src ? src.medo : this.loop === 'medo' || this.loop === 'maos' ? .73 : (ouvido?.medo ?? 0) * .42;
+    const ti = src ? src.ironia : 0;
     const te = src ? src.enfase : 0, tc = src ? src.inclinacao : 0;
     ex.alegria += (ta - ex.alegria) * rate;
     ex.raiva += (tr - ex.raiva) * rate;
@@ -640,24 +934,18 @@ export class Anim {
     this.prevEmocao = sig;
 
     this.blinkT -= dt;
-    if (this.blinkT < -0.16) this.blinkT = 1.6 + Math.random() * 3.6;
-    const shut = this.blinkT < 0 ? Math.sin((Math.PI * Math.min(0.16, -this.blinkT)) / 0.16) : 0;
-    const k = clamp(this.mood + (this.mood > -0.2 ? this.calm : 0), -1, 1), up = Math.max(0, k), dn = Math.max(0, -k), tk = Math.max(0, this.talk);
+    if (this.blinkT < -.18) this.blinkT = 1.6 + Math.random() * 3.6;
+    this.piscar = smooth(0, .056, -this.blinkT) * (1 - smooth(.077, .18, -this.blinkT));
+    const strain = sat(ex.raiva + ex.tristeza + ex.medo + .8 * this.effort);
+    const k = clamp(this.mood + (this.mood > -.2 ? this.calm : 0), -1, 1);
+    const up = Math.max(0, k) * (1 - strain), dn = Math.max(0, -k) * (1 - .78 * ex.medo), tk = Math.max(0, this.talk);
     const joy = sat(Math.max(up, ex.alegria));
     const ang = sat(Math.max(dn, ex.raiva));
     const sur = ex.surpresa, sad = ex.tristeza, fear = ex.medo, iro = ex.ironia, emph = ex.enfase;
-    if ((this.glT -= dt) <= 0) { /* eyes never rest: they jump from point to point, and a wide jump often comes with a blink */ const L = this.look, w = L ? 0.05 : 0.24; this.glT = ((L ? 0.35 : 0.6) + Math.random() * (L ? 1.3 : 2.4)) * (1 - 0.35 * fear); const x = (Math.random() - 0.5) * 2 * w, y = (Math.random() - 0.45) * w * 0.8; if (Math.abs(x - this.jx) > 0.2 && Math.random() < 0.4) this.blinkT = Math.min(this.blinkT, 0); this.jx = x; this.jy = y; }
-    { const q = Math.min(1, dt * 26); this.gx += (clamp(this.wy - this.lx + this.jx, -0.5, 0.5) - this.gx) * q; this.gy += (clamp(this.wp - this.ly + this.jy, -0.3, 0.35) - this.gy) * q; }
-    // Eyelid follow + Duchenne smile squint + focused anger narrowing + alert surprise widening
-    const wide = 0.15 * Math.max(sur, fear);
-    const squint = 0.19 * ang + 0.15 * joy + 0.12 * sad + clamp(this.gy, -0.18, 0.35) * 0.85 - wide;
-    const lidClose = clamp(Math.max(shut, squint), -0.16, 1);
-    r.set(lids, (r.d.id === 'prefeito' ? .615 : .57) * lidClose);
-
     const pose = this.boca;
     // Mouth expression blends cleanly with active speech visemes
     const emoSmile = ex.alegria * 0.88 - ex.raiva * 0.42 - ex.tristeza * 0.48 - ex.medo * 0.32;
-    let w = (src ? emoSmile + (up * 0.35 - dn * 0.35) * (1 - 0.5 * sat(ex.alegria + ex.raiva + ex.tristeza)) : up * 0.9 - dn * 0.55);
+    let w = (src ? emoSmile + (up * 0.35 - dn * 0.35) * (1 - 0.5 * sat(ex.alegria + ex.raiva + ex.tristeza)) : up * .9 - dn * .55 + emoSmile * (1 - .8 * up));
     let lift = r.d.id === 'prefeito' ? 0 : Math.max(up, ex.alegria) * 0.25 + ex.raiva * 0.18;
     let width = 0, drop = 0, round = 0;
     if (pose) {
@@ -675,7 +963,8 @@ export class Anim {
       // Distant chatter without a line keeps its small, unscripted movements.
       const a = tk * Math.max(0, Math.sin(t * 17) * Math.sin(t * 7.3 + 1));
       const o = tk * Math.max(0, Math.sin(t * 11.3 + 2) * Math.sin(t * 4.1));
-      r.set(jaw, tk * .03 + .15 * a + .05 * o);
+      const pant = this.body === 'pe' && !this.act && !this.gole ? this.effort * (.039 + .019 * Math.sin(this.breath * TAU + this.wob)) : 0;
+      r.set(jaw, tk * .03 + .15 * a + .05 * o + (1 - tk) * (pant + .045 * fear + .031 * sur));
       w += .25 * o;
       lift += .5 * a;
       if (this.gole > 0.6) { const q = (this.gole - 0.6) / 0.4; if (this.copo?.canudo) { round = .95 * q; width = -.8 * q; } else { round = .5 * q; width = -.35 * q; r.set(jaw, .05 * q); } }
@@ -700,14 +989,13 @@ export class Anim {
     m[u] = S[1][0] * lift;
     m[u + 1] = S[1][1] * lift;
     m[u + 2] = S[1][2] * lift + .007 * round;
-    r.set(eyeL, this.gy, this.gx, 0); r.set(eyeR, this.gy, this.gx, 0);
     if (r.d.id !== 'prefeito') r.set(hair, 0.05 * this.g * Math.sin(this.phase * TAU * 2), 0.04 * this.g * Math.sin(this.phase * TAU), 0);
 
     // Pack dynamic facial shader weights: [smileWrinkles, browTension(+frown/-surprise), blinkShadow, emotionalFlush]
     this.expr[0] = sat(joy * 0.95);
     this.expr[1] = clamp((ang * 0.95 + fear * 0.30) - (sur * 0.95 + sad * 0.35 + emph * 0.30), -1, 1);
-    this.expr[2] = sat(lidClose);
-    this.expr[3] = sat(joy * 0.42 + ang * 0.65 + fear * 0.35);
+    this.expr[2] = this.piscar;
+    this.expr[3] = sat(joy * .42 + ang * .65 + fear * .35 + this.effort * .52);
   }
 }
 /** Normalised blend of quaternions: b = mix(a, b, w), both at the same offset. */

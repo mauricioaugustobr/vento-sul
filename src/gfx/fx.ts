@@ -211,7 +211,22 @@ export class Fx {
     const w = rain * this.detail; this.rainM.visible = w > 0.02; const R = this.uRain.value; R.x = w; R.y = clamp(camV.x, -60, 60); R.z = clamp(camV.y, -60, 60); R.w = clamp(camV.z, -60, 60);
     for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t += dt; if (f.t >= f.life) { this.flashes.splice(i, 1); continue; } const k = (1 - f.t / f.life) ** 2; this.pl.push({ ...f, r: f.r * k, g: f.g * k, b: f.b * k }); }
     // the closest and strongest lights win the few slots the shaders have
-    const c = this.cam, score = (l: PL) => (Math.hypot(l.x - c.x, l.y - c.y, l.z - c.z) - l.range) / l.w; const pick = <T extends PL>(l: T[], n: number) => (l.length > n ? l.map((v) => [score(v), v] as const).sort((a, b) => a[0] - b[0]).slice(0, n).map((v) => v[1]) : l); const A = U.uPL.value, B = U.uPLC.value, pl = pick(this.pl, Math.min(MAXPL, Q.NPL)), sl = pick(this.sl, Math.min(MAXSL, Q.NSL)); for (let i = 0; i < MAXPL; i++) { const l = pl[i], o = i * 4; if (!l) { A[o + 3] = 0; continue; } A[o] = l.x; A[o + 1] = l.y; A[o + 2] = l.z; A[o + 3] = l.range; B[i * 3] = l.r; B[i * 3 + 1] = l.g; B[i * 3 + 2] = l.b; }
+    const c = this.cam;
+    // A negative distance-to-edge used to turn a high priority into a
+    // penalty inside the light's reach. Always rank by positive cost.
+    const score = (l: PL) => {
+      const d2 = (l.x - c.x) ** 2 + (l.y - c.y) ** 2 + (l.z - c.z) ** 2;
+      return (1 + d2 / Math.max(l.range * l.range, .01)) / Math.max(l.w, .01);
+    };
+    const pick = <T extends PL>(l: T[], n: number) => {
+      if (l.length > n) {
+        l.sort((a, b) => score(a) - score(b));
+        l.length = n;
+      }
+      return l;
+    };
+    const A = U.uPL.value, B = U.uPLC.value, pl = pick(this.pl, Math.min(MAXPL, Q.NPL)), sl = pick(this.sl, Math.min(MAXSL, Q.NSL));
+    for (let i = 0; i < MAXPL; i++) { const l = pl[i], o = i * 4; if (!l) { A[o + 3] = 0; continue; } A[o] = l.x; A[o + 1] = l.y; A[o + 2] = l.z; A[o + 3] = l.range; B[i * 3] = l.r; B[i * 3 + 1] = l.g; B[i * 3 + 2] = l.b; }
     const S = U.uSL.value, D = U.uSLD.value, E = U.uSLC.value; for (let i = 0; i < MAXSL; i++) { const l = sl[i], o = i * 4; if (!l) { S[o + 3] = 0; continue; } S[o] = l.x; S[o + 1] = l.y; S[o + 2] = l.z; S[o + 3] = l.range; D[o] = l.dx; D[o + 1] = l.dy; D[o + 2] = l.dz; D[o + 3] = l.cos; E[i * 3] = l.r; E[i * 3 + 1] = l.g; E[i * 3 + 2] = l.b; }
   }
 

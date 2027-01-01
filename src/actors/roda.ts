@@ -22,8 +22,14 @@ export class Rodas {
     for (const r of this.rodas) {
       if (r.g.some((p) => p.an.fala > 0)) { /* somebody has real words to say */ r.quem = r.g.findIndex((p) => p.an.fala > 0); r.pausa = false; r.t = 0.5; } else if ((r.t -= dt) < 0) this.passa(r);
       r.g.forEach((p, i) => {
-        const fala = !r.pausa && i === r.quem, q = fala ? r.g[(i + 1) % r.g.length] : r.g[r.quem] === p ? r.g[(i + 1) % r.g.length] : r.g[r.quem]; p.an.vez = fala ? 2 : 1; if (p.tag !== 'civil') return; /* actors of the story are posed by it */ if (fala && p.dist < 14 && p.an.fala <= 0 && r.t > 0.4) p.murmura = 0.15; if (between(p.p, this.g.player.pos) < 1.7) { p.an.loop = fala ? 'conversa' : 'ouve'; return; }
-        p.an.loop = fala ? 'conversa' : JEITO[p.n % JEITO.length]; p.watch(q.headPos(V)); const y = Math.atan2(q.p.x - p.p.x, q.p.z - p.p.z); if (Math.abs(wrapPi(y - p.yaw)) > 0.5) p.face(y, dt, 2.2);
+        const fala = !r.pausa && i === r.quem;
+        const q = fala || r.quem === i ? r.g[(i + 1) % r.g.length] : r.g[r.quem];
+        p.an.vez = fala ? 2 : 1;
+        p.an.escuta = !fala && !r.pausa ? q.an.emocao : null;
+        if (p.tag !== 'civil') return; // Story actors have authored poses.
+        if (fala && p.dist < 14 && p.an.fala <= 0 && r.t > .4) p.murmura = .15;
+        if (between(p.p, this.g.player.pos) < 1.7) { p.an.loop = fala ? 'conversa' : 'ouve'; return; }
+        p.an.loop = fala ? 'conversa' : JEITO[p.n % JEITO.length]; p.watch(q.eyePos(V)); const y = Math.atan2(q.p.x - p.p.x, q.p.z - p.p.z); if (Math.abs(wrapPi(y - p.yaw)) > 0.5) p.face(y, dt, 2.2);
       });
     }
   }
@@ -33,6 +39,6 @@ export class Rodas {
   private forma() {
     const L = this.g.people.filter((p) => !p.gone && !p.dead && !p.down && !p.auto && !p.hidden && p.dist < 90 && (PAPO.has(p.an.loop) || (p.an.vez > 0 && JEITO.includes(p.an.loop)))), seen = new Set<Person>(), R: Roda[] = [];
     for (const p of L) { if (seen.has(p)) continue; const g = [p]; seen.add(p); for (let i = 0; i < g.length && g.length < 5; i++) for (const q of L) if (!seen.has(q) && between(q.p, g[i].p) < PERTO && Math.abs(q.p.y - g[i].p.y) < 0.8) { seen.add(q); g.push(q); } if (g.length < 2) { p.an.vez = 0; continue; } const old = this.rodas.find((r) => r.g.includes(p)); R.push(old && old.g.length === g.length && old.g.every((q) => g.includes(q)) ? old : { g, quem: (this.g.rnd() * g.length) | 0, t: 1 + this.g.rnd() * 4, pausa: false }); }
-    for (const r of this.rodas) for (const p of r.g) if (!R.some((q) => q.g.includes(p))) p.an.vez = 0; this.rodas = R;
+    for (const r of this.rodas) for (const p of r.g) if (!R.some((q) => q.g.includes(p))) { p.an.vez = 0; p.an.escuta = null; } this.rodas = R;
   }
 }

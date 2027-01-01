@@ -1,11 +1,14 @@
 // Vehicle looks: body, glass, wheels and moving parts as instances of two multi-draw batches, plus crash dents and lamp states.
 import { DataTexture, FloatType, Matrix4, NearestFilter, Quaternion, RGBAFormat, Vector3 } from 'three';
 import type { Car } from '../physics/car.ts';
+import type { Wheel } from '../physics/wheel.ts';
 import type { Settings } from '../core/settings.ts';
 import { COR_PINCA } from '../physics/esportivos.ts';
 import { MODEL } from '../physics/specs.ts';
 import { DynBatch, GeoPool, type PoolItem } from './batch.ts';
 import { CarDetails } from './carros.ts';
+import { projetor } from './farois.ts';
+import { prepararCabines } from './parabrisa.ts';
 import type { Geo } from './glb.ts';
 import { U, mats } from './materials.ts';
 import type { Pipeline } from './pipeline.ts';
@@ -42,9 +45,18 @@ export function painel(car: Car | null, units: Settings['units']) {
 }
 
 /** Angles that move parts: all in radians, `rotor` in turns of the shaft. */
-export interface Pose { steer: number; spin: number | number[]; hubs: number[] | null; bars: number; /** steering wheel, as far as the hands turn it, and how far its column is pulled out, metres */ volante?: number; puxa?: number; /** cranks of a bicycle */ crank?: number; rotor: number; ctl?: { elev?: number; ail?: number; rud?: number; flap?: number }; gear?: boolean; /** how far the left and the right front door are open, radians */ doors?: number[] }
+export interface Pose { wipe?: number; rodas?: readonly Rodagem[]; dirt?: number; steer: number; spin: number | number[]; hubs: number[] | null; bars: number; /** steering wheel, as far as the hands turn it, and how far its column is pulled out, metres */ volante?: number; puxa?: number; /** cranks of a bicycle */ crank?: number; rotor: number; ctl?: { elev?: number; ail?: number; rud?: number; flap?: number }; gear?: boolean; /** how far the left and the right front door are open, radians */ doors?: number[] }
 interface Part { i: number; b: DynBatch; role: string; piv: Vector3; axis: Vector3; n: string }
 interface WheelLook { i: number; pinca: number; x: number; y: number; z: number; r: number; w: number; front: boolean; right: boolean }
+// The solver already did the four individual contact and steering tests.
+// Share the same data with the visual rig rather than casting new rays.
+type Rodagem = Pick<Wheel, 'steer' | 'touch' | 'flat' | 'fz' | 'd' | 'om'>;
+export function deformacao(w?: Rodagem) {
+  if (!w?.touch) return 0;
+  // The punctured radius is 82% in Wheel.probe. Loaded tyres spread
+  // slightly into a patch without moving the hard rim or hub.
+  return w.flat ? .18 : Math.min(.043, .022 * w.fz / (w.d.load * 9.81));
+}
 const M = new Matrix4(), A = new Matrix4(), T = new Matrix4(), PV = new Vector3(), Qn = new Quaternion(), S1 = new Vector3(1, 1, 1), Y = new Vector3(0, 1, 0), ROWS = 48;
 
 export class Fleet {
@@ -60,21 +72,27 @@ export class Fleet {
       if (APARELHO.movel && key.includes('/door')) continue;
       (key.includes('glass') ? clear : solid).push({ key, g });
     }
+    prepararCabines(solid, clear);
     this.body = new DynBatch(new GeoPool(solid, false, details.solid.n ? details.solid : undefined), mats.dyn(), vehicles * 13);
     this.glass = new DynBatch(new GeoPool(clear, false, details.clear.n ? details.clear : undefined), mats.glass(), vehicles * 3);
     this.dentTex = new DataTexture(this.dentData, 6, ROWS, RGBAFormat, FloatType); this.dentTex.minFilter = this.dentTex.magFilter = NearestFilter; this.dentTex.needsUpdate = true; U.uDent.value = this.dentTex; for (let i = ROWS - 1; i >= 0; i--) this.rows.push(i);
   }
-  attach(p: Pipeline) { p.add(this.body, { depth: mats.depth('PLACED') }); p.add(this.glass, {}, 2); }
+  attach(p: Pipeline) {
+    p.add(this.body, { depth: mats.depth('PLACED'), traffic: true });
+    p.add(this.glass, { traffic: true }, 2);
+  }
   touch() { this.details.update(this); this.body.touch(); this.glass.touch(); if (this.dirty) { this.body.paint(); this.glass.paint(); this.dirty = false; } }
 }
 
 export class Look {
   f: Fleet; id: string; parts: Part[] = []; wheels: WheelLook[] = []; c1: number; c2: number; state = 0; private shown = -1; private row = -1; private ver = 0; visible = true; spin = 0; /** the straps and the flag that go with the ladder on the roof */ loaded = true;
   distance = Infinity; hero: boolean;
+  readonly projetor: boolean;
   private lastMatrix?: Matrix4; private lastPose?: Pose;
   private options: { hero?: boolean; kit?: string; box?: boolean };
   constructor(f: Fleet, id: string, c1: number, c2: number, o: { hero?: boolean; kit?: string; box?: boolean } = {}) {
     this.f = f; this.id = id; this.c1 = c1; this.c2 = c2; this.hero = !!o.hero;
+    this.projetor = projetor(id);
     f.details.track(this, f.geo);
     this.options = o;
     this.assemble();
@@ -126,11 +144,24 @@ export class Look {
       if (q.role === 'body') M.copy(m); else {
         let a = 0; const c = p.ctl; switch (q.role) { case 'prop': a = p.rotor * 6.2832; break; case 'rotor': a = p.rotor * 6.2832; break; case 'tailrotor': a = p.rotor * 31; break; case 'steer': q.axis.set(0, 0.971, -0.238); a = p.bars; break; case 'crank': a = p.crank ?? 0; break; case 'volante': a = -(p.volante ?? 0); break; case 'elev': a = c?.elev ?? 0; break; case 'rudder': a = c?.rud ?? 0; break; case 'ailL': a = c?.ail ?? 0; break; case 'ailR': a = -(c?.ail ?? 0); break; case 'flapL': case 'flapR': a = c?.flap ?? 0; break; case 'doorL': a = -(p.doors?.[0] ?? 0); break; case 'doorR': a = p.doors?.[1] ?? 0; }
         M.multiplyMatrices(m, A.compose(q.role === 'volante' && p.puxa ? PV.copy(q.piv).addScaledVector(q.axis, -p.puxa) : q.piv, Qn.setFromAxisAngle(q.axis, a), S1));
-      } q.b.place(q.i, M); q.b.mat[q.i * 16 + 7] = q.role === 'volante' ? 0 : dr; /* a crash bends the body, not the wheel in the driver's hands */
+      }
+      q.b.place(q.i, M);
+      // The unused bottom row of each affine transform is scratch data.
+      // Zero means generic prop, positive means body, negative means wheel.
+      const o = q.i * 16;
+      q.b.mat[o + 3] = 1 + (p.dirt ?? (this.state >> 6)) / 3;
+      q.b.mat[o + 7] = q.role === 'volante' ? 0 : dr; /* a crash bends the body, not the wheel in the driver's hands */
+      // Glass projects the swept blade. Hide its parked mesh only while
+      // the articulated replacement is close enough to see.
+      q.b.mat[o + 11] = q.b === this.f.glass ? (p.wipe === undefined ? 0 : 2 + p.wipe) :
+        q.role.startsWith('door') ? -q.piv.y :
+        (this.projetor ? 1 : 0) + (q.n === 'body' && p.wipe !== undefined ? 2 : 0);
     }
     for (let k = 0; k < this.wheels.length; k++) {
-      const w = this.wheels[k], y = p.hubs ? p.hubs[k] : w.y, ang = typeof p.spin === 'number' ? p.spin : p.spin[k], st = w.front ? p.steer : 0; if (k === 0 && MODEL[this.id].rake) { M.makeTranslation(0, 0.86, 0.42); T.makeRotationAxis(Y.set(0, 0.971, -0.238), p.bars); M.multiply(T); T.makeTranslation(0, y - 0.86, w.z - 0.42); M.multiply(T).multiply(T.makeRotationX(ang)); Y.set(0, 1, 0); } else { M.makeRotationY(st + (w.right ? Math.PI : 0)); M.setPosition(w.x, y, w.z); M.multiply(T.makeRotationX(w.right ? -ang : ang)); }
+      const w = this.wheels[k], contact = p.rodas?.[k], y = p.hubs ? p.hubs[k] : w.y, ang = typeof p.spin === 'number' ? p.spin : p.spin[k], st = w.front ? (contact?.steer ?? p.steer) : 0; if (k === 0 && MODEL[this.id].rake) { M.makeTranslation(0, 0.86, 0.42); T.makeRotationAxis(Y.set(0, 0.971, -0.238), p.bars); M.multiply(T); T.makeTranslation(0, y - 0.86, w.z - 0.42); M.multiply(T).multiply(T.makeRotationX(ang)); Y.set(0, 1, 0); } else { M.makeRotationY(st + (w.right ? Math.PI : 0)); M.setPosition(w.x, y, w.z); M.multiply(T.makeRotationX(w.right ? -ang : ang)); }
       M.multiply(T.makeScale(w.w, w.r, w.r)); M.premultiply(m); b.place(w.i, M); if (p.gear === false) b.vis[w.i] = 0; else if (this.visible) b.vis[w.i] = 1;
+      b.mat[w.i * 16 + 3] = -1 - deformacao(contact);
+      b.mat[w.i * 16 + 11] = contact ? Math.abs(contact.om) : 0;
       if (w.pinca >= 0) {
         // The caliper is bolted to the upright. It follows steering and
         // suspension but stays behind the disc as the rim spins.

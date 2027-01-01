@@ -229,7 +229,7 @@ export class Game {
     this.dir?.update(dt);
     for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); if (this.par) { if (!this.mundo.bilhete && I.hits('trocar')) this.par.swap(); else if (I.hits('chamar') && !this.dir?.run?.film) this.par.call(); this.par.tick(dt); } this.papo.update(dt); this.juvenal.update(dt); this.caes?.tick(); this.caes?.update(dt); this.entregas.update(dt); this.apagao.update(dt); this.frota.update(dt); this.voos.update(dt); this.predios.update(dt); this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
     const W = this.env, a = this.phys;
-    W.update(dt, this.time);
+    W.update(dt, this.time, this.mundo.origem);
     a.wet = W.wet; a.ar = W.ar;
     a.wind.x = W.ar.dx * W.ar.velocidade; a.wind.z = W.ar.dz * W.ar.velocidade;
     this.debris.vento(dt, P.x, P.z);
@@ -240,7 +240,9 @@ export class Game {
   private beacon: Beacon | null = null;
   draw(dt: number) {
     const p = this.pipe; if (!p) return;
-    const current = this.player.auto?.v;
+    const driven = this.player.auto, current = driven?.v;
+    const inside = driven?.kind === 'carro' && this.cam.dentro && !this.cam.shot && !this.cam.free;
+    p.retrovisor(inside ? driven.M : null, inside ? driven.v.model.L : 0);
     painel(current?.spec.evBase || current?.spec.esportivo ? current as Car : null, this.set.units);
     const t0 = now(), c = p.cam, px = (2 * Math.tan((c.fov * Math.PI) / 360)) / p.size.y, f = this.player.pos, air = this.player.auto && (this.player.auto.kind === 'aviao' || this.player.auto.kind === 'heli'); p.focus.set(f.x, f.y, f.z); if (this.cam.shot || this.cam.free) p.focus.set(c.position.x + this.cam.dir.x * 8, c.position.y, c.position.z + this.cam.dir.z * 8); p.probePos.set(f.x, f.y + (air ? 2 : 1.6), f.z); this.view.update(this.time, dt, px); (this.beacon ??= new Beacon(this)).update(); this.fx.update(dt, px, this.env.rain * (this.cam.under ? 0 : 1), this.cam.vel); this.crowd.touch(); this.fleet.touch(); this.props.touch(); this.predios.touch(); this.ground(dt); p.lamp = this.view.hero(p.focus.x, p.focus.y, p.focus.z, this.env.night);
     const u = p.final.uniforms, me = this.player.me, G = u.uG.value as { z: number; w: number }; G.z = this.cam.under; const low = this.player.me.dead ? 1 : sat((28 - me.hp) / 28); G.w += (low * 0.75 - G.w) * 0.08; p.render((this.expo = this.env.exposure * (1 + 0.3 * this.shade * (1 - this.env.night))), this.ter.shore(p.cam.position.x, p.cam.position.z)); this.timing.draw += (now() - t0 - this.timing.draw) * 0.05;
@@ -251,6 +253,7 @@ export class Game {
     U.uBracadas.value = this.bracadas.pontos;
     const w = this.player.walker, swim = !this.player.auto && w.mode === 'agua';
     U.uNadador.value.set(w.p.x, w.p.z, swim ? sat((1.97 - w.depth) * 3.6) : 0, Math.min(1, w.speed / 3));
+    this.view.grass?.contato(this.time, this.player, this.people, this.autos);
     const C = this.contact, e = this.eye, T = this.ter, soft = 0.62 + 0.38 * this.env.night, under = 0.8 + 0.14 * this.env.night; C.begin();
     for (const p of this.people) { if (p.gone || p.hidden || p.auto || p.dist > 70) continue; const me = p === this.player.me, q = p.p; if (me && this.player.walker.mode !== 'chao') continue; let nx = 0, nz = 0; if (Math.abs(q.y - T.y(q.x, q.z)) < 0.35) { nx = (T.y(q.x - 0.5, q.z) - T.y(q.x + 0.5, q.z)); nz = (T.y(q.x, q.z - 0.5) - T.y(q.x, q.z + 0.5)); } const k = soft * sat((70 - p.dist) / 20); if (p.down || p.dead) C.add(q.x, q.y, q.z, 0.25, 0.25, 0, 0.75, 0.6 * k, nx, nz); else C.add(q.x, q.y, q.z, 0.14, 0.1, p.yaw, 0.42, 0.78 * k, nx, nz); }
     for (const a of this.autos) { if (a.gone || a.kind === 'barco' || a.dist > 130 || !a.v.ground) continue; const m = a.M.elements, u = m[5]; if (u < 0.6) continue; const M = a.v.model, k = under * sat((130 - a.dist) / 30), air = a.kind === 'aviao' || a.kind === 'heli', big = a.kind === 'moto' ? 0.1 : air ? 0.7 : M.W / 2 - 0.12; C.add(m[12], m[13], m[14], big, M.L / 2 - (air ? M.L * 0.2 : 0.16), Math.atan2(m[8], m[10]), a.kind === 'moto' ? 0.32 : 0.42, (a.kind === 'moto' ? 0.7 : 1) * k, m[4] / u, m[6] / u, M); }

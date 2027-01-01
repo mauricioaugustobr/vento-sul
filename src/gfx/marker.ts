@@ -6,12 +6,38 @@ import { make } from './materials.ts';
 
 const VERT = /* glsl */ `uniform vec3 uCam; attribute vec4 aS; varying vec4 vS; varying float vD; void main(){ vS=aS; vec4 w=modelMatrix*vec4(position,1.); vD=distance(w.xyz,uCam); gl_Position=projectionMatrix*viewMatrix*w; }`;
 // aS: x along the stripes, y height 0..1, z kind (0 column, 1 striped solid, 2 soft curtain), w spare
-const FRAG = /* glsl */ `precision highp float; uniform vec4 uMk, uMc; uniform float uTime; varying vec4 vS; varying float vD;
-void main(){ float day=1./uMk.x, near=smoothstep(uMk.w*.35,uMk.w,vD), far=1.-smoothstep(900.,1500.,vD); vec3 c=uMc.rgb; float a;
- if(vS.z<.5){ float base=smoothstep(.115,.1,vS.y), w=fwidth(vS.x)*1.2, s=fract(vS.x+vS.y*4.+uTime*.12), st=smoothstep(.25-w,.25+w,abs(s-.5)); c=mix(c,vec3(.95,.97,.95),base*st); a=base*.92+(1.-base)*pow(1.-vS.y,2.2)*.34; a+=smoothstep(.13,.105,vS.y)*smoothstep(.085,.105,vS.y)*.3; a*=mix(.35,1.,near); }
- else if(vS.z<1.5){ float w=fwidth(vS.x)*1.2, s=fract(vS.x-uTime*.25), st=smoothstep(.25-w,.25+w,abs(s-.5)); c=mix(c,vec3(.95,.97,.95),st); a=.94; }
- else { a=.13*(1.-vS.y*.8); }
- a*=uMk.y*far; if(a<.01) discard; gl_FragColor=vec4(pow(c,vec3(2.2))*a*day*uMk.z,a); }`;
+export const MARKER_FRAG = /* glsl */ `
+precision highp float;
+uniform vec4 uMk, uMc;
+uniform float uTime;
+varying vec4 vS;
+varying float vD;
+void main(){
+  // With MSAA the fragment centre can fall just above the cylinder even
+  // when one sample is covered. A negative base here poisons the HDR pass.
+  float h=clamp(vS.y,0.,1.), w=max(.00001,fwidth(vS.x)*1.2);
+  float day=1./max(.001,uMk.x), near=smoothstep(uMk.w*.35,max(uMk.w,.001),vD);
+  float far=1.-smoothstep(900.,1500.,vD);
+  vec3 c=uMc.rgb;
+  float a;
+  if(vS.z<.5){
+    float base=1.-smoothstep(.1,.115,h);
+    float s=fract(vS.x+h*4.+uTime*.12), st=smoothstep(.25-w,.25+w,abs(s-.5));
+    c=mix(c,vec3(.95,.97,.95),base*st);
+    a=base*.92+(1.-base)*pow(max(0.,1.-h),2.2)*.34;
+    a+=(1.-smoothstep(.105,.13,h))*smoothstep(.085,.105,h)*.3;
+    a*=mix(.35,1.,near);
+  } else if(vS.z<1.5){
+    float s=fract(vS.x-uTime*.25), st=smoothstep(.25-w,.25+w,abs(s-.5));
+    c=mix(c,vec3(.95,.97,.95),st);
+    a=.94;
+  } else {
+    a=.13*(1.-h*.8);
+  }
+  a=clamp(a*uMk.y*far,0.,1.);
+  if(a<.01) discard;
+  gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2))*a*day*uMk.z,a);
+}`;
 const premul = { transparent: true, depthWrite: false, side: DoubleSide, premultipliedAlpha: true } as ShaderMaterialParameters;
 
 function build(f: (v: (x: number, y: number, z: number, s: number, h: number, k: number) => number, q: (a: number, b: number, c: number, d: number) => void) => void): BufferGeometry { const P: number[] = [], S: number[] = [], I: number[] = []; f((x, y, z, s, h, k) => { P.push(x, y, z); S.push(s, h, k, 0); return P.length / 3 - 1; }, (a, b, c, d) => I.push(a, b, c, a, c, d)); const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('aS', new BufferAttribute(new Float32Array(S), 4)); g.setIndex(I); return g; }
@@ -34,7 +60,7 @@ export class Markers {
   g: Game; private pool: Item[] = []; private geo = new Map<string, BufferGeometry>();
   constructor(g: Game) { this.g = g; }
   private take(t: Item['t'], w: number, used: Set<Item>): Item {
-    for (const i of this.pool) if (i.t === t && i.w === w && !used.has(i)) { used.add(i); return i; } const k = t + w; let G = this.geo.get(k); if (!G) { G = t === 'c' ? column() : t === 'r' ? ring() : gate(w); this.geo.set(k, G); } const mk = new Vector4(1, 1, 1, 1), mc = new Vector4(1, 1, 1, 1), mat: ShaderMaterial = make(VERT, FRAG, [], premul, { uMk: { value: mk }, uMc: { value: mc } }), m = new Mesh(G, mat); m.frustumCulled = false; this.g.pipe!.add(m, {}, 3); const i: Item = { m, mk, mc, t, w }; this.pool.push(i); used.add(i); return i;
+    for (const i of this.pool) if (i.t === t && i.w === w && !used.has(i)) { used.add(i); return i; } const k = t + w; let G = this.geo.get(k); if (!G) { G = t === 'c' ? column() : t === 'r' ? ring() : gate(w); this.geo.set(k, G); } const mk = new Vector4(1, 1, 1, 1), mc = new Vector4(1, 1, 1, 1), mat: ShaderMaterial = make(VERT, MARKER_FRAG, [], premul, { uMk: { value: mk }, uMc: { value: mc } }), m = new Mesh(G, mat); m.frustumCulled = false; this.g.pipe!.add(m, {}, 3); const i: Item = { m, mk, mc, t, w }; this.pool.push(i); used.add(i); return i;
   }
   update(hide: boolean) {
     const g = this.g, D = g.dir; if (!g.pipe) return; const used = new Set<Item>(), ex = g.env.exposure, e = g.eye; if (!hide && D) for (const q of D.marks()) {

@@ -1,22 +1,25 @@
 // Mixer: puts every sound in its place around the camera. The sounds themselves are calculated in src/audio.
 import { APARELHO } from './aparelho.ts';
+import { AO_AR_LIVRE } from '../physics/cabine.ts';
 import type { Auto } from '../actors/auto.ts';
 import type { Person } from '../actors/person.ts';
 import type { Fala } from '../actors/fala.ts';
 import type { Job } from '../audio/make.ts';
 import { Dub } from '../audio/dub.ts';
 import { Sons } from '../audio/sons.ts';
-import { MOTORES, giros, temTurbo, type MotorBR } from '../audio/motores.ts';
+import { MOTORES, PULSOS_POR_SEGUNDO, giros, temTurbo, type MotorBR } from '../audio/motores.ts';
+import { Rodagem, Tracao, doppler, velocidadeDoAr } from '../audio/conducao.ts';
+import { Paisagem } from '../audio/paisagem.ts';
 import { STATIONS } from '../audio/stations.ts';
 import type { Game } from '../game/game.ts';
 import type { Bike } from '../physics/bike.ts';
+import type { Boat } from '../physics/boat.ts';
 import type { Car } from '../physics/car.ts';
 import LOOPS_ from '../audio/loops.json' with { type: 'json' };
 import { SPEC } from '../physics/specs.ts';
-import { SURF } from '../physics/world.ts';
 import { CAST } from '../story/cast.ts';
 import { CIDADE, district } from '../world/map.ts';
-import { clamp, hypot, sat, smooth } from './math.ts';
+import { clamp, damp, hypot, sat, smooth } from './math.ts';
 
 type Req = Omit<Job, 'id'>;
 /** ConvolverNode requires the device sample rate. The street response is generated at 44.1 kHz. */
@@ -36,13 +39,17 @@ function streetImpulse(c: AudioContext, input: AudioBuffer[]): AudioBuffer {
 
 /** Exact length of the repeating part of each piece of the score, in seconds (written by tools/audio). */
 const LOOPS = LOOPS_ as unknown as Record<string, [number, number]>;
-const V = 343, OPEN = new Set(['ferrao', 'duna', 'espuma', 'arraia', 'traineira']), STEP: Record<string, string> = { asfalto: 'asfalto', calcada: 'calcada', pedra: 'concreto', concreto: 'concreto', grama: 'grama', areia: 'areia', terra: 'terra', madeira: 'madeira', metal: 'metal', agua: 'agua' };
+const V = 343, STEP: Record<string, string> = { asfalto: 'asfalto', calcada: 'calcada', pedra: 'concreto', concreto: 'concreto', grama: 'grama', areia: 'areia', terra: 'terra', madeira: 'madeira', metal: 'metal', agua: 'agua' };
 /** Relative loudness of the short sounds. */
 const VOL: Record<string, number> = { pistola: 0.85, smg: 0.75, escopeta: 1, fuzil: 0.95, sinal: 0.7, explosao: 1.5, trovao: 2.6, raio: 1.9, bipe: 0.5, dingdong: 0.7, carrinho: 0.75, empurrao: 0.9, porta_aco: 1.1, batida: 0.7, batidao: 1.05, atropela: 0.8, corpo: 0.6, queda: 0.7, vento: 0.7, porta: 0.6, portafecha: 0.75, recarga: 0.6, ricochete: 0.7, carne: 0.8, mergulho: 0.9, abre: 0.9, pane: 1.1, vidro: 0.8, plastico: 0.6, metal: 0.65, trava: 0.6, degrau: 0.42, encosta: 0.8, escada: 0.55, campainha: 0.5, relincho: 0.95, bufa: 0.75, revolver: 1, longa: 1.25, recarga12: 0.65, tambor: 0.6, quica: 0.55, pino: 0.5, foguete: 1.05, lancador: 0.9, bombinha: 0.85, fumaca: 0.7, lamina: 0.8, panela: 1, chinelada: 1.05, pegachinelo: 0.6, torcida_gol: 1.6, aplauso: 0.8, apito_juiz: 0.7 };
-/** loops heard from inside something */ const DENTRO = new Set(['chuva_teto', 'ar', 'elev_motor', 'elev_musica', 'interno', 'escritorio']);
+/** loops heard from inside something */ const DENTRO = new Set(['submerso', 'chuva_teto', 'ar', 'elev_motor', 'elev_musica', 'interno', 'escritorio']);
 const LOUD: Record<string, number> = { passa: 0.35, clica: 0.5, abre: 0.5, volta: 0.45, erro: 0.6, arma: 0.6, seco: 0.7, acerto: 0.5, abate: 0.65, foto: 0.7, caixa: 0.6, mensagem: 0.55, pipa: 0.7, contagem: 0.75, largada: 0.85, portao: 0.5, chegada: 0.8, missao: 0.85, passou: 0.95, ganhou: 0.9, falhou: 0.85, morte: 0.9, preso: 0.85, sirene: 0.6, livre: 0.65 };
 const FIRST = ['ui_clica', 'ui_passa', 'ui_abre', 'ui_volta', 'ui_missao', 'ui_mensagem', 'ui_erro', 'passo_calcada', 'passo_asfalto', 'passo_areia', 'passo_grama', 'passo_terra', 'passo_madeira', 'porta', 'portafecha', 'batida', 'batidao', 'soco', 'pancada', 'corpo', 'queda', 'vento', 'pistola', 'atropela', 'ui_sirene', 'ui_livre', 'ui_caixa', 'ui_arma', 'ui_acerto', 'ui_abate', 'ui_seco', 'recarga', 'lata', 'ricochete', 'carne', 'plastico', 'metal', 'madeira', 'vidro', 'mergulho', 'ui_portao', 'ui_contagem', 'ui_largada', 'ui_chegada', 'ui_foto', 'ui_pipa', 'ui_passou', 'ui_ganhou', 'ui_falhou', 'ui_morte', 'ui_preso', 'explosao', 'trovao', 'smg', 'fuzil', 'escopeta', 'taco', 'pneu', 'lataria', 'abre', 'sinal', 'passo_concreto', 'passo_metal', 'passo_agua', 'bracada', 'bola', 'spray', 'conserto', 'pane', 'faisca', 'trava', 'degrau', 'encosta', 'escada'];
-const AMB = ['mar', 'cidade', 'passaros', 'grilos', 'vento', 'ar', 'rolagem', 'derrapa', 'agua', 'cascalho', 'chuva', 'chuva_teto', 'sirene_a', 'sirene_b', 'buzina_a', 'buzina_b', 'buzina_c', 'buzina_n', 'buzina_u', 'cambio', 'rotor', 'turbina', 'jato', 'fogo', 'sapos', 'sirene_t'];
+// Preload common sounds. The others start on demand instead of holding buffers
+// for aircraft, storms and sirens before the player encounters them.
+const AMB = ['cidade', 'vento', 'ar', 'rolagem', 'derrapa', 'cascalho', 'buzina_a'];
+const LEVE = APARELHO.movel || APARELHO.fraco;
+const VOZES_MOTOR = LEVE ? 4 : 7;
 
 /** Remembers the last value sent to a parameter, so that the audio thread only hears about real changes. */
 class Knob { private v = NaN; p: AudioParam; constructor(p: AudioParam, v?: number) { this.p = p; if (v !== undefined) { p.value = v; this.v = v; } } to(v: number, t: number, tau: number) { if (Math.abs(v - this.v) < 0.004 * Math.max(0.05, Math.abs(this.v))) return; this.v = v; if (tau <= 0) p0(this.p, v, t); else this.p.setTargetAtTime(v, t, tau); } }
@@ -53,19 +60,52 @@ class Loop {
   private A: Audio; key: Req; i: number; g: GainNode; f: BiquadFilterNode; p: StereoPannerNode; src: AudioBufferSourceNode | null = null; private kg: Knob; private kf: Knob; private kp: Knob; private kr: Knob | null = null; private quiet = 0;
   constructor(A: Audio, key: Req, bus: AudioNode, i = 0) { this.A = A; this.key = key; this.i = i; const c = A.ctx!; this.g = c.createGain(); this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.p = c.createStereoPanner(); this.kg = new Knob(this.g.gain, 0); this.kf = new Knob(this.f.frequency, 16000); this.kp = new Knob(this.p.pan, 0); this.f.connect(this.g); this.g.connect(this.p); this.p.connect(bus); }
   set(v: number, pan = 0, rate = 1, lp = 16000, tau = 0.06) {
-    const t = this.A.ctx!.currentTime; if (v < 0.0015) { this.kg.to(0, t, tau); if (this.src && t - this.quiet > 1.2 + tau * 5) this.stop(); return; } this.quiet = t; if (!this.src) { const b = this.A.get(this.key)?.[this.i]; if (!b) return; const s = this.A.ctx!.createBufferSource(); s.buffer = b; s.loop = true; s.connect(this.f); s.start(t, this.key.kind === 'motor' ? 0 : Math.random() * b.duration); this.src = s; this.kr = new Knob(s.playbackRate, rate); }
-    this.kg.to(v, t, tau); this.kr!.to(rate, t, 0.04); this.kf.to(lp, t, 0.08); this.kp.to(pan, t, 0.05);
+    const t = this.A.ctx!.currentTime;
+    if (v < .0015) {
+      this.kg.to(0, t, tau);
+      if (this.src && t - this.quiet > 1.2 + tau * 5) this.stop();
+      return;
+    }
+    // A silent layer may have last played on the other side of the camera,
+    // or in another gear. Set its new position and pitch before fading up.
+    const inicio = !this.src || t - this.quiet > Math.max(.24, 5 * tau);
+    this.quiet = t;
+    if (!this.src) {
+      const b = this.A.get(this.key)?.[this.i];
+      if (!b) return;
+      const s = this.A.ctx!.createBufferSource();
+      s.buffer = b; s.loop = true; s.connect(this.f);
+      this.kr = new Knob(s.playbackRate, rate);
+      s.start(t, this.key.kind === 'motor' ? 0 : Math.random() * b.duration);
+      this.src = s;
+    }
+    this.kr!.to(rate, t, inicio ? 0 : .04);
+    this.kf.to(lp, t, inicio ? 0 : .08);
+    this.kp.to(pan, t, inicio ? 0 : .05);
+    this.kg.to(v, t, tau);
   }
   stop() { try { this.src?.stop(); } catch { /* it had already ended */ } this.src?.disconnect(); this.src = null; }
   drop() { this.stop(); this.p.disconnect(); }
 }
 /** The running sound of one vehicle: engine at three speeds, tyres, horn and siren. */
 class Motor {
-  a: Auto; private A: Audio; private bus: GainNode; e: Loop[] = []; l = new Map<string, Loop>(); base: [number, number, number] = [1, 1, 1]; private lv = 0; private vr = 0; private slip = 0; private tail = 0; private bell = 0; keep = 0;
+  a: Auto; private A: Audio; private bus: GainNode; e: Loop[] = []; l = new Map<string, Loop>();
+  base: [number, number, number] = [1, 1, 1];
+  private vr = 0;
+  private tail = 0;
+  private bell = 0;
   private perfil?: MotorBR;
-  private pressao = 0;
+  private tracao = new Tracao();
+  private pneus = new Rodagem();
+  private volume: Knob;
+  private obstruido = false;
+  private imerso = -1;
+  private vertical = 0;
+  private respingo = 0;
+  saindo = false;
   constructor(A: Audio, a: Auto) {
     this.A = A; this.a = a; this.bus = A.ctx!.createGain(); this.bus.connect(A.world!);
+    this.volume = new Knob(this.bus.gain, 1);
     const s = SPEC[a.id], perfil = this.perfil = MOTORES[a.id];
     if (s.cyl || perfil) {
       const motor = { cyl: s.cyl, tone: s.tone, idle: s.idle, red: s.red, kind: a.id === 'hum' ? 'mil' : s.kind, perfil };
@@ -75,47 +115,136 @@ class Motor {
     }
   }
   loop(n: string) { let l = this.l.get(n); if (!l) this.l.set(n, (l = new Loop(this.A, { kind: 'loop', name: n }, this.bus))); return l; }
-  tick(dt: number, mine: boolean, closed: boolean) {
-    const A = this.A, a = this.a, v = a.v, b = v.b, q = A.where(b.p.x, b.p.y + 0.6, b.p.z), d = q.d, spec = SPEC[a.id], air = a.kind === 'heli' || a.kind === 'aviao'; const e = A.ear, vr = mine || d < 0.5 ? 0 : ((b.v.x - e.vx) * q.x + (b.v.y - e.vy) * q.y + (b.v.z - e.vz) * q.z) / d; this.vr += (clamp(vr, -90, 90) - this.vr) * Math.min(1, dt * 7); const dop = V / (V + this.vr), ref = air ? 42 : a.kind === 'barco' ? 16 : 9, near = 1 / (1 + (d / ref) * (d / ref)), pan = mine ? q.pan * 0.35 : q.pan, dull = 1 / (1 + Math.pow(d / (ref * 9), 1.4)), lpAll = (closed && !mine ? 0.3 : 1 - 0.78 * (mine ? 0 : A.abafa)) * dull;
-    const on = v.engineOn && !v.dead && !v.broken, load = clamp('box' in v ? (v as Car).box.load : v.load, 0, 1); this.lv += ((on ? load : 0) - this.lv) * Math.min(1, dt * 9); const L = this.lv, vol = near * (mine ? 1 : 0.85 * (1 - 0.55 * A.abafa));
+  // Paused layers still receive a zero, so crossing a distance threshold
+  // cannot leave a tyre or an intake playing at its last position.
+  private camada(nome: string, ganho: number, pan: number, taxa: number, filtro: number, tau: number) {
+    if (ganho >= .0015 || this.l.has(nome)) this.loop(nome).set(ganho, pan, taxa, filtro, tau);
+  }
+  retirar(t: number) {
+    this.saindo = true;
+    this.volume.to(0, t, .032);
+  }
+  // The static-world ray ignores people, traffic and thin street furniture.
+  sondar() {
+    const { ear, g } = this.A, b = this.a.v.b;
+    const x = b.p.x - ear.x, y = b.p.y + .75 - ear.y, z = b.p.z - ear.z;
+    const d = Math.hypot(x, y, z);
+    this.obstruido = d > 3 && d < 125 && !!g.phys.ray(ear.x, ear.y, ear.z, x / d, y / d, z / d, d - .65);
+  }
+  tick(dt: number, mine: boolean, cabine: number) {
+    const A = this.A, a = this.a, v = a.v, b = v.b, e = A.ear, spec = SPEC[a.id];
+    const q = A.where(b.p.x, b.p.y + .6, b.p.z), d = q.d, air = a.kind === 'heli' || a.kind === 'aviao';
+    const vr = mine || d < .5 ? 0 : ((b.v.x - e.vx) * q.x + (b.v.y - e.vy) * q.y + (b.v.z - e.vz) * q.z) / d;
+    this.vr = mine ? 0 : this.vr + (clamp(vr, -90, 90) - this.vr) * damp(10, dt);
+    const dop = doppler(this.vr), ref = air ? 42 : a.kind === 'barco' ? 16 : 9;
+    const near = 1 / (1 + (d / ref) ** 2), pan = mine ? q.pan * .35 : q.pan;
+    if (mine || d < 3 || d > 125) this.obstruido = false;
+    this.volume.to(this.obstruido ? .42 : 1, A.ctx!.currentTime, .09);
+    const dull = (1 - (mine ? 0 : smooth(.1, 1, -q.front) * .32)) /
+      (1 + Math.pow(d / (ref * 9), 1.4)) * (this.obstruido ? .22 : 1);
+    const propria = mine ? cabine : 0;
+    const lpAll = (mine ? 1 : (1 - .78 * A.abafa) * (1 - .7 * cabine)) * dull;
+    const on = v.engineOn && !v.broken && !v.dead, box = 'box' in v ? (v as Car | Bike).box : null;
+    const vol = near * (mine ? 1 : .85 * (1 - .55 * A.abafa)), sp = hypot(b.v.x, b.v.z);
+    const p = this.perfil, ev = p?.familia === 'eletrico', turbo = !!p && temTurbo(p);
+    // For an EV the gearbox already measures rotor speed, including wheel slip.
+    const rpm = ev ? v.rpm : Math.max(spec.idle * .7, v.rpm || spec.idle);
+    const u = clamp(rpm / spec.red, 0, 1.1), shift = !ev && !!box && box.shift > 0;
+    const tr = this.tracao;
+    tr.atualizar(dt, on, box?.load ?? v.load, u, sp, box?.gear ?? 0, shift, turbo, ev);
+    const L = tr.carga, detalhe = mine || (!LEVE && d < 16);
     if (this.e.length) {
-      const p = this.perfil, ev = p?.familia === 'eletrico', B = this.base;
-      // Single-speed electric drive follows road speed, even when coasting. No idle or clutch flare.
-      const rpm = ev ? v.speedAbs * 3.6 / spec.top * spec.red : Math.max(spec.idle * .7, v.rpm || spec.idle);
-      const u = clamp(rpm / spec.red, 0, 1.1), shift = p && !ev && (v as Car).box.shift > 0;
-      const power = shift ? L * .14 : L, level = vol * (mine ? (closed ? .52 : .82) : 1);
+      const B = this.base, power = shift ? L * .12 : L, level = vol * (mine ? .82 - .27 * cabine : 1);
       const trim = a.kind === 'aviao' ? .72 : a.id === 'hum' ? .74 : spec.tone > 1.3 ? .85 : 1;
-      const gain = ev ? smooth(.08, 1.8, v.speedAbs) * (.041 + .085 * power + .042 * u)
-        : v.rpm > spec.idle * .3 ? (.1 + .13 * power + .15 * u + .09 * power * u) * trim : 0;
-      const g = on ? gain * level : 0, w = [0, 0, 0];
-      if (rpm <= B[0]) w[0] = 1;
-      else if (rpm >= B[2]) w[2] = 1;
-      else {
-        const j = rpm < B[1] ? 0 : 1, t = Math.log(rpm / B[j]) / Math.log(B[j + 1] / B[j]) * Math.PI * .5;
-        w[j] = Math.cos(t); w[j + 1] = Math.sin(t);
+      const regen = ev && (v as Car).regenerating ? 1 : 0;
+      const costas = (q.x * b.f.x + q.z * b.f.z) / Math.max(1, d);
+      const escape = ev || air ? 1 : 1 + .16 * costas * (1 - propria);
+      const gain = ev ? smooth(.002, .04, u) * (.042 + .085 * power + .042 * u + .043 * regen)
+        : v.rpm > spec.idle * .3 ? (.1 + .122 * power + .14 * u + .081 * power * u) * trim : 0;
+      const g = on ? gain * level * escape * (1 - .21 * tr.retencao) : 0;
+      const j = rpm < B[1] ? 0 : 1;
+      const theta = sat(Math.log(Math.max(1, rpm) / B[j]) / Math.log(B[j + 1] / B[j])) * Math.PI * .5;
+      const lp = (700 + 2600 * u + (1500 + 6500 * u) * power + 2100 * regen) * lpAll * (1 - .4 * propria) + 160;
+      for (let i = 0; i < 3; i++) {
+        const weight = i === j ? Math.cos(theta) : i === j + 1 ? Math.sin(theta) : 0;
+        this.e[i].set(g * weight, pan, clamp(rpm / B[i] * dop, ev ? .05 : .25, 3), lp, shift ? .018 : .045);
       }
-      const lp = (700 + 2600 * u + (1500 + 6500 * u) * power) * lpAll * (mine && closed ? .6 : 1) + 160;
-      for (let i = 0; i < 3; i++) this.e[i].set(g * w[i], pan, clamp((rpm / B[i]) * dop, .25, 3), lp, shift ? .018 : .045);
+      if (!ev && !air) {
+        const fluxo = detalhe && on && g > 0 ? level : 0;
+        const taxa = clamp(rpm * spec.cyl / (120 * PULSOS_POR_SEGUNDO), .29, 2.85) * dop;
+        const frente = (v.model.engine?.[2] ?? (spec.wf < .45 ? -1 : 1)) < 0 ? -1 : 1;
+        const lado = (e.rx * b.f.x + e.rz * b.f.z) * frente * .22 * sat(6 / Math.max(1, d));
+        const intake = fluxo * tr.admissao * (1 - .24 * costas * frente) * (turbo ? .114 : .155);
+        this.camada('admissao', intake, clamp(pan + lado, -.95, .95), taxa,
+          ((p?.caixa ?? 610) * 3.1 + 4400 * tr.admissao) * lpAll + 220, .022);
+        this.camada('retencao', fluxo * tr.retencao * .135, pan, taxa, 2650 * lpAll + 230, .052);
+        if (mine && tr.engate > .025) A.at('engate', b.p.x, b.p.y + .6, b.p.z, tr.engate * (.14 + .06 * cabine), trim);
+      }
       if (spec.esportivo?.eletrico) {
-        const active = on && (v as Car).box.gear > 0;
-        const assist = L * smooth(.5, 5, v.speedAbs) * (1 - .6 * smooth(25, 65, v.speedAbs));
-        const rate = clamp(v.speedAbs / 24, .20, 3.8) * dop;
-        this.loop('hibrido').set(active ? level * assist * .065 : 0, pan, rate, 4100 * lpAll + 250, .04);
+        const assist = L * smooth(.5, 5, sp) * (1 - .6 * smooth(25, 65, sp));
+        this.camada('hibrido', on && box && box.gear > 0 ? level * assist * .065 : 0,
+          pan, clamp(sp / 24, .2, 3.8) * dop, 4100 * lpAll + 250, .04);
       }
-      if (p && temTurbo(p)) {
-        const goal = on ? power * smooth(.18, .67, u) : 0;
-        this.pressao += (goal - this.pressao) * Math.min(1, dt * (goal > this.pressao ? 5 : 8));
-        const hiss = Math.max(0, this.pressao - goal) * (p.familia === 'turbo' ? .071 : .027);
-        const rate = (.36 + this.pressao * .68) * (.72 + p.caixa / 2200) * dop;
-        this.loop('compressor').set(on ? level * (.035 * this.pressao + hiss) : 0, pan, rate, 6000 * lpAll + 200, .025);
+      if (p && turbo) {
+        const rate = (.36 + tr.pressao * .68) * (.72 + p.caixa / 2200) * dop;
+        this.camada('compressor', on ? level * .038 * tr.pressao : 0, pan, rate, 6000 * lpAll + 200, .025);
       }
+      // One broadband voice serves both turbo release and a nearby vehicle
+      // sweeping past the listener. A convoy at matching speed has no rush.
+      const hiss = turbo && detalhe && on ? level * tr.alivio * (p?.familia === 'turbo' ? .14 : .049) : 0;
+      const passa = !mine && !air && d < (LEVE ? 13 : 24)
+        ? vol * .19 * smooth(7, 34, sp) * smooth(6, 32, hypot(b.v.x - e.vx, b.v.z - e.vz)) : 0;
+      this.camada('ar', hiss + passa, pan, (hiss > passa ? 1.74 : 1.09) * dop, 8400 * lpAll + 190, .027);
     }
     if (a.id === 'hum') { const sp = v.speedAbs; this.loop('cambio').set(near * (mine ? 0.05 : 0.03) * smooth(1.5, 11, sp) * (0.45 + 0.55 * L), pan, clamp(sp / 15, 0.25, 2.6) * dop, 5200 * lpAll + 260, 0.06); } // the gearbox sings with the road
-    if (a.id === 'tuiuiu') { const T = (v as unknown as { throttle: number }).throttle, u = clamp(v.rpm / spec.red, 0, 1), k = on ? 0.35 + 0.65 * u : 0; this.loop('turbofan').set(vol * k * (0.42 + 0.5 * T) * (mine && closed ? 0.4 : 1), pan, (0.62 + 0.55 * u) * dop, (1500 + 9000 * u) * lpAll + 200, 0.2); this.loop('jato').set(vol * (0.05 + 0.75 * T * T) * (on ? 1 : 0) * (mine && closed ? 0.5 : 1), pan, (0.55 + 0.3 * T) * dop, (700 + 5000 * T) * lpAll + 200, 0.2); this.loop('apu').set(!on && d < 90 && a.tag === 'patio' ? near * 0.11 : 0, pan, 1, 9000 * dull, 0.4); }
-    if (a.id === 'carcara') { const T = (v as unknown as { throttle: number }).throttle, k = on ? 0.25 + 0.75 * T : 0; this.loop('jato').set(vol * (0.1 + 0.75 * T * T) * (on ? 1 : 0) * (mine && closed ? 0.45 : 1), pan, (0.7 + 0.45 * T) * dop, (900 + 7000 * T) * lpAll + 200, 0.15); this.loop('turbina').set(vol * k * 0.16, pan, (0.55 + 0.6 * T) * dop, 9000 * dull, 0.2); }
-    if (a.kind === 'heli') { const R = (v as unknown as { rotor: number }).rotor, k = R * R; this.loop('rotor').set(vol * k * (0.42 + 0.16 * Math.abs(v.ctl.lift)) * (mine && closed ? 0.55 : 1), pan, (0.35 + 0.65 * R) * dop, (R < 0.98 ? 1600 : 3800) * lpAll + 220, 0.08); this.loop('turbina').set(vol * k * 0.11, pan, (0.4 + 0.62 * R) * dop, 7000 * dull * (mine && closed ? 0.4 : 1), 0.15); }
-    if ('wheels' in v && d < 120) { let s = 0, dust = 0, touch = 0; for (const w of (v as Car).wheels) { if (!w.touch) continue; touch++; const S = SURF[w.surf]; if (S.dust > 0.2 || w.surf === 'grama') dust += 0.25; else s = Math.max(s, w.slip); } const sp = Math.hypot(b.v.x, b.v.z), wet = v.P.wet, sk = touch ? smooth(0.28, 0.95, s) * sat(sp / 7 + ('box' in v && L > 0.6 ? 0.5 : 0)) * (1 - wet * 0.65) : 0; this.slip += (sk - this.slip) * Math.min(1, dt * (sk > this.slip ? 16 : 9)); this.loop('derrapa').set(near * this.slip * 0.34 * (air ? 0.4 : 1), pan, (0.86 + 0.22 * sat(sp / 35)) * dop, 5200 * lpAll + 300, 0.04); this.loop('cascalho').set(near * dust * sat(sp / 18) * 0.34, pan, 0.7 + 0.5 * sat(sp / 30), 6000 * lpAll + 300, 0.08); if (mine || d < 45) this.loop('rolagem').set(near * (touch ? 1 : 0) * smooth(4, 42, sp) * (mine ? 0.42 : 0.3) * (1 + wet * 0.7), pan, 0.7 + 0.6 * sat(sp / 45), (900 + wet * 3200) * lpAll + 200, 0.1); }
-    if (a.kind === 'barco') { const sp = Math.hypot(b.v.x, b.v.z); this.loop('agua').set(near * smooth(0.8, 16, sp) * 0.42 * sat(v.under * 4 + 0.2), pan, 0.8 + 0.4 * sat(sp / 20), 7000 * lpAll + 300, 0.12); }
+    if (a.id === 'tuiuiu') { const T = (v as unknown as { throttle: number }).throttle, u = clamp(v.rpm / spec.red, 0, 1), k = on ? 0.35 + 0.65 * u : 0; this.loop('turbofan').set(vol * k * (0.42 + 0.5 * T) * (1 - .6 * propria), pan, (0.62 + 0.55 * u) * dop, (1500 + 9000 * u) * lpAll + 200, 0.2); this.loop('jato').set(vol * (0.05 + 0.75 * T * T) * (on ? 1 : 0) * (1 - .5 * propria), pan, (0.55 + 0.3 * T) * dop, (700 + 5000 * T) * lpAll + 200, 0.2); this.loop('apu').set(!on && d < 90 && a.tag === 'patio' ? near * 0.11 : 0, pan, 1, 9000 * dull, 0.4); }
+    if (a.id === 'carcara') { const T = (v as unknown as { throttle: number }).throttle, k = on ? 0.25 + 0.75 * T : 0; this.loop('jato').set(vol * (0.1 + 0.75 * T * T) * (on ? 1 : 0) * (1 - .55 * propria), pan, (0.7 + 0.45 * T) * dop, (900 + 7000 * T) * lpAll + 200, 0.15); this.loop('turbina').set(vol * k * 0.16, pan, (0.55 + 0.6 * T) * dop, 9000 * dull, 0.2); }
+    if (a.kind === 'heli') { const R = (v as unknown as { rotor: number }).rotor, k = R * R; this.loop('rotor').set(vol * k * (0.42 + 0.16 * Math.abs(v.ctl.lift)) * (1 - .45 * propria), pan, (0.35 + 0.65 * R) * dop, (R < 0.98 ? 1600 : 3800) * lpAll + 220, 0.08); this.loop('turbina').set(vol * k * 0.11, pan, (0.4 + 0.62 * R) * dop, 7000 * dull * (1 - .6 * propria), 0.15); }
+    // The blade follows a cosine curve across the glass. Derive the
+    // friction from its speed so the sound follows the final return stroke.
+    const fase = mine ? a.fasePalheta : undefined;
+    if (fase !== undefined) {
+      const ang = fase * Math.PI * 2, curso = Math.cos(ang), atrito = Math.abs(Math.sin(ang));
+      const dentro = A.g.cam.dentro && !A.g.cam.shot;
+      this.camada('palheta', near * (dentro ? .104 : .023) * atrito * (fase < .5 ? 1 : .83),
+        dentro ? .31 * curso : pan, .74 + .23 * atrito + .12 * A.g.env.rain,
+        910 + 2900 * atrito, .028);
+    } else if (this.l.has('palheta')) this.l.get('palheta')!.set(0);
+    if (v.wheels) {
+      const rodas = this.pneus, proximo = mine || d < (LEVE ? 28 : 45);
+      rodas.atualizar(dt, v.wheels, sp, v.P.wet, v.under);
+      const pneu = vol * (air ? .65 : v.model.crank ? .32 : a.kind === 'moto' ? .76 : 1);
+      const lado = rodas.lado * (e.rx * b.l.x + e.rz * b.l.z) * sat(8 / Math.max(1, d));
+      const naVia = clamp(pan + .28 * lado, -.95, .95);
+      this.camada('derrapa', pneu * rodas.deslize * .33, naVia,
+        (.8 + .27 * sat(sp / 35) + .06 * rodas.deslize) * dop, 5200 * lpAll + 300, .037);
+      this.camada('cascalho', pneu * rodas.solto * .34, naVia,
+        (.64 + .54 * sat(sp / 30)) * dop, (3300 + 3400 * rodas.aspereza) * lpAll + 250, .074);
+      this.camada('rolagem', proximo ? pneu * rodas.piso * (mine ? .37 : .29) : 0,
+        naVia, (.64 + .68 * sat(sp / 48)) * dop, (900 + 1650 * rodas.aspereza) * lpAll + 200, .08);
+      this.camada('spray_pneu', proximo ? pneu * rodas.spray * .27 : 0,
+        naVia, (.82 + .36 * sat(sp / 42)) * dop, (4500 + 4800 * sat(sp / 40)) * lpAll + 220, .067);
+      if (mine && rodas.impacto > .045) {
+        A.at('suspensao', b.p.x, b.p.y + .22, b.p.z, rodas.impacto * .42, spec.m > 3000 ? .76 : 1);
+      }
+    }
+    const barco = a.kind === 'barco', molhado = barco ? (v as Boat).wetHull : v.under;
+    if (barco || v.wheels) {
+      const espuma = barco ? (v as Boat).wake * (.15 + .25 * smooth(1, 16, sp))
+        : smooth(.015, .24, molhado) * smooth(.7, 9, sp) * .4;
+      this.camada('agua', espuma * vol, pan, (.75 + .44 * sat(sp / 20)) * dop, 7000 * lpAll + 300, .105);
+      this.respingo -= dt;
+      const entrada = this.imerso >= 0 && this.imerso < .03 && molhado >= .03;
+      if (detalhe && entrada && this.respingo <= 0) {
+        const choque = smooth(.9, 7, -Math.min(this.vertical, b.v.y)) + .45 * smooth(4, 20, sp);
+        if (choque > .08) {
+          A.at('mergulho', b.p.x, b.p.y + .25, b.p.z, .52 * sat(choque), barco ? .84 : .94);
+          this.respingo = .42;
+        }
+      }
+      this.imerso = molhado;
+      this.vertical = b.v.y;
+    }
     if (v.model.crank) { /* chain, freewheel and bell instead of an engine and a horn */ const w = v as unknown as Bike, sp = Math.hypot(b.v.x, b.v.z), roll = w.ground ? smooth(0.6, 5, sp) : 0, push = w.cadence > 0 ? 1 : 0; this.loop('corrente').set(near * roll * (0.05 + 0.13 * push), pan, clamp(0.45 + sp / 9, 0.4, 2), 9000 * lpAll + 300, 0.08); this.loop('catraca').set(near * roll * (1 - push) * 0.13, pan, clamp(sp / 5.5, 0.25, 2.6), 13000 * lpAll + 300, 0.05); this.bell -= dt; if (a.horn > 0 && this.bell <= 0) { this.bell = 0.95; A.at('campainha', b.p.x, b.p.y + 1, b.p.z, 1, 1, 70); } return; }
     const hn = spec.m > 6000 ? (a.kind === 'barco' ? 'buzina_n' : 'buzina_b') : a.kind === 'barco' ? 'buzina_n' : a.id === 'hum' ? 'buzina_u' : a.kind === 'moto' || a.id === 'joaninha' || a.id === 'espuma' ? 'buzina_c' : a.id === 'estradeiro' || a.id === 'circular' || a.id === 'apressado' ? 'buzina_b' : 'buzina_a'; if (a.horn > 0 || this.l.has(hn)) this.loop(hn).set(a.horn > 0 ? 0.3 * (1 / (1 + (d / 16) * (d / 16))) : 0, pan, (0.95 + (a.n % 9) * 0.012) * dop, 9000 * lpAll + 200, 0.012);
     if (a.siren || this.tail > 0) { this.tail = a.siren ? 1 : this.tail - dt; const k = a.siren ? 0.27 / (1 + (d / 46) * (d / 46)) : 0, yelp = ((A.g.time * 0.11 + a.n * 0.37) % 1) < 0.35; this.loop('sirene_a').set(yelp ? 0 : k, pan, (1 + (a.n % 5) * 0.008) * dop, 6000 * lpAll + 260, 0.05); this.loop('sirene_b').set(yelp ? k : 0, pan, (1 + (a.n % 5) * 0.008) * dop, 6000 * lpAll + 260, 0.05); }
@@ -130,8 +259,15 @@ let mudo = ''; const silencio = () => { if (mudo) return mudo; const n = 1600, b
 export class Audio {
   g: Game; ctx: AudioContext | null = null; /** Last stage, after the limiter. */ out: AudioNode | null = null; world: GainNode | null = null; private master!: GainNode; private outside!: BiquadFilterNode; private wet!: GainNode; private uiBus!: GainNode; private vox!: GainNode; private mus!: GainNode; private duck!: GainNode; private rad!: GainNode; private kWorld!: Knob; private kOut!: Knob; private kWet!: Knob; private kDuck!: Knob; private kMus!: Knob;
   private bank = new Map<string, AudioBuffer[]>(); private wait = new Map<string, ((b: AudioBuffer[]) => void)[]>(); private jobs = new Map<number, string>(); private id = 0; private worker: Worker | null = null; private direct: ((j: Job) => { rate: number; out: Float32Array[] }) | null = null; private line: Job[] = []; private busy = false;
-  private amb = new Map<string, Loop>(); private motors = new Map<Auto, Motor>(); private pickT = 0; private envT = 0; private live: { s: AudioBufferSourceNode; k: number; end: number }[] = []; ear = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 1, rz: 0, fx: 0, fz: 1 }; private q = { x: 0, y: 0, z: 0, d: 0, pan: 0, front: 0 };
-  /** how much the walls of a building keep out, 0..1 */ abafa = 0; private sea = { g: 0, pan: 0 }; private green = 0; private city = 0; private wild = 0; private canyon = 0; private talk = 0; private said: { s: AudioBufferSourceNode; g: GainNode } | null = null; private sayN = 0;
+  private amb = new Map<string, Loop>(); private motors = new Map<Auto, Motor>(); private pickT = 0; private envT = 0; private sondaT = 0; private sonda = 0; private live: { s: AudioBufferSourceNode; k: number; end: number; mundo: boolean }[] = []; ear = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 1, rz: 0, fx: 0, fz: 1 }; private q = { x: 0, y: 0, z: 0, d: 0, pan: 0, front: 0 };
+  private paisagem = new Paisagem();
+  private kInside!: Knob;
+  private fluxo = 0;
+  private ladoFluxo = 0;
+  /** how much the walls of a building keep out, 0..1 */
+  abafa = 0;
+  private cabine = -1;
+  private talk = 0; private said: { s: AudioBufferSourceNode; g: GainNode } | null = null; private sayN = 0;
   want: string | null = null; private auto: string | null = null; private playing: { n: string; para: (depois: number) => void; g: GainNode } | null = null; private tracks = new Map<string, AudioBuffer | 'load' | 'no'>(); private el: Fita | null = null; private elG: GainNode | null = null; station = -1; private song = 0; private radioCar: Auto | null = null; private radioT = 0;
 
   constructor(g: Game) {
@@ -144,6 +280,7 @@ export class Audio {
   unlock() {
     if (this.ctx) { this.wake(this.ctx); return; } const C = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (!C) return; const c = (this.ctx = new C({ latencyHint: 'interactive' })), G = (to: AudioNode, v = 1) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = 0.003; lim.release.value = 0.2; lim.connect(c.destination); this.out = lim; this.master = G(lim); this.outside = c.createBiquadFilter(); this.outside.type = 'lowpass'; this.outside.frequency.value = 18000; this.outside.Q.value = 0.5; const sfx = (this.sfx = G(this.master)); this.outside.connect(sfx); this.world = G(this.outside); this.inside = G(sfx); const verb = c.createConvolver(); this.wet = G(verb, 0.1); this.world.connect(this.wet); verb.connect(this.outside); this.need({ kind: 'rua', name: 'rua' }, (b) => { verb.buffer = streetImpulse(c, b); });
+    this.kInside = new Knob(this.inside.gain, 1);
     this.uiBus = G(this.master); this.vox = G(this.master); this.duck = G(this.master); this.mus = G(this.duck); this.rad = G(this.mus); this.kWorld = new Knob(this.world.gain, 1); this.kOut = new Knob(this.outside.frequency, 18000); this.kWet = new Knob(this.wet.gain, 0.1); this.kDuck = new Knob(this.duck.gain, 1); this.kMus = new Knob(this.mus.gain, 0.5); this.levels(); if (APARELHO.movel) for (let i = 0; i < 4; i++) this.fitas.push(this.nova()); this.wake(c);
   }
   private wake(c: AudioContext) {
@@ -163,7 +300,19 @@ export class Audio {
   private larga(f: Fita) { f.usada?.abort(); f.usada = null; f.el.pause(); f.el.loop = false; f.el.removeAttribute('src'); f.el.load(); f.no.disconnect(); }
   private acorda() { if (this.ctx) for (const f of this.fitas) { if (f.acordada) continue; if (!f.usada) f.el.src = silencio(); f.el.play().then(() => { f.acordada = true; if (!f.usada) f.el.pause(); }, () => { /* this touch did not count: the next one */ }); } }
   private sons = new Sons(); private sfx!: GainNode; private inside!: GainNode; private sent: Job[] = [];
-  levels() { const c = this.ctx, s = this.g.set; if (!c) return; const t = c.currentTime; this.master.gain.setTargetAtTime(s.master * s.master * 1.15, t, 0.03); this.sfx.gain.setTargetAtTime(s.sfx, t, 0.03); this.uiBus.gain.setTargetAtTime(s.sfx * 0.9, t, 0.03); this.vox.gain.setTargetAtTime(s.voice * 0.9, t, 0.03); this.kMus.to(s.music, t, 0.05); }
+  levels() {
+    const c = this.ctx, s = this.g.set;
+    if (!c) return;
+    const t = c.currentTime;
+    // An exponential target approaches zero asymptotically. Mute is exact,
+    // including the first block after unlocking a previously muted device.
+    const fader = (p: AudioParam, v: number) => v === 0 ? p0(p, 0, t) : p.setTargetAtTime(v, t, .03);
+    fader(this.master.gain, s.master * s.master * 1.15);
+    fader(this.sfx.gain, s.sfx);
+    fader(this.uiBus.gain, s.sfx * .9);
+    this.vox.gain.setTargetAtTime(s.voice * .9, t, .03);
+    this.kMus.to(s.music, t, .05);
+  }
 
   // ---- making sounds
   private name(r: Req) { return r.kind + ':' + r.name + (r.pitch ? ':' + Math.round(r.pitch) + ':' + (r.k ?? 0) : ''); }
@@ -176,11 +325,19 @@ export class Audio {
   private done(id: number, rate: number, out: Float32Array[]) { const k = this.jobs.get(id); if (!k) return; this.jobs.delete(id); this.sent = this.sent.filter((j) => j.id !== id); const L = out.map((x) => { const b = new AudioBuffer({ length: x.length, numberOfChannels: 1, sampleRate: rate }); b.copyToChannel(x as Float32Array<ArrayBuffer>, 0); return b; }); this.give(k, L); }
   private give(k: string, L: AudioBuffer[]) {
     if (!k.startsWith('voz:')) this.bank.set(k, L);
-    // Seven vehicles in earshot plus recently heard ones. A live source keeps
+    // Vehicles in earshot plus recently heard ones. A live source keeps
     // its own buffer even after eviction, so traffic never cuts off mid-note.
     if (/^motor:m_(br|sp)\d+$/.test(k)) {
       const cars = [...this.bank.keys()].filter(n => /^motor:m_(br|sp)\d+$/.test(n));
-      if (cars.length > 16) this.bank.delete(cars[0]);
+      if (cars.length > (LEVE ? 9 : 16)) {
+        // A live voice can change RPM bands at any time. Keep all three
+        // buffers together so overtaking traffic never evicts the player's next band.
+        const fora = cars.find(chave => {
+          for (const [a, m] of this.motors) if (!m.saindo && chave === 'motor:m_' + a.id) return false;
+          return true;
+        });
+        this.bank.delete(fora ?? cars[0]);
+      }
     }
     const w = this.wait.get(k); this.wait.delete(k); w?.forEach((f) => f(L));
   }
@@ -193,7 +350,7 @@ export class Audio {
     const c = this.ctx; if (!c || c.state !== 'running' || this.g.paused) return; const q = this.where(x, y, z), ref = d * 0.17; if (q.d > d * 5) return; const k = (v * (VOL[n] ?? 0.8)) / (1 + (q.d / ref) * (q.d / ref)); if (k < 0.004) return; const L = this.get({ kind: 'sfx', name: n }); if (!L?.length) return; this.shoot(L[(Math.random() * L.length) | 0], k, q.pan, r * (0.96 + Math.random() * 0.08), clamp((17000 / (1 + Math.pow(q.d / (d * 0.55), 1.5))) * (q.front < -0.2 ? 0.75 : 1), 260, 17000), d >= 160 ? Math.min(6, q.d / V) : 0, this.world!);
   }
   private shoot(b: AudioBuffer, k: number, pan: number, rate: number, lp: number, wait: number, bus: AudioNode, fala?: Fala | null) {
-    const c = this.ctx!, t = c.currentTime + wait; this.live = this.live.filter((l) => l.end > c.currentTime); if (this.live.length >= 30) { let w = this.live[0]; for (const l of this.live) if (l.k < w.k) w = l; if (w.k > k) return; try { w.s.stop(); } catch { /* gone */ } this.live.splice(this.live.indexOf(w), 1); } const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = k; p.pan.value = pan; if (lp < 15000) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); f.connect(g); } else s.connect(g); g.connect(p); p.connect(bus); fala?.gravacao(b, c, t, rate); s.start(t); this.live.push({ s, k, end: t + b.duration / rate }); s.onended = () => { fala?.parar(); p.disconnect(); };
+    const c = this.ctx!, t = c.currentTime + wait; this.live = this.live.filter((l) => l.end > c.currentTime); if (this.live.length >= 30) { let w = this.live[0]; for (const l of this.live) if (l.k < w.k) w = l; if (w.k > k) return; try { w.s.stop(); } catch { /* gone */ } this.live.splice(this.live.indexOf(w), 1); } const s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = k; p.pan.value = pan; if (lp < 15000) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); f.connect(g); } else s.connect(g); g.connect(p); p.connect(bus); fala?.gravacao(b, c, t, rate); s.start(t); this.live.push({ s, k, end: t + b.duration / rate, mundo: bus === this.world }); s.onended = () => { fala?.parar(); p.disconnect(); };
   }
   ui(n: string) { const c = this.ctx; if (!c || c.state !== 'running') return; const L = this.get({ kind: 'sfx', name: this.sons.has(n) ? n : 'ui_' + n }); if (L?.length) this.shoot(L[(Math.random() * L.length) | 0], (LOUD[n] ?? 0.6) * 0.8, 0, 1, 17000, 0, this.uiBus); if ('passou ganhou falhou morte preso missao'.includes(n)) this.talk = Math.max(this.talk, 2.6); }
   /** A longer sound out of a loudspeaker that somebody may switch off: what comes back does it. */
@@ -222,11 +379,17 @@ export class Audio {
     if (gain < .006) return;
     const ground = STEP[s] ?? 'calcada', sample = this.take('passo_' + ground, actor);
     if (!sample) return;
-    const pitch = (actor?.id === 'nando' ? .94 : 1) + .08 * run + .065 * (Math.random() - .5);
-    this.shoot(sample, gain, q.pan, pitch, (11000 + run * 3400) / (1 + q.d / 20), 0, this.world!);
-    if (this.g.env.wet > .2 && (ground === 'asfalto' || ground === 'calcada' || ground === 'concreto')) {
+    const meu = actor && actor === this.g.player.me;
+    const depth = ground === 'agua' && meu ? smooth(.04, .86, this.g.player.walker?.depth ?? 0) : 0;
+    const wet = this.g.env.wet * (meu ? (1 - this.abafa) * (1 - this.paisagem.coberto) : 1);
+    const soft = ground === 'terra' || ground === 'areia' || ground === 'grama';
+    const pitch = (actor?.id === 'nando' ? .94 : 1) + .08 * run + .065 * (Math.random() - .5) - .17 * depth;
+    const lp = (11000 + run * 3400) * (1 - .4 * depth) * (soft ? 1 - .47 * wet : 1);
+    this.shoot(sample, gain * (1 + .25 * depth), q.pan, pitch, lp / (1 + q.d / 20), 0, this.world!);
+    if (wet > .2 && !soft && ground !== 'agua') {
       const splash = this.take('passo_agua');
-      if (splash) this.shoot(splash, gain * .28 * smooth(.2, .95, this.g.env.wet), q.pan, 1.25 + .14 * Math.random(), 8300, .012, this.world!);
+      const k = ground === 'madeira' ? .16 : .28;
+      if (splash) this.shoot(splash, gain * k * smooth(.2, .95, wet), q.pan, 1.25 + .14 * Math.random(), 8300, .012, this.world!);
     }
   }
   stroke(actor: Person, x: number, y: number, z: number, speed: number, depth: number) {
@@ -455,36 +618,180 @@ export class Audio {
 
   // ---- every frame
   private a(n: string) { let l = this.amb.get(n); if (!l) this.amb.set(n, (l = new Loop(this, { kind: 'loop', name: n }, DENTRO.has(n) ? this.inside : this.world!))); return l; }
-  /** Also called by the interface while the game is paused. */
+  /** Prefer audible, already allocated vehicles unless a closer one stands out.
+   * The same pass estimates how busy the surrounding roads actually are. */
+  private selecionar(mine: Auto | null, t: number) {
+    const lista: [number, Auto][] = [];
+    let fluxo = 0, lado = 0;
+    for (const o of this.g.autos) {
+      if (o.gone) continue;
+      const meu = o === mine, ar = o.kind === 'heli' || o.kind === 'aviao';
+      const d = o.dist, limite = ar ? 900 : o.siren ? 420 : 95;
+      if (!meu && d > limite) continue;
+      const sp = o.v.speedAbs;
+      if (!meu && !o.siren && o.horn <= 0 && (o.role === 'parado' || (!o.v.engineOn && sp < 1.5))) continue;
+      if (!meu && o.role === 'transito' && !ar && !o.v.model.crank) {
+        const k = smooth(.5, 11, sp) * (1 - smooth(27, 95, d));
+        const b = o.v.b.p;
+        fluxo += k;
+        lado += this.where(b.x, b.y, b.z).pan * k;
+      }
+      const peso = o.siren ? 3.5 : o.horn > 0 ? 2.5 : ar ? 4 : 1;
+      const custo = (o.role === 'transito' ? 1.2 : 1) * (this.motors.has(o) ? .86 : 1);
+      lista.push([meu ? -1 : d * custo / peso, o]);
+    }
+    this.fluxo = sat(fluxo / 3.5);
+    this.ladoFluxo = lado / Math.max(1, fluxo) * .54;
+    lista.sort((a, b) => a[0] - b[0]);
+    const manter = new Set(lista.slice(0, VOZES_MOTOR).map(q => q[1]));
+    for (const [a, m] of this.motors) {
+      if (manter.has(a)) m.saindo = false;
+      else if (a.gone || m.saindo) { m.drop(); this.motors.delete(a); }
+      else m.retirar(t);
+    }
+    for (const a of manter) if (!this.motors.has(a)) this.motors.set(a, new Motor(this, a));
+    if (mine) {
+      if (mine.v.wheels) this.need({ kind: 'sfx', name: 'suspensao' });
+      if ((mine.kind === 'carro' || mine.kind === 'moto') && !mine.v.spec.evBase && !mine.v.model.crank)
+        this.need({ kind: 'sfx', name: 'engate' });
+    }
+  }
+
+  /** Round-robin visibility, bounded across the whole mix, not per vehicle. */
+  private linhaDeSom(mine: Auto | null) {
+    const n = this.motors.size;
+    if (!n) return;
+    this.sonda %= n;
+    let i = 0;
+    for (const [a, m] of this.motors) {
+      if (i++ !== this.sonda) continue;
+      if (!m.saindo && a !== mine && !a.gone) m.sondar();
+      break;
+    }
+    this.sonda++;
+  }
+
+  /** A silent zone must not allocate a filter and a panner for every possible climate. */
+  private fundo(nome: string, ganho: number, lado: number, taxa: number, filtro: number, tau: number) {
+    if (ganho >= .0015 || this.amb.has(nome)) this.a(nome).set(ganho, lado, taxa, filtro, tau);
+  }
+
+  private ambiente(dt: number, cabine: number, altura: number) {
+    const g = this.g, e = this.ear, P = g.player, a = P.auto, E = g.env, ar = E.ar;
+    const cena = this.paisagem, dentro = this.abafa, mergulho = g.cam.under > .5;
+    const dia = 1 - E.night, calma = 1 - sat(E.rain * 1.4);
+    const crepusculo = .56 + .44 * (Math.exp(-(((E.time - 6.6) / 1.5) ** 2)) + .6 * Math.exp(-(((E.time - 17) / 1.3) ** 2)));
+    const fora = (mergulho ? .1 : 1) * (1 - .84 * dentro);
+    const vento = smooth(.4, 23, ar.velocidade);
+    const lado = -(e.rx * ar.dx + e.rz * ar.dz);
+    const abrigo = 1 - .72 * cena.coberto;
+    const praia = cena.ladoAgua(e);
+    this.fundo('mar', cena.mar * (.7 + .59 * cena.onda + .31 * vento) * fora,
+      praia, .94 + .11 * vento, 3600 + 5400 * cena.onda, .32);
+    this.fundo('margem', cena.margem * (.83 + .29 * ar.rajada) * fora, praia, .96 + .16 * vento, 8100, .37);
+    this.fundo('agua', cena.queda * fora, cena.ladoQueda(e), .66, 2400 + 9400 * cena.queda, .38);
+    const esforco = P.walker.mode === 'agua' ? sat(P.walker.speed / 4.2) : 0;
+    this.fundo('submerso', mergulho ? .21 + .105 * esforco : 0, 0, .88 + .23 * esforco, 1630, .088);
+    this.fundo('cidade', cena.cidade * (.085 + .123 * dia + .1 * this.fluxo) * fora,
+      this.ladoFluxo, .96 + .073 * this.fluxo, (920 + 1800 * this.fluxo) * abrigo, .54);
+    const quieto = mergulho ? 0 : fora * (1 - .68 * cabine) * (1 - .46 * this.fluxo);
+    const aves = cena.verde * dia * calma * crepusculo * quieto;
+    const sapos = cena.brejo * (.18 + .82 * E.night) * (.49 + .51 * E.wet) * quieto;
+    const chamada = cena.fauna(dt, g, e, aves, sapos);
+    if (chamada) this.at(chamada.nome, chamada.x, chamada.y, chamada.z, chamada.ganho, chamada.taxa, 84);
+    this.fundo('grilos', cena.verde * E.night * calma * .092 * quieto, -.19 * lado,
+      .91 + .17 * smooth(10, 35, ar.temperatura), 10000, .72);
+    this.fundo('vento', (.034 + .245 * vento + .106 * sat(altura / 170)) * fora * abrigo,
+      .42 * lado, .86 + .26 * vento + .04 * ar.rajada, 2500 + 4800 * vento, .28);
+    const teto = !!a && !AO_AR_LIVRE.has(a.id);
+    const pingos = (teto && a.dist < 14 ? .1 : 0) * (1 - cabine) + .36 * cabine;
+    this.fundo('chuva', E.rain * (.34 - .22 * cabine) * Math.max(fora, .3 * dentro) * abrigo,
+      lado * .14 * vento, 1, dentro > .5 || cena.coberto ? 1750 : 13000 * Math.pow(1750 / 13000, cabine), .29);
+    this.fundo('chuva_teto', E.rain * pingos * fora * (1 - cena.coberto), 0, 1, 6000, .21);
+    this.fundo('sirene_t', g.siren * .24, Math.sin(g.time * .21) * .35, 1, 3400, .4);
+    const v = a ? a.v.b.v : P.walker.mode === 'ar' || P.walker.mode === 'paraquedas' ? P.walker.v : null;
+    const mv = v ? velocidadeDoAr(v, g.phys.wind) : 62 * (g.brinquedos?.vento ?? 0);
+    const rush = mergulho ? 0 : Math.pow(sat((mv - 7) / 62), 1.19);
+    this.fundo('ar', rush * ((teto ? .33 : .61) * (1 - cabine) + .23 * cabine),
+      .22 * lado * vento, .75 + .7 * sat(mv / 80), (900 + 8000 * sat(mv / 70)) * (1 - .67 * cabine), .12);
+  }
+
   /** Keep the unlocked audio device and decoded samples across regions.
    * A motor holds a reference to the vehicle and its physics world. */
   sairDaCidade() {
     this.hush(); this.stopRadio(); this.calaBanda();
     this.want = this.auto = null;
     this.radioCar = null;
-    this.pickT = this.envT = this.radioT = this.abafa = 0;
+    this.pickT = this.envT = this.sondaT = this.sonda = this.radioT = this.abafa = 0;
+    this.fluxo = this.ladoFluxo = 0;
+    this.cabine = -1;
+    this.paisagem = new Paisagem();
     for (const m of this.motors.values()) m.drop();
     this.motors.clear();
+    for (const l of this.amb.values()) l.drop();
+    this.amb.clear();
+    for (const l of this.live) if (l.mundo) {
+      try { l.s.stop(); } catch { /* already ended */ }
+    }
+    this.live = this.live.filter(l => !l.mundo);
     this.idle();
   }
   /** The journey has no city listener. Keep the same effects fader and limiter. */
   get efeitosDeViagem() { return this.ctx ? this.sfx : null; }
-  idle() { const c = this.ctx; if (!c || c.state !== 'running') return; this.kWorld.to(0, c.currentTime, 0.08); this.palco?.g.gain.setTargetAtTime(0, c.currentTime, 0.1); this.score(); this.tune(0.016); this.kDuck.to(0.55, c.currentTime, 0.2); }
+  idle() {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    this.kWorld.to(0, c.currentTime, .08);
+    this.kInside.to(0, c.currentTime, .08);
+    this.palco?.g.gain.setTargetAtTime(0, c.currentTime, .1);
+    this.score(); this.tune(.016); this.kDuck.to(.55, c.currentTime, .2);
+  }
   update(dt: number) {
-    const c = this.ctx, g = this.g; if (!c || c.state !== 'running' || !(dt > 0)) return; const t = c.currentTime, e = this.ear, cam = g.cam, p = cam.pos, P = g.player, E = g.env; const nx = (p.x - e.x) / dt, ny = (p.y - e.y) / dt, nz = (p.z - e.z) / dt, jump = Math.abs(nx) + Math.abs(ny) + Math.abs(nz) > 260, s0 = Math.min(1, dt * 6); if (jump) e.vx = e.vy = e.vz = 0; else { e.vx += (nx - e.vx) * s0; e.vy += (ny - e.vy) * s0; e.vz += (nz - e.vz) * s0; } e.x = p.x; e.y = p.y; e.z = p.z; const l = hypot(cam.dir.x, cam.dir.z) || 1; e.fx = cam.dir.x / l; e.fz = cam.dir.z / l; e.rx = -e.fz; e.rz = e.fx;
-    const a = P.auto, closed = !!a && !OPEN.has(a.id) && cam.dentro && !cam.shot, up = Math.max(0, p.y - Math.max(0, g.ter.y(p.x, p.z)));
-    if ((this.envT -= dt) <= 0) { this.envT = 0.3; const s = g.ter.shore(p.x, p.z), D = 26, side = g.ter.shore(p.x - e.rx * D, p.z - e.rz * D) - g.ter.shore(p.x + e.rx * D, p.z + e.rz * D), low = 1 / (1 + (up / 55) * (up / 55)); this.sea.g = (0.36 / (1 + Math.pow(Math.max(0, s) / 42, 2)) + 0.03) * low * (s < -260 ? 0.55 : 1) * (0.8 + 0.5 * sat(E.wind - 0.8)); this.sea.pan = clamp(side / (D * 2.4), -0.7, 0.7) * sat(s / 20 + 0.3); const n = district(p.x, p.z), tipo = CIDADE.povo?.[n], perto = tipo ? (g.lay.blockAt(p.x, p.z) || g.lay.roadDist(p.x, p.z) < 25 ? 1 : 0.2) : 0; if (CIDADE.seca) this.sea.g *= 0.55; const town = tipo ? (({ centro: 1, velha: 0.6, orla: 0.6 } as Record<string, number>)[tipo] ?? 0.42) * perto : n === 'Centro Novo' ? 1 : n === 'Orla Dourada' || n === 'Cidade Velha' || n === 'Vila das Dunas' ? 0.6 : n === 'Cais do Norte' || n === 'Morro da Candeia' || n === 'Sopé' || n === 'Marina' ? 0.42 : 0.08; this.city = town * low; this.green = (n === 'Centro Novo' ? 0.25 : town > 0.5 ? 0.5 : 1) * (s > -8 ? 1 : 0) * low; this.wild = (n === 'Mangue Velho' ? 1 : town < 0.1 ? 0.25 : 0) * low; this.canyon = (n === 'Centro Novo' || (tipo === 'centro' && perto === 1) ? 0.3 : n === 'Cidade Velha' || (tipo === 'velha' && perto === 1) || n === 'Morro da Candeia' ? 0.22 : n === 'Cais do Norte' ? 0.16 : 0.07) * low + 0.03; }
+    const c = this.ctx, g = this.g;
+    if (!c || c.state !== 'running' || !(dt > 0) || g.paused) return;
+    const t = c.currentTime, e = this.ear, cam = g.cam, p = cam.pos, P = g.player;
+    const nx = (p.x - e.x) / dt, ny = (p.y - e.y) / dt, nz = (p.z - e.z) / dt;
+    const jump = nx * nx + ny * ny + nz * nz > 260 ** 2, s0 = damp(7, dt);
+    if (jump) e.vx = e.vy = e.vz = 0;
+    else { e.vx += (nx - e.vx) * s0; e.vy += (ny - e.vy) * s0; e.vz += (nz - e.vz) * s0; }
+    e.x = p.x; e.y = p.y; e.z = p.z;
+    const l = hypot(cam.dir.x, cam.dir.z) || 1;
+    e.fx = cam.dir.x / l; e.fz = cam.dir.z / l; e.rx = -e.fz; e.rz = e.fx;
+    const a = P.auto, closed = !!a && !AO_AR_LIVRE.has(a.id) && cam.dentro && !cam.shot, up = Math.max(0, p.y - Math.max(0, g.ter.y(p.x, p.z)));
+    if ((this.envT -= dt) <= 0) {
+      this.envT = LEVE ? .38 : .28;
+      this.paisagem.amostra(g, CIDADE, district(p.x, p.z), e, up);
+      if (this.paisagem.verde > .06 && g.env.night < .9) this.need({ kind: 'sfx', name: 'canto' });
+      if (this.paisagem.brejo > .06) this.need({ kind: 'sfx', name: 'coaxo' });
+    }
     this.festa(); { const b = this.g.mercado?.barulho ?? 0; if (b > 0.01 || this.amb.has('tumulto')) this.a('tumulto').set(b * 0.62, 0, 1, 11000, 0.35); }
-    // the mood of the place
-    const day = 1 - E.night, rain = E.rain, calm = 1 - sat(rain * 1.4), dawn = 0.55 + 0.45 * (Math.exp(-Math.pow((E.time - 6.6) / 1.5, 2)) + 0.6 * Math.exp(-Math.pow((E.time - 17) / 1.3, 2))), I = g.predios.som, hush = (cam.under > 0.5 ? 0.15 : 1) * (1 - 0.84 * I.dentro); this.abafa = I.dentro; { /* lifts, rooms and offices */ const q = (n: string, v: number, tc = 0.2) => { if (v > 0.002 || this.amb.has(n)) this.a(n).set(v, 0, 1, 12000, tc); }, firma = g.predios.casa?.p.uso === 'firma' && g.predios.nivel.k > 0 && g.predios.nivel.k <= g.predios.casa.p.n; q('elev_motor', 0.2 * I.motor, 0.12); q('elev_musica', 0.115 * I.musica, 0.3); q('interno', 0.085 * I.dentro, 0.4); q('escritorio', firma && !g.apagao.escuro(p.x, p.z) ? 0.13 * I.dentro * (1 - I.musica) : 0, 0.4); q('fone_espera', 0.16 * (g.apagao.linha?.musica ?? 0), 0.15); q('velame', P.walker.mode === 'paraquedas' && !P.auto ? 0.17 * P.walker.chute : 0, 0.25); }
-    this.a('mar').set(this.sea.g * hush, this.sea.pan, CIDADE.seca ? 1.7 : 1, 9000, 0.5); this.a('cidade').set(this.city * (0.17 + 0.17 * day) * hush, 0, 1, 2400, 0.6); this.a('passaros').set(this.green * day * calm * dawn * 0.19 * hush, 0.15, 1, 12000, 0.8); this.a('grilos').set(this.green * E.night * calm * 0.105 * hush, -0.15, 1, 12000, 0.8); this.a('sapos').set(this.wild * (0.25 + 0.75 * E.night) * (0.5 + 0.5 * E.wet) * 0.17 * hush, 0.3, 1, 5000, 0.8); this.a('vento').set((0.035 + 0.26 * sat((E.wind - 0.7) / 2) + 0.13 * sat((p.y - 60) / 200)) * hush, 0.1, 0.9 + 0.22 * sat((E.wind - 0.8) / 2), 5000, 0.5);
-    const under = closed || (!!a && !OPEN.has(a.id) && a.dist < 14); this.a('chuva').set(rain * (closed ? 0.12 : 0.34) * Math.max(hush, 0.3 * I.dentro), 0, 1, closed || I.dentro > 0.5 ? 1800 : 13000, 0.4); this.a('chuva_teto').set(rain * (closed ? 0.36 : under ? 0.1 : 0) * hush, 0, 1, 6000, 0.3); this.a('sirene_t').set(g.siren * 0.24, Math.sin(g.time * 0.21) * 0.35, 1, 3400, 0.4);
-    const mv = a ? Math.hypot(a.v.b.v.x, a.v.b.v.y, a.v.b.v.z) : P.walker.mode === 'ar' || P.walker.mode === 'paraquedas' ? Math.hypot(P.walker.v.x, P.walker.v.y, P.walker.v.z) : 62 * (g.brinquedos?.vento ?? 0), rush = Math.pow(sat((mv - 9) / 62), 1.25); this.a('ar').set(rush * (closed ? 0.26 : a && !OPEN.has(a.id) ? 0.3 : 0.62), 0, 0.75 + 0.7 * sat(mv / 80), 900 + 8000 * sat(mv / 70), 0.12);
-    // vehicles worth hearing
-    if ((this.pickT -= dt) <= 0) { this.pickT = 0.22; const L: [number, Auto][] = []; for (const o of g.autos) { if (o.gone) continue; const mine = o === a, far = o.kind === 'heli' || o.kind === 'aviao' ? 900 : o.siren ? 420 : 95; if (o.dist > far) continue; const sp = o.v.speedAbs; if (!mine && !o.siren && !(o.horn > 0) && !o.v.engineOn && sp < 1.5) continue; if (!mine && o.role === 'parado' && !o.siren) continue; L.push([mine ? -1 : (o.dist / (o.siren ? 3 : o.horn > 0 ? 2 : o.kind === 'heli' || o.kind === 'aviao' ? 4 : 1)) * (o.role === 'transito' ? 1.2 : 1), o]); } L.sort((u, v) => u[0] - v[0]); const keep = new Set(L.slice(0, 7).map((q) => q[1])); for (const [k, m] of this.motors) if (!keep.has(k)) { if ((m.keep += 0.22) > 0.7 || k.gone) { m.drop(); this.motors.delete(k); } } else m.keep = 0; for (const k of keep) if (!this.motors.has(k)) this.motors.set(k, new Motor(this, k)); }
-    for (const [k, m] of this.motors) m.tick(dt, k === a, closed);
+    const I = g.predios.som;
+    this.abafa = I.dentro;
+    { /* lifts, rooms and offices */ const q = (n: string, v: number, tc = 0.2) => { if (v > 0.002 || this.amb.has(n)) this.a(n).set(v, 0, 1, 12000, tc); }, firma = g.predios.casa?.p.uso === 'firma' && g.predios.nivel.k > 0 && g.predios.nivel.k <= g.predios.casa.p.n; q('elev_motor', 0.2 * I.motor, 0.12); q('elev_musica', 0.115 * I.musica, 0.3); q('interno', 0.085 * I.dentro, 0.4); q('escritorio', firma && !g.apagao.escuro(p.x, p.z) ? 0.13 * I.dentro * (1 - I.musica) : 0, 0.4); q('fone_espera', 0.16 * (g.apagao.linha?.musica ?? 0), 0.15); q('velame', P.walker.mode === 'paraquedas' && !P.auto ? 0.17 * P.walker.chute : 0, 0.25); }
+    if ((this.pickT -= dt) <= 0 || (a && !this.motors.has(a))) {
+      this.pickT = .22;
+      this.selecionar(a, t);
+    }
+    if ((this.sondaT -= dt) <= 0) {
+      this.sondaT = LEVE ? .105 : .057;
+      this.linhaDeSom(a);
+    }
+    // Fade the perspective together across layers. Sweeping the filter in
+    // octaves keeps rain and tyre noise from bursting in on a camera cut.
+    const alvo = closed ? 1 : 0;
+    this.cabine = this.cabine < 0 ? alvo : this.cabine + (alvo - this.cabine) * damp(10, dt);
+    const cabine = this.cabine;
+    this.ambiente(dt, cabine, up);
+    for (const [k, m] of this.motors) if (!m.saindo && !k.gone) m.tick(dt, k === a, cabine);
     let fire: Auto | null = null; for (const o of g.autos) if (!o.gone && o.dist < 70 && (o.v.dead ? o.wreckT < 40 : o.v.hp <= 0) && (!fire || o.dist < fire.dist)) fire = o; if (fire) { const q = this.where(fire.v.b.p.x, fire.v.b.p.y, fire.v.b.p.z); this.a('fogo').set(0.4 / (1 + (q.d / 11) * (q.d / 11)), q.pan, 1, 7000, 0.2); } else if (this.amb.has('fogo')) this.a('fogo').set(0);
     // room, water, speech and music
-    this.kOut.to(cam.under > 0.5 ? 420 : closed ? 2600 : 18000, t, 0.09); this.kWet.to(closed ? 0.04 : this.canyon + (0.13 - this.canyon) * I.dentro, t, 0.4); this.kWorld.to(P.me.dead ? 0.35 : 1, t, 0.12); if (this.talk > 0) this.talk -= dt; this.kDuck.to(this.talk > 0 ? 0.42 : 1, t, this.talk > 0 ? 0.12 : 0.5); this.auto = !this.want && !a && (g.police?.level ?? 0) >= 3 && !(g.dir?.run) ? 'acao' : null; this.score(); this.tune(dt);
+    const sala = this.paisagem.paredes;
+    const porta = a ? sat(Math.max(a.doors[0], a.doors[1])) : 0;
+    this.kOut.to(cam.under > .5 ? 420 : 18000 * Math.pow((2320 + 8100 * porta) / 18000, cabine), t, .065);
+    this.kWet.to(.04 * cabine + (sala + (.13 - sala) * I.dentro) * (1 - cabine), t, .4);
+    const mundo = P.me.dead ? .35 : this.said || this.lendo ? .76 : 1;
+    this.kWorld.to(mundo, t, .12);
+    this.kInside.to(mundo, t, .12);
+    if (this.talk > 0) this.talk -= dt; this.kDuck.to(this.talk > 0 ? 0.42 : 1, t, this.talk > 0 ? 0.12 : 0.5); this.auto = !this.want && !a && (g.police?.level ?? 0) >= 3 && !(g.dir?.run) ? 'acao' : null; this.score(); this.tune(dt);
   }
 }

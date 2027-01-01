@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Auto } from '../src/actors/auto.ts';
 import { Fx } from '../src/gfx/fx.ts';
 import { U } from '../src/gfx/materials.ts';
-import { Bracadas, refracao, waterDetail, waterlines } from '../src/gfx/mar.ts';
+import { Bracadas, reflexoNadador, refracao, waterDetail, waterlines } from '../src/gfx/mar.ts';
 import { wakeStrength } from '../src/physics/boat.ts';
 import { Sea, seaGrid } from '../src/world/sea.ts';
 import type { Terrain } from '../src/world/terrain.ts';
@@ -30,6 +30,18 @@ describe('mar e embarcações', () => {
     expect(refracao(113, 3, false)).toBe(0);
     expect(refracao(-2, 86, false)).toBe(0);
     expect(refracao(-30, -.5, true)).toBe(0);
+    expect(refracao(-20, -3, false)).toBe(0);
+    expect(refracao(0, -2.565, false)).toBeCloseTo(.5);
+    expect(refracao(-20, -.2, false)).toBe(1);
+  });
+
+  it('dissolve a imagem do nadador conforme a câmera se afasta da superfície ou do corpo', () => {
+    const nadador = { x: 6, y: 88, z: .8 };
+    expect(reflexoNadador({ x: 6, y: -.53, z: 86 }, nadador)).toBe(.8);
+    expect(reflexoNadador({ x: 6, y: -4.85, z: 88 }, nadador)).toBeCloseTo(.4);
+    expect(reflexoNadador({ x: 6, y: -6.01, z: 88 }, nadador)).toBe(0);
+    expect(reflexoNadador({ x: 1, y: -1.5, z: 92 }, nadador)).toBe(0);
+    expect(reflexoNadador({ x: 6, y: -.53, z: 88 }, { ...nadador, z: 0 })).toBe(0);
   });
 
   it('conserva os pontos de impacto das quatro mãos mais recentes no espaço da cena', () => {

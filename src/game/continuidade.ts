@@ -10,6 +10,32 @@ import type { Ponto } from '../world/mundo.ts';
 import type { Game } from './game.ts';
 import type { PontoGPS } from './viagem.ts';
 
+/** Live state between two regions. Copy values only, so a crossing cannot
+ * pin the old world, its people or its graphics resources in memory. */
+export function registrarPassagem(g: Game) {
+  const pessoas = [g.player.me];
+  if (g.par?.p) pessoas.push(g.par.p);
+  const auto = g.player.auto;
+  return {
+    frente: g.env.frente(g.time),
+    pessoas: pessoas.map(({ id, umidade: { barra, tronco, rosto, cabelo } }) =>
+      ({ id, niveis: { barra, tronco, rosto, cabelo } })),
+    vidro: auto && auto.fasePalheta !== undefined
+      ? { id: auto.id, placa: auto.plate, fase: auto.fasePalheta } : null,
+  };
+}
+export type Passagem = ReturnType<typeof registrarPassagem>;
+
+export function aplicarPassagem(g: Game, estado: Passagem) {
+  g.env.continuar(estado.frente, g.time);
+  for (const { id, niveis } of estado.pessoas) {
+    const pessoa = g.player.me.id === id ? g.player.me : g.par?.p;
+    if (pessoa?.id === id) Object.assign(pessoa.umidade, niveis);
+  }
+  const auto = g.player.auto, vidro = estado.vidro;
+  if (vidro && auto?.id === vidro.id && auto.plate === vidro.placa) auto.fasePalheta = vidro.fase;
+}
+
 export type Bilhete = {
   de:string; para:string; modo:'aviao'|'onibus'; etapa:'saida'|'linha'|'chegada';
   m:number; v:number; ritmo:number; alvo?:Ponto;

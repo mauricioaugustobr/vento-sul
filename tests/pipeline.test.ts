@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Mesh, MeshBasicMaterial, type WebGLRenderTarget } from 'three';
+import { Matrix4, Mesh, MeshBasicMaterial, Vector3, type PerspectiveCamera, type WebGLRenderTarget } from 'three';
 import { PRESETS } from '../src/core/settings.ts';
 import { Pipeline } from '../src/gfx/pipeline.ts';
 import { U } from '../src/gfx/materials.ts';
@@ -44,6 +44,57 @@ beforeEach(() => {
 });
 
 describe('passagens gráficas', () => {
+  it('troca somente o MSAA opcional pelo filtro de bordas quando o PC perde fluidez', () => {
+    const { pipe } = setup('media');
+    const mid = { ...PRESETS.media.q };
+    pipe.quality(mid);
+    expect(pipe.samples).toBe(4);
+    mid.scale *= .78;
+    pipe.resize(960, 540, true);
+    expect(pipe.samples).toBe(0);
+    expect(pipe.final.defines.EDGE_AA).toBe(1);
+    mid.scale = PRESETS.media.q.scale;
+    pipe.resize(960, 540, true);
+    expect(pipe.samples).toBe(0);
+    pipe.quality(PRESETS.media.q);
+    expect(pipe.samples).toBe(4);
+    expect(pipe.final.defines.EDGE_AA).toBeUndefined();
+    const high = { ...PRESETS.alta.q };
+    pipe.quality(high);
+    high.scale *= .78;
+    pipe.resize(960, 540, true);
+    expect(pipe.samples).toBe(4);
+    expect(setup('media', false).pipe.samples).toBe(0);
+  });
+  it('reserva a cópia do fundo no mergulho ao nadador perto da superfície e exclui os túneis', () => {
+    const prev = U.uNadador.value.clone();
+    try {
+      for (const quality of ['alta', 'media'] as const) {
+        const { pipe } = setup(quality);
+        U.uNadador.value.set(1, 0, 1, 0);
+        pipe.cam.position.set(0, -3, 0);
+        pipe.final.uniforms.uG.value.z = 0;
+        pipe.render(1, -20);
+        expect(U.uDive.value.w).toBe(0);
+        expect(U.uRefr.value.w).toBe(0);
+        pipe.cam.position.y = -.7;
+        pipe.final.uniforms.uG.value.z = 1;
+        pipe.render(1, -20);
+        expect(U.uDive.value.w).toBeGreaterThan(0);
+        expect(U.uRefr.value.w).toBe(quality === 'alta' ? 1 : 0);
+        U.uNadador.value.z = 0;
+        pipe.render(1, -20);
+        expect(U.uRefr.value.w).toBe(0);
+        pipe.cam.position.y = 2;
+        pipe.final.uniforms.uG.value.z = 0;
+        pipe.render(1, -20);
+        expect(U.uRefr.value.w).toBe(1);
+      }
+    } finally {
+      U.uNadador.value.copy(prev);
+    }
+  });
+
   it('reserva a névoa submersa para mergulhos, mesmo em um túnel abaixo do nível do mar', () => {
     const { pipe, frame } = setup('baixa');
     pipe.cam.position.y = -3;
@@ -131,5 +182,129 @@ describe('passagens gráficas', () => {
     expect(U.uS1.value).toBeNull();
     expect(pipe.final.uniforms.uE.value.y).toBe(0);
     expect(pipe.final.defines.EDGE_AA).toBe(1);
+  });
+
+  it('limita o custo das nuvens por perfil e desliga o volume no mergulho e na recuperação', () => {
+    const { pipe, frame } = setup('alta');
+    const clouds = () => frame().filter((rt): rt is WebGLRenderTarget => rt !== null && rt.texture === U.uCloudView.value);
+    const first = clouds();
+    expect(first).toHaveLength(1);
+    expect(pipe.final.defines.CLOUD_SHADOW).toBe(1);
+    expect([first[0].width, first[0].height]).toEqual([480,270]);
+    pipe.final.uniforms.uG.value.z = 1;
+    expect(clouds()).toHaveLength(0);
+    pipe.final.uniforms.uG.value.z = 0;
+    const field = U.uCumulus.value;
+    pipe.quality(PRESETS.ultra.q);
+    pipe.resize(3840, 2160);
+    const high = clouds()[0];
+    expect(high.width).toBe(960);
+    expect(U.uCumulus.value).toBe(field);
+    const disposed = vi.spyOn(high, 'dispose');
+    pipe.quality(PRESETS.media.q);
+    expect(disposed).toHaveBeenCalledTimes(1);
+    const medium = clouds()[0];
+    expect([medium.width, medium.height]).toEqual([416,234]);
+    const disposeMedium = vi.spyOn(medium, 'dispose');
+    pipe.quality(PRESETS.baixa.q);
+    expect(disposeMedium).toHaveBeenCalledTimes(1);
+    const low = clouds()[0];
+    expect([low.width, low.height]).toEqual([232,130]);
+    pipe.resize(390,844);
+    const portrait = clouds()[0];
+    expect([portrait.width, portrait.height]).toEqual([82,178]);
+    expect(U.uCumulus.value).toBe(field);
+    pipe.quality({ ...PRESETS.baixa.q, shadow: 0 });
+    expect(clouds()).toHaveLength(0);
+    expect(U.uCloudView.value).toBeNull();
+    expect(pipe.final.defines.CLOUD_SHADOW).toBeUndefined();
+    expect(U.uSkyPixel.value.length()).toBe(0);
+  });
+
+  it('dispersa os faróis no ar úmido com a mesma direção da pista, sem vazar para o mergulho', () => {
+    const { pipe, frame } = setup('alta');
+    const u = pipe.final.uniforms, range = U.uSL.value, aim = U.uSLD.value;
+    const prev = [range[3], aim[3], U.uRainRate.value];
+    try {
+      range[3] = 60;
+      aim[3] = -.82;
+      U.uAtm.value.x = .00036;
+      U.uRainRate.value = 0;
+      frame();
+      expect(u.uMist.value).toBe(0);
+      expect(u.uAim.value[3]).toBeCloseTo(-.82);
+      U.uAtm.value.x = .0027;
+      frame();
+      expect(u.uMist.value).toBeGreaterThan(.002);
+      expect(u.uBeam.value).toHaveLength(8);
+      expect(u.uPower.value.buffer).toBe(U.uSLC.value.buffer);
+      range[3] = 0;
+      frame();
+      expect(u.uMist.value).toBe(0);
+      U.uRainRate.value = 1;
+      range[3] = 60;
+      frame();
+      expect(u.uMist.value).toBeGreaterThan(0);
+      pipe.final.uniforms.uG.value.z = 1;
+      frame();
+      expect(u.uMist.value).toBe(0);
+      pipe.final.uniforms.uG.value.z = 0;
+      pipe.quality(PRESETS.media.q);
+      frame();
+      expect(u.uMist.value).toBe(0);
+    } finally {
+      [range[3], aim[3], U.uRainRate.value] = prev;
+    }
+  });
+
+  it.each(['baixa', 'media', 'alta'] as const)('acompanha o trânsito atrás da cabine em %s sem realimentar a textura', name => {
+    const { pipe, frame } = setup(name);
+    const main = new MeshBasicMaterial(), tile = new MeshBasicMaterial();
+    const pickup = new Mesh(), road = new Mesh(undefined, main), effect = new Mesh();
+    pipe.add(pickup, { traffic: true });
+    pipe.add(road, { env: tile });
+    pipe.add(effect);
+    const pose = new Matrix4().makeRotationY(Math.PI / 2).setPosition(2, 1, -15);
+    pipe.cam.position.set(2, 2.25, -15);
+    let captures = 0;
+    vi.spyOn(pipe.r, 'render').mockImplementation((scene, camera) => {
+      if (scene !== pipe.scene || (camera as PerspectiveCamera).far !== 280) return;
+      captures++;
+      expect(U.uRearView.value).toBeNull();
+      expect(U.uRearOn.value).toBe(0);
+      expect(pickup.visible).toBe(true);
+      expect(road.visible).toBe(true);
+      expect(effect.visible).toBe(false);
+      expect((camera as PerspectiveCamera).near).toBeGreaterThan(2.22);
+      expect(camera.getWorldDirection(new Vector3()).x).toBeCloseTo(-1);
+    });
+    U.uTime.value = 42;
+    frame();
+    expect(captures).toBe(0);
+    pipe.retrovisor(pose, 4.44);
+    const current = frame().find(rt => rt && rt.texture === U.uRearView.value)!;
+    expect(current.width).toBe(3 * current.height);
+    expect(current.width).toBeLessThanOrEqual(336);
+    expect(captures).toBe(1);
+    expect(U.uCam.value).toEqual(pipe.cam.position);
+    expect(road.material).toBe(main);
+    expect(effect.visible).toBe(true);
+    expect(U.uRearOn.value).toBe(1);
+    frame();
+    expect(captures).toBe(1);
+    U.uTime.value += .12;
+    frame();
+    expect(captures).toBe(2);
+    pipe.retrovisor(null);
+    frame();
+    expect(captures).toBe(2);
+    expect(U.uRearView.value).toBeNull();
+    const dispose = vi.spyOn(current, 'dispose');
+    pipe.quality({ ...PRESETS.baixa.q, shadow: 0 });
+    pipe.retrovisor(pose, 4.44);
+    frame();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(U.uRearOn.value).toBe(0);
+    expect(captures).toBe(2);
   });
 });

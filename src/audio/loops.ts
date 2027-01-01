@@ -1,5 +1,6 @@
 // Sounds that go on: engines, tyres, wind, rain, sea, city, birds, sirens. Each one repeats without a seam.
-import { SR, brown, buf, env, filt, fin, modes, nz, put, ring, rnd, rr, seam, tone, verb, white, type Buf } from './dsp.ts';
+import { SR, brown, buf, env, filt, fin, modes, nz, put, ring, rnd, rr, seam, tone, white, type Buf } from './dsp.ts';
+import { TEXTURAS } from './detalhes.ts';
 import type { MotorBR } from './motores.ts';
 import { assobio, eixoHibrido, ronco } from './ronco.ts';
 
@@ -28,13 +29,11 @@ export function motor(m: Motor, rpm: number): Buf {
 }
 
 const crick = (t: number, f: number, per: number, n: number, g: number): Buf => { const o = buf(t); for (let k = 0; k * per < t - 0.2; k++) for (let j = 0; j < n; j++) { const at = k * per + j * 0.021 + rnd() * 0.002, L = 0.014 * SR, a = Math.round(at * SR); for (let i = 0; i < L; i++) o[(a + i) % o.length] += Math.sin((TAU * f * i) / SR) * Math.sin((Math.PI * i) / L) * g; } return o; };
-/** Whistled notes [start, length, from Hz, to Hz]. */
-const whistle = (l: number[][], g: number): Buf => { const T = Math.max(...l.map((q) => q[0] + q[1])) + 0.05, o = buf(T); for (const [at, d, a, b] of l) { let p = 0; const n = Math.round(d * SR), s0 = Math.round(at * SR); for (let i = 0; i < n; i++) { const u = i / n; p += (TAU * (a + (b - a) * u * u * (3 - 2 * u))) / SR; o[s0 + i] += Math.sin(p) * Math.pow(Math.sin(Math.PI * u), 0.6) * g; } } return o; };
-const chirp = (): Buf => { const k = rnd(); if (k < 0.3) return whistle([[0, 0.11, 2700, 3300], [0.16, 0.07, 3200, 2900], [0.27, 0.34, 3700, 2700]], 1); if (k < 0.7) { const l: number[][] = []; let t = 0; for (let i = 0, n = 4 + Math.floor(rnd() * 4); i < n; i++) { const f = rr(1900, 3100), d = rr(0.09, 0.24); l.push([t, d, f, f * rr(0.8, 1.25)]); t += d + rr(0.02, 0.09); } return whistle(l, 0.9); } const f = rr(3400, 5200), l: number[][] = []; for (let i = 0; i < 9; i++) l.push([i * 0.062, 0.045, f * 1.12, f * 0.9]); return whistle(l, 0.6); };
 const horn = (fs: number[], cut: number): Buf => { const T = 0.5, n = Math.round(T * SR), x = new Float32Array(n); for (const f of fs) { const c = Math.round(f * T); for (let i = 0; i < n; i++) { const p = ((i * c) / n) % 1; x[i] += Math.tanh((p < 0.3 ? 1 : -0.43) * 1.6 + Math.sin(TAU * p) * 0.8); } } const o = ring(x, (y) => filt(filt(y, 'lp', cut, 1.1), 'hp', 180)); let m = 0; for (const v of o) m = Math.max(m, Math.abs(v)); for (let i = 0; i < n; i++) o[i] *= 0.7 / m; return o; };
 const wail = (T: number, f: (u: number) => number, two = 0): Buf => { const n = Math.round(T * SR), x = new Float32Array(n); for (const [k, g] of two ? [[1, 1], [two, 0.8]] : [[1, 1]]) { let tot = 0; for (let i = 0; i < n; i++) tot += (f(i / n) * k) / SR; const fix = Math.round(tot) / tot; let p = 0; for (let i = 0; i < n; i++) { p += (f(i / n) * k * fix) / SR; const s = Math.sin(TAU * p); x[i] += Math.tanh(s * 2.4 + 0.3 * Math.sin(TAU * p * 2)) * g; } } return x; };
 
 export const LOOPS: Record<string, () => Buf> = {
+  ...TEXTURAS,
   compressor: assobio,
   hibrido: eixoHibrido,
   derrapa: () => { const T = 1.9, x = white(T), n = x.length, a = filt(x.slice(), 'bp', 940, 9), b = filt(x.slice(), 'bp', 1420, 8), c = filt(x.slice(), 'bp', 640, 5), d = drift(n, 7), o = new Float32Array(n); let p = 0; for (let i = 0; i < n; i++) { p += (760 + 210 * d[i] + 26 * Math.sin(i * 0.012)) / SR; const s = (p % 1) * 2 - 1; o[i] = a[i] * 5 + b[i] * 3 + c[i] * 2.4 + s * 0.5 * (0.6 + 0.4 * d[i]) + x[i] * 0.05; } return seam(filt(filt(o, 'bp', 1050, 0.6), 'lp', 3800), 0.3, 0.8); },
@@ -42,10 +41,25 @@ export const LOOPS: Record<string, () => Buf> = {
   rolagem: () => { const o = filt(filt(brown(2.4), 'hp', 70), 'lp', 900, 0.6); return seam(o, 0.4); }, ar: () => { const x = filt(filt(white(4.4), 'lp', 1500, 0.6), 'hp', 170), d = drift(x.length, 3); for (let i = 0; i < x.length; i++) x[i] *= 0.7 + 0.5 * d[i]; return seam(x, 0.6); },
   vento: () => { const T = 9, w = white(T), a = filt(w.slice(), 'bp', 300, 0.8), b = filt(w.slice(), 'bp', 720, 2.4), c = filt(w, 'bp', 1250, 5), d = drift(a.length, 0.8), e = drift(a.length, 0.5), o = new Float32Array(a.length); for (let i = 0; i < o.length; i++) o[i] = a[i] * (0.5 + d[i]) * 1.6 + b[i] * d[i] * d[i] * 1.8 + c[i] * e[i] * e[i] * e[i] * 1.6; return seam(o, 1.6); },
   chuva: () => { const T = 5, o = filt(white(T), 'hp', 1900, 0.6); for (let i = 0; i < o.length; i++) o[i] *= 0.3; for (let i = 0; i < 900; i++) put(o, nz(0.02, rr(0.0012, 0.004), 'bp', rr(1500, 6500), 2), rnd() * (T - 0.03), rr(0.1, 0.7)); return seam(o, 0.5); }, chuva_teto: () => { const T = 4.5, o = filt(white(T), 'lp', 1100, 0.6); for (let i = 0; i < o.length; i++) o[i] *= 0.24; for (let i = 0; i < 620; i++) { const f = rr(260, 1150); put(o, modes(0.05, [[f, 1, rr(0.004, 0.012)], [f * 2.3, 0.4, 0.004]]), rnd() * (T - 0.06), rr(0.1, 0.6)); } return seam(o, 0.5); },
-  mar: () => { const T = 19, n = Math.round(T * SR), lo = filt(brown(T), 'lp', 420, 0.6), mi = filt(white(T), 'bp', 620, 0.5), hi = filt(white(T), 'hp', 2100, 0.6), o = new Float32Array(n), W = [[1.2, 1], [8.4, 0.8], [14.6, 0.95]]; for (let i = 0; i < n; i++) { const t = i / SR; let a = 0, c = 0; for (const [at, g] of W) for (const s of [at, at - T, at + T]) { const u = t - s; if (u > -3 && u < 0) a = Math.max(a, g * Math.pow((u + 3) / 3, 2.2)); else if (u >= 0 && u < 6) { a = Math.max(a, g * Math.exp(-u * 0.75)); c = Math.max(c, g * Math.min(1, u * 5) * Math.exp(-u * 0.62)); } } o[i] = lo[i] * (0.8 + a * 2.6) + mi[i] * (0.08 + a * 0.75) + hi[i] * (0.02 + c * 0.42); } return seam(o, 1.6); },
-  cidade: () => { const T = 12, o = filt(brown(T), 'lp', 260, 0.6); for (let i = 0; i < 7; i++) { const L = rr(2.4, 4.4), x = filt(white(L), 'bp', rr(280, 620), 0.8); for (let j = 0; j < x.length; j++) x[j] *= Math.pow(Math.sin((Math.PI * j) / x.length), 3); put(o, x, rnd() * (T - L), rr(0.16, 0.4)); } return seam(o, 1.4); },
-  passaros: () => { const T = 22, o = buf(T); for (let i = 0; i < 15; i++) { const c = chirp(), at = rr(0.2, T - 3), g = rr(0.12, 1); put(o, c, at, g); if (rnd() < 0.5) put(o, c, at + rr(0.8, 1.6), g * 0.9); } return fin(verb(o, 1.1, 0.25, 0.5).slice(0, o.length), 0.7); }, grilos: () => { const T = 6, a = crick(T, 4350, 0.4, 3, 1), b = crick(T, 3840, 0.6, 4, 0.55), c = crick(T, 5120, 0.3, 2, 0.3); for (let i = 0; i < a.length; i++) a[i] += b[i] + c[i]; return fin(a, 0.5, 0, 0.001); },
-  sapos: () => { const T = 7, o = buf(T); for (let i = 0; i < 16; i++) { const f = rr(150, 420), x = buf(0.3); for (let j = 0; j < x.length; j++) { const t = j / SR; x[j] = Math.sin(TAU * f * 3 * t + 2 * Math.sin(TAU * f * t)) * (0.5 + 0.5 * Math.sin(TAU * 38 * t)) * Math.sin((Math.PI * j) / x.length); } put(o, x, rnd() * (T - 0.4), rr(0.2, 1)); } return fin(verb(o, 0.8, 0.4, 0.4).slice(0, o.length), 0.6); },
+  // A intensidade das ondas vem da altura da água no mundo. Aqui só a textura,
+  // sem três quebras idênticas a cada volta do arquivo.
+  mar: () => {
+    const T = 6.4, agua = filt(filt(brown(T), 'hp', 55), 'lp', 455, .7);
+    const espuma = filt(white(T), 'bp', 1250, .48), ondas = drift(agua.length, 1.2);
+    for (let i = 0; i < agua.length; i++) agua[i] += espuma[i] * (.14 + .54 * ondas[i] ** 2);
+    return seam(agua, .9);
+  },
+  cidade: () => {
+    const T = 6.7, fundo = filt(filt(brown(T), 'lp', 430, .72), 'hp', 55);
+    const motores = filt(white(T), 'bp', 650, .58), ritmo = drift(fundo.length, .65);
+    for (let i = 0; i < fundo.length; i++) {
+      const t = TAU * i / SR;
+      fundo[i] += motores[i] * (.11 + .23 * ritmo[i]) +
+        .015 * Math.sin(119 * t + .7 * Math.sin(.4 * t)) + .009 * Math.sin(181 * t);
+    }
+    return seam(fundo, 1.1);
+  },
+  grilos: () => { const T = 6, a = crick(T, 4350, 0.4, 3, 1), b = crick(T, 3840, 0.6, 4, 0.55), c = crick(T, 5120, 0.3, 2, 0.3); for (let i = 0; i < a.length; i++) a[i] += b[i] + c[i]; return fin(a, 0.5, 0, 0.001); },
   fogo: () => { const T = 3.2, o = filt(brown(T), 'lp', 520, 0.6), d = drift(o.length, 9); for (let i = 0; i < o.length; i++) o[i] *= 0.5 + d[i]; for (let i = 0; i < 70; i++) put(o, nz(0.05, rr(0.001, 0.008), 'bp', rr(900, 4600), 2), rnd() * (T - 0.06), rr(0.2, 1.4)); return seam(o, 0.4); }, agua: () => { const T = 3.4, a = filt(white(T), 'bp', 620, 0.6), b = filt(white(T), 'hp', 2400, 0.6), d = drift(a.length, 5), e = drift(a.length, 8); for (let i = 0; i < a.length; i++) a[i] = a[i] * (0.6 + 0.8 * d[i]) + b[i] * 0.34 * (0.4 + e[i]); return seam(a, 0.5); },
   rotor: () => { const pass = 32, bp = 26.667, n = Math.round((pass / bp) * SR), o = new Float32Array(n), B = [1, 0.86, 0.95, 0.9]; for (let i = 0; i < pass; i++) { const at = Math.round((i * n) / pass), a = B[i % 4], x = tone(0.075, 96, 58, 30, 0.017, 0.003), y = nz(0.06, 0.012, 'bp', 460, 0.8, 300, 0.003), z = nz(0.05, 0.009, 'bp', 1500, 0.8, 900, 0.004); for (let j = 0; j < x.length; j++) o[(at + j) % n] += a * (x[j] * 1.5 + (y[j] ?? 0) * 2.4 + (z[j] ?? 0) * 0.55); } let m = 0; for (const v of o) m = Math.max(m, Math.abs(v)); for (let i = 0; i < n; i++) o[i] = Math.tanh((o[i] / m) * 1.6) * 0.86; return o; },
   turbina: () => { const T = 2, n = T * SR, o = new Float32Array(n), a = filt(white(T + 0.2), 'bp', 2900, 2.4); for (let i = 0; i < n; i++) { const t = i / SR; o[i] = Math.sin(TAU * 1640 * t) * 0.32 + Math.sin(TAU * 2310 * t + Math.sin(TAU * 3 * t)) * 0.26 + Math.sin(TAU * 4920 * t) * 0.1 + a[i] * 0.55; } const f = 0.2 * SR; for (let i = 0; i < f; i++) { const k = i / f; o[i] += (a[n + i - Math.round(f)] - a[i]) * 0; o[i] = o[i] * 1 * k + o[n - f + i] * (1 - k); } return fin(o.slice(0, n - f), 0.6, 0, 0.0001); }, jato: () => { const T = 3.4, a = filt(white(T), 'lp', 2600, 0.5), b = filt(brown(T), 'lp', 200, 0.7), c = filt(white(T), 'bp', 780, 0.8), d = drift(a.length, 10); for (let i = 0; i < a.length; i++) a[i] = a[i] * 0.55 + b[i] * 1.5 + c[i] * (0.5 + 0.5 * d[i]); return seam(a, 0.5); },

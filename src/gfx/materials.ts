@@ -6,6 +6,10 @@ export const MAXPL = 8, MAXSL = 6;
 const v3 = (x = 0, y = 0, z = 0): IUniform<Vector3> => ({ value: new Vector3(x, y, z) }), v4 = (x = 0, y = 0, z = 0, w = 0): IUniform<Vector4> => ({ value: new Vector4(x, y, z, w) }), tex = (): IUniform<Texture | null> => ({ value: null });
 export const TOM: [number, number, number][] = [[0.052, 0.088, 0.02], [0.175, 0.215, 0.062], [0.27, 0.235, 0.1], [0.14, 0.085, 0.045], [0.36, 0.235, 0.135], [0.5, 0.4, 0.26], [0.74, 0.62, 0.44], [0.004, 0.03, 0.046], [0.045, 0.29, 0.27], [1, 0, 0], [0.004, 0.03, 0.046], [0.045, 0.29, 0.27], /* rock: how green, how red */ [0, 0, 0]];
 const iniciais = () => ({
+  // The solar disc keeps its real elevation even when the moon lights the scene.
+  uSolar: v3(.4, .8, .3), uRainRate: { value: 0 }, uSkyShift: v4(), uSkyTime: { value: 0 }, uCumulus: tex(),
+  uCloudView: tex(), uSkyPixel: v4(), uProbeOrigin: v3(), uLightning: v3(),
+  uRearView: tex(), uRearOn: { value: 0 },
   uPainel: v4(), uHull: { value: new Float32Array(16) }, uWash: { value: new Float32Array(16) }, uBoats: { value: 0 }, uDive: v4(), uFundoAgua: tex(), uRefr: v4(), uNadador: v4(), uBracadas: { value: new Float32Array(16) },
   uSun: v3(0.4, 0.8, 0.3), uSunC: v3(3.4, 3.1, 2.6), uZen: v3(0.13, 0.33, 0.8), uHor: v3(0.58, 0.74, 0.92), uGlow: v3(1, 0.9, 0.7), uAmbT: v3(0.4, 0.55, 0.85), uAmbS: v3(0.4, 0.45, 0.5), uAmbB: v3(0.18, 0.17, 0.15), uCam: v3(),
   uAtm: v4(0.0006, 0.01, 0, 0), /** part of town without electricity */ uApg: v4(0, 0, 0, 0), uApgK: { value: 0 } as IUniform<number>, uWind: v4(0.8, 0.6, 1, 0.5), uTime: { value: 0 } as IUniform<number>, uS0: tex(), uS1: tex(), uSM0: { value: new Matrix4() }, uSM1: { value: new Matrix4() }, uSh: v4(1 / 2048, 1 / 2048, 1, 0),
@@ -16,7 +20,7 @@ const iniciais = () => ({
 export const U = iniciais();
 /** Shader uniform containers are also used by the vehicle and character
  * renderers. Keep their identity, but never reuse the previous city's values. */
-const daSessao = new Set(['uDet','uLeaf','uTA','uTB','uTC']);
+const daSessao = new Set(['uDet','uLeaf','uTA','uTB','uTC','uCumulus']);
 export function liberaMateriais(materiais: Iterable<Material> = []) {
   // Several materials bind a private canvas under the same uAtlas name as the
   // street signs. Track texture identity, including overrides on probe passes.

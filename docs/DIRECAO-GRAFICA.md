@@ -1,5 +1,7 @@
 # Luz, ruas e água no Vento Sul
 
+As referências, escolhas de implementação, limites e roteiros para conferir o jogo estão organizados por tema. Consulte [céu e iluminação](realismo/ceu-e-luz.md), [pessoas e movimento](realismo/pessoas.md), [veículos e cabine](realismo/veiculos.md), [água e vegetação](realismo/natureza.md), [som ambiente e condução](realismo/audio.md) e [ajustes para PC e celular](realismo/pc-e-celular.md).
+
 A avaliação da referência usa três quadros públicos do [vídeo enviado](https://www.youtube.com/watch?v=dlZeO00B3aU). O YouTube exigiu login para reproduzir o vídeo. Os quadros orientam a comparação da luz e dos materiais. A avaliação em movimento foi feita no próprio jogo.
 
 ## O que observar
@@ -18,9 +20,11 @@ São Telmo tem cinco píeres públicos, separados do píer de missão. Nas outra
 
 ## Orçamento gráfico por perfil
 
-- **Baixo.** Um mapa de sombras de 512 × 512 guarda prédios e vegetação. Ele acompanha o deslocamento e a direção do sol. Carros e pedestres ficam fora da sombra estática. A recuperação após falha de abertura desativa esse mapa. A superfície reutiliza a inclinação das ondas calculada nos vértices.
-- **Médio.** Duas regiões de sombra acompanham a câmera. A luz do fundo aparece nos trechos rasos. No celular, a partir deste perfil, o veículo do jogador pode receber o modelo detalhado depois do embarque. O trânsito continua com os modelos leves.
+- **Baixo.** Um mapa de sombras de 512 × 512 guarda prédios e vegetação. Ele acompanha o deslocamento e a direção do sol. Carros e pedestres ficam fora da sombra estática. A grama reage aos passos e às rodas em um raio de dez metros. A recuperação após falha de abertura desativa esse mapa, os tufos, a vista traseira e o volume das nuvens. A água reutiliza a inclinação das ondas calculada nos vértices.
+- **Médio.** Duas regiões de sombra acompanham a câmera. A luz do fundo aparece nos trechos rasos. A grama ganha mais hastes por tufo e a superfície da água recebe anéis de chuva.
 - **Alto e Ultra.** O jogo usa a cor e a profundidade da cena para refletir objetos próximos na água e no asfalto molhado. Se o objeto sair da tela, o reflexo volta ao ambiente. O cubo de reflexão recebe seis faces no primeiro quadro e em mudanças bruscas de lugar, horário ou chuva. Durante a viagem normal, recebe uma face por quadro.
+
+No celular, uma vaga de memória reutilizável recebe a carroceria detalhada do veículo do jogador, inclusive no perfil baixo. O restante do trânsito usa modelos mais leves. O jogo mantém os mesmos gestos e ações nos controles de toque, teclado e controle físico.
 
 ## Como repetir a comparação
 

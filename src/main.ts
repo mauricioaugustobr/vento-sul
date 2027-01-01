@@ -5,7 +5,7 @@ import '@fontsource/caveat/500.css'; import '@fontsource/lobster/400.css'; impor
 import '@fontsource/fira-sans/cyrillic-400.css'; import '@fontsource/fira-sans/cyrillic-500.css'; import '@fontsource/fira-sans/cyrillic-600.css'; import '@fontsource/fira-sans-condensed/cyrillic-500.css'; import '@fontsource/fira-sans-condensed/cyrillic-600.css'; import '@fontsource/fira-sans-condensed/cyrillic-700.css'; import '@fontsource/russo-one/cyrillic-400.css';
 import './ui/style.css';
 import { atualizacao } from './core/atualizacao.ts';
-import { Ritmo } from './core/ritmo.ts';
+import { EscalaPC, Ritmo } from './core/ritmo.ts';
 import { APARELHO, aperto, vigia } from './core/aparelho.ts';
 import { Loader, grupos, solta, url } from './core/assets.ts';
 import { Audio } from './core/audio.ts';
@@ -29,6 +29,7 @@ import { AUTOR, logo, choicePage, downloadButton, mapaInicial, titlePage } from 
 import { visitas } from './core/visitas.ts';
 import type { Hero } from './game/par.ts';
 import type { Weather } from './world/env.ts';
+import { aplicarPassagem, registrarPassagem, type Passagem } from './game/continuidade.ts';
 import { regiao } from './world/mundo.ts';
 import { abreCidade, destino as dadosCidade } from './world/cidades/index.ts';
 import { CIDADE } from './world/map.ts';
@@ -69,7 +70,7 @@ function carregamento(destino?: string, quadro?:HTMLCanvasElement, continuo=fals
 /** Size of the picture on the page, in points: what one really sees, also with the bars of a phone's browser. */
 const tela = (): [number, number] => [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight];
 
-async function start({ continuo, destino, viajou, novo, retomar, guardado, onde, load, progress, breathe, stop }: ReturnType<typeof carregamento>) {
+async function start({ continuo, destino, viajou, novo, retomar, guardado, onde, load, progress, breathe, stop }: ReturnType<typeof carregamento>, passagem?: Passagem) {
   const ciclo = new AbortController(), { signal } = ciclo;
   let perdida = false;
   if (gpu === undefined) {
@@ -135,6 +136,7 @@ async function start({ continuo, destino, viajou, novo, retomar, guardado, onde,
   // incoming vehicle, wallet and character are read from the same checkpoint.
   if ((destino || retomar) && guardado) {
     dir.load(guardado);
+    if (passagem) aplicarPassagem(g, passagem);
     g.update(1 / 60); g.draw(1 / 60);
     await breathe();
     input.enabled = input.wantLock = true;
@@ -147,14 +149,25 @@ async function start({ continuo, destino, viajou, novo, retomar, guardado, onde,
   document.body.append(h('div', 'turn', tr(T('Vire o celular para jogar melhor', 'Turn your phone sideways to play', 'Gira el teléfono para jugar mejor')))); ui.append(document.querySelector('.turn')!);
 
   // ---- frame loop, with resolution that follows the machine when quality is automatic
-  let last = performance.now(), ms = 16, calm = 0; const full = preset.q.scale, auto = q.get('manual') === null, ritmo = mobile ? new Ritmo() : null, adapt = (dt: number) => { if (!pipe || document.hidden) return; if (ritmo) { if (ritmo.mede(dt) && !q.get('q')) { preset.q.scale = full * ritmo.k; pipe.resize(...tela(), true); } return; } if (set.quality !== 'auto' || q.get('q') || dt > 0.25) return; ms += (dt * 1000 - ms) * 0.04; if ((calm += dt) < 3.5) return; const s = preset.q.scale; if (ms > 27 && s > full * 0.55) preset.q.scale = Math.max(full * 0.55, s * Math.max(0.78, 20 / ms)); else if (ms < 17.6 && s < full) preset.q.scale = Math.min(full, s * 1.1); else return; calm = 0; pipe.resize(...tela(), true); };
+  let last = performance.now();
+  const full = preset.q.scale, auto = q.get('manual') === null, ritmo = mobile ? new Ritmo() : null;
+  const escala = ritmo ?? new EscalaPC();
+  const aplicarEscala = () => {
+    if (!pipe || q.get('q')) return;
+    preset.q.scale = full * escala.k;
+    pipe.resize(...tela(), true);
+  };
+  const adapt = (dt: number) => {
+    if (!pipe || document.hidden || (!mobile && set.quality !== 'auto')) return;
+    if (escala.mede(dt)) aplicarEscala();
+  };
   // the phone has taken the graphics card away (another app, a call): keep the game and offer to come back
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (perdida) return; perdida = true; const saved = title || dir.quiet || dir.store(); ui.append(h('div', 'load perdeu', logo(), h('p', '', tr(saved ? T('O aparelho interrompeu o desenho do jogo. Está tudo salvo.', 'The device interrupted the game’s graphics. Everything is saved.', 'El dispositivo interrumpió el dibujo del juego. Todo está guardado.') : SAVE_ERROR)), h('div', 'btns', saved ? null : downloadButton(() => dir.save), button(tr(T('Voltar ao jogo', 'Back to the game', 'Volver al juego')), () => location.reload(), 'btn main')))); }, { signal });
   const loop = () => { if (perdida) return; requestAnimationFrame(loop); const t = performance.now(); if (ritmo && !ritmo.vale(t)) return; const dt = Math.min(0.5, (t - last) / 1000); last = t; if (!auto) return; hud.pages.tick(dt); if (g.paused) g.audio?.idle(); if (title && !g.paused && !picking) { vt += dt; if (swap > 0) { if ((swap -= dt) <= 0) { vi = (vi + 1) % VIEWS.length; view1(vi); hud.fade(0, 0.9); } } else if (vt > VIEWS[vi].s.dur - 0.7) { swap = 0.7; hud.fade(1, 0.65); } } g.update(dt); if (!perdida) { g.draw(dt); adapt(dt); } }; requestAnimationFrame(loop);
   // if the player chose always full screen on mobile, every touch brings it back (on start, after a trip, a call or a swipe)
   signal.addEventListener('abort', acompanha(set, () => mobile || input.device === 'toque'));
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) { ritmo?.volta(); return; }
+    if (!document.hidden) { if (ritmo?.volta()) aplicarEscala(); return; }
     if (!title && !hud.pages.open && !direct) hud.open('pausa');
   }, { signal });
   // Keep the renderer, audio device, gamepad and canvas. Dispose the city
@@ -162,6 +175,7 @@ async function start({ continuo, destino, viajou, novo, retomar, guardado, onde,
   hud.mudarCidade = (id,continuo=false) => {
     if (perdida) return;
     perdida = true;
+    const passagem = continuo ? registrarPassagem(g) : undefined;
     let quadro:HTMLCanvasElement|undefined;
     if(continuo&&pipe){
       // Keep the last road frame on screen while the urban physics world
@@ -202,15 +216,15 @@ async function start({ continuo, destino, viajou, novo, retomar, guardado, onde,
       input.touch.on = input.flying = false;
       g.phys.ev.free(); g.phys.w.free();
       pipe?.sairDaCidade();
-      abrir(id,quadro,continuo);
+      abrir(id,quadro,continuo,passagem);
     }, quadro?20:510);
   };
   visitas.anota('abertura', { segundos: Math.round(performance.now() / 1000), aparelho: mobile ? 'celular' : 'computador', qualidade: name, cidade: CIDADE.id, idioma: lang(), nivel_leve: leve });
   (window as unknown as { VS: object }).VS = { g, hud, dir, missoes: MISSIONS, step: (n: number, dt = 1 / 30) => { for (let i = 0; i < n && !perdida; i++) { hud.pages.tick(dt); if (g.paused) g.audio?.idle(); g.update(dt); } }, draw: () => g.draw(1 / 30), title: (i: number) => { vi = i; view1(i); }, ritmo, ready: true };
 }
-function abrir(destino?: string, quadro?:HTMLCanvasElement, continuo=false) {
+function abrir(destino?: string, quadro?:HTMLCanvasElement, continuo=false, passagem?: Passagem) {
   const tela = carregamento(destino,quadro,continuo);
-  start(tela).catch((e: unknown) => { console.error(e); if ((window as unknown as { VSdenovo?: () => boolean }).VSdenovo?.()) return; tela.stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });
+  start(tela, passagem).catch((e: unknown) => { console.error(e); if ((window as unknown as { VSdenovo?: () => boolean }).VSdenovo?.()) return; tela.stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });
 }
 if (!await verificacao) {
   visitas.abre();

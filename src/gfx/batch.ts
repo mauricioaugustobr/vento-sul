@@ -50,7 +50,8 @@ export class Cofre {
 export interface SlotSize { nv: number; ni: number; n: number }
 /** Equal traffic slots followed, optionally, by one larger slot for the driver. */
 export interface Slots extends SlotSize { capacity: number; driver?: SlotSize }
-export interface PoolItem { key: string; g: Geo }
+/** Runs only on upload, while the decoder still owns its scratch arrays. */
+export interface PoolItem { key: string; g: Geo; prepare?: (d: Dados) => void }
 export class GeoPool {
   geometry: BufferGeometry; start: number[] = []; count: number[] = []; rad: number[] = []; mid: number[] = []; ids = new Map<string, number>();
   /** Each streaming slot holds a group of parts. Rebind its instances
@@ -65,8 +66,10 @@ export class GeoPool {
     const c = new Cofre(nv + reserved('nv'), ni + reserved('ni'), pele);
     this.geometry = c.geometry;
     const put = (items: PoolItem[], i: number, v: number, k: number) => {
-      const poe = (d: Dados) => { c.poe(d, v, k); this.rad[i] = d.r; this.mid[i * 3] = d.cx; this.mid[i * 3 + 1] = d.cy; this.mid[i * 3 + 2] = d.cz; };
-      for (const { key, g } of items) {
+      let prepare: PoolItem['prepare'];
+      const poe = (d: Dados) => { prepare?.(d); c.poe(d, v, k); this.rad[i] = d.r; this.mid[i * 3] = d.cx; this.mid[i * 3 + 1] = d.cy; this.mid[i * 3 + 2] = d.cz; };
+      for (const { key, g, prepare: fn } of items) {
+        prepare = fn;
         const m = g as Partial<Malha>;
         if (m.mostra && PLACA.gl) (g as Malha).mostra(poe); else poe(g);
         this.ids.set(key, i); this.start[i] = k * 4; this.count[i] = g.ni;

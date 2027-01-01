@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseGLB } from '../src/gfx/glb.ts';
 import { FROTA_COMPLETA as FROTA } from '../src/physics/esportivos.ts';
+import { CONVERSIVEIS } from '../src/physics/cabine.ts';
 
 const ids = new Set(process.argv.slice(2));
 const target = new URL('../src/physics/tetos.json', import.meta.url);
@@ -9,10 +10,9 @@ const M = JSON.parse(readFileSync(new URL('../src/physics/models.json', import.m
 /** Low roofs and enclosed cockpits; buses and lorries have plenty of room. */
 const CARS = ['marujo', 'pipoca', 'hum', 'jangada', 'boiadeiro', 'vendaval', 'relampago', 'trovao', 'joaninha', 'carcara', 'andorinha', 'beijaflor'], C = 0.02, STEP = 0.08, SKIN = 0.025;
 // Os dois conversíveis ficam abertos. O encosto do banco não é um teto.
-const conversiveis = new Set(['sp01', 'sp11']);
 for (const id of [...CARS, ...FROTA.map(v => v.id).filter(id => M[id])]) {
   if (ids.size && !ids.has(id)) continue;
-  if (conversiveis.has(id)) { delete out[id]; continue; }
+  if (CONVERSIVEIS.has(id)) { delete out[id]; continue; }
   const b = readFileSync(new URL(`../public/assets/v/${id}.glb`, import.meta.url)), top = new Map<string, number>();
   for (const g of await parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)) {
     if (g.lod !== 0 || !/^(body|door|glass|bodyglass)/.test(g.name)) continue; const p = g.pos, I = g.idx, pv = (g.ex.pivot as number[] | undefined) ?? [0, 0, 0], V = [0, 1, 2].map(() => [0, 0, 0]);

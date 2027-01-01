@@ -1,5 +1,6 @@
 // Recipes of all the short sounds: shots, crashes, steps, doors, menus.
 import { SR, brown, buf, env, filt, fin, mix, modes, nz, put, rnd, rr, slap, tone, verb, white, type Buf } from './dsp.ts';
+import { DETALHES } from './detalhes.ts';
 
 const times = (n: number, f: (i: number) => Buf): Buf[] => Array.from({ length: n }, (_, i) => f(i));
 const metal = (t: number, base: number, n: number, dec: number, spread = 1): Buf => modes(t, Array.from({ length: n }, (_, i) => [base * (1 + i * 0.73 * spread + rr(-0.12, 0.16)), 1 / (1 + i * 0.4), dec * rr(0.5, 1.2) / (1 + i * 0.22)]));
@@ -23,6 +24,7 @@ const seq = (t: number, l: [Buf, number, number?][], wet = 0.18, secs = 0.9): Bu
 const drum = (f: number, d: number): Buf => mix(d * 5, [tone(d * 5, f * 2.6, f, 30, d)], [nz(0.05, 0.006, 'lp', 1800), 0, 0.35]);
 
 export const SFX: Record<string, () => Buf[]> = {
+  ...DETALHES,
   // ---- weapons
   pistola: () => times(3, () => shot({ t: 1, body: 0.045, f: 7200, thump: 74, crack: 1, tail: 0.2, mech: 0.05 })), smg: () => times(4, () => shot({ t: 0.75, body: 0.034, f: 8200, thump: 88, crack: 0.95, tail: 0.13, mech: 0.035 })), escopeta: () => times(2, () => shot({ t: 1.5, body: 0.1, f: 5200, thump: 46, crack: 1.1, tail: 0.32, mech: 0 })), fuzil: () => times(4, () => shot({ t: 1.2, body: 0.055, f: 9000, thump: 62, crack: 1.5, tail: 0.27, mech: 0.045 })),
   sinal: () => [fin(mix(1.4, [nz(0.4, 0.05, 'lp', 2600, 0.8, 500), 0, 1.6], [tone(0.25, 210, 80, 24, 0.06)], [nz(1.3, 0.42, 'bp', 1500, 0.9, 4600, 0.04), 0.03, 0.7]), 0.8, 1.5)], taco: () => times(3, (i) => fin(mix(0.4, [modes(0.4, [[430 + i * 22, 1, 0.045], [1010, 0.7, 0.03], [1720, 0.5, 0.018], [2600, 0.3, 0.01]])], [nz(0.1, 0.02, 'lp', 900), 0, 1.2], [tone(0.2, 150, 70, 30, 0.05), 0, 0.8]), 0.85, 1.4)),

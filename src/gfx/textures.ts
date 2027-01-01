@@ -8,6 +8,7 @@ import { url } from '../core/assets.ts';
 import { APARELHO } from '../core/aparelho.ts';
 import { U } from './materials.ts';
 import { waterDetail } from './mar.ts';
+import { cobertura } from './nuvens.ts';
 import ATLAS from './atlas.json' with { type: 'json' };
 
 /** The canvas is emptied at once: Safari counts every one that is still about. */
@@ -28,6 +29,7 @@ export async function detailTexture(url: string, aniso: number, half: boolean): 
   }
   pores(out, R, R * R * 4 * 16);
   waterDetail(out, R);
+  cobertura(out, R);
   const t = new DataArrayTexture(out, R, R, 17); t.format = RGBAFormat; t.type = UnsignedByteType; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.colorSpace = NoColorSpace; t.needsUpdate = true; t.onUpdate = () => { (t.image as { data: unknown }).data = null; t.onUpdate = null; }; return t;
 }
 const JUNTA_V = `#version 300 es

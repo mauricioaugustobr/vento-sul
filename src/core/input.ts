@@ -35,7 +35,18 @@ export class Input {
     addEventListener('pointerup',soltar,true);
     addEventListener('pointercancel',soltar,true);
     addEventListener('keyup', (e) => this.lift(e.code)); addEventListener('blur', () => this.clear()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(); });
-    el.addEventListener('mousedown', (e) => { if (this.wantLock && !this.locked && !this.touch.on) { this.lock(); return; } this.device = 'teclado'; this.press('Mouse' + e.button); }); addEventListener('mouseup', (e) => this.lift('Mouse' + e.button)); el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Chromium may follow a tap with compatibility mouse events. They
+    // must neither hide the touch HUD nor pull a trigger on screen.
+    const fromTouch = (e: MouseEvent) =>
+      (e as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } | null }).sourceCapabilities?.firesTouchEvents;
+    el.addEventListener('mousedown', (e) => {
+      if (fromTouch(e)) return;
+      if (this.wantLock && !this.locked && !this.touch.on) { this.lock(); return; }
+      this.device = 'teclado';
+      this.press('Mouse' + e.button);
+    });
+    addEventListener('mouseup', (e) => { if (!fromTouch(e)) this.lift('Mouse' + e.button); });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
     /* a browser may refuse to keep the pointer, right after Esc for one: the view follows the mouse all the same */ addEventListener('mousemove', (e) => { if (!this.locked && (!this.wantLock || this.touch.on)) return; const m = 260, x = clamp(e.movementX, -m, m), y = clamp(e.movementY, -m, m); this.dx += x; this.dy += y; if (!this.locked) this.solto += Math.abs(x) + Math.abs(y); this.lastMove = performance.now(); }); el.addEventListener('wheel', (e) => { if (!this.enabled) return; this.hit.add(e.deltaY > 0 ? 'WheelDown' : 'WheelUp'); e.preventDefault(); }, { passive: false });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; if (this.locked) this.solto = 0; else this.clear(); this.onLock?.(this.locked); }); document.addEventListener('pointerlockerror', () => { this.locked = false; });
   }

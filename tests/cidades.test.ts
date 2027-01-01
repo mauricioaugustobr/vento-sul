@@ -1,5 +1,5 @@
 // Every city one can travel to: it is built whole, its places can be reached, its people and cars live, and one can arrive and leave.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { existsSync } from 'node:fs';
 import { grupos } from '../src/core/assets.ts';
 import { fresh, loadGame } from '../src/core/save.ts';
@@ -12,7 +12,7 @@ import { DESTINOS, destino, type Modo } from '../src/world/cidades/index.ts';
 import { PREFABS } from '../src/world/layout.ts';
 import { CIDADE } from '../src/world/map.ts';
 import { PREDIOS } from '../src/world/predios.ts';
-import { newGame, run } from './headless.ts';
+import { newGame as abrirJogo, run } from './headless.ts';
 import { MODEL } from '../src/physics/specs.ts';
 
 /** Check every destination, including quays that face north or east. */
@@ -46,6 +46,18 @@ function checkMarina(g: Game) {
 }
 
 const loja = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => loja.get(k) ?? null, setItem: (k: string, v: string) => { loja.set(k, v); }, removeItem: (k: string) => { loja.delete(k); } });
+// A full run (without CI shards) opens hundreds of independent worlds
+// in the same Rapier WASM instance. Match the browser's city teardown,
+// even if an assertion fails or the test visits several destinations.
+async function newGame(...args: Parameters<typeof abrirJogo>) {
+  const g = await abrirJogo(...args);
+  onTestFinished(() => {
+    g.mundo.fechar();
+    g.phys.ev.free();
+    g.phys.w.free();
+  });
+  return g;
+}
 /** A game that has just arrived. */
 async function chega(id: string, modo: Modo | '' = ''): Promise<Game> { const g = await newGame({}, 60, id), s = fresh(), z = g.lay.spots.zefa; g.spawnPlayer('teo', z.x, z.y, z.z, z.r); g.dir = new Director(g); s.cidade = id; s.chega = modo; s.money = 5000; if (modo === '') { s.x = z.x; s.y = z.y; s.z = z.z; } g.dir.load(s); return g; }
 
@@ -169,7 +181,6 @@ describe.skipIf(!minha('ouroalto'))('travelling', () => {
     g.update(1/30);
     g.input.tap('interagir',false);
     expect(g.mundo.bilhete?.ritmo).toBe(5);
-    g.mundo.fechar();
   });
   it('takes the car along on the road and brings it into the garage list', async () => {
     const g = await chega('ouroalto'), S = g.lay.spots.estrada, d = g.dir!; d.save.garage.push({ id: 'hum', c1: 0xa8291f, c2: 0x1c1c1e, kit: '', box: false }); const a = g.auto('hum', S.x, S.y + 0.2, S.z, S.r, { c1: 0xa8291f, c2: 0x1c1c1e, tag: 'meu' }); d.owned.set(0, a); g.garage.add(a); g.player.sitIn(a, 0); a.v.hp = 640; run(g, 0.5); expect(parte(g, 'saotelmo', 'estrada')).toBe(true); expect(g.player.auto).toBe(a);expect(g.mundo.bilhete).toBeUndefined();

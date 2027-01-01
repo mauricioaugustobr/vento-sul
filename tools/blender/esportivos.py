@@ -233,6 +233,11 @@ class Esportivo(CarroBR):
             # The side windows retract into the doors. Keep only the screen.
             glass=(np.rint(b.pbr[b.idx[::3],2]*255)==3)
             keep &= ~glass|(q<2.22+.24*x*x)
+            # The coupe's folded visors straddle the roof cut. Discard
+            # the whole fabric insert before fitting the open-car header.
+            if name.startswith('body'):
+                lining=np.isclose(b.pbr[b.idx[::3],0],.85,atol=.01)
+                keep &= ~(lining & (abs(x)>.14) & (q>2.22) & (q<2.39) & (z>1.176) & (z<1.217))
             if name.startswith('door'):
                 keep &= (z<.821+.041*(q-1.62))|(q<1.93)
             b=subset(b,np.repeat(keep,3))
@@ -243,7 +248,7 @@ class Esportivo(CarroBR):
             delta=translation if translation is not None else np.zeros(3)
             x,y,z=(b.pos+delta).T
             q=y+self.s['L']*.5
-            cut=2.20+.24*x*x
+            cut=spyder_sill(x)
             corner=(q>cut)&(q<2.56)&(z>.87)
             b.pos[corner,1]-=q[corner]-cut[corner]
             deck=.824+.042*(q-1.62)
@@ -256,11 +261,60 @@ class Esportivo(CarroBR):
         return super().mesh(name,b,extras,parent,translation,skin)
 
 
+def spyder_sill(x):
+    """Carry the last few centimetres of the frame into the A-pillars."""
+    turn=np.clip((np.abs(x)-.448)/.076,0.,1.)
+    return 2.20+.24*x*x-.054*turn**2
+
+
+def spyder_frame(b, lod, y):
+    """Rolled trailing edge and a glass-mounted mirror in the open cockpit."""
+    trim=Mat('15171b',.45)
+    rim=Mat('343942',.28,.68)
+    # Follow the same quadratic cut as the body. The upper and inner skins
+    # of the donor roof previously terminated at an uncapped plane.
+    rings=[]
+    for t in np.sin(np.linspace(-np.pi*.5,np.pi*.5,(37,23,13)[lod])):
+        x=.524*t
+        q=spyder_sill(x)
+        corner=max(0.,(abs(t)-.915)/.085)**2
+        top=1.254-.065*x*x-.033*t**8-.009*corner
+        low=top-.051-.009*t**6+.031*corner
+        section=[(-.019,top-.014),(-.009,top-.003),(.003,top),
+                 (.015,top-.004),(.023,top-.015),(.023,low+.011),
+                 (.015,low+.002),(-.001,low),(-.016,low+.008)]
+        rings.append([(x,y(q+d*(1.-.66*corner)),z) for d,z in (section if lod<2 else section[::2])])
+    kit.loft(b,rings,trim)
+    if lod==2:
+        return
+    # The rubber surround meets each A-pillar at the top of the glass.
+    for sd in (-1,1):
+        edge=[(.653,1.743,.810),(.636,1.794,.864),(.608,1.863,.941),
+              (.577,1.946,1.014),(.539,2.041,1.088),(.498,2.146,1.162),
+              (.478,2.204,1.199),(.479,2.248,1.204)]
+        b.tube([(sd*x,y(q+.009),z) for x,q,z in edge],.014,trim,8)
+        # Rounded outer corner and soft-touch trim on the cabin side.
+        pad=[(.592,1.946,1.004),(.562,2.052,1.078),(.527,2.153,1.136),
+             (.511,2.196,1.165),(.497,2.228,1.184),(.475,2.241,1.194),
+             (.449,2.242,1.209)]
+        b.tube([(sd*x,y(q),z) for x,q,z in pad],
+               [.011,.016,.022,.026,.027,.025,.013],trim,10)
+    if not lod:
+        b.tube([(r[4][0],r[4][1]+.001,r[4][2]-.002) for r in rings],.0028,rim,6)
+    # Anchor the stem to the new rail. Match the mirror material used by
+    # carkit so the normal cabin pass can project the rear traffic here.
+    b.box((0,y(2.221),1.22),(.052,.024,.029),trim,.006,2)
+    b.tube([(0,y(2.227),1.219),(0,y(2.236),1.197),(0,y(2.27),1.153)],.007,trim,8)
+    b.box((0,y(2.278),1.147),(.228,.032,.067),trim,.012,3 if not lod else 1)
+    b.box((0,y(2.295),1.147),(.207,.003,.048),Mat('cfd5da',.05,1.),.001)
+
+
 def tonneau(lod,sp):
     """Separate body-colour tonneau with a padded bulkhead and roll hoops."""
     b=Builder()
     y=lambda q:q-sp['L']*.5
     black=Mat('16181c',.52)
+    spyder_frame(b,lod,y)
     # Cover the roof well up to the rear boot lid.
     shell=[]
     for t in np.linspace(0,1,12 if not lod else 6):

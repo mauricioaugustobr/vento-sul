@@ -1,6 +1,8 @@
 // Anybody in the city: skeleton, health, what they hold, the vehicle they sit in and the ragdoll that takes over when they are knocked down.
 import { Matrix4 } from 'three';
-import { approach, clamp, damp, sat, wrapPi } from '../core/math.ts';
+import { approach, clamp, damp, sat, smooth, wrapPi } from '../core/math.ts';
+import { Apoio } from './apoio.ts';
+import { Umidade } from './umidade.ts';
 import type { Game } from '../game/game.ts';
 import type { Outfit } from '../gfx/crowd.ts';
 import { pinta } from '../gfx/camisas.ts';
@@ -29,17 +31,42 @@ export class Person {
   }
   /** The fan shirt this person has on (only the two heroes), or nothing. */ camisa = ''; estampa = ''; /** the garments of a hero, as files */ pecas: string[] = [];
   corte = 0; esmalte = 0;
+  readonly umidade = new Umidade();
   visual(corte: number, esmalte: number) {
     this.corte = corte; this.esmalte = this.id === 'teo' ? esmalte : 0;
     this.g.crowd.salao(this.slot, this.id, this.corte, this.esmalte);
   }
   /** Colours by clothing slot; the heroes also choose the garments (src/game/roupas.ts). */
-  wear(o: Outfit, pecas?: string[], camisa = '', estampa = camisa) { this.outfit = o; const C = this.g.crowd; if (this.slot < 0) return; C.dress(this.slot, this.def, o); if (this.corte || this.esmalte) C.salao(this.slot, this.id, this.corte, this.esmalte); this.camisa = camisa; this.estampa = estampa; if (pecas) { this.pecas = pecas; this.g.guarda.veste(this.slot, pecas); } if (estampa) { const n = this.id === 'nando' ? 1 : 0; pinta(n, estampa); C.estampa(this.slot, n); } }
+  wear(o: Outfit, pecas?: string[], camisa = '', estampa = camisa) {
+    this.outfit = o;
+    const C = this.g.crowd;
+    if (this.slot < 0) return;
+    C.dress(this.slot, this.def, o);
+    if (this.corte || this.esmalte) C.salao(this.slot, this.id, this.corte, this.esmalte);
+    this.camisa = camisa;
+    this.estampa = estampa;
+    if (pecas) {
+      if (this.pecas.join() !== pecas.join()) this.umidade.barra = this.umidade.tronco = 0;
+      this.pecas = pecas;
+      this.g.guarda.veste(this.slot, pecas);
+    }
+    if (estampa) {
+      const n = this.id === 'nando' ? 1 : 0;
+      pinta(n, estampa);
+      C.estampa(this.slot, n);
+    }
+  }
   place(x: number, y: number, z: number, yaw = this.yaw) { Object.assign(this.p, { x, y, z }); this.yaw = this.pyaw = yaw; this.lx = x; this.lz = z; this.v.x = this.v.y = this.v.z = 0; this.an.r.setRoot(x, y, z, yaw); }
   get down() { return !!this.rag || this.frozen; }
   /** Chest height point, for aiming and for cameras. */
   chest(o: Vec = { x: 0, y: 0, z: 0 }): Vec { const r = this.an.r.point(B.chest, 0, 0.05, 0.02, t3); o.x = r[0]; o.y = r[1]; o.z = r[2]; return o; }
   headPos(o: Vec = { x: 0, y: 0, z: 0 }): Vec { const r = this.an.r.point(B.head, 0, 0.1, 0.02, t3); o.x = r[0]; o.y = r[1]; o.z = r[2]; return o; }
+  /** The common lid pivot sits between the eyes. Keep chest/head hit points independent. */
+  eyePos(o: Vec): Vec {
+    const p = this.an.r.point(B.lids, 0, 0, 0, t3);
+    o.x = p[0]; o.y = p[1]; o.z = p[2];
+    return o;
+  }
   /** Point in front of the barrel of the gun being held. */
   muzzle(o: Vec, len = 0.3): Vec { heldMatrix(this.an.r, this.an.hold || 'pistola', HM); const e = HM.elements; o.x = e[12] + e[8] * len + e[4] * 0.05; o.y = e[13] + e[9] * len + e[5] * 0.05; o.z = e[14] + e[10] * len + e[6] * 0.05; return o; }
   fala: Fala | null = null;
@@ -67,14 +94,35 @@ export class Person {
   /** Advances the animation and hands the skeleton to the renderer. */
   tick(dt: number) {
     const an = this.an, r = an.r, g = this.g; this.age += dt; this.voz(dt); if (this.frozen || this.slot < 0) { this.held(); return; } const c = g.eye, d = (this.dist = Math.hypot(this.p.x - c.x, this.p.y - c.y, this.p.z - c.z)); this.stun = Math.max(0, this.stun - dt);
-    if (this.rag) { this.fromRag(dt); g.crowd.put(this.slot, r, an.expr); this.held(); return; } if (this.riseT > 0) this.riseT -= dt; an.far = d > 70;
+    this.umidade.atualizar(this, dt, d);
+    g.crowd.filme(this.slot, this.umidade);
+    if (this.rag) { this.fromRag(dt); g.crowd.put(this.slot, r, an.expr); this.held(); return; } if (this.riseT > 0) this.riseT -= dt; an.far = d > 70; an.detalhe = d < 18;
+    if (this !== g.player.me) {
+      const perto = d < 7 && !this.auto && !this.boarding && this.andar === null && an.body === 'pe' && !an.assento;
+      this.apoiar(perto ? smooth(7, 5, d) * smooth(3.2, 2.6, Math.hypot(this.v.x, this.v.z)) : 0, false);
+    }
     // people far away are animated less often
     this.acc += dt; const every = d > 90 ? 4 : d > 45 ? 2 : 1; if (++this.skip % every === 0) { const h = this.acc; this.acc = 0; if (this.boarding) this.climbIn(h); else if (this.auto) this.sit(h); else { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), turn = wrapPi(this.yaw - this.pyaw), yr = turn / Math.max(h, 1e-3), S = Math.sin(this.pyaw), C = Math.cos(this.pyaw), mx = this.p.x - this.lx, mz = this.p.z - this.lz; this.pyaw = this.yaw; this.lx = this.p.x; this.lz = this.p.z; const G = this.carried; an.moved = [(mx - G.x * h) * C - (mz - G.z * h) * S, (mx - G.x * h) * S + (mz - G.z * h) * C, turn]; an.limp = this.hp < this.max * 0.28 && !this.dead; an.update(h, this.v.x * k - this.v.z * s, this.v.x * s + this.v.z * k, clamp(yr, -6, 6)); } }
     if (this.boarding) { const b = this.boarding; b.a.seatRoot(b.seat, r); r.point(0, 0, 0, 0, t3); this.p.x = t3[0]; this.p.z = t3[2]; this.p.y = Math.max(this.p.y - dt * 3, b.a.p.y + b.into.gy * (b.into.t < 1 ? 1 : 0)); g.crowd.put(this.slot, r, an.expr); this.held(); return; } if (this.auto) this.auto.seatRoot(this.seat, r); else { r.setRoot(this.p.x, this.p.y, this.p.z, this.yaw); const q = this.giro; if (q) { r.rq[0] = q.x; r.rq[1] = q.y; r.rq[2] = q.z; r.rq[3] = q.w; } } if (this.auto) { this.p.x = r.root.x; this.p.y = r.root.y; this.p.z = r.root.z; } g.crowd.put(this.slot, r, an.expr); this.held();
   }
+  /** Use exactly one surface query per foot for a player, fewer for bystanders. */
+  apoiar(peso: number, jogador: boolean) {
+    if (peso <= 0) { this.an.piso = null; return; }
+    const piso = this.an.piso ??= new Apoio(this.g.phys, this.p, mask(0xffff, LAYER.world | LAYER.car));
+    piso.preparar(this.yaw, peso, jogador);
+  }
   private feet = [[0, 0, 0], [0, 0, 0]];
   private climbIn(h: number) { const b = this.boarding!, a = b.a, m = a.v.model, an = this.an, R = an.ride, s = a.seats[b.seat]; an.body = 'entra'; an.into = b.into; R.seat = s.p; R.steer = b.seat === 0 ? m.steer : undefined; R.bars = m.bars; R.pegs = m.pegs; R.crank = undefined; R.floor = m.floor; R.teto = TETO[a.id]; R.encosto = b.seat < 2 ? m.encosto : undefined; R.helm = m.helm; R.hands = undefined; R.turn = R.lean = R.tilt = 0; an.update(h, 0, 0, 0); this.lx = this.p.x; this.lz = this.p.z; }
-  private sit(h: number) { const a = this.auto!, m = a.v.model, an = this.an, R = an.ride, s = a.seats[this.seat]; an.body = s.body; R.seat = s.p; R.steer = this.seat === 0 ? m.steer ?? m.wheelpos ?? s.wheel : undefined; R.bars = m.bars; if (m.crank && this.seat === 0) { const k = a.v as Bike; R.pegs = k.pedals(this.feet); R.crank = k.crank; R.push = k.ctl.pitch > 0.2 && k.effort > 0.1 ? 1 : 0; R.foot = k.speedAbs < 0.6 && k.effort < 0.05 ? 1 : 0; } else { R.pegs = m.pegs; R.crank = undefined; } R.floor = m.floor; R.teto = TETO[a.id]; R.encosto = this.seat < 2 ? m.encosto : undefined; R.helm = m.helm; R.hands = m.hands; R.grip = m.grip; R.turn = a.steer; R.lean = a.leanG; R.tilt = a.tiltG; an.update(h, 0, 0, 0); }
+  private sit(h: number) { const a = this.auto!, m = a.v.model, an = this.an, R = an.ride, s = a.seats[this.seat]; an.body = s.body; R.seat = s.p; R.steer = this.seat === 0 ? m.steer ?? m.wheelpos ?? s.wheel : undefined; R.bars = m.bars; if (m.crank && this.seat === 0) { const k = a.v as Bike; R.pegs = k.pedals(this.feet); R.crank = k.crank; R.push = k.ctl.pitch > 0.2 && k.effort > 0.1 ? 1 : 0; R.foot = k.speedAbs < 0.6 && k.effort < 0.05 ? 1 : 0; } else { R.pegs = m.pegs; R.crank = undefined; } R.floor = m.floor; R.teto = TETO[a.id]; R.encosto = this.seat < 2 ? m.encosto : undefined; R.helm = m.helm; R.hands = m.hands; R.grip = m.grip; R.turn = a.steer; R.lean = a.leanG; R.tilt = a.tiltG;
+    // A passenger may turn towards the driver while they talk. Compare the
+    // seat-local points so body roll and distant map coordinates cancel out.
+    const driver = this.seat === 1 && a.kind === 'carro' && an.detalhe ? a.driver : null;
+    if (driver && !driver.boarding && !driver.down && (driver.talkT > 0 || this.talkT > 0)) {
+      const eyes = driver.an.r.P, seat = a.seats[0].p, alvo = an.companhia ??= [0, 0, 0];
+      for (let i = 0; i < 3; i++) alvo[i] = seat[i] - s.p[i] + eyes[B.lids * 3 + i];
+    } else an.companhia = null;
+    an.update(h, 0, 0, 0);
+  }
 
   /** What they wear on the head, a model of its own: the hats of the Guerreiro. */
   chapeu = ''; private hat = -1; private hatId = ''; /** a dress that hides the body from the neck down, a model of its own as well: the petticoats of the Parafusos */ veste = ''; private saia = -1; private saiaId = '';

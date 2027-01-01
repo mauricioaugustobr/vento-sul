@@ -51,6 +51,22 @@ it('Start fecha a pausa sem abri-la de novo no mesmo quadro', () => {
 });
 
 describe('mouse', () => {
+  it('o clique de compatibilidade de um toque não esconde os controles nem vira um disparo', () => {
+    I.device = 'toque';
+    I.touch.on = true;
+    const tap = { button: 0, sourceCapabilities: { firesTouchEvents: true } };
+    manda(tela, 'mousedown', tap);
+    manda(janela, 'mouseup', tap);
+    expect(I.device).toBe('toque');
+    expect(I.hits('pularcena')).toBe(false);
+    manda(tela, 'mousedown', { button: 0, sourceCapabilities: { firesTouchEvents: false } });
+    expect(I.device).toBe('teclado');
+    expect(I.held('pularcena')).toBe(true);
+    manda(janela, 'mouseup', tap);
+    expect(I.held('pularcena')).toBe(true);
+    manda(janela, 'mouseup', { button: 0 });
+    expect(I.held('pularcena')).toBe(false);
+  });
   it('quem chega de viagem recebe o mouse, sem nunca ter visto a tela de título', () => { P.clear(); expect(I.wantLock, 'o jogo quer o mouse').toBe(true); expect(I.locked, 'o botão de desembarcar já prende o ponteiro').toBe(true); expect(pedidos).toBe(1); move(100); expect(gira()).toBeCloseTo(0.22); });
   it('se o navegador negar na chegada, o primeiro clique na tela prende o ponteiro', () => { concede = false; P.clear(); expect(I.locked).toBe(false); concede = true; clica(); expect(I.locked).toBe(true); move(-100); expect(gira()).toBeCloseTo(-0.22); });
   it('enquanto o navegador não prende o ponteiro, a câmera segue o mouse assim mesmo, e o jogo sabe que ele está solto', () => { concede = false; P.clear(); move(100); expect(gira()).toBeCloseTo(0.22); expect(I.solto).toBe(100); move(-40, 30); expect(gira()).toBeCloseTo(-0.088); expect(I.solto).toBe(170); concede = true; clica(); expect(I.solto, 'preso, acabou').toBe(0); });

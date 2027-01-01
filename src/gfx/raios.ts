@@ -1,7 +1,7 @@
 // Lightning: a channel that breaks and splits on its way down, a hot thread inside a blue glow. A faint leader feels its way to the ground, then two to four strokes run through the same path.
 import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type ShaderMaterialParameters } from 'three';
 import { COMMON } from './glsl.ts';
-import { make } from './materials.ts';
+import { make, U } from './materials.ts';
 
 const VERT = /* glsl */ `
 ${COMMON}
@@ -24,6 +24,7 @@ export class Raios {
   /** Down it comes on x, y, z, out of clouds at the height of alto. */
   cai(x: number, y: number, z: number, alto = 430 + rnd() * 120, forca = 1) {
     if (this.vivos.length > 2) this.vivos.shift(); const S: Trecho[] = [], a = rnd() * 6.28, r = 60 + rnd() * 150, P = torto([x + Math.cos(a) * r, alto, z + Math.sin(a) * r], [x, y, z], 6, 0.19), n = P.length - 1, H = alto - y;
+    U.uLightning.value.fromArray(P[0]);
     const poe = (Q: [number, number, number][], w0: number, w1: number, k0: number, k1: number) => { for (let i = 1; i < Q.length; i++) { const t = i / (Q.length - 1), u = (alto - Q[i][1]) / H; S.push({ a: Q[i - 1], b: Q[i], w: w0 + (w1 - w0) * t, k: (k0 + (k1 - k0) * t) * Math.min(1, u * 5 + 0.05), u }); } };
     poe(P, 0.42, 0.34, 1, 1); const galhos = 3 + ((rnd() * 4) | 0);
     for (let i = 0; i < galhos; i++) { const j = ((0.12 + 0.66 * rnd()) * n) | 0, p = P[j], q = P[Math.min(n, j + 2)], l = (p[1] - y) * (0.25 + 0.45 * rnd()), e = rnd() * 6.28, f = 0.35 + rnd() * 0.75, dx = (q[0] - p[0]) * 0.5 + Math.cos(e) * l * f, dz = (q[2] - p[2]) * 0.5 + Math.sin(e) * l * f, G = torto(p, [p[0] + dx, Math.max(y + 6, p[1] - l), p[2] + dz], 4, 0.21), k = 0.16 + rnd() * 0.3; poe(G, 0.24, 0.06, k, 0.02); if (rnd() < 0.55) { const o = G[(G.length * (0.3 + rnd() * 0.3)) | 0], v = l * 0.35, h = rnd() * 6.28; poe(torto(o, [o[0] + Math.cos(h) * v, Math.max(y + 8, o[1] - v * 0.8), o[2] + Math.sin(h) * v], 3, 0.22), 0.14, 0.04, k * 0.6, 0.01); } }

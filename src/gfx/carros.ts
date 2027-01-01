@@ -5,6 +5,7 @@ import { url } from '../core/assets.ts';
 import { LOD, type PoolItem, type Slots, type SlotSize } from './batch.ts';
 import type { Fleet, Look } from './fleet.ts';
 import { parseGLB, type Geo, type Malha } from './glb.ts';
+import { prepararCabines } from './parabrisa.ts';
 
 interface Slot { id: string; keys: string[]; last: number }
 type Load = (id: string, full?: boolean) => Promise<Geo[]>;
@@ -84,6 +85,7 @@ export class CarDetails {
     try {
       if (!solid.some(p => p.g.name === 'body' && p.g.lod === 1) ||
           (full && !solid.some(p => p.g.name === 'body' && p.g.lod === 0))) throw new Error('sem carroceria');
+      prepararCabines(solid, clear);
       f.body.pool.replace!(i, solid);
       f.glass.pool.replace?.(i, clear);
     } catch (e) {

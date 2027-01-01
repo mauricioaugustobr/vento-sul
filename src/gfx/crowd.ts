@@ -1,6 +1,7 @@
 // All characters in one multi-draw: bone dual quaternions and outfit colours come from a float texture with one row per person.
 import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Camera, type Material } from 'three';
-import { COLS, ROW, RigDef, type Rig } from '../actors/rig.ts';
+import { COLS, FILM, ROW, RigDef, type Rig } from '../actors/rig.ts';
+import type { Umidade } from '../actors/umidade.ts';
 import { BatchBase, GeoPool, LOD, PASS, STATS, planes } from './batch.ts';
 import type { Geo, Malha } from './glb.ts';
 import { U } from './materials.ts';
@@ -15,7 +16,18 @@ export class Crowd extends BatchBase {
     this.data = new Float32Array(ROW * cap * 4); this.tex = new DataTexture(this.data, ROW, cap, RGBAFormat, FloatType); this.tex.minFilter = this.tex.magFilter = NearestFilter; this.tex.needsUpdate = true; U.uBones.value = this.tex; this.lods = new Array(cap).fill(null); this.pos = new Float32Array(cap * 3); this.vis = new Uint8Array(cap); for (let i = cap - 1; i >= 0; i--) this.free.push(i);
   }
   get left() { return this.free.length; }
-  alloc(id: string): number { const i = this.free.pop(); if (i === undefined) return -1; const I = this.pool.ids; this.lods[i] = [0, 1, 2].map((l) => I.get(id + '/body.' + l) ?? I.get(id + '/body.1')).filter((g): g is number => g !== undefined); this.vis[i] = 1; this.top = Math.max(this.top, i + 1); this.dress(i, this.defs.get(id)!); return i; }
+  alloc(id: string): number {
+    const i = this.free.pop();
+    if (i === undefined) return -1;
+    const I = this.pool.ids;
+    this.lods[i] = [0, 1, 2].map((l) => I.get(id + '/body.' + l) ?? I.get(id + '/body.1')).filter((g): g is number => g !== undefined);
+    this.vis[i] = 1;
+    this.top = Math.max(this.top, i + 1);
+    const offset = (i * ROW + FILM) * 4;
+    this.data.fill(0, offset, offset + 4);
+    this.dress(i, this.defs.get(id)!);
+    return i;
+  }
   /** Which painted shirt the top shows: a layer of the shirt texture, or none. Call it after dress(). */
   estampa(i: number, camada: number) { this.data[(i * ROW + COLS + 2) * 4 + 3] = 2 + camada; }
   /** The spare alpha of hair / eyes selects a hairstyle and enamel without
@@ -27,6 +39,15 @@ export class Crowd extends BatchBase {
     this.data[k + 27] = id === 'teo' ? 1 + esmalte : 1;
   }
   /** told when a row becomes free */ solta: (i: number) => void = () => {};
+  // Independent of the seven outfit alphas used by expression, nail polish
+  // and shirt prints. Mirrors copy this texel along with the skeleton.
+  filme(i: number, wet: Umidade) {
+    const k = (i * ROW + FILM) * 4;
+    this.data[k] = wet.barra;
+    this.data[k + 1] = wet.tronco;
+    this.data[k + 2] = wet.rosto;
+    this.data[k + 3] = wet.cabelo;
+  }
   release(i: number) { if (i < 0 || !this.lods[i]) return; this.solta(i); this.lods[i] = null; this.vis[i] = 0; this.free.push(i); }
   /** Colours of skin, hair, top, bottom, shoes, accessories and eyes (kinds 10..16); `o` overrides the model's own as 0xRRGGBB. */
   dress(i: number, d: RigDef, o: Outfit = {}) { for (let s = 0; s < 7; s++) { const c = o[s + 10], k = (i * ROW + COLS + s) * 4, v = c === undefined ? d.slots[s] : [(c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]; for (let j = 0; j < 3; j++) this.data[k + j] = lin(v[j]); this.data[k + 3] = 1; } }

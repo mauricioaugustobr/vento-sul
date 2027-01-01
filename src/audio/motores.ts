@@ -2,6 +2,9 @@
 // ressonâncias são ajustes de jogo, não medições de motores de fábrica.
 import { ESPORTIVOS } from '../physics/esportivos.ts';
 
+/** Cadência de referência da textura do coletor, em combustões por segundo. */
+export const PULSOS_POR_SEGUNDO = 144;
+
 type Familia = 'aspirado' | 'multivalvulas' | 'turbo' | 'diesel' | 'turbodiesel' | 'boxer' | 'carburado' | 'eletrico';
 export interface MotorBR {
   familia: Familia; litros: number; cyl: number; idle: number; red: number;
@@ -10,6 +13,8 @@ export interface MotorBR {
   /** Brilho das pulsações. */ tone: number;
   /** Relação de giros do segundo rotor na síntese de um elétrico de dois motores. */
   rotor2?: number;
+  /** Ordem de chegada aos dois coletores de escape. */
+  bancadas?: 'alternadas' | 'cruzadas';
 }
 
 /** Mesmas notas de rotação na síntese e na reprodução. O elétrico não tem lenta. */
@@ -155,4 +160,7 @@ for (const {id, motor, litros, cyl, red, m, hp} of ESPORTIVOS) {
   const aspereza=tipo==='boxer'?.48:tipo==='turbo'?.21:.35;
   const timbre=red/7900*Math.sqrt(6/cyl);
   MOTORES[id]=perfil(tipo,litros,cyl,idle,red,escape,admissao,aspereza,timbre);
+  if (cyl >= 8 || id === 'sp19') {
+    MOTORES[id].bancadas = cyl === 8 && red < 8000 ? 'cruzadas' : 'alternadas';
+  }
 }

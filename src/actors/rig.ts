@@ -4,14 +4,31 @@ import type { Geo } from '../gfx/glb.ts';
 
 export const B = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, jaw: 5, lids: 6, browL: 7, clavL: 8, armL: 9, foreL: 10, handL: 11, fingL: 12, fin2L: 13, thumbL: 14, clavR: 15, armR: 16, foreR: 17, handR: 18, fingR: 19, fin2R: 20, thumbR: 21, thighL: 22, shinL: 23, footL: 24, toeL: 25, thighR: 26, shinR: 27, footR: 28, toeR: 29, hair: 30, eyeL: 31, eyeR: 32, lipL: 33, lipR: 34, lipU: 35, browR: 36, idxL: 37, idx2L: 38, idxR: 39, idx2R: 40, twFL: 41, twFR: 42, twAL: 43, twAR: 44 };
 /** Bones, first texel of the seven outfit colours, texel of the root position and size, texels per person. */
-export const NB = 45, COLS = 90, ROOT = 97, ROW = 98;
+export const NB = 45, COLS = 90, ROOT = 97, FILM = 98, ROW = 99;
 export type Arr = Float32Array | number[];
 
 export class RigDef {
+  /** Distance from the femur to the front of the clothed thigh, in metres. */
+  readonly coxa: number;
   id: string; h: number; female: boolean; /** walks on four legs: the front ones bend like legs, not like arms */ quadro: boolean; J: number[][]; par: number[]; off = new Float32Array(NB * 3); rest = new Float32Array(NB * 3); slots: number[][] = []; top: string; /** leg and arm segment lengths, ankle height */ L1: number; L2: number; A1: number; A2: number; ank: number; hipY: number; thighY: number; /** displacement of a smile, a raised lip and a raised brow, metres */ smile: number[][]; /** outermost points of the head with hair and hat, seen from the head joint: what must fit under the roof of a car */ casco: number[][]; /** where the lips meet in the middle of the face, seen from the head joint: height, depth, and how far forward they come */ boca: [number, number, number];
   constructor(id: string, g: Geo) {
     const e = g.ex; this.id = id; this.h = e.h; this.female = !!e.f; this.quadro = e.top === 'pelo'; this.J = (e.bones as string[]).map((n) => e.joints[n]); this.par = e.parent; this.top = e.top; const h = this.h; for (let i = 0; i < NB; i++) for (let k = 0; k < 3; k++) { this.rest[i * 3 + k] = this.J[i][k] * h; this.off[i * 3 + k] = (this.J[i][k] - (i ? this.J[this.par[i]][k] : 0)) * h; }
     const len = (a: number) => Math.hypot(this.off[a * 3], this.off[a * 3 + 1], this.off[a * 3 + 2]); this.L1 = len(B.shinL); this.L2 = len(B.footL); this.A1 = len(B.foreL); this.A2 = len(B.handL); this.ank = this.rest[B.footL * 3 + 1]; this.hipY = this.rest[1]; this.thighY = this.rest[B.thighL * 3 + 1]; for (let s = 10; s < 17; s++) this.slots.push(e.slots[s] ?? [0.5, 0.5, 0.5]); this.smile = (e.smile as number[][]).map((v) => v.map((q) => q / 1000)); this.casco = this.outer(g); this.boca = this.labios(g);
+    this.coxa = this.frenteDaCoxa(g);
+  }
+  /** Sample once per model. The heroes wear separate meshes, so their
+   * uncovered rigs use the thickness of their default jeans at this point. */
+  private frenteDaCoxa(g: Geo) {
+    const p = g.pos, j = g.joints, a = B.thighL * 3, b = B.shinL * 3;
+    let radius = 0;
+    if (j && !this.quadro) for (let i = 0; i < p.length / 3; i++) {
+      if (j[i * 4] !== B.thighL) continue;
+      const u = (this.rest[a + 1] - p[i * 3 + 1] * this.h) / this.L1;
+      if (u < .46 || u > .67) continue;
+      const z = this.rest[a + 2] + this.off[b + 2] * u;
+      radius = Math.max(radius, p[i * 3 + 2] * this.h - z);
+    }
+    return radius > .06 ? Math.min(.146, radius) : this.h * (this.female ? .109 : .115);
   }
   /** Measured on the skin, because every face has its own mouth. */
   private labios(g: Geo): [number, number, number] {
@@ -69,7 +86,14 @@ export class Rig {
   /** Points the hand along a (forward) with u towards the thumb: the pose of a held tool or gun. */
   hand(side: number, ax: number, ay: number, az: number, ux: number, uy: number, uz: number) {
     const s = side ? -1 : 1, k = ux * ax + uy * ay + uz * az; ux -= ax * k; uy -= ay * k; uz -= az * k; const l = Math.hypot(ux, uy, uz) || 1; ux /= l; uy /= l; uz /= l; const nx = uy * az - uz * ay, ny = uz * ax - ux * az, nz = ux * ay - uy * ax; // rest: fingers D=(s*.545,-.839,0), thumb (0,0,1), side N = thumb x D
-    const X = [0.839, s * 0.545, 0], D = [s * 0.545, -0.839, 0], c = (r: number) => [nx * X[r] + ux * (r === 2 ? 1 : 0) + ax * D[r], ny * X[r] + uy * (r === 2 ? 1 : 0) + ay * D[r], nz * X[r] + uz * (r === 2 ? 1 : 0) + az * D[r]], a = c(0), b = c(1), e = c(2), i = side ? B.handR : B.handL; qCols(this.W, i * 4, a[0], a[1], a[2], b[0], b[1], b[2], e[0], e[1], e[2]); this.fingers(side);
+    // Expand the three columns directly. Drivers and passengers use both
+    // hands every frame and do not need to allocate temporary vectors.
+    const kx = .839, ky = s * .545;
+    qCols(this.W, (side ? B.handR : B.handL) * 4,
+      nx * kx + ax * ky, ny * kx + ay * ky, nz * kx + az * ky,
+      nx * ky - ax * kx, ny * ky - ay * kx, nz * ky - az * kx,
+      ux, uy, uz);
+    this.fingers(side);
   }
   /** Refreshes the fingers after the hand has been moved. */
   fingers(side: number) { const b = side ? B.fingR : B.fingL, i = side ? B.idxR : B.idxL; this.bone(b); this.bone(b + 1); this.bone(b + 2); this.bone(i); this.bone(i + 1); }

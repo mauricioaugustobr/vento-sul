@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --testTimeout 120000 --hookTimeout 120000"
+    "test": "vitest run --exclude \"**/.cache/**\" --testTimeout 120000 --hookTimeout 120000"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

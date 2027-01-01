@@ -1,5 +1,6 @@
 // Shader library. Every surface in the game shares the same light, shadow, fog and sky code.
 // Radiometric convention: light colours are irradiance divided by pi.
+import { CHUVA_VIDRO } from './parabrisa.ts';
 
 // Large world translations lose precision once the projection compresses
 // view-space depth. Subtract the eye first, in metres, on every layer.
@@ -12,6 +13,9 @@ vec4 worldClip(vec3 p){
 export const COMMON = /* glsl */ `
 #define PI 3.14159265
 uniform vec3 uSun, uSunC, uZen, uHor, uGlow, uAmbT, uAmbS, uAmbB, uCam;
+uniform vec3 uSolar;
+uniform float uRainRate; // active precipitation, independent of water left on surfaces
+uniform vec4 uSkyShift; // world offset of low and high cloud decks in metres
 uniform vec4 uAtm;   // fog density, fog height falloff, wetness, night
 uniform vec4 uDive;  // underwater scattering and extinction
 uniform vec4 uApg; uniform float uApgK; // part of town without electricity: centre and half size, how dark
@@ -22,14 +26,23 @@ float h11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 toLin(vec3 c){ return c*(c*(c*.305306011+.682171111)+.012522878); }
 vec3 skyCol(vec3 d){
-  float y=clamp(d.y,0.,1.), h=exp(-y*6.3), s=dot(d,uSun);
-  vec3 c=mix(uZen,uHor,h*.92+.08*(1.-y));
-  float low=(1.-smoothstep(.08,.47,uSun.y))*(1.-uAtm.w);
-  // Warm light stays near the sun. The opposite horizon keeps the cooler
-  // shadow of the earth instead of taking on the same orange tint.
-  float facing=smoothstep(-.9,.65,s);
-  c+=uGlow*(pow(max(s,0.),6.)*(.13+.19*low)*(h+.25)+pow(max(s,0.),48.)*.41);
-  c=mix(c,c*vec3(.63,.79,1.09)+uZen*.18,low*(1.-facing)*(.45+.55*h));
+  float y=clamp(d.y,0.,1.), s=clamp(dot(d,uSolar),-1.,1.);
+  float clear=1.-smoothstep(.00042,.00142,uAtm.x);
+  float low=(1.-smoothstep(.045,.43,uSolar.y))*smoothstep(-.20,.015,uSolar.y);
+  // Air close to the horizon is pale. The sky is deepest at right
+  // angles to the sun. Here and on the hills we evaluate the same light.
+  float h=exp(-y*mix(3.6,6.7,clear));
+  float scatter=(.82+.18*s*s)*clear+(1.-clear);
+  vec3 c=mix(uZen*scatter,uHor,h*.84+.16*(1.-y));
+  float facing=smoothstep(-.88,.70,s);
+  float f=max(s,0.);
+  float halo=1./(1.+(1.-f)*38.);
+  c+=uGlow*(f*f*f*(.067+.27*low)*(h+.36)+halo*halo*.41);
+  c=mix(c,c*vec3(.49,.73,1.14)+uZen*.23,low*(1.-facing)*(.45+.55*h));
+  // In twilight, the last band of direct light sits above the
+  // blue-grey shadow of the earth opposite the sunset.
+  float belt=low*clear*(1.-facing)*(1.-smoothstep(.04,.22,abs(y-.135)));
+  c+=vec3(.115,.028,.038)*belt;
   return c;
 }
 vec3 skyRef(vec3 d,float r){ // reflection lookup: sky above, soft city and ground below
@@ -64,17 +77,20 @@ vec3 applyFog(vec3 c,vec3 p){
   vec3 v=normalize(p-uCam); float f=fogAmt(p); v.y=abs(v.y)*.6+.015; return min(max(vec3(0.),mix(c,skyCol(normalize(v)),clamp(f,0.,1.))),vec3(4e3)); } // nothing invalid may reach the picture: the bloom would spread it as a coloured glow
 `;
 
-// Project the eye and the sunlight onto the same wind-driven cloud deck.
-// The bias in elevation compresses the distant horizon without a division by zero.
+// Project the sky, road shadows and reflections onto the same weather
+// field in continuous world coordinates. Thin air fades the distant bank.
 const CLOUDS = /* glsl */ `
 uniform vec4 uCloud; // coverage, density, brightness, flash
+const float skyScale=1./15700.;
+float deckRay(float y){return inversesqrt(y*y+.0036);}
 vec2 cloudUV(vec3 origin,vec3 dir){
-  vec2 p=origin.xz+dir.xz*(max(1150.-origin.y,0.)/(max(dir.y,0.)+.071));
-  return p*.000063-uWind.xy*(uTime*.00042);
+  float lengthToDeck=max(1280.-origin.y,0.)/max(dir.y,.062);
+  return (origin.xz+uSkyShift.xy+dir.xz*lengthToDeck)*skyScale;
 }
-float cloudBody(vec2 p){ return textureLod(uDet,vec3(p,1.),2.).b; }
+float cloudBody(vec2 p){ return textureLod(uDet,vec3(p,1.),1.).a; }
+float cloudBase(){return .727-.452*uCloud.x;}
 float cloudCover(float density){
-  return smoothstep(.625-.397*uCloud.x,.785-.375*uCloud.x,density);
+  return smoothstep(-.056,.104,density-cloudBase());
 }
 `;
 
@@ -90,6 +106,7 @@ uniform vec4 uSL[NSL]; uniform vec4 uSLD[NSL]; uniform vec3 uSLC[NSL];
 #endif
 #ifdef ENVMAP
 uniform samplerCube uEnv;
+uniform vec3 uProbeOrigin;
 #endif
 uniform highp sampler2DArray uDet;
 ${CLOUDS}
@@ -121,7 +138,15 @@ float shadow(vec3 P,vec3 N){
 #endif
   vec3 p=(uSM0*vec4(P+o*.07,1.)).xyz, q=abs(p-.5)*2.; float m=uHL.w>0.?1.:max(q.x,q.y), a=1., b=1.;
 #ifdef SKIN
-  if(m<.98) a=.38*pcf(uS0,p,uSh.x*2.1)+.62*pcf(uS0,p,uSh.x*4.8); // light scatters under the skin: soft edges on faces
+  if(m<.98){
+    // The bilinear tent's weights assume a one-texel pitch. Scaling its
+    // pitch made the taps jump when a cheek crossed a shadow texel.
+    // A second, fixed ring broadens the penumbra without that jump.
+    vec2 dx=vec2(1.28,.54)*uSh.x, dy=vec2(-dx.y,dx.x);
+    float ring=textureLod(uS0,vec3(p.xy+dx,p.z),0.)+textureLod(uS0,vec3(p.xy-dx,p.z),0.)
+      +textureLod(uS0,vec3(p.xy+dy,p.z),0.)+textureLod(uS0,vec3(p.xy-dy,p.z),0.);
+    a=.64*pcf(uS0,p,uSh.x)+.09*ring;
+  }
 #else
   if(m<.98) a=pcf(uS0,p,uSh.x);
 #endif
@@ -130,7 +155,8 @@ float shadow(vec3 P,vec3 N){
   // Only direct light passes through clouds. Keep the moon, lamps and bounce light intact.
   if(sun>0. && uAtm.w<.98){
     float cover=cloudCover(cloudBody(cloudUV(P,uSun)));
-    sun*=1.-cover*(.25+.36*uCloud.y)*(1.-uAtm.w)*smoothstep(.025,.16,uSun.y);
+    sun*=1.-cover*(.40+.29*uCloud.y)*(1.-uAtm.w)*smoothstep(.025,.16,uSun.y)
+        *(1.-smoothstep(1160.,1820.,P.y));
   }
   return sun;
 #elif defined(CACHED_SHADE) && !defined(PROBE)
@@ -179,7 +205,7 @@ vec3 polished(vec3 P,vec3 R,float rough,float blur){
   float horizon=smoothstep(-.045-rough*.2,.025+rough*.23,R.y);
   c=mix(c,uAmbB*.49+uAmbS*.095,(1.-horizon)*sharp);
   if(R.y>.012&&sharp>0.){
-    float bank=textureLod(uDet,vec3(cloudUV(P,R),1.),2.+blur*3.).b;
+    float bank=textureLod(uDet,vec3(cloudUV(P,R),1.),1.+blur*3.).a;
     float cover=mix(cloudCover(bank),bank,blur);
     vec3 lit=uAmbT*.87+uSunC*(.18+.23*max(dot(R,uSun),0.));
     vec3 cloud=mix(lit,uAmbS*.85,uCloud.y*.73)*uCloud.z;
@@ -267,8 +293,24 @@ vec3 shade(Surf s,vec3 P){
   // Down-facing overhangs receive less skylight. Keep small facets on the
   // shaded side legible with the ambient sky, also on devices without maps.
   float ao=clamp(s.ao,0.,1.);
-  float skyLight=.82+.18*u+.075*dot(N.xz,uSun.xz);
-  am*=mix(skyLight,1.,uAtm.w);
+  float skyLight=.69+.30*u+.13*dot(N.xz,uSolar.xz);
+  float diffuseDay=(1.-uAtm.w)*(1.-.72*smoothstep(.51,1.,uCloud.x));
+  am*=mix(.95,skyLight,diffuseDay);
+  // A vertical wall sees cool sky and the sunlit ground at once. The
+  // warm component drops with the sun and in overcast weather.
+  am+=uAmbB*(.17*(1.-abs(N.y))*max(uSolar.y,0.)*diffuseDay);
+#ifdef ENVMAP
+  // The broadest probe levels carry the local colour of a facade, a
+  // tree canopy or the underside of a bridge. Do not feed the result
+  // back into the reflection pass, nor project it across the entire town.
+  vec3 local=P-uProbeOrigin;
+  float nearProbe=(1.-smoothstep(36.,1764.,dot(local,local)))*(1.-ins);
+  if(nearProbe>.001){
+    vec3 irradiance=textureLod(uEnv,N,5.42).rgb;
+    vec3 bounce=clamp(irradiance,am*.23,am*1.61+vec3(.012));
+    am=mix(am,bounce,nearProbe*(.28+.14*(1.-sh*nl)));
+  }
+#endif
   am=mix(am,uInA*(.70+.42*u),ins);
 #ifdef SKIN
   // Diffuse skylight reaches the shaded cheek. Couple the fill to the
@@ -355,7 +397,27 @@ vec3 shade(Surf s,vec3 P){
   for(int i=0;i<NPL;i++){ vec4 p=uPL[i]; if(p.w<=0.) continue; vec3 L=p.xyz-P; float d2=dot(L,L), q=d2/(p.w*p.w); if(q>=1.) continue; float f=1.-q*q; c+=punct(s,D,F0,V,normalize(L),uPLC[i]*f*f/(1.+d2)); }
 #endif
 #if NSL>0
-  for(int i=0;i<NSL;i++){ vec4 p=uSL[i]; if(p.w<=0.) continue; vec3 L=p.xyz-P; float d2=dot(L,L), q=d2/(p.w*p.w); if(q>=1.) continue; L*=inversesqrt(d2); float ca=dot(-L,uSLD[i].xyz), k=smoothstep(uSLD[i].w,uSLD[i].w+.16,ca); if(k<=0.) continue; float f=1.-q; c+=punct(s,D,F0,V,L,uSLC[i]*k*k*f*f*1.25/(5.+d2*.06)); }
+  for(int i=0;i<NSL;i++){
+    vec4 p=uSL[i]; if(p.w<=0.) continue;
+    vec3 L=p.xyz-P;
+    float d2=dot(L,L), q=d2/(p.w*p.w);
+    if(q>=1.||d2<.00001) continue;
+    L*=inversesqrt(d2);
+    vec4 cone=uSLD[i];
+    float ca=dot(-L,cone.xyz), outer=abs(cone.w);
+    float k=smoothstep(outer,outer+.16,ca);
+    if(k<=0.) continue;
+    // Road beams open out sideways, fading just above the dipped axis.
+    // The shoulder follows the pitch of the car on hills. Other sources
+    // (torches, police searchlights) keep their circular cross section.
+    if(cone.w<0.){
+      float elevation=-L.y-ca*cone.y;
+      float cutoff=1.-smoothstep(.013,.098,elevation);
+      k*=cutoff*(.87+.55*smoothstep(.913,.998,ca));
+    }
+    float f=1.-q;
+    c+=punct(s,D,F0,V,L,uSLC[i]*k*k*f*f*1.25/(5.+d2*.06));
+  }
 #endif
   return c+s.e;
 }
@@ -400,7 +462,7 @@ ${ASAS}
 attribute vec4 _pbr; attribute vec4 acol;
 varying vec3 vP,vN,vLp,vLn,vLv; varying vec4 vC,vB; flat varying float vK; flat varying vec3 vC1,vC2; flat varying float vS; flat varying mat3 vR;
 #ifdef SKIN
-centroid varying vec2 vU; flat varying float vL; flat varying vec4 vExpr;
+centroid varying vec2 vU; flat varying float vL; flat varying vec4 vExpr, vFilm;
 #endif
 uniform vec3 uC1,uC2; uniform float uState;
 #ifdef SKIN
@@ -420,6 +482,9 @@ uniform highp sampler2D uDent; // crash dents: xyz in local space, w = depth
 #endif
 void main(){
   vec3 pos=position, nor=normal; mat4 M=modelMatrix; float st=uState; vC1=uC1; vC2=uC2;
+#ifdef CAR
+  vec2 vehicle=vec2(0.);
+#endif
 #ifdef SKIN
   int row=int(indice()+.5); M=mat4(1.);
   // Edit the locks in bind space. The original bone still swings the ponytail.
@@ -456,9 +521,23 @@ void main(){
       }
     }
   }
+  // A broad cheek lobe softens coarse triangulation in grazing light.
+  // Blend only over the malar surface, keeping the lids, nose and lip edge.
+  if(abs(_pbr.z*255.-10.)<.5&&pos.y>1.56&&pos.y<1.66&&pos.z>.065){
+    float side=abs(pos.x);
+    float cheek=smoothstep(.018,.034,side)*(1.-smoothstep(.062,.079,side));
+    cheek*=smoothstep(1.56,1.59,pos.y)*(1.-smoothstep(1.635,1.655,pos.y));
+    vec3 broad=normalize(vec3(pos.x*1.53,(pos.y-1.635)*.70,pos.z-.027));
+    nor=normalize(mix(nor,broad,.53*cheek*smoothstep(.55,.9,dot(nor,broad))));
+  }
   if(abs(uSemC.w-float(row))<.5&&naCabeca(skinIndex.x)&&skinWeight.x>.3) pos=uSemC.xyz; vec4 ro=skin(row,pos,nor); M[3].xyz=ro.xyz; st=ro.w<0.?1.:0.; vU=uv; vL=floor(_pbr.w*255.+.5);
 #elif defined(USE_BATCHING)
-  float bi=indice(); mat4 I=getBatchingMatrix(bi); float md=I[0].w, dr=I[1].w; I[0].w=0.; I[1].w=0.; M=M*I;
+  float bi=indice(); mat4 I=getBatchingMatrix(bi); float md=I[0].w, dr=I[1].w;
+  #ifdef CAR
+  vehicle=vec2(md,I[2].w);
+  I[2].w=0.;
+  #endif
+  I[0].w=0.; I[1].w=0.; M=M*I;
   #ifdef DENT
   if(dr>.5){ int r=int(dr)-1; for(int k=0;k<6;k++){ vec4 q=texelFetch(uDent,ivec2(k,r),0); if(q.w<=0.) continue; float d=distance(pos,q.xyz), w=smoothstep(.95,.05,d); vec3 c=vec3(0.,q.y,q.z*.35)-q.xyz; pos+=normalize(c)*q.w*w*(.75+.5*h11(floor(position.x*9.)+floor(position.y*11.)*3.+floor(position.z*7.)*7.)); } }
   #else
@@ -472,6 +551,7 @@ void main(){
 #ifdef SKIN
   vC1=vK<16.5?texelFetch(uBones,ivec2(90+int(vK-9.5),row),0).rgb:vec3(.5); vC2=texelFetch(uBones,ivec2(vK<10.5?91:95,row),0).rgb; // own tint; second one is the hair colour on skin and the accent colour on clothes
   vExpr=vec4(texelFetch(uBones,ivec2(90,row),0).a,texelFetch(uBones,ivec2(93,row),0).a,texelFetch(uBones,ivec2(94,row),0).a,texelFetch(uBones,ivec2(95,row),0).a)-1.;
+  vFilm=texelFetch(uBones,ivec2(98,row),0);
   if(abs(vK-10.)<.5) vB.w=texelFetch(uBones,ivec2(96,row),0).a-1.;
   if(abs(vK-48.)<.5){
     // Shadow cast by the upper lid stays above the eye as the iris turns.
@@ -492,7 +572,40 @@ void main(){
   if(vK>26.5&&vK<27.5){ float w=uWind.z*(.5+.5*uWind.w), fl=_pbr.w>.55?1.:0.; vec3 o=M[3].xyz, d=dot(nor,vec3(.31,.2,.93))<0.?-nor:nor; // both faces of a sheet move the same way; flags swing more towards the free end
     pos+=d*mix(sin(uTime*4.+dot(pos,vec3(2.1,.7,1.7))+o.x)*.05*_pbr.w,sin(uTime*6.5-abs(pos.x)*3.1+pos.y*.9+o.x)*.085*clamp(abs(pos.x)*.6,0.,1.4),fl)*w; }
 #endif
-  vec4 w=M*vec4(pos,1.); vP=w.xyz; vN=R*nor; vLp=position; vLn=normal; vLv=pos-(transpose(R)*(uCam-M[3].xyz))/s2; vR=R/sqrt(s2);
+#ifdef CAR
+  // Wheel assets are scaled to width on X and radius on Y and Z.
+  // Use the inverse transpose for their normals (including calipers).
+  // vLv, used for parallax in buildings, carries the per-part finish here.
+  vLv=vec3(vehicle,position.y-min(0.,vehicle.y));
+  #ifndef GLASS
+  if(vehicle.x>.5&&vehicle.y>=2.){
+    if(vK==52.&&distance(uCam,M[3].xyz)<6.5) pos=vec3(0.);
+    vLv.y-=2.;
+  }
+  #endif
+  if(s2<.8){
+    float rr=max(dot(R[1],R[1]),1e-6);
+    nor*=vec3(rr/max(s2,1e-6),1.,1.);
+    if(vehicle.x<-.5){
+      // Keep the patch facing down as the wheel rolls. Expand rubber
+      // at the cheeks and clamp the tread at the solver's contact level.
+      vec2 vertical=vec2(R[1].y,R[2].y);
+      vertical/=max(length(vertical),.0001);
+      float down=-dot(pos.yz,vertical);
+      vLv.z=-down;
+      if(down>.69&&vehicle.x<-1.&&_pbr.y<.45&&_pbr.x>.58){
+        float press=-vehicle.x-1., side=smoothstep(.69,.925,down);
+        bool flatTyre=press>.1;
+        float target=flatTyre?min(.82,down):min(1.,down+press*side);
+        pos.yz+=vertical*(down-target);
+        pos.x*=1.+side*(flatTyre?.22:press*1.7);
+      }
+    }
+  }
+#else
+  vLv=pos-(transpose(R)*(uCam-M[3].xyz))/s2;
+#endif
+  vec4 w=M*vec4(pos,1.); vP=w.xyz; vN=R*nor; vLp=position; vLn=normal; vR=R/sqrt(s2);
 #ifdef SKIN
   // The crowd's model matrix carries only translation. Iris parallax and
   // lighting need the rotation of the eye itself, including head and gaze.
@@ -501,6 +614,11 @@ void main(){
     mat3 K=mat3(0.,q.z,-q.y, -q.z,0.,q.x, q.y,-q.x,0.);
     vR=mat3(1.)+2.*K*(K+mat3(q.w));
     if(st>.5) vR=(mat3(1.)-2.*outerProduct(uEsp.xyz,uEsp.xyz))*vR;
+    // The cornea turns under the lids. Their shadow and warm corners stay
+    // in the frame of the head, even in a mirror and during a sideways glance.
+    vec4 head=texelFetch(uBones,ivec2(8,row),0);
+    vec3 en=st>.5?reflect(nor,uEsp.xyz):nor;
+    vLn=en+2.*cross(head.xyz,cross(head.xyz,en)-head.w*en);
   }
 #endif
   // Subtract the camera before adding local detail. At highway distances
@@ -515,7 +633,7 @@ ${COMMON}
 ${LIGHT}
 varying vec3 vP,vN,vLp,vLn,vLv; varying vec4 vC,vB; flat varying float vK; flat varying vec3 vC1,vC2; flat varying float vS; flat varying mat3 vR;
 #ifdef SKIN
-centroid varying vec2 vU; flat varying float vL; flat varying vec4 vExpr; uniform highp sampler2DArray uTA,uTB,uTC; // colour + tint mask or opacity; normal xy, shade, second mask
+centroid varying vec2 vU; flat varying float vL; flat varying vec4 vExpr, vFilm; uniform highp sampler2DArray uTA,uTB,uTC; // colour + tint mask or opacity; normal xy, shade, second mask
 // Clothing coordinates follow the undeformed body. Cylinder wraps meet on
 // the back and the two sleeves have their own grain. Keep the derivatives
 // continuous when repeating one tile within the shared driver sheet.
@@ -559,8 +677,50 @@ uniform vec4 uFlash; // rgb tint and amount (hit feedback, ghosts)
 float bit(float s,float b){ return mod(floor(s/b),2.); }
 #ifdef CAR
 uniform vec4 uPainel;
+#ifndef GLASS
+uniform highp sampler2D uRearView;
+uniform float uRearOn;
+#endif
 #endif
 bool is(float k){ return abs(vK-k)<.5; }
+${CHUVA_VIDRO}
+#if defined(CAR) && !defined(GLASS)
+// Unit wheel in part coordinates, X along the axle. The tyre, metal lip,
+// machined face and recessed barrel keep their original baked materials.
+void roda(inout Surf s,float dist) {
+  float r=length(vLp.yz);
+  float roll=smoothstep(4.,32.,vLv.y);
+  float dirt=floor(vS/64.)/3.;
+  s.ao*=1.-.25*smoothstep(.28,.95,vLv.z);
+  if(s.m<.3&&s.r>.68&&r>.63){
+    float shoulder=smoothstep(.88,.992,r);
+    s.a=mix(s.a,vec3(.116,.083,.054),dirt*(.5+.3*shoulder));
+    s.r=mix(.71,.84,shoulder);
+#if SHQ>0
+    // Blur only the pattern as the wheel turns. No motion-dependent
+    // transparency and no discontinuity at the polar seam.
+    float px=length(fwidth(vLp));
+    float detail=(1.-smoothstep(.014,.078,px))*(1.-smoothstep(4.,9.,dist));
+    if(detail>.005){
+      float a=atan(vLp.z,vLp.y);
+      float sectors=a*8.912677+abs(vLp.x)*1.42+step(0.,vLp.x)*.5;
+      float groove=1.-smoothstep(.032,.111,abs(fract(sectors)-.5));
+      float ring=cos(r*124.);
+      float ribs=cos(a*56.)*(.5+.5*cos(a*8.))*smoothstep(.81,.86,r);
+      float turn=detail*(1.-roll);
+      float cut=groove*shoulder*turn;
+      s.a*=1.+(1.-shoulder)*(.115*ring*detail+.18*ribs*turn)-.51*cut;
+      s.ao*=1.-.26*cut;
+      s.r=clamp(s.r+.078*cut+.031*ring*detail,.55,1.);
+    }
+#endif
+  }else if(s.m>.5){
+    // A rotating spoke flashes less rapidly as its highlight broadens.
+    s.r=min(.81,s.r+.09*roll+.12*dirt);
+    s.a*=1.-.19*dirt;
+  }
+}
+#endif
 #if defined(CAR) && SHQ>0
 // Local projection keeps the water on each panel when a door opens.
 // Limit individual drops to close views and fade below one pixel.
@@ -950,16 +1110,41 @@ void main(){
   } else
 #endif
 #ifdef CAR
+#ifndef GLASS
+  if(vK==51.&&vLv.x>.5){
+    // The driver gets three crops of one rear view, including traffic.
+    // Positive model X is on the driver's left: the mounting coordinates
+    // already reverse the image. From outside, use the surface reflection.
+    vec2 uv=vB.xy*2.-1.;
+    float side=vB.w>.75?1.:vB.w<.25?-1.:0.;
+    vec3 ray=vec3(uv.x*(side==0.?.42:.32)+side*.36,uv.y*(side==0.?.107:.21)-.04,-1.);
+    vec3 dir=normalize(mix(normalize(vR*ray),reflect(-V,N),smoothstep(1.65,2.8,dist)));
+    vec3 mirror;
+    if(uRearOn>.5&&dist<2.45)
+      mirror=textureLod(uRearView,.5+ray.xy/vec2(1.5,.5),0.).rgb;
+    else mirror=polished(vP,dir,.045,.024);
+    float edge=1.-.21*smoothstep(.84,1.,max(abs(uv.x),abs(uv.y)));
+    gl_FragColor=vec4(applyFog(mirror*vec3(.69,.76,.8)*edge,vP),1.);
+    return;
+  }
+  if(vLv.x<-.5) roda(s,dist);
+  else
+#endif
   if(vK<2.5&&vK>.5){
     // Door meshes have their own origins. Use panel slope to keep the shading continuous.
     float sky=smoothstep(-.35,.36,ln.y);
-    // The upper two state bits are accumulated dirt. Fresh paint and
-    // cars cleaned by heavy rain must remain completely free of mud.
-    float dl=floor(vS/64.)/3., dirt=0.;
+    // Continuous accumulation rides with the transform. The two state
+    // bits are still the fallback for props and the tyres' simpler pass.
+    float dl=vLv.x>.5?clamp(vLv.x-1.,0.,1.):floor(vS/64.)/3., dirt=0.;
     if(dl>0.&&vB.w<=.25){
-      float w=det(vLp.xz*.7+vLp.yy*.3,5.).b;
-      float splash=w+(1.-smoothstep(.1,.75,vLp.y))*.34;
-      dirt=smoothstep(1.02-dl*.8,1.3-dl*.8,splash)*smoothstep(0.,.62,dl);
+      float sill=1.-smoothstep(.12,.82,vLv.z);
+      vec2 panel=vec2(vLp.x+vLp.z,vLv.z);
+      float w=det(panel*vec2(.53,1.17),5.).b;
+#if SHQ>0
+      if(dist<12.) w+=.39*(det(panel*vec2(2.75,3.28),6.).b-.5)*(1.-smoothstep(6.,12.,dist));
+#endif
+      float splash=w+sill*.42+.14*(1.-s.ao);
+      dirt=smoothstep(1.-dl*.78,1.26-dl*.78,splash)*smoothstep(0.,.5,dl);
     }
     vec3 pigment=s.a*(vK<1.5?vC1:vC2);
     float value=max(pigment.r,max(pigment.g,pigment.b));
@@ -970,7 +1155,7 @@ void main(){
     // A pearlescent base coat loses chroma towards the edge of a panel.
     float edge=1.-smoothstep(.12,.75,abs(dot(s.n,V)));
     pigment=mix(pigment,vec3(value)*vec3(.69,.78,.86),.09*edge);
-    s.a=mix(pigment,vec3(.16,.12,.08),dirt*.75);
+    s.a=mix(pigment,vec3(.16,.12,.08)*(1.-.38*uAtm.z),dirt*.8);
     s.ao*=.69+.31*sky;
     s.cc=coat*(1.+.13*uAtm.z);
     s.r=mix(clamp(s.r+.062*(1.-sky)+.072*(1.-dk),.265,.94),.84,dirt);
@@ -1003,14 +1188,15 @@ void main(){
   }
   else if(vK<3.5&&vK>2.5){ s.a=vec3(.009,.014,.017); s.r=.11; s.cc=.22; }
   else if(vK<9.5&&vK>3.5){
-    float bl=step(.5,fract(uTime*1.5));
     vec3 e=vec3(0.);
     s.r=.145; s.cc=.57;
-    if(vK<4.5) e=vec3(1.,.93,.78)*bit(vS,1.)*9.;
+    if(vK<4.5) e=(vLv.y>.5?vec3(.93,.985,1.03):vec3(1.,.82,.55))*bit(vS,1.)*9.;
     else if(vK<5.5) e=vec3(1.,.022,.013)*(bit(vS,1.)*1.14+bit(vS,2.)*5.);
     else if(vK<6.5) e=vec3(1.,.026,.012)*bit(vS,2.)*6.;
-    else if(vK<7.5) e=vec3(1.,.42,.03)*bit(vS,4.)*bl*6.;
-    else if(vK<8.5) e=vec3(1.,.42,.03)*bit(vS,8.)*bl*6.;
+    // Auto.tick already gates each indicator. A second clock here could
+    // cancel an entire flash or chop one flash in two.
+    else if(vK<7.5) e=vec3(1.,.34,.016)*bit(vS,4.)*6.;
+    else if(vK<8.5) e=vec3(1.,.34,.016)*bit(vS,8.)*6.;
     else e=vec3(1.)*bit(vS,16.)*4.;
     float groove=vLp.y*480.;
     float ribs=cos(groove)*(1.-smoothstep(.55,2.8,fwidth(groove)));
@@ -1018,16 +1204,24 @@ void main(){
     s.e=e*(.35+.65*s.a/max(max(s.a.r,s.a.g),max(s.a.b,.02)))*(1.+.13*ribs);
   }
   else if(vK>17.5&&vK<19.5){ float ph=fract(uTime*1.7+(vK>18.5?.5:0.)), f=step(ph,.5)*step(.3,fract(ph*8.)); s.e=(vK<18.5?vec3(1.,.55,.05):vec3(.12,.45,1.))*f*bit(vS,32.)*14.; }
+  else if(is(25.)&&vLv.x>.5){
+    // Cabin lamps and green navigation lights run on the vehicle's own
+    // circuit. They keep working when the district loses mains power.
+    s.e=s.a*bit(vS,1.)*mix(5.,10.,uAtm.w);
+  }
   else
 #endif
 #ifdef SKIN
+  // For a skinned mesh vLv is already camera-relative. Skin pores and
+  // corneal parallax must survive well beyond the first kilometres of road.
+  V=normalize(-vLv);
   float al=1.; vec4 tc=texture(uTA,vec3(vU,vL)), tn=texture(uTB,vec3(vU,vL)); vec2 nt=tn.rg*2.-1.; s.ao*=tn.b; bool hair=vK>10.5&&vK<11.5, eye=vK>15.5&&vK<16.5;
   bool bicho=vK>39.5; /* animals: 40 a short coat, 41 what is wet (eyes, nose), 42 anything else; their colour is in the corners */
   if(abs(vK-43.)<.5){
     // The green plane separates skin from hair, beard and iris.
     float skin=tn.g;
     s.a=tc.rgb; s.trans=.76*skin; s.r=mix(.80,.65,skin);
-    gC=skin*clamp(length(fwidth(N))/max(length(fwidth(vP)),1e-5)*.0125-.12,0.,1.);
+    gC=skin*clamp(length(fwidth(N))/max(length(fwidth(vLv)),1e-5)*.0125-.12,0.,1.);
     gO=skin*step(.68,vU.y)*step(.425,vU.x)*.54;
   } else if(abs(vK-48.)<.5){
     // Physical eyelids occlude the turning cornea. Keep the corners shaded.
@@ -1059,55 +1253,87 @@ void main(){
     // very dark skin still returns light: a lift that fades out towards the middle tones
     s.a*=1.+.42*(1.-smoothstep(.012,.085,dot(s.a,vec3(.3,.6,.1))))*(1.-beard);
     s.a*=1.-.27*smoothstep(.20,.52,dot(s.a,vec3(.3,.6,.1)))*(1.-beard); // fair skin is still darker than a white shirt
-    gC=clamp(length(fwidth(N))/max(length(fwidth(vP)),1e-5)*.0125-.12,0.,1.);
+    gC=clamp(length(fwidth(N))/max(length(fwidth(vLv)),1e-5)*.0125-.12,0.,1.);
     gO=smoothstep(.073,.085,abs(vLp.x))*smoothstep(1.595,1.615,vLp.y)*(1.-smoothstep(1.69,1.71,vLp.y))*step(vLp.z,.055);
-    float rain=uAtm.z*(1.-inside(vP));
+    // The neck is part of the swappable top, the jaw part of the head.
+    // Between these independent atlases, feather towards a common skin
+    // finish in bind space. Preserve the chin, lips and the ear shells.
+    float throat=(1.-smoothstep(.029,.061,abs(vLp.y-1.565)))*
+      (1.-smoothstep(.082,.116,vLp.z))*(1.-smoothstep(.058,.081,abs(vLp.x)));
+    float belowJaw=smoothstep(.036,.099,vLp.z)*(1.-smoothstep(1.56,1.60,vLp.y));
+    s.ao=mix(s.ao,.91-.21*belowJaw,.95*throat);
+    s.r=mix(s.r,.557,throat);
+    nt*=1.-.87*throat;
+    gC*=1.-.90*throat;
+    float rain=mix(mix(vFilm.x,vFilm.y,smoothstep(.76,1.06,vLp.y)),vFilm.z,smoothstep(1.32,1.52,vLp.y));
     float film=clamp(.84*s.r+.165-.042*gC,.435,.77);
     s.r=mix(film-.064*rain,.95,beard);
     float w=1.-smoothstep(.9,3.6,dist);
     if(w>0.){
       // Pores keep their size, whatever room a face or a neck has on its sheet: two octaves are blended by how large a tile comes out on the body.
-      float lado=sqrt(length(cross(dFdx(vP),dFdy(vP)))/max(abs(dFdx(vU).x*dFdy(vU).y-dFdx(vU).y*dFdy(vU).x),1e-12))/25., oit=clamp(log2(lado/.0125),0.,3.99), oi=floor(oit);
+      vec3 pixel=fwidth(vLv);
+      float lado=sqrt(length(cross(dFdx(vLv),dFdy(vLv)))/max(abs(dFdx(vU).x*dFdy(vU).y-dFdx(vU).y*dFdy(vU).x),1e-12))/25., oit=clamp(log2(lado/.0125),0.,3.99), oi=floor(oit);
       vec4 pores=mix(texture(uDet,vec3(vU*25.*exp2(oi),16.)),texture(uDet,vec3(vU*25.*exp2(oi+1.),16.)),smoothstep(.2,.8,oit-oi));
       float blush=texture(uDet,vec3(vU*9.,16.)).a-.5;
       // Dedicated cast sheets (layers 23..31) already bake regional 1024px pores & cavity; keep a fine micro-grain complement.
       float heroSheet=step(22.5,vL)*step(vL,31.5);
       float skin=w*(1.-beard);
-      nt+=(pores.rg*2.-1.)*mix(.40,.16,heroSheet)*skin;
+      vec3 fp=vLp-vec3(0.,1.655,.123);
+      float faceFront=smoothstep(-.015,.012,fp.z)*smoothstep(-.10,-.07,fp.y)*skin;
+      // Remove the repeating embossed stripe from the main cast's forehead.
+      // Keep the lower-frequency colour and occlusion of each person's lines.
+      float brow=smoothstep(.016,.032,fp.y)*(1.-smoothstep(.061,.083,fp.y));
+      nt*=1.-.87*brow*faceFront*heroSheet;
+      nt+=(pores.rg*2.-1.)*mix(.40,.19+.13*brow,heroSheet)*skin;
       s.r=clamp(s.r+(.60-pores.b)*mix(.24,.12,heroSheet)*skin,.385,1.);
       s.a*=(1.+(pores.b-.62)*mix(.19,.08,heroSheet)*skin)*(1.+blush*skin*vec3(.045,-.042,-.040));
       // Real-time expression-driven micro-wrinkles & emotional flush in bind-pose head coordinates.
-      vec3 fp=vLp-vec3(0.,1.655,.123);
-      float faceFront=smoothstep(-.015,.012,fp.z)*smoothstep(-.10,-.07,fp.y)*skin;
       if(faceFront>.01){
         float fr=clamp(vExpr.y,0.,1.), su=clamp(-vExpr.y,0.,1.), sm=clamp(vExpr.x,0.,1.), fl=clamp(vExpr.w,0.,1.);
+        // Differentiate the drier outer cheeks, nose, lips and perspiration.
+        // All masks follow the undeformed face, not the camera or the world.
+        float ax=abs(fp.x);
+        float bridge=(1.-smoothstep(.008,.020,ax))*smoothstep(-.049,-.034,fp.y)*(1.-smoothstep(.013,.034,fp.y));
+        float lips=(1.-smoothstep(.019,.029,ax))*(1.-smoothstep(.006,.015,abs(fp.y+.068-.17*ax)));
+        float sheen=bridge+.51*brow*(1.-smoothstep(.021,.052,ax));
+        float filmLight=.064*sheen+.081*lips+fl*.036*(.44+sheen);
+        s.r=clamp(s.r-faceFront*filmLight,.34,1.);
+        // Fine droplets break up a continuous rain film on exposed cheeks.
+        if(rain>.02){
+          vec2 cell=fp.xy*vec2(211.,187.);
+          float seed=h21(floor(cell));
+          vec2 bead=fract(cell)-.5-(fract(seed*vec2(29.1,47.6))-.5)*.49;
+          float occ=(1.-smoothstep(.0008,.0024,length(pixel)))*smoothstep(.43,.84,seed);
+          float wet=faceFront*rain*occ*(1.-smoothstep(.013,.05,dot(bead,bead)));
+          nt+=bead*wet*1.3;
+          s.r=max(.24,s.r-.21*wet);
+        }
         if(fr>.02){
           // Subtle glabella "11" vertical frown furrows between the brows.
           float gx=abs(fp.x)-.0062;
           float gMask=exp(-gx*gx/.000014)*exp(-pow(abs(fp.y-.019)/.009,2.))*faceFront;
           float w11=sin(fp.x*480.);
-          nt.y+=w11*fr*gMask*.16;
+          nt.y+=w11*fr*gMask*.087;
           s.ao*=1.-.10*fr*gMask*max(-w11,0.);
         }
         if(su>.02){
           // Delicate, natural horizontal forehead creases when raising brows (never loud stripes!).
           float fhMask=exp(-pow(abs(fp.x)/.030,2.))*exp(-pow(abs(fp.y-.045)/.013,2.))*faceFront;
-          float wl=sin(fp.y*460.+cos(fp.x*60.)*.9);
-          nt.x+=wl*su*fhMask*.075;
+          float wl=sin(fp.y*568.+cos(fp.x*75.)*.9+.25*sin(fp.x*145.));
+          nt.x+=wl*su*fhMask*.052;
           s.ao*=1.-.035*su*fhMask*max(-wl,0.);
         }
         if(sm>.02){
           // Subtle Duchenne crow's feet at outer eye corners + natural nasolabial smile crease.
           vec2 cf=vec2(abs(fp.x)-.048,fp.y+.003);
           float cfMask=exp(-dot(cf/vec2(.011,.010),cf/vec2(.011,.010)))*faceFront;
-          float ang=atan(cf.y,max(cf.x,.001));
-          float cr=sin(ang*14.);
-          nt.x+=cr*sm*cfMask*.11;
+          float cr=sin(cf.y*1190.+cf.x*195.+.27*sin(cf.x*290.));
+          nt.x+=cr*sm*cfMask*.072;
           s.ao*=1.-.05*sm*cfMask*max(-cr,0.);
           float nlD=abs(fp.x)-(.019+.42*max(-.034-fp.y,0.));
           float nlMask=exp(-nlD*nlD/.000012)*(1.-smoothstep(-.038,-.028,fp.y))*smoothstep(-.076,-.055,fp.y)*faceFront;
-          nt.y+=sign(fp.x)*sm*nlMask*.13;
-          s.ao*=1.-.08*sm*nlMask;
+          nt.y+=sign(fp.x)*sm*nlMask*clamp(nlD*320.,-1.,1.)*.083;
+          s.ao*=1.-.068*sm*nlMask;
         }
         if(fl>.02){
           // Subtle hemoglobin blush on cheekbones & ears during strong emotion.
@@ -1150,7 +1376,7 @@ void main(){
       vec2 q=normalize(tc.gb*2.-1.+1e-4);
       float an=.5*atan(q.y,q.x);
       vec2 d=vec2(cos(an),sin(an));
-      vec3 p1=dFdx(vP), p2=dFdy(vP);
+      vec3 p1=dFdx(vLv), p2=dFdy(vLv);
       vec2 u1=dFdx(vU), u2=dFdy(vU);
       vec3 W=(p1*u2.y-p2*u1.y)*d.x+(p2*u1.x-p1*u2.x)*d.y;
       float wl=length(W);
@@ -1161,9 +1387,8 @@ void main(){
     }
     if(hair){
       s.r=clamp(vB.x+.19,.43,.89); s.m=.18; s.a*=1.09;
-      float wetHair=uAtm.z*(1.-inside(vP));
-      s.r*=1.-.21*wetHair;
-      s.a*=1.-.18*wetHair;
+      s.r*=1.-.27*vFilm.w;
+      s.a*=1.-.26*vFilm.w;
       // Close-up fibres follow the crown in the unposed mesh, so they don't
       // drift when the head turns. Fade before the strands become subpixel.
       if(st&&dist<3.&&vB.x<.6){
@@ -1183,7 +1408,7 @@ void main(){
   }
   else if(vK>18.5&&vK<19.5){
     // Upper incisors use their ivory vertex tint and mouth occlusion, no atlas.
-    s.a=vec3(.60,.565,.50); s.ao=vC.a*.8; nt=vec2(0.);
+    s.a=vec3(.74,.705,.65); s.ao=vC.a*.87; nt=vec2(0.);
   }
   else if(eye){
     // Where the iris lies on the sheet, the same for everybody; p: from its middle to its rim = 1, left and up on the face.
@@ -1204,11 +1429,15 @@ void main(){
     s.cc=1.; nt=vec2(0.);
     // Dynamic cast shadow from the upper lid (deepens as the eyelid blinks or squints); natural warm sclera.
     float lidSh=clamp(vExpr.z,0.,1.);
-    s.a*=mix(vec3(1.),vec3(.24,.19,.18),smoothstep(.04-.20*lidSh,.48-.16*lidSh,ln.y));
+    s.a*=mix(vec3(1.),vec3(.28,.23,.21),smoothstep(.075-.22*lidSh,.46-.18*lidSh,ln.y));
     s.a*=mix(vec3(.68,.55,.52),vec3(1.),smoothstep(-.62,-.20,ln.y));
     s.a*=mix(vec3(.80,.58,.54),vec3(1.),max(ti.a,1.-smoothstep(.46,.92,abs(ln.x))));
-    s.a*=mix(vec3(.92,.89,.86),vec3(1.26,1.18,1.10),ti.a);
-    s.ao=mix(.38,1.,s.ao)*.95;
+    s.a*=mix(vec3(.99,.955,.93),vec3(1.31,1.23,1.15),ti.a);
+    // Keep a sliver of skylight reflected along the lower rim, attenuated
+    // as the lids meet. The upper lid shades the cornea as well as the iris.
+    float rim=(1.-smoothstep(.018,.10,abs(ln.y+.265-.135*ln.x*ln.x)))*(1.-smoothstep(.32,.80,abs(ln.x)));
+    s.e=mix(uAmbT,uInA,inside(vP))*(.087*rim*perto*(1.-lidSh));
+    s.ao=mix(.42,1.,s.ao)*(.99-.23*lidSh);
   }
   else {
     if(vK>17.5&&vK<18.5&&vC2.x>1.5) s.a=dicoCloth(floor(vC.b*3.984+.5));
@@ -1224,23 +1453,30 @@ void main(){
     float fine=1.-smoothstep(.001,.011,length(fwidth(q.xy)));
     s.a*=1.+.31*(d.b-.5)*weave;
     nt+=(d.rg*2.-1.)*.175*weave*fine;
-    float wetFabric=uAtm.z*(1.-inside(vP))*step(s.m,.5);
-    s.a*=1.-.24*wetFabric;
-    s.r=mix(s.r,.62,.54*wetFabric);
+    // The water stain follows the fabric, not the camera or ground. The
+    // hem, upper garment, face and hair each dry at a different rate.
+    float stain=mix(vFilm.x,vFilm.y,smoothstep(.76,1.07,vLp.y+.067*(d.b-.5)));
+    float wetFabric=clamp(stain*(1.+weave*.26*(d.b-.5)),0.,1.)*step(s.m,.5);
+    s.a*=1.-.385*wetFabric;
+    s.r=mix(s.r,min(s.r,.47),.72*wetFabric);
     // Woven cloth scatters light along its outline. No sheen on buckles,
     // exposed skin or printed details smaller than a pixel.
     float rim=pow(clamp(1.-dot(N,V),0.,1.),3.);
     vec3 thread=mix(s.a,vec3(dot(s.a,vec3(.25,.65,.1))),.38);
     s.e=thread*mix(uAmbT,uInA,inside(vP))*rim*weave*s.ao*(.38-.22*wetFabric);
   }
-  if(vK<17.5||vK>18.5) s.a*=max(vC.rgb,0.); if(!eye&&!bicho) s.n=nmap(N,vP,vU,nt*(1.05-.25*length(nt)));
+  if(vK<17.5||vK>18.5) s.a*=max(vC.rgb,0.); if(!eye&&!bicho) s.n=nmap(N,vLv,vU,nt*(1.05-.25*length(nt)));
 #else
   { if(is(1.)||is(21.)) s.a*=vC1; else if(is(2.)||is(22.)) s.a*=vC2; else if(is(25.)){ s.e=mix(vC.rgb*uAtm.w*11.,vC.rgb*uInA*5.,inside(vP))*luz(vP.xz)*(1.-vB.w); } else if(is(26.)){ s.e=mix(vC.rgb*uAtm.w*1.2,vC.rgb*uInA*1.7,inside(vP))*luz(vP.xz); } else if(is(28.)){ s.e=vC.rgb*(8.+4.*sin(uTime*23.+vLp.y*30.)); } else if(is(27.)){ s.a*=s.m>.5?vC2:vC1; s.m=0.; s.trans=.45; float w=smoothstep(9.,2.,dist); if(w>0.){ vec4 q=cube(vLp,ln,T,B); s.a*=1.+.34*(det(q.xy*9.,15.).b-.5)*w; } } else if(is(3.)){ s.a*=.2; s.r=.07; } else if(is(36.)){ s.a*=mix(vec3(.77,.75,.68),vC1,.42); s.r=.35; } else if(is(24.)&&vB.w>.2){ vec4 d=wood(vLp,vB.w); s.a*=.62+.72*d.z; s.r=clamp(s.r+.2*(.5-d.w),.2,1.); } else if(is(24.)||is(29.)||is(30.)){ vec4 q=cube(vLp,ln,T,B); vec3 d=det(q.xy*.7,vK>29.5?7.:vK>28.5?8.:9.); s.a*=.55+.75*d.b; }
 #ifdef PROP
     else if(vK<30.5&&dist<40.&&s.m<.5){ vec4 q=cube(vLp,ln,T,B); vec3 d=det(q.xy*.9,6.); s.a*=.86+.28*mix(.5,d.b,dk); s.r=clamp(s.r+.12*(d.b-.5),.05,1.); }
 #endif
   }
-  float w=wetness(N,vP,s.ao)*(1.-inside(vP)); s.r=mix(s.r,.10,w*.75*(1.-s.m)); s.a*=1.-w*.35*step(s.cc,.5);
+  float w=wetness(N,vP,s.ao)*(1.-inside(vP));
+#ifdef CAR
+  if(vLv.x<-.5) w*=.54;
+#endif
+  s.r=mix(s.r,.10,w*.75*(1.-s.m)); s.a*=1.-w*.35*step(s.cc,.5);
 #endif
   vec3 c=shade(s,vP);
 #ifdef SKIN
@@ -1262,6 +1498,7 @@ void main(){
 #ifdef GLASS
   // The vehicle state carries the lights and dirt. Only the back face sees the cabin.
   bool dentro=!gl_FrontFacing, clearPane=vB.w>.5; // clear lamp covers and building windows
+  bool frontPane=vLv.x>.5&&vB.w>.17&&!clearPane;
   vec3 pane=N;
 #if SHQ>0
   if(!dentro&&!clearPane&&uAtm.z>.04&&dist<10.) pane=drops(N,ln,uAtm.z*(1.-smoothstep(4.,10.,dist)));
@@ -1274,8 +1511,10 @@ void main(){
     g+=uSunC*pow(max(dot(R,uSun),0.),830.)*shadow(vP,N)*18.;
     if(!clearPane) g=g*vec3(.86,.97,1.)+uAmbS*.095;
   }
-  float al=clearPane?min(fr+.07,1.):mix(dentro?.20:.35,1.,fr);
-  gl_FragColor=vec4(applyFog(g*(fr/al),vP),al);
+  float al=clearPane?min(fr+.07,1.):mix(dentro?(frontPane?.10:.20):.35,1.,fr);
+  vec3 paneLight=g*(fr/al);
+  if(!clearPane&&vLv.x>.5) chuvaVidro(paneLight,al,dist,frontPane);
+  gl_FragColor=vec4(applyFog(paneLight,vP),al);
 #endif
 }`;
 
@@ -1284,16 +1523,35 @@ const FOLHAS = /* glsl */ `
 bool eFolha(float k){ return (k>22.5&&k<23.5)||k>37.5; }
 vec2 folhaUV(vec2 u,float k){ return vec2(u.x,k>37.5?(2.+u.y)/3.:u.y*(2./3.)); }
 `;
+// A travelling front shared by tree crowns, grass and the distant turf.
+// The second band drifts through the first, rather than rolling as one sheet.
+const FOLIAGE_GUST = /* glsl */ `
+float grassGust(vec2 q){
+  float along=dot(q,uWind.xy), across=dot(q,vec2(-uWind.y,uWind.x));
+  float warp=sin(.19*across+.081*along-uTime*.39);
+  vec2 front=sin(along*vec2(.24,.59)-uTime*vec2(.91,2.04)+warp*vec2(1.08,1.87));
+  return dot(front,vec2(.62,.38));
+}`;
 // Use identical wind displacement in the colour and shadow passes.
 const WIND_VERT = /* glsl */ `
+${FOLIAGE_GUST}
 vec3 sway(vec3 world,vec3 o,vec3 pos,float k,float flex){
   float ph=dot(o.xz,vec2(.13,.17)), hgt=max(world.y-o.y,0.);
-  float gust=.55+.45*sin(uTime*.6+o.x*.03+o.z*.02);
-  float bend=uWind.z*gust*.0035*hgt*min(hgt,8.)*.6;
-  world.xz+=uWind.xy*min(bend,hgt*.35)*(1.+.25*sin(uTime*2.1+ph*6.));
+  float front=grassGust(o.xz);
+  float air=uWind.z*(.71+.29*uWind.w);
+  float gust=air*(.62+.38*front);
+  float bend=gust*.0034*hgt*min(hgt,8.);
+  vec2 crossWind=vec2(-uWind.y,uWind.x);
+  float torsion=sin(uTime*1.57+ph*6.-hgt*.13);
+  world.xz+=(uWind.xy+crossWind*.24*torsion)*min(bend,hgt*.19);
   if(eFolha(k)){
-    float a=flex*(.05+.11*uWind.z);
-    world+=a*vec3(sin(uTime*2.7+pos.x*1.9+ph*9.),.6*sin(uTime*3.3+pos.z*2.3+ph*5.),cos(uTime*2.3+pos.y*1.7+ph*7.));
+    // Lock the stem and branch joint. A leaf tip can twist and trail the
+    // branch, but cannot shake in place once the wind has stopped.
+    float softness=smoothstep(.0,.43,hgt)*flex;
+    float a=softness*(.062*air+.089*gust);
+    vec2 flutter=sin(uTime*vec2(3.8,5.6)+pos.xz*vec2(1.73,3.12)+pos.y*1.54+ph*vec2(7.,9.));
+    world.xz+=a*(uWind.xy*(.62+.5*flutter.x)+crossWind*(.64*flutter.y+.24*torsion));
+    world.y+=a*(.53*flutter.x-.22*flutter.y-.34*gust);
   }
   return world;
 }
@@ -1316,7 +1574,8 @@ void main(){
 #else
   float md=0.;
 #endif
-  vec3 pos=position; if(md>0.) pos*=smoothstep(md,md*.86,distance(uCam,M[3].xyz)); vK=floor(_pbr.z*255.+.5); vC=vec4(toLin(acol.rgb),acol.a); vU=folhaUV(_pbr.xy,vK);
+  vec3 pos=position; if(md>0.) pos*=1.-smoothstep(md*.86,md,distance(uCam,M[3].xyz)); vK=floor(_pbr.z*255.+.5); vC=vec4(toLin(acol.rgb),acol.a); vU=folhaUV(_pbr.xy,vK);
+  if(eFolha(vK)) vC.rgb*=1.+vec3(.26,.10,-.12)*(h21(M[3].xz)-.5);
   vec4 w=M*vec4(pos,1.);
   w.xyz=sway(w.xyz,M[3].xyz,pos,vK,_pbr.w);
   vP=w.xyz; vN=mat3(M)*normal; vLp=position; vD=distance(uCam,vP); gl_Position=worldClip(vP);
@@ -1338,7 +1597,8 @@ void main(){
     }
     vec4 t=texture(uLeaf,vU);
     float w=max(fwidth(t.a),.0001);
-    vec3 gn=cross(dFdx(vP),dFdy(vP));
+    vec3 dPx=dFdx(vP), dPy=dFdy(vP), gn=cross(dPx,dPy);
+    vec2 grad=vec2(dFdx(t.g),dFdy(t.g));
     float fc=abs(dot(normalize(gn+1e-9),normalize(uCam-vP)));
     float bloom=step(1./3.,vU.y)*step(vU.y,2./3.)*step(vU.x,.5), pine=step(37.5,vK);
     float palm=step(.5,vU.x)*(1.-step(1./3.,vU.y));
@@ -1358,14 +1618,21 @@ void main(){
     s.ao=mix(.14,.96,s.ao);
     // The thin outer leaves transmit light when looking into the sun.
     float back=smoothstep(.61,.98,dot(normalize(vP-uCam),uSun));
-    s.a*=1.+vec3(.36,.25,.07)*back*tip*(1.-uAtm.w);
+    float scatter=back*tip*(1.-uAtm.w)*clamp(uSunC.y*.51,0.,1.);
+    s.a*=1.+vec3(.52,.37,.09)*scatter;
     s.trans=mix(mix(.70,.24,pine),.47,bloom);
     s.r=mix(.72,.94,pine);
     // Preserve the fold of each frond on the underside as well. A broad
     // lobe of transmitted light replaces the flat, bright back of a card.
     vec3 up=vec3(0.,1.,0.);
     if(!gl_FrontFacing) s.n=mix(s.n,vec3(s.n.x,-abs(s.n.y),s.n.z),.62+.33*palm);
-    s.n=normalize(s.n+up*(.21+.09*tip));
+    // Use the lobes painted into the leaf atlas as a local height field.
+    // Fade before sub-pixel leaves can make wet crowns sparkle at a distance.
+    float closeLeaf=(1.-smoothstep(4.,22.,vD))*smoothstep(.55,.97,t.a)*fc;
+    vec3 ridge=(dPx*grad.x+dPy*grad.y)*inversesqrt(max(1.e-9,dot(dPx,dPx)+dot(dPy,dPy)));
+    s.n=normalize(s.n+up*(.21+.09*tip)-ridge*(1.4*closeLeaf));
+    s.r-=closeLeaf*(.17-.10*pine);
+    s.a*=mix(1.,.83+.29*t.g+.15*tip,closeLeaf*(1.-bloom));
   } else {
     vec3 T,B; vec4 q=cube(vLp,s.n,T,B);
     bool bark=vK>.5;
@@ -1375,6 +1642,18 @@ void main(){
       float root=1.-smoothstep(.0,1.48,vLp.y+.24*d.b);
       s.a*=mix(vec3(.99,.98,.96),vec3(.52,.50,.41),root);
       s.ao*=1.-.42*root;
+#if SHQ>0 && !defined(PROBE)
+      // Narrow fibres follow the trunk while moisture collects in the
+      // hollows on its sheltered side. Keep this texture on the local wood.
+      float detail=1.-smoothstep(4.,19.,vD);
+      if(detail>.001){
+        vec3 grain=textureLod(uDet,vec3(q.xy*vec2(2.2,.41)+.04*d.rg,6.),1.+2.*(1.-detail)).rgb;
+        float fissure=(1.-smoothstep(.23,.51,.58*grain.b+.42*d.b))*detail;
+        float moss=root*smoothstep(.37,.77,grain.b+.21*uAtm.z)*detail;
+        s.a*=mix(vec3(1.),vec3(.69,.94,.51),moss)*(1.-.26*fissure);
+        d.rg+=detail*(grain.rg-.5)*vec2(.32,.12);
+      }
+#endif
     }
     s.n=bump(s.n,T,B,d,bark?.57:.44);
     s.r=bark?.92:.85;
@@ -1418,7 +1697,7 @@ void main(){ mat4 M=modelMatrix; vec3 pos=position; vU=vec2(0.); vK=0.; vL=0.;
 #ifdef SKIN
   int row=int(indice()+.5); vec3 nn=normal; M=mat4(1.); M[3].xyz=skin(row,pos,nn).xyz; vU=uv; vK=floor(_pbr.z*255.+.5); vL=floor(_pbr.w*255.+.5);
 #elif defined(PLACED)
-  mat4 I=getBatchingMatrix(indice()); I[0].w=0.; I[1].w=0.; M=M*I;
+  mat4 I=getBatchingMatrix(indice()); I[0].w=0.; I[1].w=0.; I[2].w=0.; M=M*I;
 #endif
 #ifdef MUSEU
   vec3 face=normal;
@@ -1448,11 +1727,9 @@ void main(){
 // ---- natural terrain
 // The light travelling over a field follows the same gust as the individual blades.
 const GRASS_WIND = /* glsl */ `
-float grassGust(vec2 q){
-  return sin(dot(q,uWind.xy)*.53-uTime*1.75+sin(q.y*.17-uTime*.6));
-}
+${FOLIAGE_GUST}
 float grassLight(vec2 q){
-  return 1.+.085*grassGust(q)*min(1.5,uWind.z)*(.76+.24*uWind.w);
+  return 1.+.13*grassGust(q)*min(1.5,uWind.z)*(.71+.29*uWind.w);
 }`;
 
 export const TERRAIN_VERT = /* glsl */ `
@@ -1497,18 +1774,31 @@ void main(){
   a*=mix(1.,.87+.19*(mac.b-.5)+.16*(mid.b-.5),sw);
   a*=mix(1.,mix(.59,.46,sw),wetb);
 #if SHQ>0 && !defined(PROBE) && !defined(LONGE)
+  // A shallow sand bed keeps the ridges carved by the orbital motion of
+  // the waves. Do not translate these with the travelling caustic pattern.
+  float footprint=length(fwidth(vP.xz));
+  float bars=sw*(1.-smoothstep(.018,.16,footprint))*smoothstep(-6.,-2.,vP.y)*(1.-smoothstep(.06,.41,tide));
+  if(bars>.001){
+    float phase=dot(vP.xz,uWind.xy)*13.2+(sb.b-.5)*15.+2.45*mid.b
+                +.82*sin(dot(vP.xz,vec2(.67,1.87))+mid.b*4.);
+    float bank=.5+.5*sin(phase);
+    a*=1.+bars*((bank*bank-.37)*.22+.13*(sa.b-.5));
+    nn.rg+=uWind.xy*(.21*bars*bank*cos(phase));
+  }
   // The converging sunlight belongs to the seabed, so it stays below the
   // translucent waves and is visible to a swimmer looking down as well.
-  if(vP.y<.02&&vP.y>-5.&&dist<70.&&uSun.y>.02){
+  if(vP.y<.02&&vP.y>-7.&&dist<70.&&uSolar.y>.02){
     float path=-vP.y;
-    vec2 q=(vP.xz+uSun.xz*path*.34)*.168;
-    vec2 bend=(mid.rg-.5)*.046+sin(vP.zx*2.3+uTime*1.3)*.008;
-    float a0=textureLod(uDet,vec3(q+bend+uTime*vec2(.031,-.013),5.),0.).a;
-    float a1=textureLod(uDet,vec3(q.yx*.86-bend-uTime*vec2(.021,.034),5.),0.).a;
-    float focus=smoothstep(0.,.32,path)*(1.-smoothstep(1.1,4.7,path));
-    float energy=clamp(uSunC.y*uSun.y*.83,0.,1.)*focus*(1.-smoothstep(20.,66.,dist));
+    vec3 beam=refract(-uSolar,vec3(0.,1.,0.),.7502);
+    vec2 q=(vP.xz+beam.xz*(path/min(-.1,beam.y)))*.168;
+    vec2 bend=(mid.rg-.5)*.039+sin(vP.zx*2.3+uTime*1.3)*.011;
+    float lod=clamp(log2(max(1.,footprint*float(textureSize(uDet,0).x)*.11)),0.,4.);
+    float a0=textureLod(uDet,vec3(q+bend+uTime*vec2(.031,-.013),5.),lod).a;
+    float a1=textureLod(uDet,vec3(q.yx*.86-bend-uTime*vec2(.021,.034),5.),lod).a;
+    float focus=smoothstep(.015,.27,path)*(1.-smoothstep(.95,6.7,path));
+    float energy=clamp(uSunC.y*uSolar.y*.83,0.,1.)*focus*(1.-smoothstep(20.,66.,dist));
     energy*=1.-.74*clamp(uTom[9].x-1.,0.,1.);
-    a*=mix(vec3(1.),vec3(.81,1.04,.97)*(.78+.46*(a0+a1)+1.05*a0*a1),energy);
+    a*=mix(vec3(1.),vec3(.86,1.02,1.)*(.70+.62*(a0+a1)+1.35*a0*a1),energy);
   }
 #endif
   // The mirror is at the water surface. Keep the immersed sand diffuse.
@@ -1716,9 +2006,9 @@ void main(){
   float rainBlur=smoothstep(.013,.092,max(footprint.x,footprint.y));
   s.r=mix(s.r,.125+.085*rainBlur,p);
   s.n=normalize(mix(s.n,N,p*.96));
-  if(p>.01&&w>.6&&rainBlur<1.){
+  if(p>.01&&uRainRate>.001&&rainBlur<1.){
     vec3 rp=textureLod(uDet,vec3(P.xz*1.3+uTime*vec2(.21,.13),13.),lod+.38).rgb;
-    s.n=normalize(s.n+vec3(rp.r-.5,0.,rp.g-.5)*.048*p*(1.-rainBlur));
+    s.n=normalize(s.n+vec3(rp.r-.5,0.,rp.g-.5)*.048*p*uRainRate*(1.-rainBlur));
 #if SHQ>0
     // Expanding rings stay anchored in the puddle. Their radius plus
     // jitter never reaches a cell boundary, so no neighbour loop is needed.
@@ -1729,7 +2019,7 @@ void main(){
     float radius=length(delta);
     float wave=(radius-.29*phase)/.054;
     float ring=wave*(1.-smoothstep(0.,1.,abs(wave)));
-    float intensity=.18*ring*p*(1.-phase)*(1.-rainBlur)*smoothstep(.61,.91,w);
+    float intensity=.19*ring*p*(1.-phase)*(1.-rainBlur)*smoothstep(.0,.8,uRainRate);
     s.n=normalize(s.n+vec3(delta.x,0.,delta.y)*intensity/max(.025,radius));
 #endif
   }
@@ -1770,6 +2060,12 @@ float seaDepth(vec2 p){
   vec2 uv=(p-uMapS.xy)*uMapS.z;
   float d=-texture(uDepth,uv).r;
   vec2 edge=abs(uv-0.5);
+  // Beyond the grid, the actual outer mesh already occludes the water.
+  // A clamped mountain texel must never punch a hole in the open ocean.
+  if(uMapS.w>0.){
+    vec2 outside=max(edge-(.5-2.5*uMapS.z),vec2(0.));
+    return mix(d,32.,smoothstep(0.,uMapS.w*uMapS.z,length(outside)));
+  }
   return mix(d,32.,smoothstep(.5+3700.*uMapS.z,.5+4100.*uMapS.z,max(edge.x,edge.y)));
 }
 float seaMask(float d){
@@ -1822,6 +2118,46 @@ uniform highp sampler2D uFundoAgua;
 uniform vec4 uRefr, uNadador, uBracadas[4];
 uniform int uBoats;
 uniform vec4 uHull[4],uWash[4];
+#if SHQ>0
+// One drop per jittered cell. Its packet has already died out at the
+// cell boundary, so it needs neither neighbour searches nor particle draws.
+vec2 rainRing(vec2 p,float t){
+  vec2 cell=floor(p);
+  float h=h21(cell), clock=t+13.7*h, age=fract(clock);
+  float seed=h+floor(clock)*.107;
+  vec2 centre=.5+.31*(vec2(h11(seed),h11(seed+4.8))-.5);
+  vec2 q=fract(p)-centre;
+  float d=length(q), wave=d-.023-age*.30;
+  float strength=smoothstep(.0,.06,age)*(1.-smoothstep(.29,.98,age));
+  strength*=(1.-smoothstep(.20,.344,d))*(1.-smoothstep(.016,.12,abs(wave)));
+  strength*=smoothstep(.01,.20,uRainRate-.8*h);
+  return q/max(d,.025)*sin(54.*wave)*strength;
+}
+#endif
+#if SHQ>1
+// The opaque pass contains the swimmer and its linear view depth. A ray
+// through or off the interface can see the body on the opposite side of
+// the waterline. Reject hits beyond the body and fade off-screen rays.
+vec3 swimmerImage(vec3 background,vec3 ray,float weight){
+  vec2 delta=vP.xz-uNadador.xy;
+  float travel=-dot(delta,ray.xz)/max(.03,dot(ray.xz,ray.xz));
+  if(travel<-.16 || travel>3.1 || weight<.01) return background;
+  mat3 view=mat3(viewMatrix);
+  vec3 origin=view*(vP-uCam);
+  vec3 hit=origin+view*ray*clamp(travel,.024,2.46);
+  if(hit.z>-.1) return background;
+  vec2 uv=.5+hit.xy*(.5*uRefr.z/-hit.z)*vec2(uRefr.x/uRefr.y,1.);
+  vec2 border=min(uv,1.-uv);
+  float fade=smoothstep(.004,.04,min(border.x,border.y));
+  vec4 sampleBody=textureLod(uFundoAgua,uv,0.);
+  vec3 local=(hit*(sampleBody.a/-hit.z)-origin)*view;
+  fade*=1.-smoothstep(.52,1.04,length(local.xz+delta));
+  fade*=1.-smoothstep(.21,.71,abs(sampleBody.a+hit.z));
+  fade*=smoothstep(-1.67,-1.24,local.y)*(1.-smoothstep(.59,.87,local.y));
+  fade*=smoothstep(-.12,.07,local.y*sign(ray.y));
+  return mix(background,sampleBody.rgb*vec3(.85,.97,1.),weight*fade*uRefr.w);
+}
+#endif
 // Darkness under a hull, scallops of water at the sides and the bow wave.
 // All of them are evaluated on the displaced surface, never on a flat decal.
 vec2 hullWater(vec2 q,float noise,float t){
@@ -1865,25 +2201,36 @@ void main(){
   vec3 V=normalize(uCam-vP);
   // Stretch the fine chop across the wind. Two rotations and relative speeds
   // stop the surface from reading as a single scrolling noise texture.
-  vec2 wind=uWind.xy;
-  vec2 uv=vec2(dot(q,wind),dot(q,vec2(-wind.y,wind.x)));
+  vec2 wind=uWind.xy, crossWind=vec2(-wind.y,wind.x);
+  mat2 flow=mat2(wind,crossWind);
+  vec2 uv=q*flow;
+  float footprint=length(fwidth(q));
+  float crisp=1.-smoothstep(.023,.126,footprint);
   float gust=.82+.23*uWind.w+.11*min(uWind.z,2.);
   vec4 a=texture(uDet,vec3(uv*vec2(.059,.039)-t*vec2(.028,.006),13.));
   vec4 b=texture(uDet,vec3(q.yx*vec2(.105,.146)-t*vec2(.022,-.024)+(a.rg-.5)*.018,13.));
   vec4 c=texture(uDet,vec3(uv*vec2(.49,.25)-t*vec2(.096,.014)+(b.gr-.5)*.023,13.));
-  vec2 rip=(a.rg-.5)*.52*midWave+(b.gr-.5)*.42*midWave+(c.rg-.5)*.41*nearWave;
+  vec2 rip=flow*((a.rg-.5)*.52*midWave+(c.rg-.5)*.44*nearWave)+(b.gr-.5)*.42*midWave;
   rip*=gust*(.42+.53*min(uSeaAmp,1.3))*(.58+.42*smoothstep(0.,.42,depth));
 #ifndef PROBE
   // Gravity ripples that are shorter than the buoyancy grid, running across
   // the wind and around the swimmer, with no change to the mean sea level.
   float swell=(.046+.064*min(uSeaAmp,1.45))*gust*(1.-smoothstep(6.,43.,dist));
-  vec2 crossWind=vec2(-wind.y,wind.x);
   vec2 rippleUV=uv+sin(uv.yx*vec2(.93,.62)+vec2(-t*.94,t*.57))*.12+(a.rg-.5)*.98;
   vec2 small=texture(uDet,vec3(rippleUV*vec2(.23,.16)-t*vec2(.11,.03),13.)).rg-.5;
   vec3 wavePhase=vec3(dot(rippleUV,vec2(5.3,1.7)),dot(rippleUV,vec2(8.3,-3.7)),dot(rippleUV,vec2(4.8,8.6)));
   vec3 waves3=sin(wavePhase+vec3(13.*b.b,4.8*c.b,8.8*a.b)-t*vec3(7.38,9.43,9.83));
   vec2 fine=vec2(dot(waves3,vec3(.64,.46,.22)),dot(waves3,vec3(.23,-.21,.47)));
-  rip+=swell*(wind*fine.x+crossWind*fine.y+small*1.5);
+  rip+=flow*(fine+small*1.5)*swell;
+#if SHQ>0
+  // Resolve short, wind-aligned ripples only while the pixel footprint
+  // is smaller than a wave. Their mean height stays zero for buoyancy.
+  if(crisp>.001){
+    vec2 capillary=sin(uv.x*vec2(23.,37.)+uv.y*vec2(-8.6,14.2)
+                       +vec2(a.b,b.b)*9.4+c.gr*6.5-t*vec2(15.52,19.72));
+    rip+=flow*vec2(capillary.x+.73*capillary.y,.34*(capillary.y-capillary.x))*(.022*gust*crisp);
+  }
+#endif
   if(basin) rip*=.47;
   float broken=0.;
   vec2 delta=q-uNadador.xy;
@@ -1905,18 +2252,36 @@ void main(){
     }
   }
 #endif
-  if(uAtm.z>.55) rip+=(det(q*.9+t*vec2(.31,-.17),13.).rg-.5)*.42*nearWave;
+  // Rain ceases when the weather clears even though the road remains wet.
+#ifndef PROBE
+  if(uRainRate>.001){
+    rip+=(textureLod(uDet,vec3(q*.9+t*vec2(.31,-.17),13.),1.3).rg-.5)*(.42*uRainRate*nearWave);
+#if SHQ>0
+    float showers=crisp*(1.-smoothstep(5.,18.,dist));
+    if(showers>.001){
+      vec2 rings=rainRing(q*1.71,t*1.73);
+#if SHQ>1
+      rings+=flow*rainRing(uv*2.37+6.9,t*2.09)*.78;
+#endif
+      rip+=rings*(.139*showers);
+    }
+#endif
+  }
+#endif
   vec3 N=normalize(vec3(-w.y-rip.x,1.,-w.z-rip.y));
   float nv=clamp(dot(N,V),.02,1.);
-  float F=(.021+.979*pow(max(1.-nv,0.),5.))*mix(.62,.96,midWave);
+  float F=(.0204+.9796*pow(max(1.-nv,0.),5.))*mix(.68,.97,midWave);
   vec3 R=reflect(-V,N); R.y=abs(R.y)+.006; R=normalize(R);
 #ifdef ENVMAP
   vec3 sky=skyRef(R,.09);
   float shore=(1.-smoothstep(43.,163.,dist))*(1.-smoothstep(9.,16.,depth));
-  if(shore>.01) sky=mix(sky,envCol(R,.14+.08*uAtm.z),.65*shore);
+  // The sky portion of the probe remains valid far offshore. Restrict
+  // low angles to nearby water so a local pier never fills the horizon.
+  float reflectivity=max(shore,smoothstep(.09,.33,R.y)*midWave);
+  if(reflectivity>.01) sky=mix(sky,envCol(R,.10+.13*uRainRate+.09*(1.-crisp)),.79*reflectivity);
 #else
   // Average the cloud layer as the wavelets become smaller than a pixel.
-  vec3 sky=polished(vP,R,.09+.085*uAtm.z,.98-.36*nearWave);
+  vec3 sky=polished(vP,R,.09+.085*uRainRate,.98-.36*nearWave);
 #endif
   float sh=shadow(vP,vec3(0.,1.,0.));
   vec3 sun=uSunC*sh, amb=uAmbT;
@@ -1934,25 +2299,31 @@ void main(){
   // sediment and the two-colour confluences retain the palette of their city.
   if(basin){ murk=0.;clearSea=0.; }
   float clearWater=1.-.76*murk;
-  float shoal=exp(-depth*mix(.20,.09,clearWater));
-  vec3 lagoon=mix(shal,vec3(.247,.448,.205),clearWater*(.92-.44*fresh));
-  lagoon=mix(lagoon,vec3(.117,.428,.349),clearSea*(.42+.44*(1.-shoal)));
+  float shoal=exp(-depth*mix(.20,.115,clearWater));
+  vec3 lagoon=mix(shal,vec3(.203,.401,.24),clearWater*(.82-.63*fresh));
+  lagoon=mix(lagoon,vec3(.053,.363,.34),clearSea*(.35+.59*(1.-shoal)));
   vec3 body=(basin?vec3(.021,.278,.36):mix(deep,lagoon,shoal))*lit;
   float through=pow(max(dot(uSun,-V),0.),3.)*crest;
   body+=shal*sun*(.10*crest+.57*through)*(.35+.65*clearSea);
   body*=1.+.21*(a.b-.5)*midWave;
-  float resolved=0.;
+  float resolved=0., obstacle=0.;
 #ifndef PROBE
   // The nearest opaque object along this pixel may be a swimmer even if
   // the water below is very deep. Use metres *behind* the surface, never
   // treat the sea-floor height as the thickness in front of an arm.
-  resolved=uRefr.w*(1.-smoothstep(56.,104.,dist));
+  if(uDive.w<=0.) resolved=uRefr.w*(1.-smoothstep(56.,104.,dist));
   if(resolved>.001){
     vec2 pixel=gl_FragCoord.xy*uRefr.xy;
     vec4 back=texture(uFundoAgua,pixel);
-    float plane=max(-(viewMatrix*vec4(vP,1.)).z,.01);
+    float plane=max(-(mat3(viewMatrix)*(vP-uCam)).z,.01);
     float rayScale=dist/plane;
     float gap=max(back.a-plane,0.)*rayScale;
+    // A submerged rock, swimmer or pier post interrupts a much deeper
+    // water column. On a plain beach the true bed is not an obstruction.
+    obstacle=smoothstep(.17,.57,depth-gap*max(V.y,.0))*(1.-smoothstep(.03,.38,gap));
+    obstacle*=smoothstep(.0,.033,gap)*resolved*(1.-smoothstep(10.,27.,dist));
+    // Hands stir their own foam at entry. Avoid a permanent white cuff.
+    obstacle*=1.-.82*uNadador.z*(1.-smoothstep(.72,1.45,length(delta)));
     // Project the angular difference between Snell rays on the moving
     // surface and on its tangent plane. Never pull the sky, dry shore or
     // the above-water part of a person into that refracted sample.
@@ -1989,25 +2360,31 @@ void main(){
     vec3 sampleRGB=mix(back.rgb,displaced.rgb,warp);
     // Wavelength-dependent extinction and light scattered back to the eye.
     // Keep familiar sediment colours at estuaries and in the two-tone rivers.
-    vec3 sigma=vec3(.52,.266,.371)*mix(1.,2.35,murk)*clamp(uTom[9].x,.68,1.32);
-    sigma*=mix(vec3(1.),vec3(.91,.77,.66),clearSea);
+    vec3 sigma=mix(vec3(.52,.266,.371),vec3(.361,.157,.153),clearSea);
+    sigma*=mix(1.,2.35,murk)*clamp(uTom[9].x,.68,1.32);
     vec3 transmit=exp(-sigma*path);
-    vec3 tint=mix(vec3(1.),vec3(.58,.84,.83),smoothstep(0.,.43,path));
+    vec3 tint=mix(vec3(1.),mix(vec3(.58,.84,.83),vec3(.68,.94,.97),clearSea),smoothstep(0.,.43,path));
     if(basin){
       tint=mix(vec3(1.),vec3(.31,.83,.99),smoothstep(0.,.78,path));
       transmit=exp(-vec3(.71,.23,.15)*path);
     }
-    body=mix(body,sampleRGB*tint,transmit);
+    body=mix(body,sampleRGB*tint,transmit*resolved);
   }
 #endif
   vec3 col=mix(body,sky,F);
-  vec3 H=normalize(uSun+V);
+  vec3 H=(uSun+V)*inversesqrt(max(dot(uSun+V,uSun+V),1.e-7));
   // Keep the broad reflection soft, with fine sun glitter on capillary waves.
-  float nh=clamp(dot(N,H),0.,1.), al=mix(.052,.010,nearWave)+.024*uAtm.z;
-  vec3 cap=normalize(N+vec3(c.r-.5,0.,c.g-.5)*.085*nearWave);
+  float nh=clamp(dot(N,H),0.,1.), al=mix(.058,.012,nearWave)+.026*uRainRate;
+  vec3 cap=normalize(N+vec3(c.r-.5,0.,c.g-.5)*.098*nearWave);
+#if SHQ>0 && !defined(PROBE)
+  // Fold unresolved normal variance into the lobe width. Isolated bright
+  // samples would otherwise blink as the camera or the waves advance.
+  vec3 dx=dFdx(cap), dy=dFdy(cap);
+  al=sqrt(al*al+min(.0036,.085*(dot(dx,dx)+dot(dy,dy))));
+#endif
   float hc=clamp(dot(cap,H),0.,1.);
   float fh=.021+.979*pow(max(1.-dot(V,H),0.),5.);
-  float lobe=ggx(hc,al)*.16+ggx(nh,.083)*.015;
+  float lobe=ggx(hc,al)*.145+ggx(nh,.092)*.026;
   col+=sun*min(lobe*fh,14.)*max(uSun.y+.04,0.);
   if(uAtm.w>.01){
     vec3 l=texture(uLamp,(q+N.xz*14.-uMap.xy)*uMap.z).rgb;
@@ -2018,16 +2395,24 @@ void main(){
   float noise=det(q*.42-t*vec2(.04,.021),5.).b;
   float lace=.38*b.b+.36*noise+.26*c.b;
   float net=.36*a.a+.38*b.a+.26*c.a;
-  float run=depth+.125*(a.b-.5)+.112*(b.b-.5)+.036*sin(t*1.9+q.y*.29);
-  float lip=1.-smoothstep(.035,.155,run);
+  float run=depth+.13*(a.b-.5)+.084*(b.b-.5)+.036*sin(t*1.9+q.y*.29);
+  float lip=1.-smoothstep(.041,.169,run);
   float phase=run*7.3+t*1.54+(a.b-.5)*2.5+.48*sin(dot(q,vec2(.35,.24))-t*.34);
+  float waveSet=.5+.5*sin(dot(q,vec2(.14,-.17))-t*.71);
+  // A breaker comes in along the depth contours, followed by a wider,
+  // broken band. Foam is more likely on a rising crest than in a trough.
   float fold=.5+.5*sin(phase);
-  float breaker=smoothstep(.44,.99,fold)*(1.-smoothstep(.21,1.57,depth));
-  float swash=lip*smoothstep(.28,.61,lace+.16*net)+breaker*smoothstep(.40,.79,lace+.34*net);
-  float foam=swash*clearSea*smoothstep(.03,.37,uSeaAmp)*mix(.44,1.,smoothstep(.54,1.3,uSeaAmp));
+  float crestLine=smoothstep(.78,.99,fold)*(1.-smoothstep(.14,1.13,depth));
+  float retreat=smoothstep(.24,.98,.5+.5*sin(phase-1.19))*(1.-smoothstep(.27,1.43,depth));
+  float surge=clamp(.50+.28*waveSet+.59*w.x/max(.09,w.w),.14,1.);
+  float web=smoothstep(.43,.71,lace+.32*net);
+  float swash=lip*smoothstep(.31,.60,lace+.16*net)+surge*(crestLine*web+.39*retreat*web*web);
+  float foam=swash*clearSea*smoothstep(.03,.37,uSeaAmp)*mix(.62,1.,smoothstep(.54,1.3,uSeaAmp));
   foam+=crest*crest*smoothstep(.45,.76,lace+.23*net)*smoothstep(.42,1.24,uSeaAmp);
 #ifndef PROBE
   foam+=broken*.73;
+  col*=1.-obstacle*.17;
+  foam+=obstacle*web*min(.81,.23+.41*uSeaAmp);
   if(!basin&&uBoats>0&&dist<52.){
     vec2 hull=hullWater(q,lace+.12*(net-.4),t);
     col*=1.-.51*hull.x;
@@ -2049,10 +2434,32 @@ void main(){
     // Snell's window. At shallow angles the surface reflects the water
     // below it instead of showing the air above.
     vec3 air=refract(-V,-N,1.333);
-    float cone=smoothstep(.662,.745,-dot(V,N));
-    vec3 above=skyCol(air)+uSunC*pow(max(dot(air,uSun),0.),155.)*1.8;
-    col=mix(uDive.rgb*(.88+.65*a.b),above*vec3(.43,.82,.94),cone*.77);
-    col+=foam*amb*.49;
+    float cone=smoothstep(.661,.738,-dot(V,N));
+    vec3 above=skyCol(air);
+#if SHQ>0
+    float cloud=cloudCover(cloudBody(cloudUV(vP,air)));
+    above=mix(above,amb*.88+sun*.19,cloud*.81);
+#endif
+    above+=sun*pow(max(dot(air,uSun),0.),284.)*1.9;
+    // Outside the cone the underside mirrors a diffuse, sunlit bed. Its
+    // moving caustics are seen obliquely through the same normal field.
+    vec3 bounce=reflect(-V,-N);
+    float sandLight=exp(-depth*.41)*max(-bounce.y,0.)*clearWater;
+    float focus=.87+.44*a.a+.33*c.a;
+#if SHQ>0
+    vec2 strike=q+bounce.xz*min(14.,depth/max(-bounce.y,.19));
+    focus+=.91*textureLod(uDet,vec3(strike*.168+uTime*vec2(.031,-.013),5.),1.7).a;
+#endif
+    vec3 underside=uDive.rgb*(.73+.54*a.b+.33*abs(bounce.y));
+    underside+=vec3(.19,.31,.28)*lit*focus*sandLight;
+    col=mix(underside,above*vec3(.58,.89,.98),cone*.87);
+#if SHQ>1
+    if(uRefr.w>.001 && dot(delta,delta)<6.){
+      col=swimmerImage(col,bounce,(1.-cone)*.82);
+      if(air.y>0.) col=swimmerImage(col,air,cone*.84);
+    }
+#endif
+    col+=foam*amb*.49+sun*vec3(.10,.31,.27)*pow(max(dot(-V,uSun),0.),8.)*.15;
     opacity=1.;
   }
 #endif
@@ -2065,59 +2472,232 @@ void main(){
 }`;
 
 export const SKY_VERT = /* glsl */ `varying vec3 vD; uniform mat4 uIVP; void main(){ vec4 p=uIVP*vec4(position.xy,1.,1.); vec4 q=uIVP*vec4(position.xy,-1.,1.); vD=p.xyz/p.w-q.xyz/q.w; gl_Position=vec4(position.xy,1.,1.); }`;
-export const SKY_FRAG = /* glsl */ `
+const SKY_LIGHT = /* glsl */ `
 precision highp float;
 ${COMMON}
 uniform highp sampler2DArray uDet;
 ${CLOUDS}
 uniform vec3 uMoon; varying vec3 vD;
-float cloudDetail(vec2 p){ return texture(uDet,vec3(p,1.)).b; }
-vec3 cloudSky(vec3 clear,vec3 d,float s){
-  vec2 p=cloudUV(uCam,d);
-  float body=cloudBody(p);
-  // Light enters each bank from the sunward edge. Two heights produce
-  // different parallax when the camera travels across the city.
-  float detail=cloudDetail(p*2.41+.31), fine=cloudDetail(p*6.17+.77);
-  float field=.64*body+.24*detail+.12*fine;
-  float cover=cloudCover(field);
-  float thick=smoothstep(.42,.81,field+.20*(uCloud.y-.55));
-  vec2 toLight=uSun.xz*.022;
-  float slope=body-cloudBody(p+toLight);
+uniform vec3 uLightning;
+`;
+const CIRRUS = /* glsl */ `
+// A thin upper layer sees the setting sun after the street is in shadow.
+// It shears across the lower cumuli instead of scrolling at the same rate.
+vec3 cirrus(vec3 c,vec3 d){
 #if SHQ>0 && !defined(PROBE)
-  float lobe=detail-cloudDetail(p*2.41+.31+toLight*.69);
-  slope+=lobe*.48+(body-cloudBody(p+toLight*2.8))*.37;
-  vec2 high=p*vec2(.47,1.76)+vec2(.73,.81)+uWind.xy*uTime*.00019;
-  float veil=smoothstep(.53,.84,cloudDetail(high)*.75+fine*.25);
-  clear=mix(clear,uAmbT+uSunC*.19,veil*.29*smoothstep(.05,.37,d.y));
+  vec2 high=(uCam.xz+uSkyShift.zw+d.xz*max(6900.-uCam.y,0.)*deckRay(max(d.y,0.)))*.000028;
+  vec2 uv=vec2(dot(high,uWind.xy),dot(high,vec2(-uWind.y,uWind.x)));
+  float warp=textureLod(uDet,vec3(high*.57,1.),3.2).b;
+  float lod=.78+2.5*(1.-smoothstep(.11,.47,d.y));
+  vec2 curl=vec2(.13+.05*warp,.106*warp+.022*sin(uv.x*17.));
+  float wisps=textureLod(uDet,vec3(uv*vec2(.74,1.43)+curl,1.),lod).b;
+  float veil=smoothstep(.48,.91,.69*wisps+.31*warp)*smoothstep(.10,.32,d.y);
+  c=mix(c,uAmbT*1.08+uSunC*.18+uGlow*.21,veil*.183);
 #endif
-  float edge=clamp(.72+slope*1.43-.75*thick,0.,1.);
-  float silver=pow(max(s,0.),12.)*(1.-thick);
-  vec3 shade=mix(uAmbS,uZen,.45)*vec3(.74,.85,1.)*mix(.91,.43,thick);
-  vec3 sunlit=uAmbT*1.04+uSunC*.46+uGlow*(silver+.18)*(1.-uAtm.w);
-  vec3 base=mix(shade,sunlit,edge)*uCloud.z;
-  base+=uGlow*silver*(1.-.56*cover)+vec3(.8,.85,1.)*uCloud.w*(.4+field);
-  float above=smoothstep(.009,.144,d.y);
-  return mix(clear,base,cover*above*.965);
+  return c;
 }
-void main(){
-  vec3 d=normalize(vD); vec3 c=skyCol(vec3(d.x,max(d.y,0.),d.z)); float s=dot(d,uSun);
-  float nt=uAtm.w, up=smoothstep(-.02,.12,d.y);
-#ifndef PROBE
-  if(nt>.02&&d.y>0.){
-    vec3 q=d*159., i=floor(q), f=fract(q)-.5;
-    float seed=h21(i.xy+i.z*37.1);
-    float st=step(.994,seed)*(1.-smoothstep(.06,.34,length(f)))*(.71+.23*sin(uTime*.81+seed*900.));
-    c+=mix(vec3(.72,.85,1.),vec3(1.,.87,.76),h21(i.xy))*st*nt*.92*up*max(1.-uCloud.x,0.);
-    float m=dot(d,uMoon);
-    c+=vec3(.72,.84,1.)*(smoothstep(.99985,.99991,m)*2.2+pow(max(m,0.),900.)*.14+pow(max(m,0.),19.)*.032)*nt;
-  }
-  c+=uSunC*(smoothstep(.99985,.99995,s)*23.+pow(max(s,0.),360.)*.23)*(1.-smoothstep(.45,.85,uCloud.x))*(1.-nt);
+`;
+const BANK = /* glsl */ `
+#ifdef VOLUME
+uniform highp sampler3D uCumulus;
+uniform float uSkyTime;
+#else
+#define SKY_SAMPLES 3
 #endif
+
+// Step through a low cloud bank from the eye out. Accumulate light only
+// through the fraction of the column still visible. The weather map sets
+// its thickness, the volume breaks up its contour and the base stays flat.
+vec4 clouds(vec3 d,float s){
+  float cut=cloudBase();
+  float slope=d.y>=0.?max(d.y,.0001):min(d.y,-.0001);
+  float t0=(1040.-uCam.y)/slope, t1=(1840.-uCam.y)/slope;
+  float entry=max(0.,min(t0,t1)), exitRay=min(21000.,max(t0,t1));
+  if(exitRay<=entry)return vec4(0.,0.,0.,1.);
+  float span=min(6100.,exitRay-entry);
+  float lightDir=clamp(dot(uSun,d),0.,1.);
+  float scatter=1./(1.+14.*(1.-lightDir));
+  float evening=smoothstep(-.185,-.028,uSolar.y)*(1.-smoothstep(.08,.38,uSolar.y));
+  vec3 sun=uSunC*(.44+.32*scatter)+uGlow*(evening*(.28+.20*max(s,0.))+.14*scatter);
+  vec3 fill=mix(uAmbS,uZen,.38)*vec3(.90,.98,1.04);
+  vec3 flash=vec3(.71,.80,1.)*uCloud.w;
+  if(uCloud.w>.001){
+    vec3 toBolt=uLightning-uCam;
+    float alignment=max(0.,dot(d,toBolt)*inversesqrt(max(dot(toBolt,toBolt),1.)));
+    flash*=.33+3.25*pow(max(alignment,0.),8.);
+  }
+  float remain=1.;
+  vec3 light=vec3(0.);
+  float optical=(5.6+3.4*uCloud.y)*min(2.35,span/800.)/float(SKY_SAMPLES);
+  float lod=1.55*smoothstep(2800.,13500.,entry);
+  // Jitter the sample positions within each stratum. Never let time or
+  // the frame number into this pattern, including in a paused game.
+#ifdef VOLUME
+  // Four neighbours visit complementary depths. A half-texel tent in
+  // the full-resolution sky gives each quarter of the interval equal
+  // weight, including when upscaling to a non-integer pixel ratio.
+  vec2 sub=mod(floor(gl_FragCoord.xy),2.);
+  float offset=.125+.25*sub.y+.5*abs(sub.x-sub.y);
+  float nearBias=.73*(1.-smoothstep(0.,920.,entry));
+#else
+  float offset=.5;
+  // Use wider, progressively filtered steps at grazing angles so distant
+  // clouds keep some height even with just three taps. Inside the deck,
+  // trace the entire interval to avoid a seam on the horizon.
+  float shrink=smoothstep(305.,480.,abs(uCam.y-1440.));
+  float stride=min(span,float(SKY_SAMPLES)*mix(182.,400.,smoothstep(800.,4800.,entry)));
+  lod+=shrink*(.42+1.44*smoothstep(900.,4900.,entry));
+  float footprint=stride*skyScale*float(textureSize(uDet,0).x)/float(SKY_SAMPLES);
+  lod=max(lod,shrink*log2(max(1.,.84*footprint)));
+#endif
+  for(int i=0;i<SKY_SAMPLES;i++){
+    float t=(float(i)+offset)/float(SKY_SAMPLES);
+    float stepWeight=1.;
+#ifdef VOLUME
+    // Flying inside a cloud, keep finer steps near the cockpit. The
+    // derivative of the warp preserves the integral of a uniform layer.
+    stepWeight+=nearBias*(2.*t-1.);
+    t=mix(t,t*t,nearBias);
+#endif
+    float dist=entry+t*span;
+    float h=clamp((uCam.y-1040.+slope*dist)/800.,0.,1.);
+#ifndef VOLUME
+    dist=mix(dist,entry+.29*span+(t-.29)*stride,shrink);
+#endif
+    vec2 uv=(uCam.xz+uSkyShift.xy+d.xz*dist)*skyScale;
+    vec2 field=textureLod(uDet,vec3(uv,1.),lod).ba;
+    float vertical=.22*h*h+.053*(1.-smoothstep(0.,.12,h));
+    float density=field.y-cut-vertical;
+    if(density<-.14)continue;
+    float lobe=field.x-.50;
+#ifdef VOLUME
+    vec3 p=vec3(uv*9.3,h*.54+uSkyTime*.0017);
+    float volume=textureLod(uCumulus,p,0.).r-.5;
+    lobe=.74*lobe+1.50*volume;
+#if SKY_SAMPLES>12
+    lobe+=.81*(textureLod(uCumulus,p*3.29+vec3(.37,.1,.86),0.).r-.5);
+#endif
+#else
+    lobe*=1.54;
+#endif
+    density+=lobe*.151;
+#ifdef VOLUME
+    float amount=smoothstep(-.012,.134,density);
+#else
+    float amount=smoothstep(-.050,.157,density);
+#endif
+    float fog=amount*smoothstep(0.,.09,h)*(1.-smoothstep(.68,1.,h));
+    if(fog<.002)continue;
+    // Light from the outer edge, self-shadowed on the underside.
+    vec2 l=uSun.xz*(.010+.014*(1.-h));
+    float block=textureLod(uDet,vec3(uv+l,1.),max(1.,lod)).a-cut-vertical-.049*uSun.y;
+#ifdef VOLUME
+    float shaft=textureLod(uCumulus,p+uSun.xzy*.086,0.).r-.5;
+    block+=shaft*.23;
+#endif
+    float sunlit=exp(-max(0.,block*9.2+density*4.2-.88*h));
+    float edge=mix(.082,1.,sunlit)*(.69+.65*h);
+    vec3 ambient=fill*(.53+.61*h+.19*sunlit);
+    vec3 col=ambient+sun*edge+flash*(.77+.85*field.y);
+    float extinction=exp(-fog*optical*stepWeight);
+    light+=remain*(1.-extinction)*col;
+    remain*=extinction;
+    if(remain<.013)break;
+  }
+  float air=mix(.000052,.00032,smoothstep(.0006,.0025,uAtm.x));
+  float visible=exp(-entry*air)*(1.-smoothstep(11500.,21000.,entry));
+  vec3 haze=mix(uHor,skyCol(vec3(d.x,max(d.y,0.),d.z)),.55);
+  return vec4(mix(haze*(1.-remain),light*uCloud.z,visible),remain);
+}
+`;
+
+export const CLOUD_FRAG = /* glsl */ `
+${SKY_LIGHT}
+#define VOLUME
+${BANK}
+void main(){
+  vec3 d=normalize(vD);
+  gl_FragColor=clouds(d,clamp(dot(d,uSolar),-1.,1.));
+}`;
+
+export const SKY_FRAG = /* glsl */ `
+${SKY_LIGHT}
+${CIRRUS}
+#if (SHQ>0 || defined(CACHED_SHADE)) && !defined(PROBE)
+uniform highp sampler2D uCloudView;
+uniform vec4 uSkyPixel;
+vec4 clouds(vec3 d,float s){
+  // A small tent removes integration noise. The disc, stars and skyline
+  // are still shaded at full resolution and never blurred with geometry.
+  vec2 uv=gl_FragCoord.xy*uSkyPixel.xy;
+  vec2 a=uSkyPixel.zw, b=vec2(-a.x,a.y);
+  return .25*(textureLod(uCloudView,uv-a,0.)+textureLod(uCloudView,uv+a,0.)
+    +textureLod(uCloudView,uv-b,0.)+textureLod(uCloudView,uv+b,0.));
+}
+#else
+${BANK}
+#endif
+#ifndef PROBE
+vec3 nightSky(vec3 d,float nt){
+  // Points fixed on the celestial sphere. City light and the horizon
+  // conceal the faintest ones; the clouds mask them individually.
+  vec3 q=d*153., i=floor(q), f=fract(q)-.5;
+  float seed=h21(i.xy+i.z*37.1);
+  float st=step(.991,seed)*(1.-smoothstep(.055,.33,length(f)))*(.72+.16*sin(uTime*.81+seed*900.));
+  vec3 stars=mix(vec3(.68,.81,1.),vec3(1.,.84,.69),h21(i.xy))*st*nt*nt*.84*
+     smoothstep(.025,.38,d.y)*(1.-smoothstep(.4,.94,uCloud.x));
+  float m=clamp(dot(d,uMoon),0.,1.);
+  float phase=clamp(.5-.5*dot(uSolar,uMoon),0.,1.);
+  float halo=pow(max(m,0.),620.)*.085+pow(max(m,0.),15.)*.027;
+  float disc=0.;
+  if(m>.9998){
+    vec3 limb=(d-m*uMoon)/.0127;
+    float edge=dot(limb,limb);
+    vec3 surface=limb-uMoon*sqrt(max(0.,1.-edge));
+    float lit=dot(surface,uSolar);
+    float maria=textureLod(uDet,vec3((surface.xy+surface.zy*.55)*.37,1.),.7).b;
+    disc=(1.-smoothstep(.79,1.14,edge))*(.034+smoothstep(-.04,.1,lit)*(.43+1.06*maria));
+  }
+  return stars+vec3(.8,.88,1.)*(disc+halo*phase)*nt*smoothstep(.0,.08,d.y);
+}
+#endif
+void main(){
+  vec3 d=normalize(vD);
 #ifndef PROBE
   if(uDive.w>0.){ gl_FragColor=vec4(waterHaze(d),1.); return; }
 #endif
-  if(d.y>.005) c=cloudSky(c,d,s);
-  c=mix(c,skyCol(normalize(vec3(d.x,.015,d.z))),1.-smoothstep(-.02,.045,d.y));
+  float s=clamp(dot(d,uSolar),-1.,1.), nt=uAtm.w;
+  vec3 c=skyCol(vec3(d.x,max(d.y,0.),d.z));
+  vec4 weather=vec4(0.,0.,0.,1.);
+  if(d.y>.004||uCam.y>1040.){
+    weather=clouds(d,s);
+    c=cirrus(c,d);
+    // Fine erosion on the edges and rain curtains below the storm. The
+    // perturbation vanishes at both full transparency and full opacity.
+#ifndef PROBE
+    if(weather.a<.997&&d.y>.04&&uCam.y<1040.){
+      vec2 p=cloudUV(uCam,d);
+      float lod=2.8*(1.-smoothstep(.05,.315,d.y));
+      float fine=textureLod(uDet,vec3(p*5.78+.015*uWind.xy,1.),lod).b-.5;
+      float lobes=textureLod(uDet,vec3(p*2.76+vec2(.63,.22),1.),lod).b-.5;
+      float weight=smoothstep(.04,.15,d.y)*(1.-smoothstep(600.,1040.,uCam.y));
+      float erosion=clamp((fine*.97+lobes*1.24)*weight,-.78,.78);
+      float energy=(1.+weather.a*erosion);
+      weather.a-=weather.a*(1.-weather.a)*erosion;
+      weather.rgb*=energy*(1.+(.060+.18*uRainRate)*erosion);
+    }
+#endif
+  }
+#ifndef PROBE
+  if(nt>.02&&d.y>0.) c+=nightSky(d,nt);
+  // Finite disc, plus a warm aureole that is cut by the same cloud bank.
+  float disc=1.-smoothstep(.008,.0105,distance(d,uSolar));
+  float daylight=smoothstep(-.01,.015,uSolar.y)*(1.-smoothstep(.46,.91,uCloud.x));
+  c+=uSunC*(disc*17.*smoothstep(.07,.45,weather.a)+pow(max(s,0.),390.)*.34)*daylight;
+#endif
+  c=c*weather.a+weather.rgb;
+  float horizon=(1.-smoothstep(-.018,.037,d.y))*(1.-smoothstep(950.,1150.,uCam.y));
+  c=mix(c,skyCol(normalize(vec3(d.x,.015,d.z))),horizon);
   c+=vec3(.7,.75,1.)*uCloud.w*.25;
   gl_FragColor=vec4(c,1.);
 }`;
@@ -2129,19 +2709,75 @@ vec3 g(vec2 o){ vec3 c=min(max(texture(tA,vU+o*uP.xy).rgb,0.),vec3(60.)); if(uP.
 void main(){ vec3 c=g(vec2(0.))*.125+(g(vec2(-2.,2.))+g(vec2(2.,2.))+g(vec2(-2.,-2.))+g(vec2(2.,-2.)))*.03125+(g(vec2(0.,2.))+g(vec2(-2.,0.))+g(vec2(2.,0.))+g(vec2(0.,-2.)))*.0625+(g(vec2(-1.,1.))+g(vec2(1.,1.))+g(vec2(-1.,-1.))+g(vec2(1.,-1.)))*.125; gl_FragColor=vec4(max(c,0.),1.); }`;
 export const UP_FRAG = /* glsl */ `precision highp float; varying vec2 vU; uniform sampler2D tA,tB; uniform vec4 uP;
 void main(){ vec3 c=vec3(0.); for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){ float w=float((2-abs(i))*(2-abs(j)))/16.; c+=texture(tA,vU+vec2(float(i),float(j))*uP.xy).rgb*w; } gl_FragColor=vec4(texture(tB,vU).rgb+c*uP.z,1.); }`;
-/** Ambient occlusion from the depth of the picture at half size: contact shadows in every corner. Writes occlusion and distance. */
-export const AO_FRAG = /* glsl */ `precision highp float; varying vec2 vU; uniform highp sampler2D tD; uniform vec4 uP,uQ; // texel, half field of view (x, y) | near, far, radius, strength
-float lz(vec2 u){ float d=textureLod(tD,u,0.).r; return uQ.x*uQ.y/(uQ.y-d*(uQ.y-uQ.x)); }
-vec3 at(vec2 u){ float z=lz(u); return vec3((u*2.-1.)*uP.zw*z,-z); }
+/** At half resolution, estimate how much sky each point sees and how much
+ * light returns from nearby surfaces. Store RGB visibility and view depth.
+ * This is a single bounce from visible geometry, not a second world draw. */
+export const AO_FRAG = /* glsl */ `
+precision highp float;
+varying vec2 vU;
+uniform highp sampler2D tD;
+uniform highp sampler2D tColour;
+uniform vec4 uP,uQ; // texel, half field of view (x, y) | near, far, radius, strength
+vec3 at(vec2 u){
+  float d=textureLod(tD,u,0.).r;
+  float z=uQ.x*uQ.y/(uQ.y-d*(uQ.y-uQ.x));
+  return vec3((u*2.-1.)*uP.zw*z,-z);
+}
 void main(){
-  vec3 p=at(vU); float z=-p.z; if(z>85.){ gl_FragColor=vec4(1.,min(z,6e4),0.,1.); return; }
-  vec2 e=uP.xy; vec3 r=at(vU+vec2(e.x,0.))-p, l=p-at(vU-vec2(e.x,0.)), t=at(vU+vec2(0.,e.y))-p, b=p-at(vU-vec2(0.,e.y)), n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b));
-  float R=uQ.z, sr=clamp(R/(z*uP.w*2.),e.y*4.,.20), g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832, o=0.; vec2 as=vec2(uP.w/uP.z,1.)*sr;
-  for(int i=0;i<NS;i++){ float a=(float(i)+.6)/float(NS), th=g+a*6.2832*3.; vec3 v=at(vU+vec2(cos(th),sin(th))*as*a*a)-p; float vv=dot(v,v), f=max(1.-vv/(R*R),0.); o+=f*f*max((dot(v,n)-.012-.0016*z)/sqrt(vv+.0004),0.); }
-  gl_FragColor=vec4(mix(clamp(1.-o*uQ.w/float(NS),0.,1.),1.,smoothstep(45.,85.,z)),z,0.,1.);
+  vec3 p=at(vU);
+  float z=-p.z;
+  if(z>85.){ gl_FragColor=vec4(vec3(1.),min(z,6e4)); return; }
+  vec2 e=uP.xy;
+  vec3 r=at(vU+vec2(e.x,0.))-p, l=p-at(vU-vec2(e.x,0.));
+  vec3 t=at(vU+vec2(0.,e.y))-p, b=p-at(vU-vec2(0.,e.y));
+  vec3 n=cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b);
+  n*=inversesqrt(max(1e-16,dot(n,n)));
+  float R=uQ.z, sr=clamp(R/(z*uP.w*2.),e.y*4.,.20);
+  float spin=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832;
+  vec2 radius=vec2(uP.w/uP.z,1.)*sr;
+  float shaded=0.;
+  vec3 returnLight=vec3(0.);
+  for(int i=0;i<NS;i++){
+    float a=(float(i)+.6)/float(NS), theta=spin+a*6.2832*3.;
+    vec2 uv=vU+vec2(cos(theta),sin(theta))*radius*a*a;
+    vec3 v=at(uv)-p;
+    float vv=dot(v,v), f=max(1.-vv/(R*R),0.);
+    float w=f*f*max((dot(v,n)-.012-.0016*z)*inversesqrt(vv+.0004),0.);
+    shaded+=w;
+    // Reject silhouettes across a depth discontinuity and suppress tiny
+    // specular highlights, which should never act as a local floodlight.
+#if NS<16
+    // The smaller kernel keeps its full contact detail, but reads the
+    // (much lower frequency) colour of every other neighbour.
+    const float energy=float(NS)/float((NS+1)/2);
+    if((i&1)==0&&w>.004&&z<32.){
+#else
+    const float energy=1.;
+    if(w>.004&&z<32.){
+#endif
+      vec3 light=max(textureLod(tColour,uv,0.).rgb,0.);
+      returnLight+=light*(energy*w/(.31+max(light.x,max(light.y,light.z))));
+    }
+  }
+  vec3 loss=max(vec3(shaded)-returnLight*(.81*(1.-smoothstep(15.,32.,z))),vec3(0.));
+  vec3 visible=clamp(1.-loss*(1.19*uQ.w/float(NS)),vec3(.16),vec3(1.));
+  gl_FragColor=vec4(mix(visible,vec3(1.),smoothstep(45.,85.,z)),z);
 }`;
-export const AO_BLUR = /* glsl */ `precision highp float; varying vec2 vU; uniform sampler2D tA; uniform vec4 uP; // step
-void main(){ vec2 c=texture(tA,vU).rg; float s=c.r*.30, w=.30; for(int i=-3;i<=3;i++){ if(i==0) continue; vec2 q=texture(tA,vU+uP.xy*float(i)).rg; float k=exp(-float(i*i)*.16)*.30*max(0.,1.-abs(q.g-c.g)/(.03+c.g*.035)); s+=q.r*k; w+=k; } gl_FragColor=vec4(s/w,c.g,0.,1.); }`;
+export const AO_BLUR = /* glsl */ `
+precision highp float; varying vec2 vU; uniform highp sampler2D tA; uniform vec4 uP;
+void main(){
+  vec4 c=texture(tA,vU);
+  vec3 sum=c.rgb*.30;
+  float w=.30;
+  for(int i=-3;i<=3;i++){
+    if(i==0)continue;
+    vec4 q=texture(tA,vU+uP.xy*float(i));
+    float k=exp(-float(i*i)*.16)*.30*max(0.,1.-abs(q.a-c.a)/(.03+c.a*.035));
+    sum+=q.rgb*k;
+    w+=k;
+  }
+  gl_FragColor=vec4(sum/w,c.a);
+}`;
 // Puddles and nearby water reuse the colour and depth drawn for ambient occlusion.
 // A miss (including an object just outside the screen) leaves the probe intact.
 const PUDDLES = /* glsl */ `
@@ -2229,10 +2865,93 @@ vec3 wetReflection(vec2 u,vec3 base,float z,float alpha){
 #endif
 `;
 
+const MIST = /* glsl */ `
+#ifdef PUDDLES
+uniform float uMist,uHH;
+uniform vec4 uHL,uHC;
+uniform vec4 uBeam[2],uAim[2];
+uniform vec3 uPower[2];
+uniform highp sampler2DShadow uS0;
+uniform mat4 uSM0;
+
+// Clip the visible camera ray against the sides of a dipped beam.
+// Only integrate the portion in front of the first opaque surface.
+void clipMist(inout vec2 interval,float a,float b){
+  float t=-a/(b<0.?min(b,-.00001):max(b,.00001));
+  if(b<0.) interval.y=min(interval.y,t);
+  else interval.x=max(interval.x,t);
+}
+float mistBeam(vec3 rel,vec3 ray,float depth,vec3 axis,float spread,float reach){
+  vec3 side=normalize(vec3(axis.z,0.,-axis.x)), up=cross(axis,side);
+  vec3 o=rel*mat3(side,up,axis), v=ray*mat3(side,up,axis);
+  vec2 span=vec2(0.,depth);
+  clipMist(span,o.z,v.z);
+  clipMist(span,reach-o.z,-v.z);
+  clipMist(span,.10+o.z*spread-o.x,v.z*spread-v.x);
+  clipMist(span,.10+o.z*spread+o.x,v.z*spread+v.x);
+  clipMist(span,.056+o.z*.10-o.y,v.z*.10-v.y);
+  clipMist(span,.056+o.z*.32+o.y,v.z*.32+v.y);
+  if(span.y<=span.x) return 0.;
+  float sum=0.;
+  for(int k=0;k<2;k++){
+    float t=mix(span.x,span.y,.23+.5*float(k));
+    vec3 p=o+v*t;
+    vec2 slope=p.xy/(.18+p.z);
+    float core=1.-smoothstep(.13*spread,spread,abs(slope.x));
+    float cutoff=(1.-smoothstep(.013,.098,slope.y))*smoothstep(-.32,-.085,slope.y);
+    sum+=core*cutoff*(1.-smoothstep(.32*reach,reach,p.z))/(5.+.06*dot(p,p));
+  }
+  // More forward scattering when a car is approaching the observer.
+  float phase=.64+3.9*pow(max(0.,-v.z),6.);
+  return .5*sum*(span.y-span.x)*phase;
+}
+vec3 litMist(vec2 u,float depth){
+  if(uMist<=0.||depth<.22) return vec3(0.);
+  vec3 p=mat3(uEye)*pointAt(u,depth);
+  float dist=length(p);
+  vec3 ray=p/dist, eye=uEye[3].xyz;
+  vec3 fog=vec3(0.);
+  for(int i=0;i<2;i++){
+    vec4 lamp=uBeam[i], d=uAim[i];
+    if(lamp.w<=0.||d.w>=0.||abs(d.y)>.95)continue;
+    vec3 delta=eye-lamp.xyz;
+    float fade=1.-smoothstep(26.,66.,length(delta));
+    if(fade<=0.)continue;
+    float width=sqrt(max(.01,1.-d.w*d.w))/max(.1,-d.w);
+    fog+=uPower[i]*fade*mistBeam(delta,ray,dist,d.xyz,width,min(32.,lamp.w));
+  }
+  if(uHL.w>.001){
+    // A short air column beneath the working street lamp. Sample its
+    // existing shadow map to keep the glow out of covered spaces.
+    float h=sqrt(uHH);
+    vec3 centre=uHL.xyz-vec3(0.,h*.44,0.);
+    float t=dot(centre-eye,ray);
+    float r=h*.54;
+    float a=max(0.,t-r), b=min(dist,t+r);
+    if(b>a){
+      vec3 samplePos=eye+ray*((a+b)*.5);
+      vec3 q=uHL.xyz-samplePos;
+      float radial=length(q.xz)/max(.1,.38+q.y*.87);
+      float energy=(1.-smoothstep(.13,1.,radial))*smoothstep(.1,.57,q.y)*(1.-smoothstep(h*.52,h,q.y));
+      if(energy>.001){
+        vec4 coord=uSM0*vec4(samplePos,1.);
+        float sh=textureLod(uS0,coord.xyz/max(.001,coord.w),0.);
+        fog+=uHC.rgb*vec3(.49,.57,.81)*(uHL.w*sh*energy*(b-a)*1.56);
+      }
+    }
+  }
+  return fog*uMist;
+}
+#endif
+`;
+
 export const FINAL_FRAG = /* glsl */ `precision highp float; varying vec2 vU; uniform sampler2D tA,tB; uniform vec4 uE; uniform vec4 uG; uniform vec3 uTint; uniform float uTime; uniform vec2 uRes;
 #ifdef AO
-uniform highp sampler2D tD; uniform sampler2D tO; uniform vec2 uNF,uTan;
+uniform highp sampler2D tD; uniform highp sampler2D tO; uniform vec2 uNF,uTan;
 uniform vec3 uDisc,uScatter;
+#ifdef CLOUD_SHADOW
+uniform highp sampler2D uCloudView;
+#endif
 vec3 sunHaze(vec2 u,float z){
   if(uDisc.z<=.001||uG.z>.01) return vec3(0.);
   vec2 toward=uDisc.xy-u;
@@ -2250,6 +2969,10 @@ vec3 sunHaze(vec2 u,float z){
   }
   float glare=1./(1.+52.*angle*angle);
   float air=(.46+.54*span)*(.017+.069*glare)*(1.-smoothstep(.19,.49,angle));
+#ifdef CLOUD_SHADOW
+  float transmission=textureLod(uCloudView,uDisc.xy,0.).a;
+  light*=smoothstep(.016,.59,transmission);
+#endif
   return uScatter*(uDisc.z*air*light/9.);
 }
 float sceneDepth(vec2 u){
@@ -2257,16 +2980,18 @@ float sceneDepth(vec2 u){
   return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x));
 }
 ${PUDDLES}
-float occ(vec2 u,float z){
-  if(z>85.) return 1.;
+${MIST}
+vec3 occ(vec2 u,float z){
+  if(z>85.) return vec3(1.);
   ivec2 m=textureSize(tO,0);
   vec2 q=u*vec2(m)-.5, i=floor(q), f=q-i;
-  float s=0.,w=0.;
+  vec3 s=vec3(0.);
+  float w=0.;
   for(int k=0;k<4;k++){
     vec2 o=vec2(float(k&1),float(k>>1)), b=mix(1.-f,f,o);
-    vec2 t=texelFetch(tO,clamp(ivec2(i+o),ivec2(0),m-1),0).rg;
-    float g=(b.x*b.y+.004)/(.02+abs(t.g-z)/z*6.);
-    s+=t.r*g; w+=g;
+    vec4 t=texelFetch(tO,clamp(ivec2(i+o),ivec2(0),m-1),0);
+    float g=(b.x*b.y+.004)/(.02+abs(t.a-z)/z*6.);
+    s+=t.rgb*g; w+=g;
   }
   return s/w;
 }
@@ -2340,8 +3065,11 @@ void main(){
   c=wetReflection(u,c,z,scene.a);
 #endif
   float brightness=dot(c,vec3(.3,.5,.2))*uE.x;
-  c*=mix(occ(u,z),1.,smoothstep(.55,2.6,brightness)*.72);
+  c*=mix(occ(u,z),vec3(1.),smoothstep(.55,2.6,brightness)*.72);
   c+=sunHaze(u,z);
+#ifdef PUDDLES
+  c+=litMist(u,z);
+#endif
 #endif
   c+=texture(tB,u).rgb*uE.y;
   vec2 q=vU-.5; q.x*=uRes.x/uRes.y;
@@ -2425,13 +3153,18 @@ ${PROJECT}
 ${COMMON}
 ${GRASS_WIND}
 attribute vec4 iRoot; // ground xyz and tuft height
+attribute vec3 iBend; // lateral impulse and local game time of the last contact
+attribute vec2 iSlope;
+attribute vec3 aStem; // xz of the foot of each blade and signed side
 uniform vec4 uGr;
 uniform vec3 uTom[13];
 varying vec3 vP,vN;
 varying vec4 vC;
+varying vec2 vBlade;
 void main(){
   vec2 q=iRoot.xz;
-  float fade=1.-smoothstep(uGr.x,uGr.y,distance(uCam,iRoot.xyz));
+  float dist=distance(uCam,iRoot.xyz);
+  float fade=1.-smoothstep(uGr.x,uGr.y,dist);
   if(fade<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
   float seed=h21(q), a=seed*6.2831853, c=cos(a), s=sin(a);
   mat2 rot=mat2(c,s,-s,c);
@@ -2439,19 +3172,33 @@ void main(){
   float gust=.5+.5*grassGust(q);
   float ripple=sin(phase*1.76-uTime*3.7+seed*.72);
   float flutter=sin(uTime*5.6+a+uv.x*9.7);
-  float strength=uWind.z*(.76+.24*uWind.w);
-  float sway=min(.72,strength*(.16+.24*gust+.11*ripple+.046*flutter));
-  vec2 bend=uWind.xy*sway+vec2(-uWind.y,uWind.x)*(.045*strength*(ripple+flutter));
+  float strength=uWind.z*(.71+.29*uWind.w);
+  float sway=min(.76,strength*(.11+.37*gust+.088*ripple+.039*flutter));
+  vec2 bend=uWind.xy*sway+vec2(-uWind.y,uWind.x)*(.057*strength*(ripple+flutter));
+  // The root is fixed, the tip is pressed in the contact direction. A
+  // damped spring lets a tuft recover independently of the frame rate.
+  float age=uTime-iBend.z;
+  if(dot(iBend.xy,iBend.xy)>.0001&&age>=0.&&age<1.){
+    float response=exp(-4.9*age)*(cos(8.47*age)+.579*sin(8.47*age))*(1.-smoothstep(.72,1.,age));
+    vec2 contact=iBend.xy*response;
+    bend=bend*(1.-length(contact))+contact;
+  }
   float t=uv.y, scale=iRoot.w*fade;
-  vec2 off=rot*position.xz+bend*(t*t);
-  float y=position.y*(1.-.54*dot(bend,bend)*t);
-  vP=iRoot.xyz+vec3(off.x,y,off.y)*scale-vec3(0.,.029,0.);
-  vN=normalize(vec3(off.x,1.,off.y));
-  float dry=.5+.5*sin(q.x*.17+q.y*.12+sin(q.y*.37));
+  vec2 rest=rot*position.xz;
+  vec2 off=rest+bend*position.y*(.26+.74*t);
+  float y=position.y*(1.-.83*dot(bend,bend)*(.52+.48*t))+dot(rot*aStem.xy,iSlope);
+  vP=iRoot.xyz+vec3(off.x,y,off.y)*scale-vec3(0.,.030,0.);
+  vec2 stem=rest*inversesqrt(max(.002,dot(rest,rest)));
+  vec2 normalXZ=stem*(.31+.26*t)+vec2(-stem.y,stem.x)*aStem.z*.28-bend*.47-iSlope*.42;
+  float detail=1.-smoothstep(2.,uGr.x,dist);
+  vN=normalize(vec3(normalXZ.x,.98,normalXZ.y)*vec3(.42+.58*detail,1.,.42+.58*detail));
+  float dry=.5+.5*sin(q.x*.46+q.y*.27+sin(q.y*.73));
   float variation=fract(uv.x*3.7+seed);
-  vec3 green=mix(uTom[0],uTom[1],.28+.57*variation)*vec3(.84,1.,.94);
-  vec3 tint=mix(green,uTom[2],(.25*dry*dry+.13*variation)*(.28+.72*t));
-  vC=vec4(tint*mix(.44,1.34,t),.38+.62*t);
+  vec3 green=mix(uTom[0],uTom[1],.21+.63*variation)*vec3(.73,.96,1.04);
+  vec3 tint=mix(green,uTom[2],(.36*dry*dry+.18*variation)*(.21+.79*t));
+  tint*=mix(vec3(.77,.95,1.),vec3(1.07,1.02,.84),t);
+  vC=vec4(tint*mix(.54,1.42,t)*(1.+(gust-.5)*.19),.49+.51*t);
+  vBlade=vec2(aStem.z,detail);
   gl_Position=worldClip(vP);
 }`;
 export const GRASS_FRAG = /* glsl */ `
@@ -2460,11 +3207,19 @@ ${COMMON}
 ${LIGHT}
 varying vec3 vP,vN;
 varying vec4 vC;
+varying vec2 vBlade;
 void main(){
   if(inside(vP)>.5) discard;
   Surf s;
-  s.a=vC.rgb*(1.-uAtm.z*.25); s.n=normalize(vN); s.r=.9-.24*uAtm.z;
-  s.m=0.; s.ao=clamp(vC.a,0.,1.); s.e=vec3(0.); s.cc=0.; s.trans=.26;
+  s.a=max(vC.rgb,vec3(0.))*(1.-uAtm.z*.21); s.n=normalize(vN);
+  s.r=.91-vBlade.y*(.14+.36*uAtm.z);
+  s.m=0.; s.ao=clamp(vC.a,0.,1.); s.e=vec3(0.); s.cc=0.; s.trans=.21+.32*s.ao;
+#if SHQ>1
+  float vein=(1.-smoothstep(.06,.20,abs(vBlade.x)))*(1.-smoothstep(.15,.79,fwidth(vBlade.x)));
+  s.a*=1.+vBlade.y*(.13*vein-.16*abs(vBlade.x));
+#endif
+  float grazing=smoothstep(.62,.995,dot(normalize(vP-uCam),uSun));
+  s.a*=1.+vec3(.89,.65,.11)*grazing*s.ao*clamp(uSunC.y*.52,0.,1.);
   gl_FragColor=vec4(applyFog(shade(s,vP),vP),1.);
 }`;
 

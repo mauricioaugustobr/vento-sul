@@ -4,6 +4,8 @@ import { approach, clamp, damp, lerp, sat, smooth } from '../core/math.ts';
 import type { Ladder } from '../game/escada.ts';
 import type { Game } from '../game/game.ts';
 import { LIGHTS, Look, type Pose } from '../gfx/fleet.ts';
+import { farois, luzesDeBordo } from '../gfx/farois.ts';
+import { varredura } from '../gfx/parabrisa.ts';
 import { Heli, Plane } from '../physics/air.ts';
 import { Bike } from '../physics/bike.ts';
 import { Boat } from '../physics/boat.ts';
@@ -40,7 +42,7 @@ export function seatsOf(id: string): SeatDef[] {
 export function makeVehicle(g: { phys: Game['phys']; sea: Game['sea'] }, id: string, x: number, y: number, z: number, yaw: number, asleep = false): Vehicle {
   const k = SPEC[id].kind, P = g.phys, s = g.sea; return k === 'moto' ? new Bike(P, id, x, y, z, yaw, s, asleep) : k === 'barco' ? new Boat(P, id, x, y, z, yaw, s, asleep) : k === 'aviao' ? new Plane(P, id, x, y, z, yaw, s, asleep) : k === 'heli' ? new Heli(P, id, x, y, z, yaw, s, asleep) : new Car(P, id, x, y, z, yaw, s, asleep);
 }
-const V = new Vector3(), Q = new Quaternion(), Q2 = new Quaternion(), S = new Vector3(1, 1, 1), t: Vec = { x: 0, y: 0, z: 0 }, u: Vec = { x: 0, y: 0, z: 0 }, HEAD = ['headL', 'headR'], TAIL = ['tailL', 'tailR'];
+const V = new Vector3(), Q = new Quaternion(), Q2 = new Quaternion(), S = new Vector3(1, 1, 1), t: Vec = { x: 0, y: 0, z: 0 }, u: Vec = { x: 0, y: 0, z: 0 }, TAIL = ['tailL', 'tailR'];
 let serial = 0;
 
 export class Auto {
@@ -89,6 +91,9 @@ export class Auto {
       this.horn = 0;
     }
   }
+  /** Shared phase for the glass shader and the sound of the rubber blade. */
+  get fasePalheta() { return this.pose.wipe; }
+  set fasePalheta(fase: number | undefined) { this.pose.wipe = fase; }
   /** World position of a local point, as drawn. */
   at(x: number, y: number, z: number, o: Vec): Vec { V.set(x, y, z).applyMatrix4(this.M); o.x = V.x; o.y = V.y; o.z = V.z; return o; }
   /** Where a person stands to use a seat: beside the door. */
@@ -100,21 +105,27 @@ export class Auto {
   tick(dt: number, a: number) {
     const v = this.v, g = this.g, P = this.pose, L = this.look; if (v.kind === 'moto' && (v as Bike).fallen && this.who[0] && this.who[0] !== g.player?.me) g.toss(this); const swing = this.doors[0] > 0 || this.doors[1] > 0, asleep = v.b.b.isSleeping() && !v.occupied && !swing && this.age > 0.5; this.age += dt; if (swing) for (let i = 0; i < 2; i++) { this.held[i] -= dt; if (this.held[i] < 0 && this.doors[i] > 0) { this.doors[i] = Math.max(0, this.doors[i] - dt * (1.6 + v.speedAbs * 0.4 + (1.2 - this.doors[i]) * 3)); } if (this.was[i] > 0.02 && this.doors[i] <= 0.02) g.audio?.at('portafecha', v.b.p.x, v.b.p.y + 0.6, v.b.p.z, 0.7); this.was[i] = this.doors[i]; } this.dist = L.distance = Math.hypot(v.b.p.x - g.eye.x, v.b.p.y - g.eye.y, v.b.p.z - g.eye.z); if (!asleep) this.sync(a); const c = v as unknown as Car & Bike & Plane & Heli, k = this.kind, night = g.env.night > 0.35 || g.env.rain > 0.35 || g.env.weather === 'neblina'; let st = 0;
     this.steer = lerp(this.steer, k === 'carro' ? c.delta * 6 : k === 'moto' ? c.delta : v.ctl.steer, damp(14, dt)); P.volante = clamp(this.steer, -1.1, 1.1) * 1.1; { const m = this.who[0]; if (m && !m.boarding) P.puxa = (P.puxa ?? 0) + (m.an.puxa - (P.puxa ?? 0)) * damp(7, dt); } const b = v.b, ax = (b.v.x - this.pv.x) / Math.max(dt, 1e-3), az = (b.v.z - this.pv.z) / Math.max(dt, 1e-3); this.pv.x = b.v.x; this.pv.z = b.v.z; this.leanG = lerp(this.leanG, clamp((ax * b.l.x + az * b.l.z) / 12, -1, 1), damp(4, dt)); this.tiltG = lerp(this.tiltG, clamp((ax * b.f.x + az * b.f.z) / 12, -1, 1), damp(4, dt));
-    this.head = v.occupied && night && !v.dead; if (this.head && k !== 'barco') st |= LIGHTS.head; const br = (k === 'carro' || k === 'moto') && v.occupied && c.braking > 0.1; this.brakeLit = br ? 0.12 : this.brakeLit - dt; if (this.brakeLit > 0) st |= LIGHTS.brake; if (k === 'carro' && v.occupied && c.reversing && Math.abs(v.speed) > 0.2) st |= LIGHTS.rev; this.blink = (this.blink + dt) % 0.8; if (this.ind && this.blink < 0.4) st |= this.ind === 2 ? LIGHTS.left | LIGHTS.right : this.ind > 0 ? LIGHTS.left : LIGHTS.right; if (this.siren) st |= LIGHTS.siren; if (v.dead) st = 0; this.dirt = Math.min(3, this.dirt); L.state = this.lit = st | (Math.floor(this.dirt) << 6);
+    this.head = v.occupied && night && !v.dead; if (this.head) st |= LIGHTS.head; const br = (k === 'carro' || k === 'moto') && v.occupied && c.braking > 0.1; this.brakeLit = br ? 0.12 : this.brakeLit - dt; if (this.brakeLit > 0) st |= LIGHTS.brake; if (k === 'carro' && v.occupied && c.reversing && Math.abs(v.speed) > 0.2) st |= LIGHTS.rev; this.blink = (this.blink + dt) % 0.8; if (this.ind && this.blink < 0.4) st |= this.ind === 2 ? LIGHTS.left | LIGHTS.right : this.ind > 0 ? LIGHTS.left : LIGHTS.right; if (this.siren) st |= LIGHTS.siren; if (v.dead) st = 0; this.dirt = Math.min(3, this.dirt); L.state = this.lit = st | (Math.floor(this.dirt) << 6);
     const floating = k === 'barco' && asleep && this.keep && this.tag === 'patio' && this.dist < 145;
     if (!asleep || this.fx === 0 || floating || this.mooring) {
-      if (k === 'carro' || k === 'moto') { const n = c.wheels.length; for (let i = 0; i < n && i < L.wheels.length; i++) { P.hubs![i] = c.hub(i); (P.spin as number[])[i] = c.wheels[i].ang; } P.steer = c.delta; P.bars = c.delta; P.crank = c.crank; } else if (k === 'aviao') { for (let i = 0; i < L.wheels.length; i++) { P.hubs![i] = c.hub(i); (P.spin as number[])[i] = c.wheels[i].ang; } P.steer = c.wheels[0].steer; P.rotor = c.spinA / 6.2832; const q = P.ctl!; q.elev = -c.de * 0.42; q.ail = c.da * 0.36; q.rud = c.dr * 0.4; q.flap = c.flaps * 0.6; P.gear = c.gearOut > 0.3; } else if (k === 'heli') P.rotor = c.angle / 6.2832; else P.bars = -c.st * 0.4;
+      P.dirt = this.dirt;
+      // The camera may lag the new origin by one tick on a region crossing.
+      // Keep the driver's blade moving even while the view catches up.
+      P.wipe = k === 'carro' && v.occupied && !v.dead && (this.dist < 22 || g.player?.auto === this) ?
+        varredura(P.wipe, dt, g.env.rain, v.speedAbs) : undefined;
+      if (k === 'carro' || k === 'moto') { P.rodas = c.wheels; const n = c.wheels.length; for (let i = 0; i < n && i < L.wheels.length; i++) { P.hubs![i] = c.hub(i); (P.spin as number[])[i] = c.wheels[i].ang; } P.steer = c.delta; P.bars = c.delta; P.crank = c.crank; } else if (k === 'aviao') { for (let i = 0; i < L.wheels.length; i++) { P.hubs![i] = c.hub(i); (P.spin as number[])[i] = c.wheels[i].ang; } P.steer = c.wheels[0].steer; P.rotor = c.spinA / 6.2832; const q = P.ctl!; q.elev = -c.de * 0.42; q.ail = c.da * 0.36; q.rud = c.dr * 0.4; q.flap = c.flaps * 0.6; P.gear = c.gearOut > 0.3; } else if (k === 'heli') P.rotor = c.angle / 6.2832; else P.bars = -c.st * 0.4;
       if (!floating) this.mooring = undefined;
       L.dents(v.dents, v.dentVer); L.pose(floating ? this.afloat() : this.M, P); this.fx = 1;
     }
     this.lamps(st, night); if (!asleep) this.effects(dt); if (v.fuse === 0 && !v.dead) this.explode(); if (v.dead) { this.wreckT += dt; if (this.wreckT < 40 && this.dist < 160 && g.rnd() < dt * 26 && v.under < 0.2) { this.at(g.rnd() - 0.5, v.model.H * 0.4, (g.rnd() - 0.5) * v.model.L * 0.7, t); g.fx.fire(t.x, t.y, t.z, 0.55 * (1 - this.wreckT / 45)); if (g.rnd() < 0.2) g.fx.light(t.x, t.y + 0.5, t.z, 10, 8, 3.6, 1); } }
   }
   private lamps(st: number, night: boolean) {
-    const g = this.g, l = this.v.model.lamps, f = g.fx, d = this.dist; if (d > 260 || !(st & 63)) return; const b = this.v.b, face = (g.eye.x - this.p.x) * b.f.x + (g.eye.y - this.p.y) * b.f.y + (g.eye.z - this.p.z) * b.f.z, dl = d || 1;
+    const g = this.g, l = this.v.model.lamps, f = g.fx, d = this.dist; if (d > 260 || !(st & 63)) return;
+    const b = this.v.b, face = (g.eye.x - this.p.x) * b.f.x + (g.eye.y - this.p.y) * b.f.y + (g.eye.z - this.p.z) * b.f.z;
     if (st & LIGHTS.head) {
-      const H = this.kind === 'moto' ? [this.v.model.crank ? [0, 0.72, 0.56] : [0, 0.88, 0.62]] : HEAD.map((n) => l[n]).filter(Boolean); if (face > 0) for (const h of H) { this.at(h[0], h[1], h[2] + 0.06, t); const k = Math.pow(sat(face / dl), 3); f.glow(t.x, t.y, t.z, 0.17, 3.4 * k + 0.3, 3.1 * k + 0.27, 2.6 * k + 0.22, night ? 1.5 : 0.5); }
-      if (night && d < 110 && H.length) { const h = H[0]; this.at(0, h[1] + 0.1, h[2] + 0.35, t); const dy = b.f.y - 0.07, n = 1 / Math.hypot(b.f.x, dy, b.f.z), k = this.hero ? 1 : 0.8; f.spot(t.x, t.y, t.z, b.f.x * n, dy * n, b.f.z * n, 48, 0.8, 17 * k, 15.6 * k, 12.6 * k, this.hero ? 60 : 8); }
-      if (face < 0) for (const n of TAIL) { const h = l[n]; if (!h) continue; this.at(h[0], h[1], h[2] - 0.05, t); f.glow(t.x, t.y, t.z, 0.12, 1.1, 0.05, 0.03, 0.8); }
+      if (this.kind === 'barco') { luzesDeBordo(this); return; }
+      farois(this, face);
+      if (face < 0 && !(st & LIGHTS.brake)) for (const n of TAIL) { const h = l[n]; if (!h) continue; this.at(h[0], h[1], h[2] - 0.05, t); f.glow(t.x, t.y, t.z, 0.12, 1.1, 0.05, 0.03, 0.8); }
     }
     if (st & LIGHTS.brake && face < 0) for (const n of TAIL) { const h = l[n]; if (!h) continue; this.at(h[0], h[1], h[2] - 0.06, t); f.glow(t.x, t.y, t.z, 0.16, 2.4, 0.08, 0.05, 0.9); }
     // A small pool of light behind the car. Use the actual rear lamp
@@ -140,9 +151,12 @@ export class Auto {
   private effects(dt: number) {
     const v = this.v, g = this.g, f = g.fx, b = v.b, k = this.kind, d = this.dist, near = d < 90; if (v.hp < 420 && v.under < 0.5 && d < 200 && !v.dead) { const e = v.model.engine ?? [0, k === 'moto' ? 0.5 : v.model.H * 0.55, k === 'barco' || this.id === 'relampago' || this.id === 'joaninha' || this.id === 'duna' ? -v.model.L * 0.36 : v.model.L * 0.36]; this.at(e[0], e[1], e[2], t); const bad = v.hp <= 0; if (g.rnd() < dt * (bad ? 30 : 6 + (420 - v.hp) * 0.04)) { const c = lerp(0.75, 0.06, sat((420 - v.hp) / 420)); f.smoke.add({ x: t.x, y: t.y, z: t.z, vx: b.v.x * 0.6, vy: 1.2 + g.rnd(), vz: b.v.z * 0.6, life: 1.6, s0: 0.18, s1: 1.4, r: c, g: c, b: c, a: 0.4, drag: 0.8, wind: 0.7 }); if (bad) f.fire(t.x, t.y, t.z, 0.6, b.v.x * 0.5, b.v.z * 0.5); } }
     if (k === 'carro' || k === 'moto' || k === 'aviao') {
-      const W = (v as Car).wheels, sp = Math.hypot(b.v.x, b.v.z); W.forEach((w, i) => {
+      const W = (v as Car).wheels, sp = Math.hypot(b.v.x, b.v.z);
+      let soil = 0;
+      W.forEach((w, i) => {
         let on = false; if (w.touch && near) { const S = SURF[w.surf], wetv = v.P.wet; if (w.slip > 0.18 && S.dust < 0.2 && w.surf !== 'grama') { on = true; const a = sat((w.slip - 0.18) * 0.55) * (1 - wetv * 0.75) * 0.75; const q = this.trail[i]; if (q) { const l = Math.hypot(w.p.x - q.x, w.p.z - q.z); if (l > 0.28 && l < 3) { f.marks.strip(q.x, q.y + 0.012, q.z, w.p.x, w.p.y + 0.012, w.p.z, w.d.w * 0.5, a, a); this.trail[i] = { x: w.p.x, y: w.p.y, z: w.p.z }; } else if (l >= 3) this.trail[i] = null; } else this.trail[i] = { x: w.p.x, y: w.p.y, z: w.p.z }; if (w.slip > 0.5 && wetv < 0.5 && g.rnd() < dt * Math.min(22, 8 + w.slip * 8)) f.smoke.add({ x: w.p.x, y: w.p.y + 0.12, z: w.p.z, vx: b.v.x * 0.25 + (g.rnd() - 0.5), vy: 0.5 + g.rnd() * 0.5, vz: b.v.z * 0.25 + (g.rnd() - 0.5), life: 0.9 + g.rnd() * 0.9, s0: 0.22, s1: 1.3 + Math.min(3, w.slip) * 0.35, r: 0.9, g: 0.9, b: 0.92, a: Math.min(0.34, 0.1 + w.slip * 0.07), drag: 1.5, wind: 0.6 }); }
-          if ((S.dust > 0 || w.surf === 'grama') && wetv < 0.5 && sp > 4 && g.rnd() < dt * sp * 0.5 * (0.3 + S.dust)) { const sand = w.surf === 'areia'; f.smoke.add({ x: w.p.x, y: w.p.y + 0.1, z: w.p.z, vx: b.v.x * 0.35, vy: 0.7 + g.rnd() * 0.8, vz: b.v.z * 0.35, life: 1.4, s0: 0.25, s1: 1.7, r: sand ? 0.86 : 0.56, g: sand ? 0.77 : 0.43, b: sand ? 0.6 : 0.3, a: 0.24, drag: 1.2, wind: 0.6 }); this.dirt = Math.min(2.6, this.dirt + dt * 0.02); }
+          soil += S.dust;
+          if ((S.dust > 0 || w.surf === 'grama') && wetv < 0.5 && sp > 4 && g.rnd() < dt * sp * 0.5 * (0.3 + S.dust)) { const sand = w.surf === 'areia'; f.smoke.add({ x: w.p.x, y: w.p.y + 0.1, z: w.p.z, vx: b.v.x * 0.35, vy: 0.7 + g.rnd() * 0.8, vz: b.v.z * 0.35, life: 1.4, s0: 0.25, s1: 1.7, r: sand ? 0.86 : 0.56, g: sand ? 0.77 : 0.43, b: sand ? 0.6 : 0.3, a: 0.24, drag: 1.2, wind: 0.6 }); }
           if (wetv > .4 && sp > 9 && S.dust === 0 && i > (k === 'moto' ? 0 : 1) && g.rnd() < dt * sp * .5) {
             const spray = smooth(9, 30, sp) * wetv;
             f.smoke.add({
@@ -153,7 +167,17 @@ export class Auto {
           }
         }
         if (!on) this.trail[i] = null;
-      }); if (v.P.wet > 0.7) this.dirt = Math.max(0, this.dirt - dt * 0.03); if (this.scrape > 0) { this.scrape -= dt; }
+      });
+      // Dust and mud settle per wheel in contact, independently of frame
+      // rate or whether a particle happened to spawn. A wet road alone
+      // does not wash the body. Rain can still rinse a car on clean asphalt.
+      if (!v.dead) {
+        const ground = soil / W.length;
+        const deposit = ground * smooth(2, 19, sp) * (.071 + .024 * v.P.wet);
+        const wash = g.env.rain * .055 * (1 - .9 * ground);
+        this.dirt = clamp(this.dirt + dt * (deposit - wash), 0, 2.6);
+      }
+      if (this.scrape > 0) this.scrape -= dt;
       if (v.under > 0.05 && sp > 2 && near && g.rnd() < dt * 26) { const w = W[(g.rnd() * W.length) | 0]; b.at(w.d.x, 0.3, w.d.z, t); f.splash(t.x, Math.max(0, t.y), t.z, Math.min(3.5, sp * 0.3), b.v.x, b.v.z); }
     }
     if (k === 'barco' && d < 220) {
@@ -189,7 +213,7 @@ export class Auto {
     if (this.boom) return; this.boom = true; const v = this.v, b = v.b, g = this.g; v.dead = true; v.hp = 0; v.engineOn = false; this.siren = false; this.paint(0x15120f, 0x0c0b0a); this.dirt = 3; g.escadas.fling(this, (g.rnd() - 0.5) * 6, 7, (g.rnd() - 0.5) * 6); for (const s of [-1, 1]) { t.x = b.p.x + b.l.x * s; t.y = b.p.y + 0.8; t.z = b.p.z + b.l.z * s; v.dent(t, 0.3); } const m = v.spec.m; b.b.applyImpulse({ x: (g.rnd() - 0.5) * m * 2, y: m * smooth(12000, 600, m) * 7.5 + m * 1.5, z: (g.rnd() - 0.5) * m * 2 }, true); b.b.applyTorqueImpulse({ x: (g.rnd() - 0.5) * v.I.x * 3, y: 0, z: (g.rnd() - 0.5) * v.I.z * 4 }, true); g.explosion(b.p.x, b.p.y + 0.6, b.p.z, clamp(m / 1600, 0.6, 1.6), this.g.blame.get(this) ?? null, this);
   }
   /** Repairs, cleans and straightens. */
-  fix() { const v = this.v; v.repair(); v.dead = false; this.boom = false; this.wreckT = 0; this.dirt = 0; if (this.kind === 'moto' && (v as Bike).fallen) (v as Bike).raise(); if (this.driver) v.engineOn = true; }
+  fix() { const v = this.v; v.repair(); v.dead = false; this.boom = false; this.wreckT = 0; this.dirt = 0; this.fx = 0; if (this.kind === 'moto' && (v as Bike).fallen) (v as Bike).raise(); if (this.driver) v.engineOn = true; }
   remove() { if (this.gone) return; this.gone = true; for (const p of this.people) p.remove(); this.look.free(); this.v.remove(); }
   /** Steering column input for the pedals and wheel animation of the driver. */
   ease(dt: number) { this.horn = approach(this.horn, 0, dt); }

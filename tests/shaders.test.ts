@@ -2,6 +2,7 @@
 // Software renderers hide the mistake, so the shader text itself is checked.
 import { describe, expect, it } from 'vitest';
 import * as G from '../src/gfx/glsl.ts';
+import { MARKER_FRAG } from '../src/gfx/marker.ts';
 import { Contact } from '../src/gfx/contact.ts';
 import { U } from '../src/gfx/materials.ts';
 import { MODEL } from '../src/physics/specs.ts';
@@ -10,10 +11,16 @@ import { Sea } from '../src/world/sea.ts';
 import type { Terrain } from '../src/world/terrain.ts';
 
 const src = (Object.entries(G) as [string, unknown][]).filter((e) => typeof e[1] === 'string') as [string, string][];
+src.push(['MARKER_FRAG', MARKER_FRAG]);
 /** First argument of every call of `f`. */
 function bases(s: string, f: string): string[] { const out: string[] = []; for (let i = s.indexOf(f + '('); i >= 0; i = s.indexOf(f + '(', i + 1)) { if (/\w/.test(s[i - 1] ?? '')) continue; let d = 0, j = i + f.length; for (; j < s.length; j++) { if (s[j] === '(') d++; else if (s[j] === ')') d--; else if (s[j] === ',' && d === 1) break; } out.push(s.slice(i + f.length + 1, j)); } return out; }
 
 describe('shaders', () => {
+  it('mantém o topo do marcador transparente mesmo se o pixel ultrapassa a borda com MSAA', () => {
+    expect(MARKER_FRAG).toContain('h=clamp(vS.y,0.,1.)');
+    expect(MARKER_FRAG).toContain('pow(max(0.,1.-h),2.2)');
+    expect(MARKER_FRAG).toContain('a=clamp(a*uMk.y*far,0.,1.)');
+  });
   it('nunca eleva um número que pode ser negativo', () => {
     const bad = src.flatMap(([n, s]) => bases(s, 'pow').filter((b) => !/^(vec3\()?(max|abs|clamp)\(/.test(b)).map((b) => `${n}: pow(${b}`)); expect([...new Set(bad)]).toEqual([]);
   });
