@@ -23,10 +23,18 @@ export const VAO = [-0.72, 1.035, -0.02];
 const ATRAS: Record<string, number[]> = { marujo: [0.79, 0.03, 0.34], pipoca: [0.75, 0.02, 0.31], jangada: [0.8, 0.02, 0.36], boiadeiro: [0.66, 0, 0.37], joaninha: [0.58, 0.03, 0.27], hum: [0.74, 0.02, 0.3], beijaflor: [0.85, 0.02, 0.4] };
 /** Where the wheel lies flat and far away, the driver sits forward on the seat, metres. */
 const FRENTE: Record<string, number> = { duna: 0.05, arraia: 0.08 };
+// In the narrowest cabins the outer bolster moves the seated hip 25 mm
+// inboard of the nominal cushion centre. The deepest bucket also compresses
+// 20 mm. Apply the same support on both sides, leaving wheel and doors fixed.
+const BUCKETS = new Set(['sp05', 'sp16', 'sp22', 'sp28', 'sp29']);
 /** Seats of a model: the driver first, then passengers. */
 export function seatsOf(id: string): SeatDef[] {
   const m = MODEL[id], s = SPEC[id], k = s.kind; if (id === 'circular') return [{ p: [0.72, 1.16, 4.42], body: 'volante', wheel: [0.72, 1.62, 4.85] }, { p: [-0.6, 1.2, 1.6], body: 'carona' }, { p: [.6,1.2,1.6], body:'carona' }]; if (id === 'apressado') return [{ p: [0.62, 1.42, 1.94], body: 'volante', wheel: [0.62, 1.86, 2.35] }, { p: [-0.62, 1.42, 1.9], body: 'carona' }, { p: VAO, body: 'pe', yaw: -Math.PI / 2 }]; if (id === 'estradeiro') return [{ p: [0.62, 1.42, 2.39], body: 'volante', wheel: [0.62, 1.86, 2.8] }, { p: [-0.62, 1.42, 2.35], body: 'carona' }];
   const q = m.seat!, o: SeatDef[] = []; if (k === 'moto') return [{ p: q, body: 'moto' }, { p: m.pillion!, body: 'garupa' }]; if (id === 'espuma') return [{ p: q, body: 'jet' }, { p: [0, q[1], q[2] - 0.5], body: 'garupa' }]; if (id === 'traineira') return [{ p: q, body: 'leme' }, { p: [0.95, 0.82, -2.6], body: 'pe' }, { p: [-0.95, 0.82, -3.1], body: 'pe' }, { p: [0.2, 0.82, 2.4], body: 'pe' }]; if (id==='tuiuiu') return [{p:q,body:'manche'},{p:[-.65,q[1],q[2]-3.5],body:'carona'},{p:[.65,q[1],q[2]-3.5],body:'carona'}]; if (id === 'carcara') return [{ p: q, body: 'manche' }];
+  if (BUCKETS.has(id)) {
+    const x = q[0] - .025, y = q[1] - (id === 'sp28' ? .02 : 0);
+    return [{ p:[x, y, q[2]], body:'volante' }, { p:[-x, y, q[2]], body:'carona' }];
+  }
   o.push({ p: FRENTE[id] ? [q[0], q[1], q[2] + FRENTE[id]] : q, body: k === 'aviao' || k === 'heli' ? 'manche' : 'volante' }, { p: [-q[0], q[1], q[2]], body: 'carona' }); if (s.seats >= 4) { const [z, y, x] = m.atras ?? ATRAS[id] ?? [0.86, 0.02, q[0]]; o.push({ p: [-x, q[1] + y, q[2] - z], body: 'carona' }, { p: [x, q[1] + y, q[2] - z], body: 'carona' }); } return o;
 }
 export function makeVehicle(g: { phys: Game['phys']; sea: Game['sea'] }, id: string, x: number, y: number, z: number, yaw: number, asleep = false): Vehicle {
