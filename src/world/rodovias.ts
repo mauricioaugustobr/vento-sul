@@ -1,6 +1,5 @@
 // The same connections drive routing, road signs, fares, toll stations,
-// the national map and the position of a traveller. The atlas uses the
-// geographic coordinates of each city, the simulation uses road metres.
+// the world map and the position of a traveller in metres.
 import { DESTINOS, type Destino } from './cidades/index.ts';
 
 export const TRECHO = 100_000;
@@ -35,6 +34,10 @@ for(const via of RODOVIAS) {
   adj.get(b.id)!.push({de:b,para:a,via,volta:true});
 }
 export function vizinhas(id:string):readonly Passagem[]{return adj.get(id)??[];}
+export function saidaLivre(id:string){
+  const vias=vizinhas(id);
+  return vias.find(q=>q.via.numero==='VS-201')??vias[0];
+}
 const cache = new Map<string,Caminho>();
 /** Fewest legs. Resolve ties once for both directions, so the way home
  * follows the same hills, plazas and service areas in the reverse order. */
@@ -69,6 +72,28 @@ export function caminho(de:string,para:string):Caminho {
     }
   }
   throw new RangeError('Rodovia sem conexão');
+}
+
+/** Only contiguous roads can be used in an itinerary. This covers a driver
+ * picking a particular road or changing plans without respawning in town. */
+export function itinerario(ids:readonly string[]): Caminho | undefined {
+  if(!Array.isArray(ids)||ids.length<2||ids.length>DESTINOS.length)return;
+  const trechos:Passagem[]=[];
+  const vistos=new Set<string>([ids[0]]);
+  for(let i=1;i<ids.length;i++){
+    const t=vizinhas(ids[i-1]).find(q=>q.para.id===ids[i]);
+    if(!t || vistos.has(ids[i]))return;
+    vistos.add(ids[i]);trechos.push(t);
+  }
+  return {cidades:[trechos[0].de,...trechos.map(q=>q.para)],trechos,metros:trechos.length*TRECHO};
+}
+
+/** Approach the selected kilometre from the nearer end and drive the
+ * chosen road even where the other town has a shorter alternative route. */
+export function pelaVia(de:string,via:Rodovia,m:number): Caminho {
+  const a=caminho(de,via.a.id), b=caminho(de,via.b.id);
+  const [comeco,fim]=a.metros<b.metros||(a.metros===b.metros&&m<=TRECHO/2)?[a,via.b]:[b,via.a];
+  return itinerario([...comeco.cidades.map(q=>q.id),fim.id])!;
 }
 
 /** Coordinates in the travelled direction and on the permanent road. */

@@ -1668,7 +1668,12 @@ vec4 waves(vec2 p,float t,float m){ float h=0.; vec2 g=vec2(0.); for(int i=0;i<N
   vec2 dh=cos(ang)*vec2(r,.52*r);
   return vec4(h*m+dot(sin(ang),vec2(r,.52*r)),g*m+A*dh.x+B*dh.y,m);
 }
-float seaDepth(vec2 p){ return -texture(uDepth,(p-uMapS.xy)*uMapS.z).r; }
+float seaDepth(vec2 p){
+  vec2 uv=(p-uMapS.xy)*uMapS.z;
+  float d=-texture(uDepth,uv).r;
+  vec2 edge=abs(uv-0.5);
+  return mix(d,32.,smoothstep(.5+3700.*uMapS.z,.5+4100.*uMapS.z,max(edge.x,edge.y)));
+}
 float seaMask(float d){
   float shoal=smoothstep(-.16,.62,d)*(1.-smoothstep(.62,3.6,d));
   return uSeaAmp*(.10+.90*smoothstep(1.,13.,d)+.21*shoal);

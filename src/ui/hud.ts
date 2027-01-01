@@ -16,7 +16,7 @@ import type { Person } from '../actors/person.ts';
 import type { Game } from '../game/game.ts';
 import { GUNS, MUNI, atira, picture, reserva } from '../game/weapons.ts';
 import { bagPage, type Aba } from './mochila.ts';
-import { district } from '../world/map.ts';
+import { CIDADE, district } from '../world/map.ts';
 import { NOMES_CONVES } from '../world/navio.ts';
 import { Markers } from '../gfx/marker.ts';
 import { Chart } from './chart.ts';
@@ -33,8 +33,8 @@ import { phonePage } from './phone.ts';
 import { photoPage } from './photo.ts';
 import { cidadesPage } from './cidades.ts';
 import { viagemPage } from './viagem.ts';
-import { PainelViagem } from './naestrada.ts';
-import type { Travessia } from '../game/travessia.ts';
+import { acesso } from '../world/mundo.ts';
+import { MODOS, PARTIDA } from '../game/viagem.ts';
 import { destino, type Modo } from '../world/cidades/index.ts';
 import { shopPage } from './shop.ts';
 import type { Shop } from '../game/shops.ts';
@@ -50,7 +50,7 @@ const TOAST: Record<string, [string, string]> = { lugar: ['predio', 'way'], arma
 
 export class Hud {
   readonly vida = new AbortController();
-  mudarCidade?: (id: string) => void;
+  mudarCidade?: (id: string, continuo?:boolean) => void;
   recital(modo: 'piano' | 'karaoke') {
     if (!this.pages.open) this.pages.push(recitalPage(this, modo));
   }
@@ -87,7 +87,51 @@ export class Hud {
   private proxT = 0;
   /** Between two chapters: which one comes next, and where. */
   private proximo() {
-    const g = this.g, e = this.e.prox; if (this.T < this.proxT) return; this.proxT = this.T + 0.5; const q = g.set.hints ? g.dir?.proximo ?? null : null; show(e, !!q && !this.objText); if (!q) return;
+    const g = this.g, e = this.e.prox; if (this.T < this.proxT) return; this.proxT = this.T + 0.5;
+    const D = g.dir, rota = g.rotaBrasil;
+    const b=g.mundo.bilhete;
+    if(b){
+      const k='passageiro'+b.para+b.ritmo+Math.floor(b.m/100);
+      show(e,true);
+      if(e.dataset.k!==k){
+        e.dataset.k=k;
+        e.replaceChildren(h('b','',destino(b.para).nome),h('span','',tr(MODOS[b.modo].nome)+' · '+(b.m/1000).toFixed(1)+' km · ×'+b.ritmo));
+      }
+      return;
+    }
+    if (rota && D?.way && !D.run && !D.quiet && !D.taxi.alvo && !this.objText) {
+      const P = g.player, p = P.pos, m = rota.modo;
+      const dist = g.mundo.falta||Math.hypot(D.way.x - p.x, D.way.z - p.z);
+      const metros = dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m';
+      const tipo=m==='mar'?T('Navegar','Sail','Navegar'):m==='pilotando'?T('Pilotar','Fly','Pilotar'):PARTIDA[m];
+      let instrucao = (g.mundo.sentido||tr(tipo)) + ' · ' + metros;
+      if (m === 'estrada' && (!P.auto || !['carro', 'moto'].includes(P.auto.kind))) {
+        instrucao = tr(T('Use um carro ou uma moto', 'Use a car or motorbike', 'Usa un coche o una moto')) + ' · ' + metros;
+      } else if (m==='onibus'||m==='aviao') {
+        if(P.auto&&dist<50)instrucao=tr(T('Desça do veículo para embarcar', 'Exit the vehicle to board', 'Baja del vehículo para embarcar'));
+        else if (D.near?.name === MODOS[m].verbo) instrucao = tr(MODOS[m].verbo);
+      }
+      show(e, true);
+      const chave = rota.id + '|' + m + '|' + instrucao;
+      if (e.dataset.k !== chave) {
+        e.dataset.k = chave;
+        e.replaceChildren(h('b', '', destino(rota.id).nome), h('span', '', instrucao));
+      }
+      return;
+    }
+    const via=g.mundo.trecho();
+    const saida=g.mundo.local(acesso(CIDADE.id)[0]);
+    if(D&&!D.run&&!D.way&&!D.quiet&&!this.objText&&(via||g.mundo.exterior||
+      Math.hypot(saida.x-g.player.x,saida.z-g.player.z)<100)){
+      const chave=via?via.via.numero+' · km '+Math.round(via.m/1000):tr(T('Mapa do Brasil','Map of Brazil','Mapa de Brasil'));
+      show(e,true);
+      if(e.dataset.k!==chave){
+        e.dataset.k=chave;
+        e.replaceChildren(h('b','',chave),h('span','',via?via.via.a.nome+' ↔ '+via.via.b.nome:tr(T('28 cidades','28 cities','28 ciudades'))));
+      }
+      return;
+    }
+    const q = g.set.hints ? g.dir?.proximo ?? null : null; show(e, !!q && !this.objText); if (!q) return;
     const { d, metros: l } = q, k = d.id + '|' + lang() + '|' + (l === null ? '' : Math.round(l / 10)); if (e.dataset.k === k) return; e.dataset.k = k;
     e.replaceChildren(h('b', '', tr(T('Capítulo {n}', 'Chapter {n}', 'Capítulo {n}'), { n: d.n }) + ': ' + tr(d.title)), h('span', '', l !== null ? tr(T('Siga a bandeira laranja no mapa', 'Follow the orange flag on the map', 'Sigue la bandera naranja en el mapa')) + ' · ' + (l < 1000 ? Math.round(l / 10) * 10 + ' m' : (l / 1000).toFixed(1) + ' km') : tr(T('Em {c}. Vá pela estrada, pela rodoviária ou pelo aeroporto.', 'In {c}. Go by road, from the bus station or from the airport.', 'En {c}. Ve por carretera, desde la terminal o desde el aeropuerto.'), { c: destino(d.cidade ?? 'saotelmo').nome })));
   }
@@ -118,7 +162,6 @@ export class Hud {
   open2(p: string) { if (p === 'mapa') { this.pages.remember(); this.pages.push(mapPage(this)); } if (p === 'cidades') { this.pages.remember(); this.pages.push(cidadesPage(this)); } }
   open(p: string, a?: unknown) { if (this.pages.open && p !== 'loja') return; if (p === 'loja') this.pages.push(shopPage(this, a as Shop)); else if (p === 'pausa') this.pages.push(pausePage(this)); else if (p === 'mapa') this.pages.push(mapPage(this)); else if (p === 'mochila') this.pages.push(bagPage(this, a as Aba | undefined)); else if (p === 'celular') this.pages.push(phonePage(this)); else if (p === 'foto') this.pages.push(photoPage(this)); else if (p === 'elevador') this.pages.push(liftPage(this)); else if (p === 'escada') this.pages.push(liftPage(this, true)); else if (p === 'elen') this.pages.push(callPage(this)); else if (p === 'viagem') this.pages.push(viagemPage(this, a as Modo)); }
   /** The game is stored: the page starts again with the map of the other city. */
-  iniciaViagem(t: Travessia) { return new PainelViagem(this,t); }
   viaja(id: string) { this.fade(1, 0.5); if (this.mudarCidade) { this.mudarCidade(id); return; } try { sessionStorage.setItem('vento-sul.viagem', id); } catch { /* the title screen will do */ } setTimeout(() => { const u = new URL(location.href); if (u.searchParams.has('cidade')) { u.searchParams.delete('cidade'); location.replace(u); } else location.reload(); }, 620); }
   result(r: ResultInfo) {
     const e = this.e.result, M = [['', '', ''], ['Bronze', 'Bronze', 'Bronce'], ['Prata', 'Silver', 'Plata'], ['Ouro', 'Gold', 'Oro']] as Txt[]; const rows: HTMLElement[] = [h('div', 'rw', h('span', '', tr(['Pagamento', 'Payment', 'Pago'])), h('b', 'way', '+ ' + money(r.pay)))]; if (!r.side) { rows.push(h('div', 'rw', h('span', '', tr(['Tempo', 'Time', 'Tiempo'])), h('b', '', span(r.t), h('small', '', ' / ' + span(r.par))))); rows.push(h('div', 'rw', h('span', '', tr(['Medalha', 'Medal', 'Medalla'])), h('b', 'md m' + r.medal, icon('medalha'), tr(M[r.medal])))); } if (r.gift && r.first) rows.push(h('div', 'rw', h('span', '', tr(['Você ganhou', 'You got', 'Ganaste'])), h('b', '', r.gift)));
@@ -152,7 +195,7 @@ export class Hud {
       e.time.replaceChildren(t, icon(w), h('span', '', temperatura));
       if (vento) e.time.append(h('small', 'rajada', vento));
     } const p = P.pos, nv = g.predios.conves, d = nv < 0 ? district(p.x, p.z) : 'Rainha do Atlântico', n = P.auto && P.auto.kind !== 'barco' ? g.net.nearestLane(p.x, p.z, undefined, 14) : null, s = nv >= 0 ? `${tr(T('Convés', 'Deck', 'Cubierta'))} ${nv + 1} · ${tr(NOMES_CONVES[nv])}` : n ? g.net.edges[g.net.lanes[n.lane].edge].name : '', k = d + nv; if (k !== this.place) { this.place = k; this.placeT = 5; } this.placeT -= 0.25; e.where.classList.toggle('on', this.placeT > 0 || !!P.auto); const kk = d + '|' + s; if (e.where.dataset.k !== kk) { e.where.dataset.k = kk; e.where.replaceChildren(h('b', '', d), h('span', '', s)); }
-    if (D?.way && Math.hypot(D.way.x - p.x, D.way.z - p.z) < 14) { D.way = null; g.audio?.ui('chegada'); }
+    if (D?.way && !D.way.viagem && Math.hypot(D.way.x - p.x, D.way.z - p.z) < 14) { D.way = null; g.audio?.ui('chegada'); }
   }
   private cashier(dt: number) {
     const g = this.g, e = this.e, P = g.player; if (this.cash < 0) { this.cash = P.money; put(e.cash, money(P.money)); } if (this.cash !== P.money) { const up = P.money > this.cash; this.cashT = 1.2; this.cash = Math.round(approach(this.cash, P.money, Math.max(1, Math.abs(P.money - this.cash) * dt * 6 + 1))); put(e.cash, money(this.cash)); e.cash.classList.toggle('up', up); e.cash.classList.toggle('down', !up); } else if (this.cashT > 0 && (this.cashT -= dt) <= 0) e.cash.classList.remove('up', 'down');
@@ -208,7 +251,7 @@ export class Hud {
       m.el.style.setProperty('--alvo', d < 20 ? '#ff806b' : d > 60 ? '#ffcf55' : '#60ecc3');
       put(m.d, side + Math.round(d) + ' m · ' + tr(hint));
     }
-    if (D?.way && !D.run) at(D.way.x, g.phys.ter.y(D.way.x, D.way.z), D.way.z, 'way', true, false); for (let i = n; i < this.marks.length; i++) show(this.marks[i].el, false);
+    if (D?.way && !D.run && !g.mundo.guia.length) at(D.way.x, g.phys.ter.y(D.way.x, D.way.z), D.way.z, 'way', true, false); for (let i = n; i < this.marks.length; i++) show(this.marks[i].el, false);
     // how close guards are to noticing
     let k = 0; if (g.pipe) for (const f of g.fighters) { if (f.side !== 'inimigo' || f.p.dead || f.p.down || f.mind === 'combate' || f.aware < 0.04) continue; const q = f.p.p; if (Math.hypot(q.x - p.x, q.z - p.z) > 60) continue; f.p.headPos(E); const s = this.project(E.x, E.y + 0.5, E.z); if (s.off) continue; let el = this.eyes[k]; if (!el) { el = h('div', 'eye', icon('olho')); this.e.eyes.append(el); this.eyes.push(el); } k++; show(el, true); el.style.transform = `translate(${s.x.toFixed(0)}px,${s.y.toFixed(0)}px) translate(-50%,-100%)`; el.style.setProperty('--k', (sat(f.aware) * 100).toFixed(0) + '%'); el.classList.toggle('hot', f.mind !== 'posto'); } for (let i = k; i < this.eyes.length; i++) show(this.eyes[i], false);
   }

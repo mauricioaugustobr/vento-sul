@@ -47,6 +47,14 @@ describe('São Telmo e as cidades de viagem', () => {
 
   it('liga cada bairro ao Centro pelo GPS e deixa saídas alternativas', () => {
     const n = new RoadNet(), centro = n.nearestLane(370, 35)!.lane;
+    expect(n.edges).toHaveLength(596);
+    expect(n.nodes).toHaveLength(352);
+    expect(BAIRROS_NOVOS).toHaveLength(8);
+    expect(district(1510,-1180)).toBe('Praia do Coral');
+    expect(n.edges.filter(e=>e.bridge).map(e=>[e.name,e.p[0],e.p.at(-1)])).toEqual([
+      ['Ponte da Candeia',[-606,872],[-96,566]],
+      ['Ponte das Garças',[-1390,659],[-1090,659]],
+    ]);
     expect(n.edges.reduce((a, e) => a + e.len, 0)).toBeGreaterThan(78000);
     expect(n.edges.reduce((a, e) => a + (e.cls === 'rod' ? e.len : 0), 0)).toBeGreaterThan(18000);
     for (const e of n.edges) for (const [x, z] of e.p) {

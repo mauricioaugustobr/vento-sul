@@ -12,7 +12,7 @@ const ALT: Partial<Record<Action, string>> = { frente: 'ArrowUp', tras: 'ArrowDo
 /** Standard gamepad buttons. */
 const PAD: Partial<Record<Action, number>> = { pular: 0, freio: 0, subir: 5, descer: 4, abaixar: 10, interagir: 2, veiculo: 3, recarregar: 1, atacar: 7, mirar: 6, 'arma+': 5, 'arma-': 4, celular: 12, mapa: 8, pausa: 9, camera: 13, atras: 11, buzina: 10, farol: 14, radio: 15, correr: 1, lemeesq: 4, lemedir: 5, pularcena: 0, tremflaps: 14, roda: 15 };
 
-export interface Touch { mx: number; my: number; on: boolean; down: Set<string> }
+export interface Touch { gas?:number; re?:number; mx: number; my: number; on: boolean; down: Set<string> }
 export class Input {
   s: Settings; el: HTMLElement; private down = new Set<string>(); private hit = new Set<string>(); private up = new Set<string>(); dx = 0; dy = 0; private pad: Gamepad | null = null; private padPrev: boolean[] = []; private padHit = new Set<number>(); locked = false; device: 'teclado' | 'gamepad' | 'toque' = 'teclado'; touch: Touch = { mx: 0, my: 0, on: false, down: new Set() }; private tHit = new Set<string>(); enabled = true; onKey: ((code: string) => boolean) | null = null; wantLock = false; onLock: ((on: boolean) => void) | null = null; /** set by the vehicle code: arrows then steer the nose instead of moving */ flying = false; lastMove = 0; /** points the mouse has gone while the pointer was not kept in the game */ solto = 0;
   constructor(el: HTMLElement, s: Settings) {
@@ -27,6 +27,13 @@ export class Input {
       if (this.onKey?.(e.code)) { e.preventDefault(); return; }
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote'].includes(e.code) || (e.ctrlKey && this.locked)) e.preventDefault(); this.device = 'teclado'; if (!e.repeat) this.press(e.code);
     });
+    // Pedals belong to the persistent input, even while the HUD is rebuilt.
+    const soltar=(e:PointerEvent)=>{
+      if(this.touch.gas===e.pointerId)this.touch.gas=undefined;
+      if(this.touch.re===e.pointerId)this.touch.re=undefined;
+    };
+    addEventListener('pointerup',soltar,true);
+    addEventListener('pointercancel',soltar,true);
     addEventListener('keyup', (e) => this.lift(e.code)); addEventListener('blur', () => this.clear()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(); });
     el.addEventListener('mousedown', (e) => { if (this.wantLock && !this.locked && !this.touch.on) { this.lock(); return; } this.device = 'teclado'; this.press('Mouse' + e.button); }); addEventListener('mouseup', (e) => this.lift('Mouse' + e.button)); el.addEventListener('contextmenu', (e) => e.preventDefault());
     /* a browser may refuse to keep the pointer, right after Esc for one: the view follows the mouse all the same */ addEventListener('mousemove', (e) => { if (!this.locked && (!this.wantLock || this.touch.on)) return; const m = 260, x = clamp(e.movementX, -m, m), y = clamp(e.movementY, -m, m); this.dx += x; this.dy += y; if (!this.locked) this.solto += Math.abs(x) + Math.abs(y); this.lastMove = performance.now(); }); el.addEventListener('wheel', (e) => { if (!this.enabled) return; this.hit.add(e.deltaY > 0 ? 'WheelDown' : 'WheelUp'); e.preventDefault(); }, { passive: false });
@@ -35,7 +42,7 @@ export class Input {
   lock() { if (this.touch.on) return; try { const r = this.el.requestPointerLock?.() as unknown as Promise<void> | undefined; r?.catch?.(() => { /* the browser asks for a pause between requests */ }); } catch { /* not available */ } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
   private press(c: string) { if (!this.down.has(c)) this.hit.add(c); this.down.add(c); } private lift(c: string) { if (this.down.delete(c)) this.up.add(c); }
-  clear() { this.down.clear(); this.touch.down.clear(); this.touch.mx = this.touch.my = 0; }
+  clear() { this.down.clear(); this.touch.gas=this.touch.re=undefined; this.touch.down.clear(); this.touch.mx = this.touch.my = 0; }
   /** Touch buttons and tests use the action name directly. */
   tap(a: string, on: boolean) { if (on) { this.device = 'toque'; if (!this.touch.down.has(a)) this.tHit.add(a); this.touch.down.add(a); } else this.touch.down.delete(a); }
   keysOf(a: Action): string[] { const k = this.s.keys[a] ?? KEYS[a], alt = ALT[a]; return alt && !this.flying ? [...k, alt] : k; }

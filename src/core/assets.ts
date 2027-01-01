@@ -19,6 +19,20 @@ export const grupos = (id: string, dispensa: string[] = [], traz: string[] = [])
 export interface Assets { world: Map<string, Geo>; cars: Map<string, Geo>; people: Map<string, Geo> }
 /** Everything is in the graphics card: the packed bytes can go, names and notes stay. */
 export function solta(a: Assets) { for (const m of [a.world, a.cars, a.people]) for (const g of m.values()) (g as Partial<Malha>).fim?.(); a.world.clear(); a.people.clear(); }
+// Only the next town's exclusive models are kept, still compressed. The
+// active city, its physics and its GPU resources remain untouched in transit.
+const reserva=new Map<string,Promise<ArrayBuffer|null>>();
+let pedido:AbortController|undefined;
+export function antecipar(grupos:string[]){
+  pedido?.abort();
+  reserva.clear();
+  const {signal}=pedido=new AbortController();
+  for(const grupo of grupos.filter(g=>g.startsWith('x_'))){
+    const path=(APARELHO.movel?'m/':'')+'b/'+grupo+'.glb';
+    reserva.set(path,fetch(url(path),{signal}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
+  }
+}
+
 export class Loader {
   private readonly elencoCompleto: boolean;
   constructor(elencoCompleto = true) { this.elencoCompleto = elencoCompleto && !APARELHO.fraco; }
@@ -35,7 +49,14 @@ export class Loader {
   async track<T>(p: Promise<T>): Promise<T> { this.total++; const r = await p; this.done++; this.onProgress(this.done / this.total); return r; }
   private livres = APARELHO.movel ? 6 : 64; private fila: (() => void)[] = [];
   /** A phone fetches a few files at a time. */
-  private async glb(path: string): Promise<Geo[]> { if (this.livres > 0) this.livres--; else await new Promise<void>((r) => this.fila.push(r)); try { const r = await fetch(url(path)); if (!r.ok) throw new Error(`${path}: ${r.status}`); return await parseGLB(await r.arrayBuffer(), path === 'frota.glb'); } finally { const f = this.fila.shift(); if (f) f(); else this.livres++; } }
+  private async glb(path: string): Promise<Geo[]> { if (this.livres > 0) this.livres--; else await new Promise<void>((r) => this.fila.push(r)); try {
+      const pronto=reserva.get(path);
+      if(pronto){
+        reserva.delete(path);
+        const bytes=await pronto;
+        if(bytes)return await parseGLB(bytes,false);
+      }
+      const r = await fetch(url(path)); if (!r.ok) throw new Error(`${path}: ${r.status}`); return await parseGLB(await r.arrayBuffer(), path === 'frota.glb'); } finally { const f = this.fila.shift(); if (f) f(); else this.livres++; } }
   async all(groups: string[]): Promise<Assets> {
     const world = new Map<string, Geo>(), cars = new Map<string, Geo>(), people = new Map<string, Geo>(); const J: Promise<void>[] = [];
     const m = APARELHO.movel ? 'm/' : ''; /* lighter copies, see tools/leves.ts */ for (const g of groups) J.push(this.track(this.glb(`${m}b/${g}.glb`)).then((l) => { for (const q of l) world.set(`${q.name}.${q.lod}`, q); })); for (const v of [...FIXOS, 'wheels']) J.push(this.track(this.glb(`${m}v/${v}.glb`)).then((l) => { for (const q of l) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); }));

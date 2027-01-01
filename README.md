@@ -165,17 +165,19 @@ No celular os botões aparecem na tela e mudam conforme a situação. Você pode
 
 ### Mapa nacional e viagens
 
-Abra o mapa com `M` e escolha **Brasil** ou pressione `B`. Selecione a cidade e o transporte para marcar no GPS a saída da estrada, a rodoviária ou o aeroporto. A viagem pode atravessar várias cidades. Ao chegar ao destino, o jogo carrega a nova região na mesma aba. A seleção direta em **Cidades** continua disponível.
+Abra **Pausa → Mapa** ou pressione `M`. O [mapa completo](https://mauricioaugustobr.github.io/vento-sul/?mapa=1) reúne 28 cidades e cerca de **5.737 km** de vias, contando cada trecho uma vez. São 49 rodovias de 100 km, 197 km de acessos e 640 km de ruas e avenidas. Arraste o mapa e aproxime com dois dedos para ver as ruas. Use o globo ou `B` para ver o país e **Minha posição** para voltar ao personagem.
 
-- Na estrada, use `W` e `S` para acelerar e frear, `A` e `D` para dirigir e `F` para alternar o piloto automático.
-- Na rodoviária e no aeroporto compre a passagem e acompanhe a viagem como passageiro. No avião há táxi na pista, decolagem, subida, cruzeiro, descida e pouso.
-- Durante a viagem, `V` muda a câmera, `R` alterna a velocidade do tempo e `M` mostra a posição na rota. Acelerar o tempo no carro liga o piloto automático. Ao retomar o volante, o tempo volta ao normal. A pausa permite encerrar na última cidade alcançada.
+- **Carro ou moto** — Saia dirigindo com seu veículo. As placas verdes indicam as saídas nos trevos. Em São Telmo, pegue a alça na **Rodovia Transversal**, no noroeste, e siga a **VS-201** para Ouro Alto. Você pode fazer o retorno ou mudar de caminho a qualquer momento.
+- **GPS opcional** — Marque uma cidade, uma rodovia ou uma rua e toque em **Dirigir**. O GPS guia até o acesso, acompanha a estrada e retoma as instruções nas ruas do destino. O volante continua com você.
+- **Mar e ar** — Com sua embarcação, use **Navegar** para localizar um dos 14 destinos com acesso por água. Com avião ou helicóptero, use **Pilotar** para localizar o destino. O GPS marítimo indica os canais de acesso ao píer. A indicação aérea é em linha reta.
+- **Ônibus ou avião de linha** — Vá à rodoviária ou ao aeroporto, desça do veículo e compre a passagem no guichê. O casal segue como passageiro. Use **Ritmo** ou `E` para acelerar o tempo durante o percurso.
+- O cenário é carregado por região. A imagem pode pausar brevemente enquanto os detalhes da próxima cidade são preparados. A partida guarda a posição, o veículo e a rota. A seleção direta permanece em **Cidades**.
 
 ### Pedágios e VAI PARAR
 
-Há duas praças por trecho, nos quilômetros 25 e 75. Sem tag, pare na faixa manual da direita e pague com `E`. O bilhete de ônibus já inclui a travessia.
+Cada rodovia tem praças nos quilômetros 25 e 75. Sem tag ativa, pare antes da cancela e toque em **Pagar pedágio** ou pressione `E`. O bilhete de ônibus já inclui os pedágios.
 
-Abra **VAI PARAR** no celular para instalar a tag em um carro próprio. A primeira mensalidade custa R$ 20 do jogo. Com a tag ativa, siga pela esquerda sem parar. As passagens vão para o próximo boleto junto com a mensalidade. O ciclo dura 30 dias no calendário do jogo. O aviso aparece três dias antes do vencimento. Se o prazo passar, pague no celular ou na cabine para reativar a tag daquele carro.
+Abra **VAI PARAR** no celular do personagem para instalar a tag em um carro próprio. A primeira mensalidade custa R$ 20 do jogo. Com a tag ativa, passe sem parar. O boleto seguinte soma a mensalidade e as passagens. Cada ciclo dura 30 dias do jogo e o aviso aparece três dias antes do vencimento. Se atrasar, pague no celular para reativar a tag daquele carro.
 
 ### Academia, compras e patrimônio
 

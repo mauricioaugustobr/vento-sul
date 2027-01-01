@@ -39,6 +39,7 @@ class Elemento extends EventTarget {
   constructor(tag: string, label = '') { super(); this.tag = tag; this.label = label; }
   setAttribute() {}
   appendChild(node: Elemento) { this.children.push(node); }
+  prepend(...nodes: Elemento[]) { this.children.unshift(...nodes); }
   append(...nodes: Elemento[]) { this.children.push(...nodes); }
   replaceChildren(...nodes: Elemento[]) { this.children = nodes; }
   get textContent(): string { return this.label + this.children.map((q) => q.textContent).join(''); }

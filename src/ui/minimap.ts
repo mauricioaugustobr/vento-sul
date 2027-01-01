@@ -1,4 +1,7 @@
 // The porthole in the corner: map, route, symbols, guards' eyes, health and armour on the rim and a windsock that shows the real wind.
+import { proximas } from '../world/malha.ts';
+import { naRodovia } from '../world/leito.ts';
+import { REGIOES } from '../world/mundo.ts';
 import { approach, clamp, sat, wrapPi } from '../core/math.ts';
 import type { Game } from '../game/game.ts';
 import type { MarkKind } from '../story/run.ts';
@@ -30,6 +33,34 @@ export class Minimap {
     const g = this.g, c = this.c, S = this.cv.width, R = S / 2, u = S / 200, P = g.player, p = P.pos, a = P.auto, me = P.me, air = a && (a.kind === 'aviao' || a.kind === 'heli') ? 1 : 0, sp = a ? a.v.speedAbs : 0; this.t += dt; if (!S) return;
     const want = (air ? 0.24 : a ? 0.62 - 0.3 * sat(sp / 40) : 1.05) * u; this.zoom += (want - this.zoom) * Math.min(1, dt * 1.8); const north = g.set.minimap === 'norte', yaw = north ? Math.PI : g.cam.yaw, th = north ? 0 : -Math.PI / 2 - Math.atan2(Math.cos(yaw), Math.sin(yaw)), cs = Math.cos(th), sn = Math.sin(th), k = this.zoom, cy = north || air ? 0 : R * 0.24, in_ = R - 13 * u; this.r = th; const at = (x: number, z: number): [number, number] => { const dx = (x - p.x) * k, dz = (z - p.z) * k; return [R + dx * cs - dz * sn, R + cy + dx * sn + dz * cs]; };
     c.clearRect(0, 0, S, S); c.save(); c.beginPath(); c.arc(R, R, in_, 0, 7); c.clip(); c.fillStyle = INK.deep; c.fillRect(0, 0, S, S); c.save(); c.translate(R, R + cy); c.rotate(th); c.scale(k / this.chart.k, k / this.chart.k); c.drawImage(this.chart.cv, -this.chart.px(p.x), -this.chart.pz(p.z)); c.restore(); c.fillStyle = 'rgba(8,34,43,.14)'; c.fillRect(0, 0, S, S);
+    const mundo=g.mundo, eu=mundo.posicao(), alcance=S/k;
+    c.save();c.translate(R,R+cy);c.rotate(th);c.scale(k,k);
+    const linha=(w:number)=>{
+      c.lineJoin='round';c.lineCap='round';
+      c.lineWidth=w+3/k;c.strokeStyle='#102f3c';c.stroke();
+      c.lineWidth=w;c.strokeStyle='#b4c5b9';c.stroke();
+    };
+    for(const [v,{de,ate}] of proximas(eu,alcance)){
+      c.beginPath();
+      for(let m=de;m<=ate;m+=40){
+        const q=naRodovia(v,m);
+        c.lineTo(q.x-eu.x,q.z-eu.z);
+      }
+      linha(24);
+    }
+    for(const r of REGIOES){
+      if(Math.abs(eu.x-r.centro.x)>12000||Math.abs(eu.z-r.centro.z)>12000)continue;
+      let iniciou=false;
+      c.beginPath();
+      for(const q of r.acesso){
+        if(Math.abs(q.x-eu.x)>alcance||Math.abs(q.z-eu.z)>alcance){iniciou=false;continue;}
+        if(iniciou)c.lineTo(q.x-eu.x,q.z-eu.z);
+        else c.moveTo(q.x-eu.x,q.z-eu.z);
+        iniciou=true;
+      }
+      linha(10);
+    }
+    c.restore();
     const pol = g.police; if (pol && pol.level > 0 && !pol.seen) { const [x, y] = at(pol.last.x, pol.last.z), q = (70 + pol.level * 26) * k; c.fillStyle = 'rgba(92,195,234,.2)'; c.strokeStyle = 'rgba(92,195,234,.8)'; c.lineWidth = 2 * u; c.beginPath(); c.arc(x, y, q, 0, 7); c.fill(); c.stroke(); }
     const L = this.gps.pts; if (L.length > 3) { c.lineJoin = c.lineCap = 'round'; for (const [w, col] of [[8, 'rgba(11,39,49,.75)'], [5, this.gps.colour]] as const) { c.strokeStyle = col; c.lineWidth = w * u; c.beginPath(); for (let i = 0; i < L.length; i += 2) { const [x, y] = at(L[i], L[i + 1]); if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke(); } }
     // who is looking where

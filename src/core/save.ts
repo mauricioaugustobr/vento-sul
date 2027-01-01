@@ -1,4 +1,5 @@
 // Progress kept in the browser. One slot, plain JSON, so that it can also be exported and imported.
+import { validaMundo, type Continuidade } from '../game/continuidade.ts';
 import { validaViagem, type ViagemSalva } from '../game/percurso.ts';
 import type { Tag } from '../game/pedagio.ts';
 import type { Pedido } from '../game/compras.ts';
@@ -13,11 +14,13 @@ import type { Weather } from '../world/env.ts';
 export interface VagaSalva { garagem: string; numero: number }
 export interface SavedCar { id: string; c1: number; c2: number; kit: string; box: boolean; hp?: number; dirt?: number; vaga?: VagaSalva; vaiParar?: Tag }
 /** The car somebody travels in: `dono` is its place in the garage, or -1. */
-export interface Carona extends SavedCar { hp: number; dirt: number; dono: number }
+export interface Carona extends SavedCar { hp: number; dirt: number; dono: number; vel?:number }
 export interface Save {
   /** Dias de jogo completos, inclusive viagens e pernoites. */
   dia?: number;
   percurso?: ViagemSalva;
+  mundo?: Continuidade;
+  destinoGPS?: {x:number;z:number};
   /** Interior to stream before restoring a saved position. */ moradia?: string;
   /** Séries completas e aparência são individuais. A carteira continua compartilhada. */
   uniformes?: Partial<Record<Quem, number>>;
@@ -61,9 +64,11 @@ function ok(raw: unknown): raw is Save {
   if (!individuais(s.uniformes, 1) || !individuais(s.treinos, Number.MAX_SAFE_INTEGER) || !individuais(s.cortes, 3)
     || (s.esmalte !== undefined && (!Number.isInteger(s.esmalte) || s.esmalte < 0 || s.esmalte > 6))
     || (s.moradia !== undefined && typeof s.moradia !== 'string')) return false;
-  if (!validaViagem(s)) return false;
+  if (!validaMundo(s) || !validaViagem(s)) return false;
+  if (s.destinoGPS !== undefined && (!s.chega || !s.destinoGPS ||
+      ![s.destinoGPS.x,s.destinoGPS.z].every(x=>Number.isFinite(x)&&Math.abs(x)<=2400))) return false;
   const c = s.carona;
-  if (c !== null && !(car(c) && Number.isFinite(c.hp) && Number.isFinite(c.dirt) && Number.isInteger(c.dono)
+  if (c !== null && !(car(c) && (c.vel===undefined||Number.isFinite(c.vel)) && Number.isFinite(c.hp) && Number.isFinite(c.dirt) && Number.isInteger(c.dono)
     && (c.dono === -1 || s.garage[c.dono]?.id === c.id))) return false;
   if (!numbers(s.coletes) || !numbers(s.coisas) || (s.colete !== '' && !Object.hasOwn(COLETES, s.colete))
     || !Object.hasOwn(GUNS, s.gun) || !Object.values(s.guns).every((o) => record(o) && Number.isFinite(o.mag) && Number.isFinite(o.ammo)

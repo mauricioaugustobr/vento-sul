@@ -4,7 +4,7 @@ import { MODEL, SPEC } from '../physics/specs.ts';
 import type { Atmosfera } from '../world/atmosfera.ts';
 import { destino, type Modo } from '../world/cidades/index.ts';
 import { Leito } from '../world/leito.ts';
-import { caminho, localNaRota, TRECHO } from '../world/rodovias.ts';
+import { caminho, itinerario, localNaRota, TRECHO, vizinhas } from '../world/rodovias.ts';
 import { boleto, cobrar, pagarBoleto, pracas } from './pedagio.ts';
 
 export type Transporte = Exclude<Modo,'navio'>;
@@ -14,6 +14,9 @@ export type ViagemSalva = {
   m:number; v:number; x:number; vx:number;
   segundos:number; proxima:number; piloto:boolean; ritmo:number; camera:number;
   carro:Carona|null;
+  itinerario?: string[];
+  livre?: boolean;
+  alvo?: {x:number;z:number};
 };
 export const RITMOS=[1,4,20,60,180];
 export type Comando = { gas:number; lado:number; freio:boolean };
@@ -33,11 +36,14 @@ export function viagemInicial(de:string,para:string,modo:Transporte,carro:Carona
 export function validaViagem(s:Save) {
   const p=s.percurso;
   if(p===undefined)return true;
-  if(!p || p.de!==s.cidade || s.chega!=='' || p.de===p.para || destino(p.para).id!==p.para ||
+  if(!p || (p.de!==s.cidade && (!Array.isArray(p.itinerario)||p.itinerario[1]!==s.cidade)) || s.chega!=='' || p.de===p.para || destino(p.para).id!==p.para ||
       !['estrada','onibus','aviao'].includes(p.modo)|| !destino(p.de).modos.includes(p.modo)||
       !destino(p.para).modos.includes(p.modo) || typeof p.piloto!=='boolean')return false;
   if(![p.m,p.v,p.x,p.vx,p.segundos,p.proxima,p.camera,p.ritmo].every(Number.isFinite))return false;
-  const r=caminho(p.de,p.para), c=p.carro;
+  const r=p.itinerario===undefined?caminho(p.de,p.para):itinerario(p.itinerario), c=p.carro;
+  if(!r||r.cidades[0].id!==p.de||r.cidades.at(-1)!.id!==p.para||(p.itinerario&&p.modo!=='estrada'))return false;
+  if(p.livre!==undefined&&(typeof p.livre!=='boolean'||p.modo!=='estrada'))return false;
+  if(p.alvo!==undefined&&(!p.alvo||![p.alvo.x,p.alvo.z].every(x=>Number.isFinite(x)&&Math.abs(x)<=2400)))return false;
   if(p.m<0||p.m>r.metros||p.segundos<0||Math.abs(p.v)>335||Math.abs(p.x)>18||Math.abs(p.vx)>45||
      !Number.isInteger(p.camera)||p.camera<0||p.camera>3||!RITMOS.includes(p.ritmo)||
      !Number.isInteger(p.proxima)||p.proxima<0||p.proxima>2*r.trechos.length)return false;
@@ -102,9 +108,9 @@ export function faseAerea(m:number,total:number){
 export class Percurso {
   s:Save;
   p:ViagemSalva;
-  readonly rota;
-  readonly estrada:Leito;
-  readonly pedagios;
+  rota;
+  estrada:Leito;
+  pedagios;
   readonly modelo:string;
   readonly metade:number;
   /** Short-lived values never affect whether the player owes a toll. */
@@ -114,7 +120,7 @@ export class Percurso {
     this.s=s;
     this.p=s.percurso!;
     const p=this.p;
-    this.rota=caminho(p.de,p.para);
+    this.rota=p.itinerario?itinerario(p.itinerario)!:caminho(p.de,p.para);
     this.estrada=new Leito(this.rota);
     this.pedagios=p.modo==='aviao'?[]:pracas(this.rota);
     this.modelo=p.carro?.id??(p.modo==='aviao'?'tuiuiu':'circular');
@@ -144,6 +150,52 @@ export class Percurso {
   get fase(){return faseAerea(this.p.m,this.rota.metros);}
   get kmh(){return Math.round(Math.abs(this.p.v)*3.6);}
   get via(){return this.aqui.t.via;}
+  get opcoes(){
+    const {t}=this.aqui;
+    return vizinhas(t.para.id).filter(q=>q.para.id!==t.de.id);
+  }
+  get bifurcacao(){
+    return this.p.modo==='estrada'&&TRECHO-this.aqui.noTrecho<=4200&&!this.fim;
+  }
+  /** Route from the current metre, including the unfinished leg. A U-turn
+   * starts on the opposite carriageway at the exact same kilometre post. */
+  plano(id:string, sentido?:'ida'|'volta') {
+    if(this.p.modo!=='estrada'||this.fim||destino(id).id!==id)return;
+    const {t,noTrecho:m}=this.aqui;
+    const frente=caminho(t.para.id,id), tras=caminho(t.de.id,id);
+    const volta=sentido?sentido==='volta':m+tras.metros<TRECHO-m+frente.metros;
+    const trecho=volta?tras:frente;
+    const ids=[volta?t.para.id:t.de.id,...trecho.cidades.map(q=>q.id)];
+    const rota=itinerario(ids);
+    if(!rota)return;
+    const metros=volta?TRECHO-m:m;
+    return {rota,volta,metros,falta:rota.metros-metros};
+  }
+
+  /** The new itinerary starts with the link under the wheels. Keep the
+   * last reachable town in the save even if we turn before the first exit. */
+  redirecionar(id:string,alvo?:{x:number;z:number},sentido?:'ida'|'volta') {
+    const r=this.plano(id,sentido);
+    if(!r || r.volta&&this.entreCancelas)return false;
+    const {p,s}=this;
+    const {t,trecho}=this.aqui;
+    const pagas=p.proxima-trecho*2;
+    if(trecho)s.cidade=t.de.id;
+    this.rota=r.rota;
+    this.estrada=new Leito(r.rota);
+    this.pedagios=pracas(r.rota);
+    p.itinerario=r.rota.cidades.map(c=>c.id);
+    p.de=p.itinerario[0];p.para=id;p.m=r.metros;p.alvo=alvo;
+    p.livre=!!p.livre&&sentido==='ida'&&id!==t.para.id;
+    if(r.volta){
+      // Plazas on the other side collect their own fare. Do not count a
+      // booth that is already behind the car or erase any pending bills.
+      p.proxima=this.pedagios.filter(q=>q.metros<p.m).length;
+      p.v=Math.min(7,Math.abs(p.v));p.vx=0;p.x=ESQUERDA;
+      p.ritmo=1;this.curva=this.lateral=this.aceleracao=0;
+    }else p.proxima=pagas;
+    return true;
+  }
   alternarPiloto(){
     if(this.p.modo!=='estrada')return;
     this.p.piloto=!this.p.piloto;

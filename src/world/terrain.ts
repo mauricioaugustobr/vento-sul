@@ -40,6 +40,7 @@ export class Terrain {
 
   /** Height on the exact triangle used by the physics height field (diagonal from the north-west to the south-east corner). */
   y(x: number, z: number): number {
+    if (Math.max(Math.abs(x), Math.abs(z-50)) > SIZE/2+4100) return -32;
     if (CIDADE.longe && (x < X0 || z < Z0 || x > X0 + SIZE || z > Z0 + SIZE)) return this.longe(x, z);
     const M = this.stride, u = clamp((x - X0) / CELL, 0, N - 1e-4), v = clamp((z - Z0) / CELL, 0, N - 1e-4), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * M + i, h = this.h, p = h[o], q = h[o + M + 1];
     return a > b ? p + (h[o + 1] - p) * a + (q - h[o + 1]) * b : p + (h[o + M] - p) * b + (q - h[o + M]) * a;

@@ -19,7 +19,7 @@ const tentar: Txt = ['Falha na verificação. Tentar de novo', 'Check failed. Tr
 export function botaoVersao(H: Hud, page: Page, titulo: boolean) {
   if (!app.id) return;
   const g = H.g, d = g.dir!;
-  const bloqueado = () => !titulo && !!(d.run || d.ending || d.quiet || g.emViagem || g.player.me.down || g.police?.level);
+  const bloqueado = () => !titulo && !!(d.run || d.ending || d.quiet || g.mundo?.bilhete || g.player.me.down || g.police?.level);
   let manual = false, faltaSalvar = false;
   const livre = () => H.pages.top === page && !page.el.classList.contains('deep') &&
     page.el.dataset.escolhendo === undefined && !H.vida.signal.aborted && !bloqueado();

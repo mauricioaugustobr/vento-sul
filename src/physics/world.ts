@@ -101,6 +101,20 @@ export class Phys {
   bloco(B: number[][], body?: RAPIER.RigidBody, layer: number = LAYER.world, feels = 0xffff): RAPIER.Collider { return this.w.createCollider(RAPIER.ColliderDesc.compound(B.map((b) => new RAPIER.Cuboid(b[3], b[4], b[5])), B.map((b) => ({ x: b[0], y: b[1], z: b[2] })), B.map((b) => yawQ(b[6] ?? 0))).setCollisionGroups(mask(layer, feels)).setFriction(0.7), body); }
   /** Natural ground, roads and pavements. */
   solo(c: RAPIER.Collider) { return this.terra.has(c.handle); }
+  /** A streamed strip behaves like an urban street under tyres, on foot and
+   * for contact shadows. Drop both indexes before Rapier can reuse a handle. */
+  pisoTemporario(pos: number[], idx: number[], tipo: SurfName) {
+    const shape = RAPIER.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
+    const piso = this.w.createCollider(shape.setCollisionGroups(mask(LAYER.world, 0xffff)).setFriction(.8));
+    const id = piso.handle;
+    this.kinds.set(id, tipo);
+    this.terra.add(id);
+    return () => {
+      this.kinds.delete(id);
+      this.terra.delete(id);
+      this.w.removeCollider(piso, false);
+    };
+  }
   /** Whether a point is in the hollow of the open building. */
   noOco(x: number, y: number, z: number): boolean { const o = this.oco; if (!o) return false; const a = x - o.x, b = z - o.z; return Math.abs(a * o.c - b * o.s) < o.hx && Math.abs(a * o.s + b * o.c) < o.hz && Math.abs(y - o.y) < o.hy; }
   /** (Re)builds the shared shape of the loose furniture of one cell. */

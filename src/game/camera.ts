@@ -89,6 +89,10 @@ export class Cam {
   private segue(want: number, pitch: number, rate: number, dt: number) { this.yaw = wrapPi(this.yaw + wrapPi(want - this.yaw) * damp(rate, dt)); this.pitch += (pitch - this.pitch) * damp(3.2, dt); this.idle = 9; }
   shake(k: number, at?: Vec) { if (at) k *= sat(1 - Math.hypot(at.x - this.pos.x, at.y - this.pos.y, at.z - this.pos.z) / 90); this.sh = Math.min(1.6, this.sh + k * this.g.set.shake); }
   /** Places the camera behind the player at once. */
+  deslocar(dx:number,dz:number) {
+    for(const p of [this.pos,this.last,this.look,this.c.position]) {p.x+=dx;p.z+=dz;}
+    if(this.free){this.free.p.x+=dx;this.free.p.z+=dz;}
+  }
   snap(yaw?: number) { this.moto = null; if (yaw !== undefined) this.yaw = yaw; this.pitch = -0.1; this.snapT = 0.05; this.idle = 9; }
   /** Flies over to wherever the next picture is taken from. */
   glide(secs: number) { this.gp.copy(this.pos); this.gd.copy(this.dir); this.gT = this.gt = secs; }

@@ -1,4 +1,5 @@
 // Ties everything together: the simulated city, whoever lives in it, the camera and what gets drawn. Also runs without a screen for the tests.
+import { Mundo } from './mundo.ts';
 import { PerspectiveCamera, Vector2, Vector3 } from 'three';
 import { Arsenal } from '../actors/arsenal.ts';
 import { Empina, PIPAS } from './empina.ts';
@@ -31,7 +32,6 @@ import { LOD } from '../gfx/batch.ts';
 import { U, mats } from '../gfx/materials.ts';
 import { Bracadas, waterlines } from '../gfx/mar.ts';
 import { Beacon } from '../gfx/beacon.ts';
-import type { Travessia } from './travessia.ts';
 import type { Pipeline } from '../gfx/pipeline.ts';
 import { Props } from '../gfx/props.ts';
 import { Debris, STUFF, type Piece } from '../physics/debris.ts';
@@ -85,8 +85,8 @@ export class Game {
   set: Settings; input: Input; net: RoadNet; ter: Terrain; lay: Layout; view: WorldView; sea: Sea; env: Env; phys!: Phys; debris!: Debris; pipe: Pipeline | null; crowd: Crowd; /** the clothes of the couple */ guarda: Guarda; fleet: Fleet; props: Props; fx: Fx; cam: Cam; combat!: Combat; arsenal!: Arsenal; player!: Player; preset: Preset;
   people: Person[] = []; autos: Auto[] = []; fighters: Fighter[] = []; private byVehicle = new Map<Vehicle, Auto>(); /** who is to blame for the damage of a vehicle */ blame = new Map<Auto, Person>(); eye: Vec = { x: 0, y: 0, z: 0 }; time = 0; frame = 0; speed = 1; /** loudness of the storm sirens around the city, 0..1 */ siren = 0; paused = false; seed = 20261222; private frustum = new Vector3();
   audio: Audio | null = null; hud: Hud | null = null; traffic: Traffic | null = null; peds: Peds | null = null; police: Police | null = null; dir: Director | null = null; escadas!: Escadas; papo!: Papo; /** who talks to whom */ rodas!: Rodas; /** the horse on the bicycle */ juvenal!: Juvenal; /** the dogs of the street */ caes: Caes | null = null; /** the delivery trucks */ entregas!: Entregas; /** power cuts and the men who mend them */ apagao!: Apagao; /** lightning when it rains */ tempestade!: Tempestade; /** parachutes, wings and everything that falls */ voo!: VooLivre; empina!: Empina; /** aircraft on the apron, bicycles in the racks */ frota!: Frota; voos!: Voos; /** the building somebody is about to enter or inside */ predios!: Predios; /** exposure of the last picture */ expo = 1;
-  emViagem: Travessia | null = null;
-  rotaBrasil?: { id:string; modo:import('../world/cidades/index.ts').Modo };
+  mundo!:Mundo;
+  get rotaBrasil() { return this.dir?.way?.viagem; }
   entered: ((a: Auto) => void) | null = null; exited: ((a: Auto) => void) | null = null; private slotOf = new Map<Inst, number>(); private jets: { x: number; y: number; z: number; t: number }[] = []; garage = new Set<Auto>(); timing = { phys: 0, sim: 0, draw: 0 }; contact = new Contact(); private shade = 0; private shadeW = 0; shotAt = -99; ticks: ((dt: number) => void)[] = [];
 
   private constructor(w: World, pipe: Pipeline | null, set: Settings, input: Input, preset: Preset) {
@@ -94,7 +94,7 @@ export class Game {
     if (pipe) { pipe.add(this.contact.mesh); for (const m of [this.crowd, this.guarda]) pipe.add(m, { depth: mats.depth('SKIN'), far: false }); this.fleet.attach(pipe); this.props.attach(pipe); } this.view.solidRef.forEach((i, k) => { if (LOOSE.has(i.n) && !i.firme) this.slotOf.set(i, k); });
   }
   static async create(w: World, pipe: Pipeline | null, set: Settings, input: Input, preset: Preset): Promise<Game> {
-    const g = new Game(w, pipe, set, input, preset); g.phys = await Phys.create(w.ter, w.view.ground, w.lay, LOOSE); g.phys.setRate(preset.hz); g.debris = new Debris(g.phys, g.sea); g.combat = new Combat(g); g.arsenal = new Arsenal(g); const D = g.debris; g.fx.spark.floor = (x, z) => g.ter.y(x, z) + 0.16;
+    const g = new Game(w, pipe, set, input, preset); g.phys = await Phys.create(w.ter, w.view.ground, w.lay, LOOSE); g.phys.setRate(preset.hz); g.mundo = new Mundo(g); g.debris = new Debris(g.phys, g.sea); g.combat = new Combat(g); g.arsenal = new Arsenal(g); const D = g.debris; g.fx.spark.floor = (x, z) => g.ter.y(x, z) + 0.16;
     D.onBreak = (n, x, y, z, v, l) => { g.hideInst(l.inst, true); const s = STUFF[n].snd; g.audio?.at(s === 'metal' ? 'metal' : s === 'vidro' ? 'vidro' : s === 'madeira' ? 'madeira' : s === 'bola' ? 'bola' : 'plastico', x, y + 0.5, z, sat(0.3 + v / 14)); if (n === 'hidrante') g.jets.push({ x, y, z, t: 26 }); if (n === 'poste_s' || n === 'lanterna') { g.view.lampOff?.(x, z, true); g.fx.sparks(x, y + 5, z, 24, 6); } if (v > 4 && s === 'metal') g.fx.sparks(x, y + 0.4, z, 8, 5); };
     D.onHeal = (l) => { g.hideInst(l.inst, false); if (l.inst.n === 'poste_s' || l.inst.n === 'lanterna') g.view.lampOff?.(l.inst.x, l.inst.z, false); }; D.gone = (p: Piece) => { if (p.draw >= 0) g.props.free(p.draw); }; g.traffic = new Traffic(g); g.peds = new Peds(g); g.police = new Police(g); g.escadas = new Escadas(g); g.papo = new Papo(g); g.rodas = new Rodas(g); g.juvenal = new Juvenal(g); g.caes = new Caes(g); g.entregas = new Entregas(g); g.apagao = new Apagao(g); g.tempestade = new Tempestade(g); g.voo = new VooLivre(g); g.empina = new Empina(g); g.frota = new Frota(g); g.voos = new Voos(g); g.predios = new Predios(g, w.assets.world); for (const q of [CIDADE.trem, ...(CIDADE.trens ?? [])]) if (q) { const t = new Trem(g, q); g.trem ??= t; g.trens.push(t); g.ticks.push((dt) => t.update(dt)); } if (CIDADE.brinquedos) { const q = (g.brinquedos = new Brinquedos(g, CIDADE.brinquedos)); g.ticks.push((dt) => q.update(dt)); } if ((g.futebol = futebol(g))) g.ticks.push((dt) => g.futebol!.update(dt)); if ((g.dancas = dancas(g))) g.ticks.push((dt) => g.dancas!.update(dt)); if (CIDADE.foguete) { const q = (g.foguete = new Lancamento(g, CIDADE.foguete)); g.ticks.push((dt) => q.update(dt)); } if (CIDADE.fogo) { const q = (g.fogo = new BarcoDeFogo(g, CIDADE.fogo)); g.ticks.push((dt) => q.update(dt)); } if (CIDADE.mercado) { const q = (g.mercado = new Mercado(g, CIDADE.mercado)); g.ticks.push((dt) => q.update(dt)); } { const i = g.lay.inst.find((e) => e.n === 'upa'); if (i) { const q = (g.upa = new Upa(g, i)); g.ticks.push((dt) => q.update(dt)); } } if (g.lay.midia.length) { const q = (g.anuncios = new Anuncios(g)); g.ticks.push((dt) => q.update(dt)); } if (CIDADE.salas) { const q = new Salas(g); g.ticks.push(() => q.update()); } if (CIDADE.arraial) { const q = (g.quadrilha = new Quadrilha(g, CIDADE.arraial)); g.ticks.push((dt) => q.update(dt)); } if (CIDADE.aurora) { const q = (g.aurora = new Aurora(g, CIDADE.aurora)); g.ticks.push((dt) => q.update(dt)); } if (CIDADE.mangas || CIDADE.nevoa || CIDADE.quatis || CIDADE.bichos || CIDADE.caravanas) { const b = (g.bichos = new Bichos(g)); g.ticks.push((dt) => b.update(dt)); } if (g.lay.cabo) { const c = (g.cabo = new Teleferico(g, g.lay.cabo)); g.ticks.push((dt) => c.update(dt)); }
     if (CIDADE.id === 'guanabela' && g.lay.spots.prefeitura) {
@@ -224,8 +224,10 @@ export class Game {
   // ---- one frame
   update(real: number) {
     const I = this.input, P = this.player, t0 = now(); I.poll(); this.frame++;
-    if (this.emViagem) { if (!this.paused) this.emViagem.atualizar(Math.min(.1,real)); I.end(); return; }
-    if (this.paused) { this.cam.update(0); I.end(); return; } const dt = Math.min(real, 0.1) * this.speed; this.time += dt; this.contatos.inicio(this); this.fx.begin(); this.dir?.update(dt); for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); if (this.par) { if (I.hits('trocar')) this.par.swap(); else if (I.hits('chamar') && !this.dir?.run?.film) this.par.call(); this.par.tick(dt); } this.papo.update(dt); this.juvenal.update(dt); this.caes?.tick(); this.caes?.update(dt); this.entregas.update(dt); this.apagao.update(dt); this.frota.update(dt); this.voos.update(dt); this.predios.update(dt); this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
+    if (this.paused) { this.cam.update(0); I.end(); return; } const dt = Math.min(real, 0.1) * this.speed; this.time += dt; this.contatos.inicio(this); this.fx.begin();
+    if(this.mundo.atualizar(dt)){ I.end();return; }
+    this.dir?.update(dt);
+    for (const f of this.ticks) f(dt); this.escadas.think(dt); P.think(dt); if (this.par) { if (!this.mundo.bilhete && I.hits('trocar')) this.par.swap(); else if (I.hits('chamar') && !this.dir?.run?.film) this.par.call(); this.par.tick(dt); } this.papo.update(dt); this.juvenal.update(dt); this.caes?.tick(); this.caes?.update(dt); this.entregas.update(dt); this.apagao.update(dt); this.frota.update(dt); this.voos.update(dt); this.predios.update(dt); this.traffic?.update(dt); this.peds?.update(dt); this.police?.update(dt); for (let i = this.fighters.length - 1; i >= 0; i--) { const f = this.fighters[i]; if (f.p.gone) this.fighters.splice(i, 1); else f.tick(dt); } for (let i = this.autos.length - 1; i >= 0; i--) this.autos[i]?.brain?.tick(dt);
     const W = this.env, a = this.phys;
     W.update(dt, this.time);
     a.wet = W.wet; a.ar = W.ar;
@@ -237,7 +239,6 @@ export class Game {
   }
   private beacon: Beacon | null = null;
   draw(dt: number) {
-    if (this.emViagem) { this.emViagem.vista?.desenhar(); return; }
     const p = this.pipe; if (!p) return;
     const current = this.player.auto?.v;
     painel(current?.spec.evBase ? current as Car : null, this.set.units);

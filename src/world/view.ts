@@ -68,7 +68,7 @@ export class WorldView {
           r: i.r, hx: 1.23, hz: 1.23, redonda: true });
       }
     }
-    const wt = mats.water(), sea = new Mesh(seaGrid(110, 128, 5200, bacias), wt); sea.visible = !!bacias.length || !CIDADE.seca || CIDADE.rios.length > 0; sea.frustumCulled = false; p.add(sea, { env: env(wt) }, 1); this.makeSignals(p); this.makeHalos(p);
+    const wt = mats.water(), sea = new Mesh(seaGrid(110, 128, 5200, bacias), wt); sea.visible = true; sea.frustumCulled = false; p.add(sea, { env: env(wt) }, 1); this.makeSignals(p); this.makeHalos(p);
   }
   setSea(s: Sea) { U.uWv.value = s.wv; U.uWp.value = s.wp; }
 

@@ -1,15 +1,12 @@
-.mapa .fl.fl-br{background:#f9c839!important;color:#092c32;font-weight:750}
-.brasil .conexoes path{fill:none;stroke:#b4dac4;stroke-width:1.4;stroke-opacity:.49;stroke-linecap:round}
-.brasil .pino.pino circle{fill:#d6eae2;stroke:#0c3038;stroke-width:1.4;r:8.8px}
-.brasil .pino.pino text,.brasil .pino.pino.foco text{font:700 10.35px var(--num);stroke:none;fill:#103138;pointer-events:none}
-.brasil .pino.passa circle{stroke:#f9c839;stroke-width:2;fill:#fff6cb}
-.brasil .pino.aqui circle{fill:#ff814c;stroke:#0c3038}
-.brasil .pino.foco circle,.brasil .pino:hover circle{fill:#ffcf47;stroke:#fff;r:9.5px}
-.brasil .rota.rota{stroke-width:3;stroke-linejoin:round;stroke:#ffcf47}
+.cidades header .ver-brasil{display:flex;align-items:center;gap:.5em;color:#092c32;background:var(--way);font-weight:700;padding:.58em .84em;border-radius:8px}
+.cidades header .ver-brasil .ic{width:1.15em;height:1.15em}
+.cidades header .ver-brasil:hover{background:#ffe188}
+.nacional .meios .tarifa{background:transparent;border:1px solid #aeddd330}
+.nacional .plano>p.aviso-rota{display:block;color:var(--way);line-height:1.2}
 .nacional{padding:calc(20px + var(--st)) calc(26px + var(--sr)) calc(20px + var(--sb)) calc(26px + var(--sl));background:radial-gradient(ellipse at 33% 65%,#204f57,#0b2731 73%);display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,37vw,515px);grid-template-rows:auto minmax(0,1fr);gap:18px 30px}
 .nacional>header{grid-column:1/-1;display:flex;align-items:center;gap:15px}
 .nacional>header .bk{font-size:1.28em;padding:.25em}
-.nacional>header .btn{margin-left:auto;padding:.55em .9em;border-radius:9px;background:#24545a}
+.nacional>header .btn{padding:.55em .9em;border-radius:9px;background:#24545a}
 .nacional>header h1,.nacional h2{font:400 clamp(22px,2.1vw,36px)/1.1 var(--big)}
 .nacional>header span{color:var(--mist);font-weight:600}
 .nacional .rede{position:relative;min-width:0;min-height:0;margin-bottom:34px;background-image:radial-gradient(#a8d5c923 1px,transparent 1.5px);background-size:20px 20px}
@@ -24,8 +21,14 @@
 .nacional .passos{display:flex;gap:15px;align-items:center;justify-content:space-between;font:600 1.2em/1.18 var(--num)}
 .nacional .passos b{color:#ffcf47;white-space:nowrap}
 .nacional .passos span{text-align:right}
-.nacional .meios{display:grid;gap:6px}
-.nacional .meio{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:#26545c}
+.nacional .meios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.nacional .meio{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#26545c;line-height:1.15}
+.nacional .meio:first-child{grid-column:1/-1}
+.nacional button.meio:first-child{background:#196759;border:1px solid #7fdfb346}
+.nacional .meio div{min-width:0;overflow-wrap:anywhere}
+.nacional .meio b{font-size:.94em}
+.nacional .meio:first-child b{font-size:1em}
+.nacional .meio:first-child small{color:#d6f4ea}
 .nacional .meio small{display:block;margin-top:2px}
 .nacional .meio .ic:last-child{margin-left:auto;color:#79e2b8}
 .nacional .locais{min-height:105px;overflow-y:auto;scrollbar-width:thin;border-top:1px solid #c9e4df40}
@@ -50,10 +53,83 @@
   .nacional>header span{display:none}
 }
 @media(max-height:445px) and (orientation:landscape){
-  .nacional .destinfo img,.nacional .destinfo small,.nacional .plano>p{display:none}
+  .nacional .destinfo img,.nacional .destinfo small:not(.marcado){display:none}
+  .nacional .destinfo small.marcado{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .nacional .passos{font-size:1em}
   .nacional .meio b{font-size:12px}
   .nacional .meio small{font-size:11px}
   .nacional .meio{padding:4px 8px}
   .nacional .locais{min-height:67px}
 }
+
+.atlas-mundo{position:absolute;inset:0;isolation:isolate;overflow:hidden;border-radius:14px;background:#0d303b}
+.atlas-mundo canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.atlas-mundo canvas:active{cursor:grabbing!important}
+.atlas-mundo .controles-atlas{position:absolute;bottom:13px;right:13px;display:grid;gap:4px}
+.atlas-mundo .controles-atlas button,.nacional .explorar{background:#092b36ef;box-shadow:0 1px 4px #0829365e;border:1px solid #7aa89d82;border-radius:9px;width:40px;height:40px;display:grid;place-items:center;font:600 25px/1 var(--num);text-align:center}
+.atlas-mundo .controles-atlas .tudo{font-size:17px}
+.atlas-mundo .medida{position:absolute;left:14px;bottom:14px;pointer-events:none;color:#d0e6de;font:600 12px/1.35 var(--num);border:solid;border-width:0 1.5px 1.5px;text-align:center;text-shadow:0 1px 4px #071e29;background:#092a3380;white-space:nowrap}
+.atlas-mundo .dica-atlas{pointer-events:none;position:absolute;transform:translate(-50%,-100%);color:#113444;background:#edf8ea;border-radius:6px;padding:6px 9px;font:600 14px/1.15 var(--font,sans-serif);white-space:nowrap}
+.nacional.amplo{grid-template-columns:minmax(0,1fr)}
+.nacional .rede .fls{position:absolute;left:9px;top:9px;right:9px;pointer-events:none}
+.nacional .fls .fl{pointer-events:auto}
+.nacional .fls[hidden],.nacional .legenda[hidden],.nacional .plano[hidden],.atlas-mundo [hidden]{display:none!important}
+.nacional .destinfo{gap:12px}
+.nacional .destinfo div{flex:1;min-width:0;overflow-wrap:anywhere}
+.nacional .explorar{flex:0 0 37px;height:37px;font-size:18px;background:#26545c}
+.nacional .btn.origem{margin-left:auto;display:flex;align-items:center;gap:6px}
+.nacional .btn.origem .ic{font-size:1em}
+.nacional .btn,.nacional .meio,.nacional .cidade-via,.nacional .explorar,.controles-atlas button{cursor:pointer}
+.nacional .btn:hover,.nacional .explorar:hover,.controles-atlas button:hover{background:#35706d}
+.nacional .km-total{font:600 1.05em var(--num);color:#bde4d7;white-space:nowrap}
+.nacional .passos span{font-size:.87em}
+.nacional .rede .mtip{z-index:1;max-width:95%;white-space:normal}
+.nacional .meio{width:100%;text-align:left}
+.nacional .locais{position:relative;overscroll-behavior:contain;flex:1}
+.nacional .meio:hover .ic:last-child{color:#fff}
+.nacional button.meio:first-child:hover{background:#267b6b}
+.nacional .meio:disabled{opacity:.5}
+.nacional .meio .ic{flex-shrink:0}
+@media(max-width:985px),(max-height:535px){
+  .nacional>header{gap:6px}
+  .nacional>header .btn{font-size:13px;padding:8px 9px}
+  .nacional>header h1{font-size:20px}
+  .nacional .km-total{font-size:13px}
+  .nacional .rede{margin-bottom:31px}
+  .nacional .meio{padding:6px 7px;gap:6px}
+  .nacional .meio small{font-size:11.5px}
+  .nacional .meio .ic{font-size:16px}
+  .nacional .fls{font-size:12px;gap:4px}
+  .nacional .fls .fl{padding:5px 7px!important}
+}
+@media(max-height:480px){
+  .atlas-mundo .controles-atlas{right:6px;bottom:7px}
+  .atlas-mundo .controles-atlas button{width:34px;height:34px;font-size:22px}
+  .atlas-mundo .controles-atlas .tudo{font-size:16px}
+  .nacional .explorar{flex-basis:32px;height:32px}
+  .nacional .legenda{margin-top:4px;line-height:1.05}
+  .nacional .destinfo,.nacional .passos{gap:6px}
+  .nacional .meios{gap:4px}
+  .nacional .meio{min-height:38px;padding:4px 6px;gap:5px}
+  .nacional .meio small{font-size:11px}
+  .nacional .meio:first-child b{font-size:13px}
+  .nacional .cidade-via{padding:7px 5px}
+  .nacional .plano{gap:4px;padding:8px}
+}
+@media(max-width:720px){.nacional>header h1{display:none}}
+@media(max-width:530px){
+  .nacional>header{flex-wrap:wrap}
+  .nacional>header .btn{font-size:12px;padding:7px 8px}
+  .nacional>header span.km-total{display:inline}
+  .nacional>header .direta{display:none}
+  .nacional .rede{margin-bottom:35px}
+  .nacional.amplo{grid-template-rows:auto minmax(0,1fr)}
+}
+
+.nacional .km-total{display:grid;line-height:1.12;gap:2px}
+.nacional .km-total b{font-weight:700;color:var(--way)}
+.nacional .km-total small{font-size:.94em}
+.nacional .saida-atividade[hidden]{display:none}
+.nacional .saida-atividade button{padding:8px 13px;font-size:.95em;border-radius:9px;color:#092c32;background:#ffce47}
+@media(max-width:580px){.nacional .km-total{font-size:12px}.nacional .btn.origem .ic{display:none}}
+@media(max-height:400px){.nacional .legenda{font-size:10.5px}.nacional .rede .fls{right:55px}}

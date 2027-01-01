@@ -111,12 +111,15 @@ On a phone the buttons appear on screen and follow what you are doing. To change
 
 ### National map, trips and tolls
 
-Open the map with `M` and choose **Brazil** or press `B`. Pick a city and a mode of travel to send the road exit, bus station or airport to the GPS. Each of the 49 road links covers 100 km. Longer trips use several links. The next city loads in the same tab when you arrive. Use **City select** for a direct move.
+Open **Pause → Map** or press `M`. The [world map](https://mauricioaugustobr.github.io/vento-sul/?mapa=1) connects all 28 cities with about **5,737 km** of roads, counting each stretch once. There are 49 highways of 100 km each, 197 km of access roads and 640 km of city streets. Pan or pinch to explore the streets. Use the globe or `B` to see the country and **My location** to return to the player.
 
-- On the highway, use `W` and `S` for throttle and brakes, `A` and `D` to steer and `F` to toggle the autopilot. For public transport, buy a ticket at the station or airport.
-- During a trip, use `V` for the camera, `M` for your position and `R` to speed up time. Speeding up activates the autopilot. Taking the wheel restores normal speed.
-- Toll plazas stand at km 25 and 75 of each road. Stop on the right and press `E` to pay. Bus tickets cover the tolls.
-- Open **VAI PARAR** on the phone to fit a tag to a car you own. Pay R$20 for the first 30 game days and use the left lane without stopping. The next bill includes the subscription and your crossings. It becomes available three days before it is due. If overdue, the tag stops working until you pay.
+- **Car or motorbike** — Drive straight out of town in your current vehicle. Follow the green signs at junctions. In São Telmo take the ramp off **Rodovia Transversal**, in the northwest, and follow **VS-201** for Ouro Alto. Turn around or change course whenever you like.
+- **Optional GPS** — Select a city, highway or street and choose **Drive** for directions to the ramp, along the highway and into the destination city. You keep control of the vehicle.
+- **Sea and air** — Use **Sail** to locate any of 14 waterfront destinations in your boat or **Fly** to locate a destination in your aircraft. Marine navigation shows the approach to each pier. Aircraft follow a direct bearing.
+- **Scheduled services** — Go to the bus station or airport, get out and buy a ticket at the counter. Both characters ride as passengers. Tap **Speed** or press `E` to speed up time.
+- Scenery loads by region. The picture may briefly pause while the next city's details load. Saves keep your position, vehicle and route. **City select** is still available for direct access.
+- Toll plazas are at km 25 and 75 on each highway. Stop short of the barrier and tap **Pay toll** or press `E`. Bus tickets include tolls.
+- Open **VAI PARAR** on the in-game phone to fit a tag to a car you own. Pay R$20 for the first 30 game days and pass without stopping. The next bill includes the subscription and your crossings. It becomes available three days before it is due. If overdue, the tag stops working until you pay.
 
 ### Daily life
 
