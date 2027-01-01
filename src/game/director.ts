@@ -29,6 +29,7 @@ import { DICO, Taxi } from './taxi.ts';
 import { Par, other, type Hero } from './par.ts';
 
 const FEE = 0.08;
+const RITMO:Txt=['Ritmo','Speed','Ritmo'];
 export class Director {
   readonly taxi: Taxi;
   g: Game; run: Run | null = null; save: Save = fresh(); places: Place[] = []; pipas: Pipas; sabores: Sabores; ambulantes: Ambulantes; compras: Compras; /** place or offer the player could use right now */ near: { name: Txt; use: () => void } | null = null; private t = 0; private deadT = 0; private left: { p?: Person; a?: Auto; t: number }[] = []; private savedT = 0; private prompting = false; ending: 'falhou' | null = null; free = true; /** where the free roam continues after a replay */ private back: { x: number; y: number; z: number; yaw: number; time: number } | null = null; quiet = false; onPass: ((d: Def) => void) | null = null; way: PontoGPS | null = null;
@@ -134,9 +135,10 @@ export class Director {
     if(g.mundo.noPedagio)return;
     const passageiro=g.mundo.bilhete;
     if(passageiro){
-      const name:Txt=['Ritmo','Speed','Ritmo'];
-      this.near={name,use:()=>g.mundo.linha?.acelerar()};
-      if(!this.prompting){this.prompting=true;g.hud?.prompt(name);}
+      // Opening the counter hides its prompt, even when still in reach.
+      this.near={name:RITMO,use:()=>g.mundo.linha?.acelerar()};
+      this.prompting=true;
+      g.hud?.prompt(RITMO);
       return;
     }
     this.roam(); if ((this.savedT += dt) > 45 && !g.police?.level && !P.me.down) { this.savedT = 0; this.store(); }

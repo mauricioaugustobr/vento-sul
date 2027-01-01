@@ -152,6 +152,25 @@ describe.skipIf(!minha('barradoboto'))('Barra do Boto', () => {
 });
 
 describe.skipIf(!minha('ouroalto'))('travelling', () => {
+  it('shows the speed button as soon as the ticket counter closes', async () => {
+    const g=await chega('ouroalto','onibus'), d=g.dir!;
+    // Interact as a player, so the previous prompt is actually cleared.
+    g.input.tap('interagir',true);
+    g.update(1/30);
+    g.input.tap('interagir',false);
+    expect(d.near?.name[0]).toBe('Pegar o ônibus');
+    expect(parte(g,'saotelmo','onibus')).toBe(true);
+    const prompt=vi.fn();
+    g.hud={prompt} as unknown as NonNullable<Game['hud']>;
+    d.update(1/30);
+    expect(prompt).toHaveBeenCalledWith(['Ritmo','Speed','Ritmo']);
+    g.hud=null;
+    g.input.tap('interagir',true);
+    g.update(1/30);
+    g.input.tap('interagir',false);
+    expect(g.mundo.bilhete?.ritmo).toBe(5);
+    g.mundo.fechar();
+  });
   it('takes the car along on the road and brings it into the garage list', async () => {
     const g = await chega('ouroalto'), S = g.lay.spots.estrada, d = g.dir!; d.save.garage.push({ id: 'hum', c1: 0xa8291f, c2: 0x1c1c1e, kit: '', box: false }); const a = g.auto('hum', S.x, S.y + 0.2, S.z, S.r, { c1: 0xa8291f, c2: 0x1c1c1e, tag: 'meu' }); d.owned.set(0, a); g.garage.add(a); g.player.sitIn(a, 0); a.v.hp = 640; run(g, 0.5); expect(parte(g, 'saotelmo', 'estrada')).toBe(true); expect(g.player.auto).toBe(a);expect(g.mundo.bilhete).toBeUndefined();
     expect(d.way?.viagem?.id).toBe('saotelmo');d.store();
