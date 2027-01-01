@@ -40,6 +40,17 @@ it('mantém 30 carrocerias distintas, com colisões, iluminação e cabine para 
         const body = glb.find(g => g.name === 'body' && g.lod === 0)!;
         const canais = new Set(body.pbr.filter((_, i) => i % 4 === 3 && body.pbr[i-1] === 50));
         expect([...canais].sort((a,b) => a-b), id).toEqual(Array.from({ length:46 }, (_, i) => i));
+        // An LED can survive compression as a single triangle pointing
+        // into the dashboard. Check visibility from the seat, not just IDs.
+        const frente = new Set<number>(), { pos, pbr, idx } = body;
+        for (let i = 0; i < idx.length; i += 3) {
+          const a = idx[i], b = idx[i+1], c = idx[i+2];
+          if (pbr[4*a+2] !== 50) continue;
+          const area = (pos[3*b]-pos[3*a])*(pos[3*c+1]-pos[3*a+1])
+                     - (pos[3*c]-pos[3*a])*(pos[3*b+1]-pos[3*a+1]);
+          if (area < -1e-7) frente.add(pbr[4*a+3]);
+        }
+        expect([...canais].filter(k => !frente.has(k)), id).toEqual([]);
         formas.add(createHash('sha256').update(body.pos).digest('hex'));
       }
     }

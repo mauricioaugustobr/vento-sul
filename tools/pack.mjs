@@ -15,6 +15,29 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..'), from = process
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const kinds = process.argv.slice(2).length ? process.argv.slice(2) : ['v', 'b'];
+// The simplifier can collapse an instrument LED to a plane, keeping the
+// back face. Point its luminous surface toward the driver (local -Z).
+// The remaining trim, glass and exterior lamps retain their own winding.
+function faceInstruments(doc) {
+  const node = doc.getRoot().listNodes().find(n => n.getName() === 'body.0');
+  for (const part of node.getMesh().listPrimitives()) {
+    const pbr = part.getAttribute('_PBR').getArray(), pos = part.getAttribute('POSITION').getArray();
+    const normals = part.getAttribute('NORMAL').getArray(), indices = part.getIndices().getArray();
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i], b = indices[i+1], c = indices[i+2];
+      if (pbr[a*4+2] !== 50 || pbr[b*4+2] !== 50 || pbr[c*4+2] !== 50) continue;
+      const area = (pos[b*3]-pos[a*3]) * (pos[c*3+1]-pos[a*3+1])
+                 - (pos[c*3]-pos[a*3]) * (pos[b*3+1]-pos[a*3+1]);
+      if (area <= 0) continue;
+      indices[i+1] = c;
+      indices[i+2] = b;
+      for (const v of [a,b,c]) if (normals[v*3+2] > 0) {
+        for (let j = 0; j < 3; j++) normals[v*3+j] *= -1;
+      }
+    }
+  }
+}
+
 let total = 0;
 await Promise.all(kinds.map(async (k) => {
   const src = join(from, k), out = join(root, 'public/assets', k);
@@ -22,6 +45,7 @@ await Promise.all(kinds.map(async (k) => {
   let sum = 0;
   for (const f of readdirSync(src).filter((f) => f.endsWith('.glb'))) {
     const doc = await io.read(join(src, f));
+    if (k === 'v' && /^sp\d\d\.glb$/.test(f)) faceInstruments(doc);
     doc.setLogger(new Logger(Verbosity.ERROR)); doc.getRoot().getAsset().generator = 'vento-sul';
     // quantisation rewrites node transforms, so moving parts keep their pivot in the metadata
     for (const n of doc.getRoot().listNodes()) { const t = n.getTranslation(); if (k === 'v' && Math.hypot(...t) > 1e-4) n.setExtras({ ...n.getExtras(), pivot: t.map((q) => +q.toFixed(4)) }); }
