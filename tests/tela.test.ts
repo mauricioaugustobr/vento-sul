@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULTS, loadSettings } from '../src/core/settings.ts';
+import { ajustarMovel, type Nivel } from '../src/core/qualidadeMovel.ts';
 import type { Hud } from '../src/ui/hud.ts';
 
 class No extends EventTarget {
@@ -117,7 +118,11 @@ async function setupEnv(o: EnvOpts = {}) {
   const tela = await import('../src/core/tela.ts');
   const settings = await import('../src/core/settings.ts');
   const menu = await import('../src/ui/menu.ts');
-  return { tela, settings, menu, store, docTarget, requestFullscreen, webkitRequestFullscreen, exitFullscreen, webkitExitFullscreen, lock, unlock, setFs: (on: boolean) => { fsEl = on ? docEl : null; } };
+  const nivel: Nivel = o.ua?.includes('iPhone') ? 'alta' : 'media';
+  const preset = structuredClone(settings.PRESETS[nivel]);
+  preset.escolhaInicial = settings.loadSettings().quality;
+  ajustarMovel(preset, nivel, 0);
+  return { tela, settings, menu, preset, store, docTarget, requestFullscreen, webkitRequestFullscreen, exitFullscreen, webkitExitFullscreen, lock, unlock, setFs: (on: boolean) => { fsEl = on ? docEl : null; } };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -220,10 +225,10 @@ describe('tela cheia no celular', () => {
   });
 
   it('pergunta no título do celular, persiste a escolha e oferece atalho na pausa e em Ajustes', async () => {
-    const { settings, menu, requestFullscreen, exitFullscreen } = await setupEnv();
+    const { settings, menu, preset, requestFullscreen, exitFullscreen } = await setupEnv();
     const set = settings.loadSettings();
     const hud = {
-      g: { set, input: { device: 'toque' }, dir: { run: null, save: { done: [], visitadas: [] } }, audio: { ui() {}, levels() {} } },
+      g: { set, preset, input: { device: 'toque' }, dir: { run: null, save: { done: [], visitadas: [] } }, audio: { ui() {}, levels() {} } },
       style() {},
       pages: { push() {}, clear() {}, remember() {} },
       open() {}, open2() {},
@@ -253,6 +258,13 @@ describe('tela cheia no celular', () => {
     const panel = menu.settingsPanel(hud, () => {}) as unknown as No;
     panel.click('Imagem');
     expect(panel.textContent).toContain('Tela cheia no celular');
+    expect(panel.textContent).toContain('Em uso · Média');
+    expect(panel.button('Recarregar agora')).toBeUndefined();
+    panel.click('Alta');
+    expect(settings.loadSettings().quality).toBe('alta');
+    expect(panel.button('Recarregar agora')).toBeTruthy();
+    panel.click('Automática');
+    expect(panel.button('Recarregar agora')).toBeUndefined();
     panel.click('Sempre');
     await Promise.resolve();
     expect(set.fullscreen).toBe('sim');
@@ -263,7 +275,7 @@ describe('tela cheia no celular', () => {
     const ios = await setupEnv({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', canFullscreen: false });
     const set = ios.settings.loadSettings();
     const hud = {
-      g: { set, input: { device: 'toque' }, dir: { run: null, save: { done: [], visitadas: [] } }, audio: { ui() {}, levels() {} } },
+      g: { set, preset: ios.preset, input: { device: 'toque' }, dir: { run: null, save: { done: [], visitadas: [] } }, audio: { ui() {}, levels() {} } },
       style() {}, pages: { push() {}, clear() {}, remember() {} },
     } as unknown as Hud;
 
@@ -277,7 +289,7 @@ describe('tela cheia no celular', () => {
 
     const pwa = await setupEnv({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', canFullscreen: false, standalone: true });
     const pwaHud = {
-      g: { set: pwa.settings.loadSettings(), input: { device: 'toque' }, dir: { run: null, save: { done: [], visitadas: [] } }, audio: { ui() {}, levels() {} } },
+      g: { set: pwa.settings.loadSettings(), preset: pwa.preset, input: { device: 'toque' }, dir: { run: null, save: { done: [], visitadas: [] } }, audio: { ui() {}, levels() {} } },
       style() {}, pages: { push() {}, clear() {}, remember() {} },
     } as unknown as Hud;
     const pwaTitle = pwa.menu.titlePage(pwaHud, { save: null, go() {}, fresh() {} });
@@ -286,5 +298,7 @@ describe('tela cheia no celular', () => {
     const pwaSettings = pwa.menu.settingsPanel(pwaHud, () => {}) as unknown as No;
     pwaSettings.click('Imagem');
     expect(pwaSettings.textContent).toContain('Ativa pelo atalho da tela inicial.');
+    expect(pwaSettings.textContent).toContain('Em uso · Alta');
+    expect(pwaSettings.button('Recarregar agora')).toBeUndefined();
   });
 });
