@@ -49,8 +49,9 @@ Os testes em `tests/enquadramento.test.ts` e `tests/cameras.test.ts` conferem os
 
 1. Em São Telmo, comece na praça com o perfil automático. Observe o contorno do círculo da missão contra as fachadas e as árvores. Confira se o alto do cilindro fica transparente ao se aproximar.
 2. No celular, toque no cenário, gire a tela e volte à posição original. Acelere usando o botão de toque. Alterne a câmera para dentro e para fora do carro. Em um PC com tela sensível ao toque, repita com o mouse físico.
-3. Na chuva, passe para a câmera do motorista. Confira o trânsito refletido nos espelhos, a direção do limpador e a diferença de som entre carro aberto e fechado. Entre em outro aplicativo e volte. Confira se o tamanho da imagem acompanha a retomada e se é possível acelerar de novo.
-4. Na VS-201 a caminho de Ouro Alto, passe pelo km 97,73. A câmera deve continuar atrás do carro e o mar deve aparecer sob o viaduto. Observe o mesmo ponto de cima. Confira os dois sentidos da alça de acesso.
+3. Teste o celular na vertical e na horizontal, com e sem recorte de tela. Nos tamanhos 320 × 568, 390 × 844, 568 × 320 e 844 × 390, alterne os três níveis. Verifique o espaço entre relógio, botão numerado, retrato ao lado do minimapa e objetivo. Perto de uma missão, confira se o convite para iniciar deixa os botões de movimento livres.
+4. Na chuva, passe para a câmera do motorista. Confira o trânsito refletido nos espelhos, a direção do limpador e a diferença de som entre carro aberto e fechado. Entre em outro aplicativo e volte. Confira se o tamanho da imagem acompanha a retomada e se é possível acelerar de novo.
+5. Na VS-201 a caminho de Ouro Alto, passe pelo km 97,73. A câmera deve continuar atrás do carro e o mar deve aparecer sob o viaduto. Observe o mesmo ponto de cima. Confira os dois sentidos da alça de acesso.
 
 Os testes de regressão ficam em `tests/qualidade-movel.test.ts`, `tests/texturas.test.ts`, `tests/ritmo.test.ts`, `tests/pipeline.test.ts`, `tests/contornos.test.ts`, `tests/mouse.test.ts`, `tests/shaders.test.ts` e `tests/horizonte.test.ts`. Para conferir a altura e as colisões nos 28 acessos salvos, execute `node tools/acessos.ts --check`.
 
