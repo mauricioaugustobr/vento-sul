@@ -1,5 +1,6 @@
 // The player: turns actions into walking, fighting, driving, flying, swimming and parachuting.
-import { VISTAS, saveSettings } from '../core/settings.ts';
+import { ENQUADRAMENTOS, VISTAS, saveSettings } from '../core/settings.ts';
+import { proximoNivel } from '../game/enquadramento.ts';
 import { approach, clamp, damp, lerp, sat, smooth, wrapPi } from '../core/math.ts';
 import type { Game } from '../game/game.ts';
 import { COISAS, COLETES, CLASSES, GUNS, ORDER, PINTURAS, atira, corpo, daClasse, gasta, leve, reserva, total, type Classe, type Coisa, type Colete, type Gun, type GunDef, type Muni, type Own } from '../game/weapons.ts';
@@ -253,7 +254,21 @@ export class Player {
     w.dive = mode === 'agua' ? (I.held('abaixar') ? 1 : 0) : mode === 'queda' || mode === 'paraquedas' ? sat(mv.y) : 0; w.steer = -mv.x; w.brake = sat(-mv.y); const shooting = this.arms(); w.face = this.aiming || shooting ? cy : null; if (this.load) m.an.aiming = false; else if (mode !== 'queda' && mode !== 'paraquedas') this.weapons(dt, G); m.an.asas = w.asas; this.zoomKeys();
     if (this.stick > 0.2) g.debris.kick(w.p.x, w.p.y, w.p.z, w.v.x, w.v.z);
   }
-  private zoomKeys() { const g = this.g; if (g.predios.cabine || !g.input.hits('camera')) return; const V = VISTAS[(VISTAS.findIndex((v) => v.id === g.set.camera) + 1) % VISTAS.length]; g.set.camera = V.id; saveSettings(g.set); g.cam.glide(0.35); g.hud?.toast(['Câmera', 'Camera', 'Cámara'], V.name, 'camera'); }
+  private zoomKeys() {
+    const g = this.g;
+    if (g.predios.cabine || g.cam.free || g.cam.shot || g.cam.montado) return;
+    if (g.input.hits('enquadrar')) {
+      const nivel = proximoNivel(g.set, !!this.me.auto);
+      saveSettings(g.set);
+      g.hud?.toast(['Câmera', 'Camera', 'Cámara'], ENQUADRAMENTOS[nivel], 'camera');
+    } else if (g.input.hits('camera')) {
+      const v = VISTAS[(VISTAS.findIndex(v => v.id === g.set.camera) + 1) % VISTAS.length];
+      g.set.camera = v.id;
+      saveSettings(g.set);
+      g.cam.glide(.35);
+      g.hud?.toast(['Câmera', 'Camera', 'Cámara'], v.name, 'camera');
+    }
+  }
   /** Health comes back slowly up to half; breath runs out under water. */
   private health(dt: number) {
     const m = this.me, w = this.walker; this.regen -= dt; if (this.regen < 0 && !m.dead && m.hp < m.max * 0.5) m.hp = Math.min(m.max * 0.5, m.hp + dt * 3.2);

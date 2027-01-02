@@ -1,4 +1,5 @@
 // On-screen controls: a stick wherever the left thumb lands, looking around with the right one, and buttons that follow what the player is doing.
+import { nivelCamera } from '../game/enquadramento.ts';
 import { clamp } from '../core/math.ts';
 import { tr, type Txt } from '../core/i18n.ts';
 import { GUNS, atira, leve } from '../game/weapons.ts';
@@ -20,8 +21,16 @@ const SETS: Record<string, Btn[]> = {
 };
 export class Touch {
   H: Hud; el = h('div', 'touch'); on = false; private stick = h('div', 'stk', h('i')); private pad = h('div', 'tbs'); private top = h('div', 'ttop'); private set = ''; private b = new Map<string, HTMLElement>(); private id = -1; private x0 = 0; private y0 = 0; private x = 0; private y = 0; private look = new Map<number, { x: number; y: number }>();
+  private nivel = h('button', 'tq nivel-camera') as HTMLButtonElement;
   constructor(H: Hud) {
-    this.H = H; const I = H.g.input, signal = H.vida?.signal; if (matchMedia('(pointer: coarse)').matches) I.device = 'toque'; this.stick.hidden = true; this.el.append(this.stick, this.pad, this.top); H.ui.append(this.el); const quick = (act: string, ic: string, name: Txt, f?: () => void) => { const b = h('button', 'tq', icon(ic)); b.setAttribute('aria-label', tr(name)); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (f) f(); else { I.tap(act, true); setTimeout(() => I.tap(act, false), 90); } }); return b; }; this.top.append(quick('pausa', 'pausa', T('Pausa', 'Pause', 'Pausa')), quick('celular', 'celular', T('Celular', 'Phone', 'Celular')), quick('camera', 'camera', T('Câmera', 'Camera', 'Cámara')), quick('radio', 'radio', T('Rádio', 'Radio', 'Radio')));
+    this.H = H; const I = H.g.input, signal = H.vida?.signal; if (matchMedia('(pointer: coarse)').matches) I.device = 'toque'; this.stick.hidden = true; this.el.append(this.stick, this.pad, this.top); H.ui.append(this.el); const quick = (act: string, ic: string, name: Txt, f?: () => void) => { const b = h('button', 'tq', icon(ic)); b.setAttribute('aria-label', tr(name)); b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (f) f(); else { I.tap(act, true); setTimeout(() => I.tap(act, false), 90); } }); return b; };
+    this.nivel.setAttribute('aria-label', tr(T('Distância da câmera', 'Camera distance', 'Distancia de la cámara')));
+    this.nivel.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      I.tap('enquadrar', true);
+      I.tap('enquadrar', false);
+    }, { signal });
+    this.top.append(quick('pausa', 'pausa', T('Pausa', 'Pause', 'Pausa')), quick('celular', 'celular', T('Celular', 'Phone', 'Celular')), quick('camera', 'camera', T('Câmera', 'Camera', 'Cámara')), this.nivel, quick('radio', 'radio', T('Rádio', 'Radio', 'Radio')));
     I.el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; I.device = 'toque'; if (!this.on) this.refresh(); if (this.on) e.preventDefault(); if (e.clientX < innerWidth * 0.42 && this.id < 0) { this.id = e.pointerId; this.x0 = e.clientX; this.y0 = e.clientY; this.x = this.y = 0; this.stick.style.left = e.clientX + 'px'; this.stick.style.top = e.clientY + 'px'; (this.stick.firstElementChild as HTMLElement).style.transform = ''; show(this.stick, true); } else this.look.set(e.pointerId, { x: e.clientX, y: e.clientY }); }, { signal });
     addEventListener('pointermove', (e) => { if (e.pointerId === this.id) { const R = 58; let x = (e.clientX - this.x0) / R, y = (e.clientY - this.y0) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; if (l > 1.5) { this.x0 += (l - 1.5) * R * x; this.y0 += (l - 1.5) * R * y; this.stick.style.left = this.x0 + 'px'; this.stick.style.top = this.y0 + 'px'; } } this.x = x; this.y = -y; (this.stick.firstElementChild as HTMLElement).style.transform = `translate(${x * 34}px,${y * 34}px)`; return; } const q = this.look.get(e.pointerId); if (q) { const k = 2.3; I.dx += (e.clientX - q.x) * k; I.dy += (e.clientY - q.y) * k; I.lastMove = performance.now(); q.x = e.clientX; q.y = e.clientY; } }, { signal });
     const end = (e: PointerEvent) => { if (e.pointerId === this.id) { this.id = -1; this.x = this.y = 0; show(this.stick, false); } this.look.delete(e.pointerId); }; addEventListener('pointerup', end, { signal }); addEventListener('pointercancel', end, { signal });
@@ -33,6 +42,11 @@ export class Touch {
   }
   update() {
     if (!this.on) return; const g = this.H.g, P = g.player, I = g.input, a = P.auto, w = P.walker.mode, k = a ? (a.kind === 'moto' ? 'carro' : a.kind) : w === 'agua' ? 'agua' : w === 'escada' ? 'escada' : w === 'queda' || w === 'paraquedas' ? 'queda' : 'pe'; if (k !== this.set) this.build(k); const G = GUNS[P.gun], vis = (n: string, on: boolean) => { const e = this.b.get(n); if (e) show(e, on); }; const car = k === 'carro' || k === 'barco', gunny = atira(P.gun) || G.modo === 'joga' || P.gun === 'chinelo', side = leve(P.gun) || [...P.guns.keys()].some(leve);
+    const nivel = nivelCamera(g.set, !!a);
+    const valor = g.set.camera === 'livre' ? nivel + '/3' : '1–3';
+    if (this.nivel.textContent !== valor) this.nivel.textContent = valor;
+    const bloqueada = !!(g.predios.cabine || g.cam.shot || g.cam.montado || g.cam.free);
+    if (this.nivel.disabled !== bloqueada) this.nivel.disabled = bloqueada;
     if (k === 'pe') { vis('mirar', gunny); vis('recarregar', atira(P.gun) && !P.load); vis('atacar', !P.load); vis('pular', !P.load); vis('abaixar', !P.load); vis('correr', true); this.b.get('correr')?.classList.toggle('lit', P.correndo); if (P.load) vis('mirar', false); }
     if (k === 'pe' || k === 'agua') {
       // The approach clears P.near, but the same button still cancels or speeds up the exit.

@@ -114,7 +114,7 @@ float pcf(highp sampler2DShadow s,vec3 p,float r){
 #if SHQ>1
   // Collapse a separable 1-2-1 tent into four bilinear depth comparisons.
   // Keep the centre at the true sub-texel position while the camera moves.
-  vec2 f=fract(p.xy/uSh.x-.5);
+  vec2 f=fract(p.xy/r-.5);
   vec2 w=3.-2.*f, q=4.-w;
   vec2 lo=p.xy-((1.-f)/w+f)*r, hi=p.xy+(1.+f/q-f)*r;
   float a=textureLod(s,vec3(lo,p.z),0.)*w.x*w.y;
@@ -634,6 +634,32 @@ ${LIGHT}
 varying vec3 vP,vN,vLp,vLn,vLv; varying vec4 vC,vB; flat varying float vK; flat varying vec3 vC1,vC2; flat varying float vS; flat varying mat3 vR;
 #ifdef SKIN
 centroid varying vec2 vU; flat varying float vL; flat varying vec4 vExpr, vFilm; uniform highp sampler2DArray uTA,uTB,uTC; // colour + tint mask or opacity; normal xy, shade, second mask
+#ifdef ROSTO_HD
+uniform highp sampler2DArray uFaceA,uFaceB;
+#endif
+// The mobile close-up atlas contains only Téo and Nando (layers 23 and 24).
+vec4 corPele(vec2 uv){
+#ifdef ROSTO_HD
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  vec4 texel=vec4(0.);
+  if(vL==23.||vL==24.) texel=textureGrad(uFaceA,vec3(uv,vL-23.),dx,dy);
+  else texel=textureGrad(uTA,vec3(uv,vL),dx,dy);
+  return texel;
+#else
+  return texture(uTA,vec3(uv,vL));
+#endif
+}
+vec4 materialPele(vec2 uv){
+#ifdef ROSTO_HD
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  vec4 texel=vec4(0.);
+  if(vL==23.||vL==24.) texel=textureGrad(uFaceB,vec3(uv,vL-23.),dx,dy);
+  else texel=textureGrad(uTB,vec3(uv,vL),dx,dy);
+  return texel;
+#else
+  return texture(uTB,vec3(uv,vL));
+#endif
+}
 // Clothing coordinates follow the undeformed body. Cylinder wraps meet on
 // the back and the two sleeves have their own grain. Keep the derivatives
 // continuous when repeating one tile within the shared driver sheet.
@@ -1215,7 +1241,7 @@ void main(){
   // For a skinned mesh vLv is already camera-relative. Skin pores and
   // corneal parallax must survive well beyond the first kilometres of road.
   V=normalize(-vLv);
-  float al=1.; vec4 tc=texture(uTA,vec3(vU,vL)), tn=texture(uTB,vec3(vU,vL)); vec2 nt=tn.rg*2.-1.; s.ao*=tn.b; bool hair=vK>10.5&&vK<11.5, eye=vK>15.5&&vK<16.5;
+  float al=1.; vec4 tc=corPele(vU), tn=materialPele(vU); vec2 nt=tn.rg*2.-1.; s.ao*=tn.b; bool hair=vK>10.5&&vK<11.5, eye=vK>15.5&&vK<16.5;
   bool bicho=vK>39.5; /* animals: 40 a short coat, 41 what is wet (eyes, nose), 42 anything else; their colour is in the corners */
   if(abs(vK-43.)<.5){
     // The green plane separates skin from hair, beard and iris.
@@ -1416,7 +1442,7 @@ void main(){
     vec2 p=(CI-vU).yx/RI; float r0=length(p); vec3 vl=V*vR, sl=uSun*vR;
     // It lies behind the cornea: looked at from the side, it moves away under the dome.
     vec2 q=p-vl.xy/max(vl.z,.45)*.30*max(1.-.85*r0*r0,0.);
-    vec4 ti=mix(tc,texture(uTA,vec3(CI-q.yx*RI,vL)),1.-smoothstep(.96,1.06,r0));
+    vec4 ti=mix(tc,corPele(CI-q.yx*RI),1.-smoothstep(.96,1.06,r0));
     float rq=length(q), perto=1.-smoothstep(1.1,3.2,dist), pr=mix(.29,.47,max(uAtm.w,inside(vP)*.6)), borda=fwidth(rq)+.03, pupila=smoothstep(pr-borda,pr+borda,rq), an=atan(q.y,q.x+1e-5);
     s.a=ti.rgb*mix(vec3(1.),2.*vC1,ti.a);
     // fibres, warm collarette ring, crisp dark limbal ring, caustic scatter away from the sun, dynamic pupil
@@ -2944,6 +2970,31 @@ vec3 litMist(vec2 u,float depth){
 }
 #endif
 `;
+
+/** Space on a phone's display is cheaper than shading every HDR sample
+ * at display density. Reconstruct just the finished image. Limit contrast
+ * by the neighbourhood and prefer the direction along a fine contour.
+ * No previous frame is read, so wheels and text cannot leave trails. */
+export const AMPLIAR_FRAG = /* glsl */ `
+precision highp float;
+varying vec2 vU;
+uniform sampler2D tImage;
+uniform vec2 uStep;
+float lightness(vec3 c){ return dot(c,vec3(.25,.625,.125)); }
+void main(){
+  vec2 x=vec2(uStep.x,0.),y=vec2(0.,uStep.y);
+  vec3 c=texture(tImage,vU).rgb;
+  vec3 l=texture(tImage,vU-x).rgb,r=texture(tImage,vU+x).rgb;
+  vec3 b=texture(tImage,vU-y).rgb,t=texture(tImage,vU+y).rgb;
+  vec3 lo=min(c,min(min(l,r),min(b,t))),hi=max(c,max(max(l,r),max(b,t)));
+  float dx=abs(lightness(l-r)),dy=abs(lightness(t-b));
+  float w=(dy+.045)/(dx+dy+.09);
+  vec3 mean=.5*mix(t+b,l+r,w);
+  float range=lightness(hi-lo);
+  float amount=.61*smoothstep(.018,.12,range)*(1.-.57*smoothstep(.25,.7,range));
+  vec3 sharp=c+clamp((c-mean)*amount,vec3(-.049),vec3(.049));
+  gl_FragColor=vec4(clamp(sharp,lo,hi),1.);
+}`;
 
 export const FINAL_FRAG = /* glsl */ `precision highp float; varying vec2 vU; uniform sampler2D tA,tB; uniform vec4 uE; uniform vec4 uG; uniform vec3 uTint; uniform float uTime; uniform vec2 uRes;
 #ifdef AO

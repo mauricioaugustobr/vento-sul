@@ -2,6 +2,7 @@
 import { parseGLB, type Geo, type Malha } from '../gfx/glb.ts';
 import { ROSTOS } from '../gfx/inteiros.ts';
 import { arquivo } from './arquivos.ts';
+import { cenarioCompleto, type Nivel } from './qualidadeMovel.ts';
 import { APARELHO } from './aparelho.ts';
 import { FROTA_COMPLETA as FROTA } from '../physics/esportivos.ts';
 import { loadMoves } from '../actors/clips.ts';
@@ -23,23 +24,35 @@ export function solta(a: Assets) { for (const m of [a.world, a.cars, a.people]) 
 // active city, its physics and its GPU resources remain untouched in transit.
 const reserva=new Map<string,Promise<ArrayBuffer|null>>();
 let pedido:AbortController|undefined;
-export function antecipar(grupos:string[]){
+export function modeloCenario(grupo: string, nivel: Nivel = 'baixa') {
+  const leve = APARELHO.movel && !cenarioCompleto(grupo, nivel);
+  return (leve ? 'm/' : '') + 'b/' + grupo + '.glb';
+}
+export function antecipar(grupos:string[], nivel?: Nivel){
   pedido?.abort();
   reserva.clear();
   const {signal}=pedido=new AbortController();
   for(const grupo of grupos.filter(g=>g.startsWith('x_'))){
-    const path=(APARELHO.movel?'m/':'')+'b/'+grupo+'.glb';
+    const path=modeloCenario(grupo, nivel);
     reserva.set(path,fetch(url(path),{signal}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
   }
 }
 
 export class Loader {
   private readonly elencoCompleto: boolean;
-  constructor(elencoCompleto = true) { this.elencoCompleto = elencoCompleto && !APARELHO.fraco; }
+  private readonly nivel: Nivel;
+  constructor(elencoCompleto = true, nivel: Nivel = 'baixa') {
+    this.elencoCompleto = elencoCompleto && !APARELHO.fraco;
+    this.nivel = nivel;
+  }
   /** The two protagonists have no light file. Even in recovery, keep their rig and drop the finest mesh at upload. */
   modeloPessoa(id: string) {
     const inteiro = !APARELHO.movel || id === 'teo' || id === 'nando' || (this.elencoCompleto && ROSTOS.has(id + '/body.0'));
     return (inteiro ? 'p/' : 'm/p/') + id + '.glb';
+  }
+  modeloVeiculo(id: string) {
+    const rodas = id === 'wheels' && this.nivel !== 'baixa';
+    return (APARELHO.movel && !rodas ? 'm/' : '') + 'v/' + id + '.glb';
   }
   /** A full cast download only helps if the mobile vertex budget also keeps the close-up mesh. */
   simplifica(g: Geo, key: string, teto: number) {
@@ -59,7 +72,12 @@ export class Loader {
       const r = await fetch(url(path)); if (!r.ok) throw new Error(`${path}: ${r.status}`); return await parseGLB(await r.arrayBuffer(), path === 'frota.glb'); } finally { const f = this.fila.shift(); if (f) f(); else this.livres++; } }
   async all(groups: string[]): Promise<Assets> {
     const world = new Map<string, Geo>(), cars = new Map<string, Geo>(), people = new Map<string, Geo>(); const J: Promise<void>[] = [];
-    const m = APARELHO.movel ? 'm/' : ''; /* lighter copies, see tools/leves.ts */ for (const g of groups) J.push(this.track(this.glb(`${m}b/${g}.glb`)).then((l) => { for (const q of l) world.set(`${q.name}.${q.lod}`, q); })); for (const v of [...FIXOS, 'wheels']) J.push(this.track(this.glb(`${m}v/${v}.glb`)).then((l) => { for (const q of l) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q); }));
+    for (const g of groups) J.push(this.track(this.glb(modeloCenario(g, this.nivel))).then((l) => {
+      for (const q of l) world.set(`${q.name}.${q.lod}`, q);
+    }));
+    for (const v of [...FIXOS, 'wheels']) J.push(this.track(this.glb(this.modeloVeiculo(v))).then((l) => {
+      for (const q of l) cars.set(v === 'wheels' ? `w_${q.name}.${q.lod}` : `${v}/${q.name}.${q.lod}`, q);
+    }));
     for (const v of PEOPLE) {
       if (v === 'prefeito' && !groups.includes('x_prefeitura')) continue;
       J.push(this.track(this.glb(this.modeloPessoa(v))).then((l) => { for (const q of l) people.set(`${v}/${q.name}.${q.lod}`, q); }));

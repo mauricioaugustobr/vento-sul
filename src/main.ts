@@ -6,14 +6,15 @@ import '@fontsource/fira-sans/cyrillic-400.css'; import '@fontsource/fira-sans/c
 import './ui/style.css';
 import { atualizacao } from './core/atualizacao.ts';
 import { EscalaPC, Ritmo } from './core/ritmo.ts';
-import { APARELHO, aperto, vigia } from './core/aparelho.ts';
+import { APARELHO, aperto, fimDaAbertura, vigia } from './core/aparelho.ts';
 import { Loader, grupos, solta, url } from './core/assets.ts';
 import { Audio } from './core/audio.ts';
 import { PADRAO, pecas } from './game/roupas.ts';
 import { firstLang, lang, setLang, tr, type Txt } from './core/i18n.ts';
 import { Input } from './core/input.ts';
 import { fresh, loadGame, SAVE_ERROR, storeGame, type Save } from './core/save.ts';
-import { PRESETS, guess, loadSettings } from './core/settings.ts';
+import { ajustarMovel, escalaMovel, type Nivel } from './core/qualidadeMovel.ts';
+import { PRESETS, ORDER, guess, loadSettings } from './core/settings.ts';
 import { acompanha, entra, instalado, ouve } from './core/tela.ts';
 import type { Shot } from './game/camera.ts';
 import { Director } from './game/director.ts';
@@ -51,6 +52,11 @@ const recado = (k: string) => { try { const v = sessionStorage.getItem('vento-su
 const input = new Input(canvas, set);
 let audio: Audio | undefined, renderer: Pipeline['r'] | undefined;
 let gpu: string | undefined;
+// A city change shares the running app. Never count its own startup marker
+// as a previous crash or change the texture set halfway through a journey.
+let nivelLeve: number | undefined;
+const preferencia = set.quality;
+const solicitado = ORDER.find(n => n === q.get('q'));
 function carregamento(destino?: string, quadro?:HTMLCanvasElement, continuo=false) {
   const viajou = destino ?? recado('viagem'), novo = destino ? null : recado('novo');
   const guardado = loadGame();
@@ -77,18 +83,53 @@ async function start({ continuo, destino, viajou, novo, retomar, guardado, onde,
   const probe = document.createElement('canvas').getContext('webgl2'); if (!probe && draw) { stop(T('Este navegador não tem WebGL 2. Atualize-o ou abra o jogo no Chrome, Edge, Firefox ou Safari recentes.', 'This browser has no WebGL 2. Update it, or open the game in a recent Chrome, Edge, Firefox or Safari.', 'Este navegador no tiene WebGL 2. Actualízalo o abre el juego en Chrome, Edge, Firefox o Safari recientes.'), false); return; }
   const ext = probe?.getExtension('WEBGL_debug_renderer_info'); gpu = probe && ext ? String(probe.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; probe?.getExtension('WEBGL_lose_context')?.loseContext();
   }
-  const mobile = APARELHO.movel, leve = mobile ? aperto() : 0, name = (q.get('q') as keyof typeof PRESETS | null) ?? (leve ? 'baixa' : set.quality === 'auto' ? guess(gpu, mobile, navigator.hardwareConcurrency || 4) : set.quality), preset = structuredClone(PRESETS[name]);
-  if (mobile) { /* a small screen with very fine dots: the picture is given in lines, not in parts of the screen */ vigia(leve, 45); const linhas = { baixa: 400, media: 560, alta: 720, ultra: 900 }[name]; preset.q.scale = Math.min(devicePixelRatio || 1, linhas / Math.max(200, Math.min(innerWidth, innerHeight))); preset.q.shadow = Math.min(1024, preset.q.shadow); preset.hz = 60; const [gente, carros] = leve > 1 ? [8, 7] : name === 'baixa' ? [12, 10] : [22, 16]; preset.crowd = Math.min(preset.crowd, gente); preset.cars = Math.min(preset.cars, carros); }
-  // A device recovering from a failed start gets the lightest path.
-  if (leve && preset.q.shq === 0) preset.q.shadow = 0;
-  progress(0.02); const loader = new Loader(!leve); let got = 0; loader.onProgress = (f) => { got = Math.max(got, f); progress(0.05 + got * 0.55); }; const files = onde.then((d) => loader.all(grupos(d.id, CIDADE.dispensa, CIDADE.traz))); files.catch(() => {}); await onde; await breathe();
+  const mobile = APARELHO.movel, leve = mobile ? (nivelLeve ??= aperto()) : 0;
+  const name: Nivel = leve ? 'baixa' : solicitado ?? (preferencia === 'auto'
+    ? guess(gpu, mobile, navigator.hardwareConcurrency || 4, APARELHO.ios, APARELHO.memoria)
+    : preferencia);
+  const preset = structuredClone(PRESETS[name]);
+  preset.escolhaInicial = preferencia;
+  const perfil = mobile ? ajustarMovel(preset, name, leve) : undefined;
+  const ritmo = mobile ? new Ritmo(.87, leve ? .55 : .62, true) : null;
+  const escala = ritmo ?? new EscalaPC();
+  const base = (w: number, h: number) => mobile
+    ? escalaMovel(name, leve, w, h, window.devicePixelRatio)
+    : PRESETS[name].q.scale;
+  if (mobile) {
+    vigia(leve);
+    preset.q.scale = base(...tela());
+  }
+  progress(0.02); const loader = new Loader(!leve, preset.celular); let got = 0; loader.onProgress = (f) => { got = Math.max(got, f); progress(0.05 + got * 0.55); }; const files = onde.then((d) => loader.all(grupos(d.id, CIDADE.dispensa, CIDADE.traz))); files.catch(() => {}); await onde; await breathe();
   const net = new RoadNet(); await breathe(); const ter = new Terrain(net); await breathe(); const lay = new Layout(net, ter);
   const tirar = new Set(regiao(CIDADE.id).limpar);
   if(tirar.size)lay.plants=lay.plants.filter((_,i)=>!tirar.has(i));
   await breathe(); const view = new WorldView(net, ter, lay), assets = await files; progress(0.63); await breathe(); let pipe: Pipeline | null = null;
   if (draw) {
-    if (mobile) { const teto = leve > 1 ? 0 : name === 'baixa' ? 1200 : 2500; PLACA.simples = (m, key) => loader.simplifica(m, key, teto); } pipe = new Pipeline(canvas, preset.q, !mobile, renderer); renderer = pipe.r; if (import.meta.env.DEV) pipe.r.debug.onShaderError = (g, prog, vs, fs) => { const S = (s: WebGLShader) => { const l = g.getShaderInfoLog(s) ?? ''; if (!l.trim()) return ''; const m = /ERROR: \d+:(\d+)/.exec(l), src = g.getShaderSource(s)!.split('\n'); return l.slice(0, 700) + (m ? '\n>> ' + src[+m[1] - 1].slice(0, 900) : ''); }; console.error('SHADER ' + g.getProgramInfoLog(prog) + S(vs) + S(fs)); };
-    U.uDet.value ??= await detailTexture(url(mobile ? 'detail_m.webp' : 'detail.webp'), mobile ? 2 : 8, mobile); progress(0.67); U.uLeaf.value ??= await leafTexture(url(mobile ? 'leaves_m.webp' : 'leaves.webp'), mobile ? 2 : 8); progress(0.7); await peopleTextures(pipe.r, mobile ? (name === 'baixa' ? 256 : 512) : name === 'alta' || name === 'ultra' ? 1024 : 512, mobile ? 2 : 4, assets.people.has('prefeito/body.0') || assets.people.has('prefeito/body.1')); progress(0.78); await breathe(); await view.build(pipe, assets.world, pipe.samplesAt(innerWidth, innerHeight) > 0, name === 'baixa' || mobile); progress(0.9); await breathe(); const fit = () => { if (signal.aborted) return; const [w, h] = tela(); pipe!.resize(w, h); }; fit(); addEventListener('resize', fit, { signal }); /* a phone that is turned tells its new size late: the picture follows what is really on the screen */ if (typeof ResizeObserver !== 'undefined') {
+    if (perfil) PLACA.simples = (m, key) => loader.simplifica(m, key, perfil.vertices);
+    pipe = new Pipeline(canvas, preset.q, !mobile, renderer); renderer = pipe.r; if (import.meta.env.DEV) pipe.r.debug.onShaderError = (g, prog, vs, fs) => { const S = (s: WebGLShader) => { const l = g.getShaderInfoLog(s) ?? ''; if (!l.trim()) return ''; const m = /ERROR: \d+:(\d+)/.exec(l), src = g.getShaderSource(s)!.split('\n'); return l.slice(0, 700) + (m ? '\n>> ' + src[+m[1] - 1].slice(0, 900) : ''); }; console.error('SHADER ' + g.getProgramInfoLog(prog) + S(vs) + S(fs)); };
+    const pequeno = perfil && !perfil.detalhe;
+    const aniso = Math.min(perfil?.aniso ?? 8, pipe.r.capabilities.getMaxAnisotropy() || 1);
+    U.uDet.value ??= await detailTexture(url(pequeno ? 'detail_m.webp' : 'detail.webp'), aniso, !!pequeno);
+    progress(0.67);
+    U.uLeaf.value ??= await leafTexture(url(perfil && !perfil.folhas ? 'leaves_m.webp' : 'leaves.webp'), aniso);
+    progress(0.7);
+    await peopleTextures(pipe.r, perfil?.pessoas ?? (name === 'alta' || name === 'ultra' ? 1024 : 512),
+      Math.min(aniso, 4), assets.people.has('prefeito/body.0') || assets.people.has('prefeito/body.1'),
+      f => progress(.7 + .08 * f), perfil?.rostos);
+    progress(0.78);
+    await breathe();
+    await view.build(pipe, assets.world, pipe.samplesAt(...tela()) > 0, name === 'baixa' || !!pequeno);
+    progress(0.9);
+    await breathe();
+    const fit = () => {
+      if (signal.aborted) return;
+      const [w, h] = tela(), cheia = base(w, h);
+      preset.q.scale = cheia * (solicitado ? 1 : escala.k);
+      pipe!.resize(w, h, false, cheia);
+    };
+    fit();
+    addEventListener('resize', fit, { signal });
+    if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(fit);
       observer.observe(canvas);
       signal.addEventListener('abort', () => observer.disconnect());
@@ -148,17 +189,19 @@ async function start({ continuo, destino, viajou, novo, retomar, guardado, onde,
   } else if (direct) { dir.load(fresh()); load.remove(); } else { g.update(1 / 60); g.draw(1 / 60); await breathe(); const s = guardado; if (viajou && !novo && s) { /* the trip ends with a button: it also gives the game its sound */ title = true; dir.quiet = true; g.player.control = false; load.querySelector('.sockbar')?.remove(); await new Promise<void>((r) => { const b = button(tr(MODOS[s.chega || 'onibus'].chega), () => { if (set.fullscreen === 'sim' && (mobile || input.device === 'toque')) void entra(); r(); }, 'btn main'); load.append(h('div', 'btns', b)); b.focus({ preventScroll: true }); addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') r(); }, { once: true, signal }); }); enter(s, false); } else { showTitle(); if (novo) choose(); } for (let i = 0; i < 3; i++) { g.update(1 / 30); g.draw(1 / 30); await breathe(); } load.classList.add('out'); setTimeout(() => load.remove(), 700); }
   document.body.append(h('div', 'turn', tr(T('Vire o celular para jogar melhor', 'Turn your phone sideways to play', 'Gira el teléfono para jugar mejor')))); ui.append(document.querySelector('.turn')!);
 
-  // ---- frame loop, with resolution that follows the machine when quality is automatic
+  if (mobile) vigia(leve, 30);
+
+  // ---- frame loop, with resolution that follows the machine on mobile and desktop Auto
   let last = performance.now();
-  const full = preset.q.scale, auto = q.get('manual') === null, ritmo = mobile ? new Ritmo() : null;
-  const escala = ritmo ?? new EscalaPC();
+  const auto = q.get('manual') === null;
   const aplicarEscala = () => {
-    if (!pipe || q.get('q')) return;
-    preset.q.scale = full * escala.k;
-    pipe.resize(...tela(), true);
+    if (!pipe || solicitado) return;
+    const [w, h] = tela(), cheia = base(w, h);
+    preset.q.scale = cheia * escala.k;
+    pipe.resize(w, h, true, cheia);
   };
   const adapt = (dt: number) => {
-    if (!pipe || document.hidden || (!mobile && set.quality !== 'auto')) return;
+    if (!pipe || document.hidden || (!mobile && preferencia !== 'auto')) return;
     if (escala.mede(dt)) aplicarEscala();
   };
   // the phone has taken the graphics card away (another app, a call): keep the game and offer to come back
@@ -224,7 +267,7 @@ async function start({ continuo, destino, viajou, novo, retomar, guardado, onde,
 }
 function abrir(destino?: string, quadro?:HTMLCanvasElement, continuo=false, passagem?: Passagem) {
   const tela = carregamento(destino,quadro,continuo);
-  start(tela, passagem).catch((e: unknown) => { console.error(e); if ((window as unknown as { VSdenovo?: () => boolean }).VSdenovo?.()) return; tela.stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });
+  start(tela, passagem).catch((e: unknown) => { fimDaAbertura(); console.error(e); if ((window as unknown as { VSdenovo?: () => boolean }).VSdenovo?.()) return; tela.stop(T('Não deu para abrir o jogo. Verifique a conexão e tente de novo.', 'The game could not be opened. Check your connection and try again.', 'No se pudo abrir el juego. Revisa la conexión e inténtalo de nuevo.')); });
 }
 if (!await verificacao) {
   visitas.abre();

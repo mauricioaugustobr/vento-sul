@@ -165,6 +165,55 @@ it('a câmera livre recupera a pista ao sair do mapa e respeita o mouse com o aj
   g.set.fov = fov;
 });
 
+it('o botão de distância muda a composição sem perder a órbita nem a preferência a pé', () => {
+  const X0 = X, yaw = reta(), camera = C(), c = camera.c;
+  const aspecto = c.aspect;
+  const anterior = { camera: g.set.camera, fov: g.set.fov, cameraPe: g.set.cameraPe, cameraVeiculo: g.set.cameraVeiculo };
+  const troca = () => {
+    g.input.tap('enquadrar', true); g.input.tap('enquadrar', false);
+    run(g, .85);
+    expect(g.set.camera).toBe('livre');
+    expect(camera.fixa).toBeNull();
+  };
+  try {
+    P().leave(true); g.scrap(meu); meu = null;
+    Object.assign(g.set, { camera: 'livre', cameraPe: 2, cameraVeiculo: 2, fov: 62 });
+    c.aspect = 16 / 9; c.updateProjectionMatrix();
+    P().warp(X[0], X[1] + .15, X[2], yaw);
+    camera.snap(yaw); run(g, 1);
+    const altura = () => {
+      const p = P().me.p, h = P().me.headPos();
+      return (new Vector3(h.x, h.y + .12, h.z).project(c).y - new Vector3().copy(p).project(c).y) / 2;
+    };
+    const media = altura();
+    troca();
+    expect(g.set.cameraPe).toBe(3);
+    expect(c.fov).toBeCloseTo(60, 0);
+    expect(altura()).toBeLessThan(media - .07);
+    troca();
+    expect(g.set.cameraPe).toBe(1);
+    expect(c.fov).toBeCloseTo(50, 0);
+    expect(altura()).toBeGreaterThan(media + .18);
+    const a = senta('marujo', yaw); camera.snap(yaw); run(g, 1.2);
+    const abertura = () => {
+      const m = a.v.model, canto = (x: number) => new Vector3(x, .35, -m.L / 2).applyMatrix4(a.M).project(c);
+      return Math.abs(canto(-m.W / 2).x - canto(m.W / 2).x) / 2;
+    };
+    const largura = abertura();
+    troca(); expect(abertura()).toBeLessThan(largura - .02);
+    troca(); expect(abertura()).toBeGreaterThan(largura + .02);
+    troca(); expect(abertura()).toBeCloseTo(largura, 1);
+    expect(g.set.cameraVeiculo).toBe(2);
+    expect(g.set.cameraPe).toBe(1);
+    P().leave(true); run(g, 1);
+    expect(c.fov).toBeCloseTo(50, 0);
+  } finally {
+    Object.assign(g.set, anterior);
+    c.aspect = aspecto; c.updateProjectionMatrix();
+    X = X0;
+  }
+});
+
 it('nenhuma treme com o carro andando', () => {
   const X0 = X, yaw = reta();
   for (const v of ['volante', 'traseira', 'perto', 'longe', 'cima', 'mapa'] as Vista[]) { const a = senta('marujo', yaw); I().down.add('KeyW'); usa(v, 2.2); let u: number[] | null = null, w: number[] | null = null, pior = 0; for (let i = 0; i < 90; i++) { run(g, 1 / 60); const q = v === 'mapa' || v === 'cima' ? [C().pos.x - a.p.x, C().pos.y - a.p.y, C().pos.z - a.p.z] : local(a); if (u && w) pior = Math.max(pior, Math.hypot(...q.map((k, j) => k - 2 * u![j] + w![j]))); w = u; u = q; } I().down.clear(); expect(pior, v).toBeLessThan(v === 'mapa' || v === 'cima' ? 0.12 : 0.05); } X = X0;

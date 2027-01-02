@@ -217,7 +217,7 @@ export class Mundo {
         if(g.pipe&&this.pedido!==id){
           this.pedido=id;
           outra.cidade.carrega().then(q=>{
-            if(id===this.pedido)antecipar(grupos(id,q.dispensa,q.traz));
+            if(id===this.pedido)antecipar(grupos(id,q.dispensa,q.traz),g.preset.celular);
           }).catch(()=>{});
         }
         if(dist(outra.centro,p)<10500&&g.time>=this.proximaTentativa&&!d.run){

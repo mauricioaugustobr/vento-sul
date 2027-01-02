@@ -1,9 +1,9 @@
 // Title screen, pause, settings, controls, missions, records and the screen shown when a mission fails.
-import { APARELHO } from '../core/aparelho.ts';
+import { APARELHO, tentarQualidade } from '../core/aparelho.ts';
 import { KEYS, keyName, type Action } from '../core/input.ts';
-import { LANGS, lang, money, num, setLang, tr, type Lang, type Txt } from '../core/i18n.ts';
+import { LANGS, fmt, lang, money, num, setLang, tr, type Lang, type Txt } from '../core/i18n.ts';
 import { exportGame, importGame, loadGame, SAVE_ERROR, storeGame, wipeGame, type Save } from '../core/save.ts';
-import { DEFAULTS, saveSettings, VISTAS, type Settings } from '../core/settings.ts';
+import { DEFAULTS, ENQUADRAMENTOS, saveSettings, VISTAS, type NivelCamera, type Settings } from '../core/settings.ts';
 import { ativa, escolhe, instalado, ouve, suporta } from '../core/tela.ts';
 import { botaoVersao } from './versao.ts';
 import { visitas } from '../core/visitas.ts';
@@ -27,8 +27,8 @@ export const logo = (small = false) => { const e = h('div', 'logo' + (small ? ' 
 // ---- building blocks
 function row(label: Txt, ctl: HTMLElement, note?: Txt) { return h('div', 'opt', h('div', 'ol', tr(label), note ? h('small', '', tr(note)) : null), ctl); }
 /** One choice out of a few; left and right move through them. */
-function pick<V>(opts: [V, Txt | string][], get: () => V, set: (v: V) => void): HTMLElement {
-  const e = h('div', 'pick'); e.tabIndex = 0; e.dataset.row = ''; e.setAttribute('role', 'radiogroup'); const paint = () => { const v = get(); e.replaceChildren(...opts.map(([o, t]) => { const b = button(tr(t), () => { set(o); paint(); }); b.tabIndex = -1; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(o === v)); b.classList.toggle('on', o === v); return b; })); }; const step = (d: number) => { const i = opts.findIndex(([o]) => o === get()), n = Math.min(opts.length - 1, Math.max(0, i + d)); if (n !== i) { set(opts[n][0]); paint(); } }; e.addEventListener('lado', (q) => step((q as CustomEvent<number>).detail)); e.addEventListener('click', (q) => { if (q.target === e) { const i = opts.findIndex(([o]) => o === get()); set(opts[(i + 1) % opts.length][0]); paint(); } }); paint(); return e;
+function pick<V>(opts: [V, Txt | string][], get: () => V, set: (v: V) => void) {
+  const e = h('div', 'pick'); e.tabIndex = 0; e.dataset.row = ''; e.setAttribute('role', 'radiogroup'); const paint = () => { const v = get(); e.replaceChildren(...opts.map(([o, t]) => { const b = button(tr(t), () => { set(o); paint(); }); b.tabIndex = -1; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(o === v)); b.classList.toggle('on', o === v); return b; })); }; const step = (d: number) => { const i = opts.findIndex(([o]) => o === get()), n = Math.min(opts.length - 1, Math.max(0, i + d)); if (n !== i) { set(opts[n][0]); paint(); } }; e.addEventListener('lado', (q) => step((q as CustomEvent<number>).detail)); e.addEventListener('click', (q) => { if (q.target === e) { const i = opts.findIndex(([o]) => o === get()); set(opts[(i + 1) % opts.length][0]); paint(); } }); paint(); return Object.assign(e, { paint });
 }
 function range(min: number, max: number, step: number, get: () => number, set: (v: number) => void, fmt: (v: number) => string): HTMLElement { const i = document.createElement('input'), o = h('output', '', fmt(get())); i.type = 'range'; i.min = String(min); i.max = String(max); i.step = String(step); i.value = String(get()); const fill = () => i.style.setProperty('--f', ((Number(i.value) - min) / (max - min)) * 100 + '%'); fill(); i.addEventListener('input', () => { set(Number(i.value)); o.textContent = fmt(Number(i.value)); fill(); }); return h('div', 'rng', i, o); }
 const YES: [boolean, Txt][] = [[false, T('Não', 'Off', 'No')], [true, T('Sim', 'On', 'Sí')]], pc = (v: number) => Math.round(v * 100) + '%';
@@ -39,7 +39,11 @@ function langGrid(H: Hud, again: () => void): HTMLElement {
 }
 // ---- settings
 export function settingsPanel(H: Hud, again: () => void): HTMLElement {
-  const g = H.g, s = g.set, save = () => { saveSettings(s); H.style(); g.audio?.levels?.(); }, flip = <K extends keyof Settings>(k: K) => (v: Settings[K]) => { s[k] = v; save(); }, box = h('div', 'tabs'), body = h('div', 'tb'); const q0 = s.quality;
+  const g = H.g, s = g.set, save = () => { saveSettings(s); H.style(); g.audio?.levels?.(); }, flip = <K extends keyof Settings>(k: K) => (v: Settings[K]) => { s[k] = v; save(); }, box = h('div', 'tabs'), body = h('div', 'tb'); const q0 = g.preset.escolhaInicial ?? s.quality;
+  const vista = pick(VISTAS.map(v => [v.id, v.name]) as [Settings['camera'], Txt][], () => s.camera, flip('camera'));
+  const distancia = (k: 'cameraPe' | 'cameraVeiculo') => pick(
+    ([1, 2, 3] as const).map(n => [n, ENQUADRAMENTOS[n]] as [NivelCamera, Txt]),
+    () => s[k], n => { s.camera = 'livre'; s[k] = n; vista.paint(); save(); });
   const tabs: [Txt, () => HTMLElement[]][] = [
     [T('Jogo', 'Game', 'Juego'), () => [
       h('h3', '', tr(T('Idioma dos menus e das legendas', 'Language of menus and subtitles', 'Idioma de los menús y subtítulos'))), langGrid(H, again), h('p', 'dim', tr(T('As falas são sempre em português do Brasil.', 'Everyone speaks Brazilian Portuguese.', 'Todos hablan portugués de Brasil.'))),
@@ -47,15 +51,44 @@ export function settingsPanel(H: Hud, again: () => void): HTMLElement {
       row(T('Mira assistida', 'Aim assist', 'Asistencia de mira'), pick([[0, T('Desligada', 'Off', 'Apagada')], [1, T('Suave', 'Light', 'Suave')], [2, T('Forte', 'Strong', 'Fuerte')]] as [number, Txt][], () => s.aimAssist, flip('aimAssist'))),
       row(T('Ajuda para dirigir', 'Driving help', 'Ayuda al conducir'), pick([[0, T('Desligada', 'Off', 'Apagada')], [1, T('Ligada', 'On', 'Encendida')]] as [number, Txt][], () => s.driveAssist, flip('driveAssist')), T('Freio ABS, controle de tração e de estabilidade.', 'ABS, traction and stability control.', 'Frenos ABS, control de tracción y estabilidad.')),
       row(T('Ajuda para voar', 'Flying help', 'Ayuda al volar'), pick(YES, () => s.flightAssist, flip('flightAssist')), T('Segura a altura, faz a curva sem cair, desvia do chão e dos prédios e ajuda a decolar e pousar.', 'Keeps the height, turns without falling, avoids the ground and buildings and helps with take-off and landing.', 'Mantiene la altura, gira sin caer, evita el suelo y los edificios y ayuda a despegar y aterrizar.')),
-      row(T('Câmera', 'Camera', 'Cámara'), pick(VISTAS.map((v) => [v.id, v.name]) as [Settings['camera'], Txt][], () => s.camera, flip('camera')), T('Também muda no jogo, com a tecla da câmera.', 'Also changes during the game, with the camera key.', 'También cambia durante el juego, con la tecla de la cámara.')), row(T('Câmera volta sozinha', 'Camera recentres itself', 'La cámara se recentra sola'), pick(YES, () => s.autoCam, flip('autoCam'))), row(T('Dicas na tela', 'On-screen tips', 'Consejos en pantalla'), pick(YES, () => s.hints, flip('hints'))), 
+      row(T('Câmera', 'Camera', 'Cámara'), vista, T('Também muda no jogo, com a tecla da câmera.', 'Also changes during the game, with the camera key.', 'También cambia durante el juego, con la tecla de la cámara.')),
+      row(T('Câmera a pé', 'On-foot camera', 'Cámara a pie'), distancia('cameraPe')),
+      row(T('Câmera em veículos', 'Vehicle camera', 'Cámara en vehículos'), distancia('cameraVeiculo')),
+      row(T('Câmera volta sozinha', 'Camera recentres itself', 'La cámara se recentra sola'), pick(YES, () => s.autoCam, flip('autoCam'))), row(T('Dicas na tela', 'On-screen tips', 'Consejos en pantalla'), pick(YES, () => s.hints, flip('hints'))),
       row(T('Minimapa', 'Minimap', 'Minimapa'), pick([['gira', T('Gira com a câmera', 'Turns with the camera', 'Gira con la cámara')], ['norte', T('Norte para cima', 'North up', 'Norte arriba')]] as [Settings['minimap'], Txt][], () => s.minimap, flip('minimap'))), row(T('Velocidade', 'Speed', 'Velocidad'), pick([['kmh', 'km/h'], ['mph', 'mph']] as [Settings['units'], string][], () => s.units, flip('units'))),
       ...(visitas.tem ? [row(T('Contar minha visita', 'Count my visit', 'Contar mi visita'), pick(YES, () => visitas.conta, (v) => visitas.escolhe(v)), T('Com sua permissão, o Google Analytics conta as visitas ao site. O jogo não envia seu nome nem seu e-mail.', 'With your permission, Google Analytics counts visits to the site. The game never sends your name or email address.', 'Con tu permiso, Google Analytics cuenta las visitas al sitio. El juego nunca envía tu nombre ni tu correo electrónico.'))] : [])]],
     [T('Controles', 'Controls', 'Controles'), () => [
       row(T('Sensibilidade do mouse', 'Mouse sensitivity', 'Sensibilidad del ratón'), range(0.2, 3, 0.05, () => s.sens, flip('sens'), (v) => v.toFixed(2))), row(T('Sensibilidade do controle', 'Gamepad sensitivity', 'Sensibilidad del mando'), range(0.3, 2.5, 0.05, () => s.padSens, flip('padSens'), (v) => v.toFixed(2))), row(T('Inverter eixo vertical', 'Invert vertical axis', 'Invertir eje vertical'), pick(YES, () => s.invertY, flip('invertY'))),
       row(T('Mirar', 'Aim', 'Apuntar'), pick([[false, T('Segurar', 'Hold', 'Mantener')], [true, T('Alternar', 'Toggle', 'Alternar')]] as [boolean, Txt][], () => s.toggleAim, flip('toggleAim'))), row(T('Correr', 'Run', 'Correr'), pick([[false, T('Segurar', 'Hold', 'Mantener')], [true, T('Alternar', 'Toggle', 'Alternar')]] as [boolean, Txt][], () => s.toggleRun, flip('toggleRun'))),
       row(T('Botões na tela', 'On-screen buttons', 'Botones en pantalla'), pick([['auto', T('Automático', 'Automatic', 'Automático')], ['sim', T('Sempre', 'Always', 'Siempre')], ['nao', T('Nunca', 'Never', 'Nunca')]] as [Settings['touch'], Txt][], () => s.touch, flip('touch'))), h('h3', '', tr(T('Teclas', 'Keys', 'Teclas'))), keyList(H, save)]],
-    [T('Imagem', 'Picture', 'Imagen'), () => { const warn = h('div', 'warn'); const chk = () => { warn.replaceChildren(); if (s.quality !== q0) add(warn, [h('span', '', tr(T('A nova qualidade vale depois de recarregar o jogo.', 'The new quality applies after reloading the game.', 'La nueva calidad se aplica al recargar el juego.'))), button(tr(T('Recarregar agora', 'Reload now', 'Recargar ahora')), () => { if (g.dir && !g.dir.quiet && !g.dir.store()) { warn.textContent = tr(SAVE_ERROR); return; } location.reload(); }, 'btn')]); }; const telaRow = () => { const label = T('Tela cheia no celular', 'Full screen on mobile', 'Pantalla completa en el celular'); if (instalado()) return row(label, h('span', 'tela-st', tr(T('Sempre', 'Always', 'Siempre'))), T('Ativa pelo atalho da tela inicial.', 'Active from the Home Screen shortcut.', 'Activa desde el acceso directo de la pantalla de inicio.')); if (APARELHO.movel && !suporta()) return row(label, h('span', ''), APARELHO.ios ? DICA_IOS : DICA_ATALHO); const ctl = pick([['perguntar', T('Perguntar', 'Ask', 'Preguntar')], ['sim', T('Sempre', 'Always', 'Siempre')], ['nao', T('Nunca', 'Never', 'Nunca')]] as [Settings['fullscreen'], Txt][], () => s.fullscreen, (v) => { void escolhe(s, v, APARELHO.movel || g.input.device === 'toque'); }); ctl.dataset.tela = ''; return row(label, ctl, T('Esconde as barras do navegador no celular toda vez que você jogar.', 'Hides the browser bars on mobile every time you play.', 'Oculta las barras del navegador en el celular cada vez que juegas.')); }; return [
-      row(T('Qualidade', 'Quality', 'Calidad'), pick([['auto', T('Automática', 'Automatic', 'Automática')], ['baixa', T('Baixa', 'Low', 'Baja')], ['media', T('Média', 'Medium', 'Media')], ['alta', T('Alta', 'High', 'Alta')], ['ultra', T('Ultra', 'Ultra', 'Ultra')]] as [Settings['quality'], Txt][], () => s.quality, (v) => { s.quality = v; save(); chk(); })), warn,
+    [T('Imagem', 'Picture', 'Imagen'), () => {
+      const warn = h('div', 'warn');
+      const ativo = g.preset.celular;
+      const proteger = ativo && !g.preset.q.shadow;
+      const niveis: Record<Settings['quality'], Txt> = {
+        auto: T('Automática', 'Automatic', 'Automática'), baixa: T('Baixa', 'Low', 'Baja'),
+        media: T('Média', 'Medium', 'Media'), alta: T('Alta', 'High', 'Alta'), ultra: T('Ultra', 'Ultra', 'Ultra'),
+      };
+      const perfil = ativo && niveis[ativo];
+      const detalhe = proteger ? T('Modo de proteção para poupar memória.', 'Memory saving mode.', 'Modo de ahorro de memoria.')
+        : perfil ? fmt(T('Em uso · {perfil}', 'Active · {perfil}', 'En uso · {perfil}'), { perfil }) : undefined;
+      const recarregar = () => {
+        if (g.dir && !g.dir.quiet && !g.dir.store()) { warn.textContent = tr(SAVE_ERROR); return; }
+        if (ativo) tentarQualidade();
+        location.reload();
+      };
+      const chk = () => {
+        warn.replaceChildren();
+        if (s.quality !== q0) {
+          add(warn, [h('span', '', tr(T('A nova qualidade vale depois de recarregar o jogo.', 'The new quality applies after reloading the game.', 'La nueva calidad se aplica al recargar el juego.'))), button(tr(T('Recarregar agora', 'Reload now', 'Recargar ahora')), recarregar, 'btn')]);
+        } else if (proteger && !APARELHO.fraco) {
+          warn.append(button(tr(T('Tentar a qualidade escolhida', 'Retry selected quality', 'Probar la calidad elegida')), recarregar, 'btn'));
+        }
+      };
+      chk();
+      const telaRow = () => { const label = T('Tela cheia no celular', 'Full screen on mobile', 'Pantalla completa en el celular'); if (instalado()) return row(label, h('span', 'tela-st', tr(T('Sempre', 'Always', 'Siempre'))), T('Ativa pelo atalho da tela inicial.', 'Active from the Home Screen shortcut.', 'Activa desde el acceso directo de la pantalla de inicio.')); if (APARELHO.movel && !suporta()) return row(label, h('span', ''), APARELHO.ios ? DICA_IOS : DICA_ATALHO); const ctl = pick([['perguntar', T('Perguntar', 'Ask', 'Preguntar')], ['sim', T('Sempre', 'Always', 'Siempre')], ['nao', T('Nunca', 'Never', 'Nunca')]] as [Settings['fullscreen'], Txt][], () => s.fullscreen, (v) => { void escolhe(s, v, APARELHO.movel || g.input.device === 'toque'); }); ctl.dataset.tela = ''; return row(label, ctl, T('Esconde as barras do navegador no celular toda vez que você jogar.', 'Hides the browser bars on mobile every time you play.', 'Oculta las barras del navegador en el celular cada vez que juegas.')); }; return [
+      row(T('Qualidade', 'Quality', 'Calidad'), pick(Object.entries(niveis) as [Settings['quality'], Txt][],
+        () => s.quality, v => { s.quality = v; save(); chk(); }), detalhe), warn,
       telaRow(),
       row(T('Campo de visão', 'Field of view', 'Campo de visión'), range(50, 85, 1, () => s.fov, flip('fov'), (v) => v + '°')), row(T('Tremor da câmera', 'Camera shake', 'Temblor de cámara'), range(0, 1, 0.1, () => s.shake, flip('shake'), pc)), row(T('Mostrar quadros por segundo', 'Show frames per second', 'Mostrar fotogramas por segundo'), pick(YES, () => s.fps, flip('fps')))]; }],
     [T('Som', 'Sound', 'Sonido'), () => [row(T('Volume geral', 'Master volume', 'Volumen general'), range(0, 1, 0.05, () => s.master, flip('master'), pc)), row(T('Música e rádio', 'Music and radio', 'Música y radio'), range(0, 1, 0.05, () => s.music, flip('music'), pc)), row(T('Efeitos', 'Effects', 'Efectos'), range(0, 1, 0.05, () => s.sfx, flip('sfx'), pc)), row(T('Vozes', 'Voices', 'Voces'), range(0, 1, 0.05, () => s.voice, flip('voice'), pc)),
@@ -68,7 +101,7 @@ settingsPanel.last = 0;
 
 const ACTS: [Txt, [Action, Txt][]][] = [
   [T('A pé', 'On foot', 'A pie'), [['frente', T('Frente', 'Forward', 'Adelante')], ['tras', T('Trás', 'Back', 'Atrás')], ['esquerda', T('Esquerda', 'Left', 'Izquierda')], ['direita', T('Direita', 'Right', 'Derecha')], ['correr', T('Correr', 'Run', 'Correr')], ['pular', T('Pular, escalar', 'Jump, climb', 'Saltar, trepar')], ['abaixar', T('Agachar', 'Crouch', 'Agacharse')], ['interagir', T('Falar, usar', 'Talk, use', 'Hablar, usar')], ['atacar', T('Atacar, atirar', 'Attack, shoot', 'Atacar, disparar')], ['mirar', T('Mirar', 'Aim', 'Apuntar')], ['recarregar', T('Recarregar', 'Reload', 'Recargar')], ['roda', T('Abrir a mochila', 'Open the bag', 'Abrir la mochila')], ['ultima', T('Voltar à arma anterior', 'Back to the previous weapon', 'Volver al arma anterior')], ['municao', T('Trocar a munição', 'Change ammunition', 'Cambiar la munición')], ['trocar', T('Trocar entre Téo e Nando', 'Switch between Téo and Nando', 'Cambiar entre Téo y Nando')], ['chamar', T('Pedir para esperar ou vir', 'Ask to wait or to come', 'Pedir que espere o venga')]]],
-  [T('Veículos', 'Vehicles', 'Vehículos'), [['veiculo', T('Entrar e sair', 'Get in and out', 'Entrar y salir')], ['freio', T('Freio de mão', 'Handbrake', 'Freno de mano')], ['buzina', T('Buzina', 'Horn', 'Claxon')], ['farol', T('Sirene da viatura', 'Patrol siren', 'Sirena de la patrulla')], ['radio', T('Trocar de rádio', 'Change station', 'Cambiar de radio')], ['atras', T('Olhar para trás', 'Look back', 'Mirar atrás')], ['camera', T('Trocar a câmera', 'Change camera', 'Cambiar la cámara')]]],
+  [T('Veículos', 'Vehicles', 'Vehículos'), [['veiculo', T('Entrar e sair', 'Get in and out', 'Entrar y salir')], ['freio', T('Freio de mão', 'Handbrake', 'Freno de mano')], ['buzina', T('Buzina', 'Horn', 'Claxon')], ['farol', T('Sirene da viatura', 'Patrol siren', 'Sirena de la patrulla')], ['radio', T('Trocar de rádio', 'Change station', 'Cambiar de radio')], ['atras', T('Olhar para trás', 'Look back', 'Mirar atrás')], ['camera', T('Trocar a câmera', 'Change camera', 'Cambiar la cámara')], ['enquadrar', T('Distância da câmera', 'Camera distance', 'Distancia de la cámara')]]],
   [T('Voo', 'Flight', 'Vuelo'), [['subir', T('Helicóptero sobe', 'Helicopter up', 'Helicóptero sube')], ['descer', T('Helicóptero desce', 'Helicopter down', 'Helicóptero baja')], ['narizcima', T('Nariz para cima', 'Nose up', 'Nariz arriba')], ['narizbaixo', T('Nariz para baixo', 'Nose down', 'Nariz abajo')], ['lemeesq', T('Leme à esquerda', 'Rudder left', 'Timón a la izquierda')], ['lemedir', T('Leme à direita', 'Rudder right', 'Timón a la derecha')], ['tremflaps', T('Flaps', 'Flaps', 'Flaps')]]],
   [T('Geral', 'General', 'General'), [['celular', T('Celular', 'Phone', 'Celular')], ['mapa', T('Mapa', 'Map', 'Mapa')], ['foto', T('Modo foto', 'Photo mode', 'Modo foto')], ['pausa', T('Pausa', 'Pause', 'Pausa')]]],
 ];

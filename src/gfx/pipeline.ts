@@ -1,7 +1,7 @@
 // Frame graph: near and far shadow maps, reflection probe, HDR scene, bloom and the final film pass.
-import { BufferAttribute, BufferGeometry, Camera, CubeCamera, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter, OrthographicCamera, PerspectiveCamera, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type Material, type ShaderMaterial } from 'three';
-import { AO_BLUR, AO_FRAG, CLOUD_FRAG, DOWN_FRAG, FINAL_FRAG, FUNDO_AGUA, SKY_VERT, UP_FRAG } from './glsl.ts';
-import { BatchBase, LOTE, PASS, PLACA, STATS, StaticBatch, juntaIguais } from './batch.ts';
+import { BufferAttribute, BufferGeometry, Camera, CubeCamera, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter, OrthographicCamera, PerspectiveCamera, RedFormat, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderer, WebGLRenderTarget, type Material, type ShaderMaterial } from 'three';
+import { AMPLIAR_FRAG, AO_BLUR, AO_FRAG, CLOUD_FRAG, DOWN_FRAG, FINAL_FRAG, FUNDO_AGUA, SKY_VERT, UP_FRAG } from './glsl.ts';
+import { BatchBase, LOD, LOTE, PASS, PLACA, STATS, StaticBatch, juntaIguais } from './batch.ts';
 import { Q, U, applyQuality, fsMat, liberaMateriais } from './materials.ts';
 import { reflexoNadador, refracao } from './mar.ts';
 import { volumeNuvens } from './nuvens.ts';
@@ -9,7 +9,7 @@ import { sceneSamples } from './samples.ts';
 
 /** Meshes carry their substitutes for the special passes in userData. */
 export interface Passes { depth?: Material; env?: Material; far?: boolean; traffic?: boolean }
-export interface Quality { scale: number; shadow: number; shq: 0 | 1 | 2; env: boolean; msaa: number; npl: number; nsl: number; bloom: number; sharp: boolean; /** samples of the ambient occlusion pass, 0 = off */ ao: number }
+export interface Quality { scale: number; shadow: number; farShadow?: number; shq: 0 | 1 | 2; env: boolean; msaa: number; npl: number; nsl: number; bloom: number; sharp: boolean; /** samples of the ambient occlusion pass, 0 = off */ ao: number }
 const BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
 export class Pipeline {
@@ -21,6 +21,8 @@ export class Pipeline {
   private mAO = fsMat(AO_FRAG, { tD: { value: null }, uP: { value: new Vector4() }, uQ: { value: new Vector4(0.3, 7000, 1.15, 2.1) } }, { NS: 12 }); private mBlur = fsMat(AO_BLUR, { tA: { value: null }, uP: { value: new Vector4() } }); private ao: WebGLRenderTarget[] = []; /** Street lamp whose shadows are drawn at night, its reach and height. */ lamp: { x: number; y: number; z: number; r: number; h: number } | null = null; private lampCam = new PerspectiveCamera(120, 1, 0.5, 30);
   private cube: WebGLCubeRenderTarget | null = null; private probe: CubeCamera | null = null; private face = 0; private frame = 0; private farPos = new Vector3(1e9, 0, 0); private farSun = new Vector3(); private w = 0; private h = 0; /** Point the shadows gather around. */ focus = new Vector3(); probePos = new Vector3();
 
+  private ampliacao?: WebGLRenderTarget;
+  private ampliar = fsMat(AMPLIAR_FRAG, { tImage: { value: null }, uStep: { value: new Vector2() } });
   private fundo?: WebGLRenderTarget;
   private cloudView?: WebGLRenderTarget;
   private cloudLight = fsMat(CLOUD_FRAG, U);
@@ -69,7 +71,7 @@ export class Pipeline {
   sairDaCidade() {
     this.releaseRear();
     this.r.setRenderTarget(null);
-    const materiais = new Set<Material>([this.mDown, this.mUp, this.mAO, this.mBlur, this.final, this.copiarFundo, this.cloudLight]);
+    const materiais = new Set<Material>([this.mDown, this.mUp, this.mAO, this.mBlur, this.final, this.ampliar, this.copiarFundo, this.cloudLight]);
     const geometrias = new Set<BufferGeometry>([this.fs.geometry]);
     for (const { m, main, p } of this.items) {
       geometrias.add(m.geometry);
@@ -80,12 +82,13 @@ export class Pipeline {
     }
     liberaMateriais(materiais);
     for (const g of geometrias) g.dispose();
-    for (const rt of [...this.down, ...this.up, ...this.ao, this.hdr, this.fundo, this.cube, this.cloudView]) rt?.dispose();
+    for (const rt of [...this.down, ...this.up, ...this.ao, this.hdr, this.fundo, this.cube, this.cloudView, this.ampliacao]) rt?.dispose();
     for (const s of this.sh) s.rt.dispose();
     this.items.length = 0;
     this.scene.clear();
     this.fsScene.clear();
     LOTE.n = null;
+    LOD.detail = 0;
     PASS.id = 0;
     PLACA.mexeu = () => {};
     this.r.renderLists.dispose();
@@ -107,20 +110,22 @@ export class Pipeline {
     // memory-constrained device is restarting in recovery mode.
     const spans = q.shq > 0 ? [46, 230] : Q.cached ? [56] : [];
     for (const half of spans) {
-      const rt = new WebGLRenderTarget(q.shadow, q.shadow, {
-        format: RGBAFormat, type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false,
+      // Only the depth is sampled. Allocate a single colour channel on a phone.
+      const res = this.sh.length ? q.farShadow || q.shadow : q.shadow;
+      const rt = new WebGLRenderTarget(res, res, {
+        format: this.desktop ? RGBAFormat : RedFormat, type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false,
       });
-      const d = new DepthTexture(q.shadow, q.shadow, UnsignedIntType);
+      const d = new DepthTexture(res, res, UnsignedIntType);
       d.compareFunction = LessEqualCompare;
       d.minFilter = d.magFilter = LinearFilter;
       rt.depthTexture = d;
       const cam = new OrthographicCamera(-half, half, half, -half, 1, 900);
-      this.sh.push({ rt, cam, half, res: q.shadow });
+      this.sh.push({ rt, cam, half, res });
     }
     U.uS0.value = this.sh[0]?.rt.depthTexture ?? null;
     U.uS1.value = this.sh[1]?.rt.depthTexture ?? null;
     const texel = 1 / Math.max(q.shadow, 1);
-    U.uSh.value.set(texel, texel, 1, 0);
+    U.uSh.value.set(texel, this.sh[1] ? 1 / this.sh[1].res : texel, 1, 0);
     this.farPos.x = 1e9;
     this.cube?.dispose();
     this.cube = null;
@@ -130,12 +135,31 @@ export class Pipeline {
     if (q.env) { this.cube = new WebGLCubeRenderTarget(128, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.probe = new CubeCamera(0.5, 3000, this.cube); this.probe.coordinateSystem = this.r.coordinateSystem; this.probe.updateCoordinateSystem(); U.uEnv.value = this.cube.texture; }
     if (this.w) this.resize(this.w, this.h, true);
   }
-  resize(w: number, h: number, force = false) {
+  resize(w: number, h: number, force = false, baseScale = this.baseScale) {
+    if (!force && w === this.w && h === this.h && this.baseScale === baseScale) return;
+    this.baseScale = baseScale;
     // A sustained frame-rate drop already cost us resolution. Use the
     // edge pass for optional desktop AA until the next quality selection.
     // Re-enabling coverage at every recovery would oscillate on some GPUs.
     if (this.q.scale < this.baseScale) this.extraMSAA = false;
-    if (!force && w === this.w && h === this.h) return; this.w = w; this.h = h; const s = this.q.scale, W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); this.r.setPixelRatio(1); this.r.setSize(Math.round(w * Math.max(1, s)), Math.round(h * Math.max(1, s)), false); this.size.set(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.w = w; this.h = h;
+    const s = this.q.scale, W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s));
+    // Reconstruct after glare, fog and ambient occlusion. No extra pass at
+    // full resolution, on desktop, or in low-memory recovery mode.
+    const ampliar = !this.desktop && this.q.sharp && s < baseScale * .96;
+    const carga = !this.desktop && s < baseScale * .9;
+    LOD.detail = carga ? Math.min(.7, baseScale / s - 1) : 0;
+    const saida = Math.max(1, ampliar ? Math.min(baseScale, s * 1.32) : s);
+    this.r.setPixelRatio(1);
+    this.r.setSize(Math.round(w * saida), Math.round(h * saida), false);
+    this.size.set(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.ampliacao?.dispose();
+    this.ampliacao = ampliar ? new WebGLRenderTarget(W, H, {
+      type: UnsignedByteType, depthBuffer: false, generateMipmaps: false,
+      minFilter: LinearFilter, magFilter: LinearFilter,
+    }) : undefined;
+    this.ampliar.uniforms.tImage.value = this.ampliacao?.texture ?? null;
+    this.ampliar.uniforms.uStep.value.set(1 / W, 1 / H);
     this.hdr?.dispose();
     this.cloudView?.dispose();
     this.cloudView = undefined;
@@ -146,7 +170,7 @@ export class Pipeline {
       // along each ray would turn even a thick cloud into horizontal bands.
       const low = this.q.shq === 0, mid = this.q.shq === 1, ultra = this.q.ao >= 16;
       const limit = low ? 232 : mid ? 416 : ultra ? 960 : 704;
-      const k = Math.min(low ? .34 : mid ? .4 : .5, limit / Math.max(W, H));
+      const k = Math.min(carga ? .31 : low ? .34 : mid ? .4 : .5, limit / Math.max(W, H));
       this.cloudLight.defines.SKY_SAMPLES = low ? 12 : mid ? 16 : ultra ? 28 : 21;
       this.cloudLight.needsUpdate = true;
       const x = Math.max(1, Math.round(W * k)), y = Math.max(1, Math.round(H * k));
@@ -171,8 +195,11 @@ export class Pipeline {
       d.minFilter = d.magFilter = NearestFilter; this.hdr.depthTexture = d;
     }
     if (this.q.ao > 0) {
+      // Contact shadows are depth-aware on reconstruction. Reduce their
+      // cost before taking fine detail away from the material pass.
+      const divisor = carga ? 3 : 2;
       for (let i = 0; i < 2; i++) {
-        this.ao.push(new WebGLRenderTarget(W >> 1, H >> 1, {
+        this.ao.push(new WebGLRenderTarget(Math.max(1, Math.floor(W / divisor)), Math.max(1, Math.floor(H / divisor)), {
           type: HalfFloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter,
           depthBuffer: false, generateMipmaps: false,
         }));
@@ -187,7 +214,8 @@ export class Pipeline {
       this.final.uniforms.tD.value = this.final.uniforms.tO.value = null;
     }
     if (this.q.bloom > 0) {
-      let a = W >> 1, b = H >> 1;
+      const divisor = carga ? 3 : 2;
+      let a = Math.floor(W / divisor), b = Math.floor(H / divisor);
       const o = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false } as const;
       for (let i = 0; i < 6 && a > 6 && b > 6; i++) {
         this.down.push(new WebGLRenderTarget(a, b, o));
@@ -258,7 +286,7 @@ export class Pipeline {
     const body = this.rearBody;
     if (!body) return;
     const now = U.uTime.value, level = this.q.shq;
-    const hz = level > 1 ? 24 : level ? 15 : 10;
+    const hz = level > 1 && (this.desktop || this.q.scale >= this.baseScale * .9) ? 24 : level ? 15 : 10;
     if (now >= this.rearTime && now - this.rearTime < 1 / hz &&
         this.rearCamera.position.distanceToSquared(this.cam.position) < 144) return;
     if (!this.rearTarget) {
@@ -310,6 +338,9 @@ export class Pipeline {
     const reset = this.frame === 0 || camera.position.distanceToSquared(this.probePos) > 12 * 12 ||
       this.probeLight.distanceToSquared(light) > .36 ||
       Math.abs(this.probeNight - night) > .16 || Math.abs(this.probeWet - wet) > .32;
+    // A distant reflection can be refreshed at a lower cadence. Still
+    // invalidate all faces on a cut, weather change or large displacement.
+    if (!reset && !this.desktop && (this.q.shq < 2 || this.q.scale < this.baseScale * .86) && this.frame % 2) return;
     this.probeLight.copy(light);
     this.probeNight = night;
     this.probeWet = wet;
@@ -447,6 +478,9 @@ export class Pipeline {
     if (this.down.length) {
       this.down.forEach((t, i) => { const u = this.mDown.uniforms; u.tA.value = src.texture; (u.uP.value as Vector4).set(1 / src.width, 1 / src.height, 0.85 / exposure, i === 0 ? 1 : 0); this.pass(this.mDown, t); src = t; });
       for (let i = this.down.length - 2; i >= 0; i--) { const u = this.mUp.uniforms; u.tA.value = src.texture; u.tB.value = this.down[i].texture; (u.uP.value as Vector4).set(1 / src.width, 1 / src.height, 0.85, 0); this.pass(this.mUp, this.up[i]); src = this.up[i]; } f.tB.value = src.texture; (f.uE.value as Vector4).y = this.q.bloom; } else { f.tB.value = this.hdr.texture; (f.uE.value as Vector4).y = 0; }
-    f.tA.value = this.hdr.texture; (f.uE.value as Vector4).x = exposure; this.pass(this.final, null); this.frame++;
+    f.tA.value = this.hdr.texture; (f.uE.value as Vector4).x = exposure;
+    this.pass(this.final, this.ampliacao ?? null);
+    if (this.ampliacao) this.pass(this.ampliar, null);
+    this.frame++;
   }
 }

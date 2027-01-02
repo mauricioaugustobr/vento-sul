@@ -18,6 +18,18 @@ Ao abrir o jogo pelo ícone ou voltar de outro aplicativo com internet, o Vento 
 
 O botão **Verificar atualização** fica na tela inicial e na pausa, junto ao código da versão. Se o ícone ainda abre uma versão antiga sem esse botão, use **Pausa → Jogo salvo → Salvar agora**, feche o jogo na lista de aplicativos recentes e abra pelo mesmo ícone com internet. Preserve os dados do aplicativo para manter seu progresso.
 
+### Três distâncias de câmera
+
+Na câmera livre, aperte **N** ou toque no botão **2/3** ao lado da câmera no celular. Escolha **1 · Perto**, **2 · Média** ou **3 · Longe**. O botão indica a posição atual. O jogo guarda uma escolha a pé e outra em veículos. Você também pode defini-las em **Ajustes → Jogo**.
+
+**V** e o ícone de câmera continuam alternando as oito vistas. Em outra vista, o primeiro toque no botão numerado ou na tecla **N** volta à câmera livre.
+
+### Qualidade gráfica no celular
+
+Em **Ajustes → Imagem → Qualidade**, deixe **Automática** para escolher o perfil pelo aparelho. A linha **Em uso** mostra o perfil ativo. Para ver mais detalhes nas pessoas, na água e nos carros, escolha **Alta** ou **Ultra** e toque em **Recarregar agora**. Se o aparelho esquentar ou o movimento ficar irregular, use **Média**. A resolução da cena se ajusta durante o jogo.
+
+Veja os [limites de cada perfil e o modo de proteção de memória](docs/realismo/pc-e-celular.md).
+
 ## O que tem no jogo
 
 - **Jogue com ela ou com ele**: Téo e Nando vivem a mesma história, juntos. Escolha um ao começar e troque quando quiser; o outro anda junto, entra no carro e briga do seu lado.
@@ -158,6 +170,8 @@ As falas são sempre em português do Brasil. Menus e legendas aparecem em **11 
 | Tipo de arma, arma anterior, munição | `1` a `8`, `Q`, `G` | |
 | Pipa: virar e puxar, dar e recolher linha, pirueta | `A` `D` e clique, `W` `S`, `Espaço` | analógico e `RT`, `A` |
 | Esticar a escada, trocar de arma, aproximar a luneta | roda do mouse | `LB`, `RB` |
+| Distância da câmera livre | `N` | Ajustes → Jogo |
+| Alternar as oito câmeras | `V` | direcional para baixo |
 | Trocar entre Téo e Nando, pedir para esperar | `X`, `Z` | |
 | Celular, mapa, pausa | `T`, `M`, `Esc` | direcional, `Back`, `Start` |
 | Helicóptero sobe e desce | `Espaço`, `Ctrl` | `RB`, `LB` |
@@ -214,7 +228,7 @@ Nas duas atividades, use `Espaço` para pausar ou continuar e **Recomeçar** par
 
 Um navegador atual (Chrome, Edge, Firefox ou Safari) com WebGL 2. O jogo baixa cerca de 35 MB para começar; as falas e as músicas vêm conforme aparecem. Num computador simples, escolha a qualidade *Baixa*: ela diminui sombras, distância e trânsito.
 
-> **Limite conhecido:** o jogo foi testado de forma automática em Chromium. Em placas de vídeo, celulares e controles reais ainda há pouco teste. Se algo estranho aparecer, [abra um relato](../../issues) dizendo o aparelho e o navegador.
+> **Limite conhecido:** os testes automatizados cobrem Chromium e WebKit em computador. Em placas de vídeo, celulares e controles reais ainda há pouco teste. Se algo estranho aparecer, [abra um relato](../../issues) dizendo o aparelho e o navegador.
 
 ## Privacidade
 

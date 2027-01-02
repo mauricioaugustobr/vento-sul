@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Matrix4, Mesh, MeshBasicMaterial, Vector3, type PerspectiveCamera, type WebGLRenderTarget } from 'three';
+import { Matrix4, Mesh, MeshBasicMaterial, RedFormat, Vector3, type PerspectiveCamera, type WebGLRenderTarget } from 'three';
 import { PRESETS } from '../src/core/settings.ts';
+import { ajustarMovel, escalaMovel } from '../src/core/qualidadeMovel.ts';
 import { Pipeline } from '../src/gfx/pipeline.ts';
 import { U } from '../src/gfx/materials.ts';
 
@@ -11,6 +12,8 @@ vi.mock('three', async (original) => {
   class Renderer {
     coordinateSystem = three.WebGLCoordinateSystem;
     info = { reset() {} };
+    renderLists = { dispose() {} };
+    resetState() {}
     getContext() {
       return { getExtension: () => null, drawElements() {}, getInternalformatParameter: () => [4, 2] };
     }
@@ -44,6 +47,67 @@ beforeEach(() => {
 });
 
 describe('passagens gráficas', () => {
+  it('usa duas resoluções de sombra no celular e só reconstrói a imagem com escala reduzida', () => {
+    const { pipe, frame } = setup('alta', false);
+    const look = structuredClone(PRESETS.alta);
+    ajustarMovel(look, 'alta', 0);
+    const k = escalaMovel('alta', 0, 844, 390, 3);
+    look.q.scale = k;
+    pipe.quality(look.q);
+    const size = vi.spyOn(pipe.r, 'setSize');
+    pipe.resize(844, 390);
+    const full = frame();
+    expect(size).toHaveBeenLastCalledWith(1948, 900, false);
+    expect(pipe.size.toArray()).toEqual([1948, 900]);
+    expect(pipe.samples).toBe(0);
+    expect(pipe.final.defines).toMatchObject({ EDGE_AA: 1, AO: 1, PUDDLES: 1, SHARP: 1 });
+    expect(U.uSh.value.x).toBeCloseTo(1 / 1536, 8);
+    expect(U.uSh.value.y).toBeCloseTo(1 / 1024, 8);
+    for (const [depth, width] of [[U.uS0.value, 1536], [U.uS1.value, 1024]] as const) {
+      const rt = full.find(t => t?.depthTexture === depth)!;
+      expect(rt.width).toBe(width);
+      expect(rt.texture.format).toBe(RedFormat);
+    }
+    expect(full.at(-1)).toBeNull();
+    expect(full.at(-2)?.width).not.toBe(1948);
+
+    look.q.scale = k * .7;
+    pipe.resize(844, 390, true, k);
+    expect(size).toHaveBeenLastCalledWith(Math.round(844 * k * .7 * 1.32), 832, false);
+    const reduzida = frame();
+    expect(reduzida.at(-1)).toBeNull();
+    const rt = reduzida.at(-2)!;
+    expect(rt.depthBuffer).toBe(false);
+    expect([rt.width, rt.height]).toEqual(pipe.size.toArray());
+    const dispose = vi.spyOn(rt, 'dispose');
+    const base = escalaMovel('alta', 0, 700, 312, 3);
+    look.q.scale = base;
+    pipe.resize(700, 312, false, base);
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(pipe.size.toArray()).toEqual([2019, 900]);
+    look.q.scale = base * .85;
+    pipe.resize(312, 700, true, base);
+    const target = frame().at(-2)!;
+    expect(target.width).toBe(765);
+    const liberar = vi.spyOn(target, 'dispose');
+    pipe.sairDaCidade();
+    expect(liberar).toHaveBeenCalledOnce();
+  });
+
+  it('continua atualizando reflexos no celular com intervalos e invalida o cubo em cortes de câmera', () => {
+    const { pipe, frame } = setup('media', false);
+    const look = structuredClone(PRESETS.media);
+    ajustarMovel(look, 'media', 0);
+    pipe.quality(look.q);
+    const faces = () => frame().filter(t => t && t.texture === U.uEnv.value).length;
+    expect(faces()).toBe(6);
+    expect(faces() + faces()).toBe(1);
+    pipe.probePos.x += 25;
+    expect(faces()).toBe(6);
+    U.uAtm.value.z = .95;
+    expect(faces()).toBe(6);
+  });
+
   it('troca somente o MSAA opcional pelo filtro de bordas quando o PC perde fluidez', () => {
     const { pipe } = setup('media');
     const mid = { ...PRESETS.media.q };

@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, DataTexture, FloatType, GLBufferAttrib
 import type { Dados, Geo, Malha } from './glb.ts';
 
 /** Global level-of-detail settings, changed by the quality presets. */
-export const LOD = { scale: 1, plants: 1, detail: 1 };
+export const LOD = { scale: 1, plants: 1, detail: 0 };
 /** Which pass is being drawn: 0 main, 1 near shadow, 2 far shadow, 3 reflection probe. */
 export const PASS = { id: 0, x: 0, y: 0, z: 0 };
 export const STATS = { tris: 0, inst: 0 };
@@ -169,7 +169,10 @@ export class StaticBatch extends BatchBase {
     if (pass === 0) near.sort((a, b) => this.cells[a].d - this.cells[b].d); const px = this.px, bias = pass === 0 ? 0 : pass === 1 ? 1 : 2, small = pass === 2 ? 1.9 : pass === 3 ? 3 : pass === 1 ? 0.25 : 0;
     for (const k of near) { const c = this.cells[k]; for (let i = c.a; i < c.b; i++) {
       if (this.hidden[i]) continue; const o = i * 4, x = px[o], y = px[o + 1], z = px[o + 2], r = px[o + 3], s = this.shapes[this.sh[i]]; if (r < small) continue; const dx = x - cx, dy = y - cy, dz = z - cz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - r; if (d > s.max * (this.plants ? 1 : q)) continue; let out = false; for (let f = 0; f < 24; f += 4) if (F[f] * x + F[f + 1] * y + F[f + 2] * z + F[f + 3] < -r) { out = true; break; } if (out) continue;
-      let l = d < s.l0 * q ? 0 : d < s.l1 * q ? 1 : 2; l += bias; if (l >= s.lods.length) l = s.lods.length - 1; const g = s.lods[l]; if (n >= cabem) break; tris += gc[g]; this.ve(n++, g, i);
+      // Keep the close mesh and the full skyline. Under GPU pressure,
+      // change only the detail transition distances outside the first 12 m.
+      const dist = d + Math.max(0, d - 12) * LOD.detail;
+      let l = dist < s.l0 * q ? 0 : dist < s.l1 * q ? 1 : 2; l += bias; if (l >= s.lods.length) l = s.lods.length - 1; const g = s.lods[l]; if (n >= cabem) break; tris += gc[g]; this.ve(n++, g, i);
     } }
     this.fecha(n); if (pass === 0) { STATS.tris += tris / 3; STATS.inst += n; }
   }

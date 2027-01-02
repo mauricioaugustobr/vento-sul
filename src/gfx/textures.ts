@@ -38,28 +38,91 @@ precision highp float; uniform highp sampler2D c,n; uniform int S; layout(locati
 float f(ivec2 p,int k){ return texelFetch(n,p+ivec2(0,k*S),0).r; }
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy); a=vec4(texelFetch(c,p,0).rgb,f(p,3)); b=vec4(f(p,0),f(p,1),f(p,2),f(p,4)); }`;
 /** Skin, clothes and hair of all characters: two array textures. Every sheet comes as a colour picture and a strip of five grey ones; the graphics card puts them together itself, so that nothing has to be read back into memory. */
-export async function peopleTextures(r: WebGLRenderer, size: 1024 | 512 | 256, aniso: number, prefeito = false, progress: (f: number) => void = () => {}): Promise<void> {
-  const n = ATLAS.layers + Number(prefeito);
-  const atual = U.uTA.value;
-  if (atual instanceof DataArrayTexture && U.uTB.value && atual.image.width === size && atual.image.depth >= n) {
-    progress(1);
-    return;
+export async function peopleTextures(r: WebGLRenderer, size: 1024 | 512 | 256, aniso: number, prefeito = false, progress: (f: number) => void = () => {}, rostos = false): Promise<void> {
+  const hd = rostos && size < 1024 && r.capabilities.maxTextureSize >= 5120;
+  const base = ATLAS.layers + Number(prefeito);
+  const total = base + (hd ? 2 : 0);
+  await carregarFolhas(r, size, aniso, 0, base, U.uTA, U.uTB, n => progress(n / total));
+  // The normal sheet consists of five vertical strips. Small WebGL devices
+  // which cannot upload 5120 rows can still use the complete 512 atlas.
+  if (hd) {
+    try {
+      await carregarFolhas(r, 1024, aniso, 23, 2, U.uFaceA, U.uFaceB, n => progress((base + n) / total));
+    } catch (e) {
+      console.warn('Rostos em alta resolução indisponíveis', e);
+      progress(1);
+    }
+  } else {
+    U.uFaceA.value?.dispose(); U.uFaceB.value?.dispose();
+    U.uFaceA.value = U.uFaceB.value = null;
   }
-  U.uTA.value?.dispose();
-  U.uTB.value?.dispose();
-  const gl = r.getContext() as WebGL2RenderingContext, mips = Math.log2(size) + 1, A = gl.createTexture()!, B = gl.createTexture()!, ext = gl.getExtension('EXT_texture_filter_anisotropic'), T = gl.TEXTURE_2D_ARRAY; let done = 0;
+}
+
+async function carregarFolhas(r: WebGLRenderer, size: number, aniso: number, inicio: number, n: number, cor: typeof U.uTA, normal: typeof U.uTB, progress: (n: number) => void) {
+  const atual = cor.value;
+  if (atual instanceof DataArrayTexture && normal.value && atual.image.width === size && atual.image.depth >= n) { progress(n); return; }
+  cor.value?.dispose(); normal.value?.dispose();
+  cor.value = normal.value = null;
+  const gl = r.getContext() as WebGL2RenderingContext, mips = Math.log2(size) + 1, A = gl.createTexture()!, B = gl.createTexture()!, ext = gl.getExtension('EXT_texture_filter_anisotropic'), T = gl.TEXTURE_2D_ARRAY;
   const bind = (t: WebGLTexture) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(T, t); }, reset = () => { gl.bindTexture(T, null); r.resetState(); };
   for (const [t, f] of [[A, gl.SRGB8_ALPHA8], [B, gl.RGBA8]] as [WebGLTexture, number][]) { bind(t); gl.texStorage3D(T, mips, f, size, size, n); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (ext) gl.texParameterf(T, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); } reset();
-  const prog = gl.createProgram()!, sh = [[gl.VERTEX_SHADER, JUNTA_V], [gl.FRAGMENT_SHADER, JUNTA_F]].map(([k, s]) => { const q = gl.createShader(k as number)!; gl.shaderSource(q, s as string); gl.compileShader(q); gl.attachShader(prog, q); return q; }); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('people: ' + gl.getProgramInfoLog(prog) + sh.map((q) => gl.getShaderInfoLog(q)).join());
-  const fb = gl.createFramebuffer(), vao = gl.createVertexArray(), C = gl.createTexture()!, G = gl.createTexture()!, foto = async (u: string) => createImageBitmap(await (await fetch(url(u))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const prog = gl.createProgram()!, sh = [[gl.VERTEX_SHADER, JUNTA_V], [gl.FRAGMENT_SHADER, JUNTA_F]].map(([k, s]) => { const q = gl.createShader(k as number)!; gl.shaderSource(q, s as string); gl.compileShader(q); gl.attachShader(prog, q); return q; }); gl.linkProgram(prog);
+  const fb = gl.createFramebuffer(), vao = gl.createVertexArray(), C = gl.createTexture()!, G = gl.createTexture()!;
+  const foto = async (u: string) => {
+    const res = await fetch(url(u));
+    if (!res.ok) throw new Error(u + ' ' + res.status);
+    return createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  };
   const one = async (l: number) => {
-    const q = `p/t${size}/${l === ATLAS.layers ? 'prefeito' : String(l).padStart(2, '0')}`, [c, p] = await Promise.all([foto(q + 'c.webp'), foto(q + 'n.webp')]); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    for (const [k, t, f, im] of [[0, C, gl.SRGB8_ALPHA8, c], [1, G, gl.RGBA8, p]] as [number, WebGLTexture, number, ImageBitmap][]) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, f, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close(); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, A, 0, l); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, B, 0, l); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.viewport(0, 0, size, size); for (const k of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST]) gl.disable(k); gl.colorMask(true, true, true, true);
-    gl.useProgram(prog); gl.uniform1i(gl.getUniformLocation(prog, 'c'), 0); gl.uniform1i(gl.getUniformLocation(prog, 'n'), 1); gl.uniform1i(gl.getUniformLocation(prog, 'S'), size); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const k of [1, 0]) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, null); } reset(); progress(++done / n);
-  }; let next = 0; await Promise.all((APARELHO.movel ? [0, 1] : [0, 1, 2, 3]).map(async () => { while (next < n) await one(next++); })); for (const t of [A, B]) { bind(t); gl.generateMipmap(T); }
-  gl.deleteTexture(C); gl.deleteTexture(G); gl.deleteFramebuffer(fb); gl.deleteVertexArray(vao); gl.deleteProgram(prog); for (const q of sh) gl.deleteShader(q); reset();
-  for (const [u, t] of [[U.uTA, A], [U.uTB, B]] as const) { const x = new DataArrayTexture(null, size, size, n); (x as unknown as { isExternalTexture: boolean; sourceTexture: WebGLTexture }).isExternalTexture = true; (x as unknown as { sourceTexture: WebGLTexture }).sourceTexture = t;
+    const i = inicio + l;
+    const q = `p/t${size}/${i === ATLAS.layers ? 'prefeito' : String(i).padStart(2, '0')}`;
+    const [c, p] = await Promise.allSettled([foto(q + 'c.webp'), foto(q + 'n.webp')]);
+    if (c.status === 'rejected') {
+      if (p.status === 'fulfilled') p.value.close();
+      throw c.reason;
+    }
+    if (p.status === 'rejected') {
+      c.value.close();
+      throw p.reason;
+    }
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    try {
+      for (const [k, t, f, im] of [[0, C, gl.SRGB8_ALPHA8, c.value], [1, G, gl.RGBA8, p.value]] as const) {
+        gl.activeTexture(gl.TEXTURE0 + k);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texImage2D(gl.TEXTURE_2D, 0, f, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      }
+    } finally {
+      c.value.close();
+      p.value.close();
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, A, 0, l); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, B, 0, l); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    if (l === 0 && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('people: framebuffer');
+    gl.viewport(0, 0, size, size); for (const k of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST]) gl.disable(k); gl.colorMask(true, true, true, true);
+    gl.useProgram(prog); gl.uniform1i(gl.getUniformLocation(prog, 'c'), 0); gl.uniform1i(gl.getUniformLocation(prog, 'n'), 1); gl.uniform1i(gl.getUniformLocation(prog, 'S'), size); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const k of [1, 0]) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, null); } reset();
+  };
+  let next = 0, done = 0;
+  try {
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('people: ' + gl.getProgramInfoLog(prog) + sh.map(q => gl.getShaderInfoLog(q)).join());
+    // Let all uploads finish before recycling the shared framebuffer, even
+    // when the optional close-up copy fails during a network interruption.
+    const jobs = Array.from({ length: Math.min(n, APARELHO.movel ? 2 : 4) }, async () => {
+      while (next < n) { await one(next++); progress(++done); }
+    });
+    const result = await Promise.allSettled(jobs);
+    for (const job of result) if (job.status === 'rejected') throw job.reason;
+    for (const t of [A, B]) { bind(t); gl.generateMipmap(T); }
+  } catch (e) {
+    gl.deleteTexture(A); gl.deleteTexture(B);
+    throw e;
+  } finally {
+    gl.deleteTexture(C); gl.deleteTexture(G); gl.deleteFramebuffer(fb); gl.deleteVertexArray(vao);
+    gl.deleteProgram(prog); for (const q of sh) gl.deleteShader(q);
+    reset();
+  }
+  for (const [u, t] of [[cor, A], [normal, B]] as const) { const x = new DataArrayTexture(null, size, size, n); (x as unknown as { isExternalTexture: boolean; sourceTexture: WebGLTexture }).isExternalTexture = true; (x as unknown as { sourceTexture: WebGLTexture }).sourceTexture = t;
     // Both array textures were allocated here, outside the renderer.
     x.addEventListener('dispose', () => gl.deleteTexture(t));
     u.value = x; }

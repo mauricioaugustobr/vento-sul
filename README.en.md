@@ -18,6 +18,16 @@ Opening the game from its icon or returning from another app checks for a new re
 
 **Check for updates** and the version code are on the title and pause menus. If your icon opens an older version without this button, use **Pause → Saved game → Save now**, close the game from the recent apps list and reopen the same icon while online. Keep the app data to preserve your progress.
 
+### Three camera distances
+
+In free view, press **N** or tap the **2/3** button next to the camera on mobile to switch between **1 · Close**, **2 · Medium** and **3 · Far**. The button shows the current level. Set your on-foot and vehicle preferences separately in **Settings → Game**.
+
+**V** and the camera icon still cycle through all eight views. From a different view, the first press of **N** or the numbered button takes you back to free view.
+
+### Graphics on phones
+
+Go to **Settings → Picture → Quality**. **Automatic** picks a profile for your device and **Active** shows the one in use. For more detail on people, water and vehicles, select **High** or **Ultra** and tap **Reload now**. Try **Medium** if the phone gets warm or motion becomes uneven. The game adapts the scene resolution as you play.
+
 ## What is in it
 
 - **A story in ten chapters that crosses the country**: 19 missions in São Telmo and nine other cities, with chases, flights, boats, a steam train, a fight on the stage of an opera house and a storm at the end.
@@ -98,6 +108,8 @@ Everyone speaks Brazilian Portuguese. Menus and subtitles come in **11 languages
 | --- | --- | --- |
 | Walk, drive | `W` `A` `S` `D` | left stick, triggers |
 | Look | mouse | right stick |
+| Change free camera distance | `N` | Settings → Game |
+| Cycle through eight camera views | `V` | D-pad down |
 | Run | `Shift` | `B` |
 | Jump, climb, handbrake | `Space` | `A` |
 | Talk, use, take the ladder | `E` | `X` |
@@ -156,7 +168,7 @@ In either activity, press `Space` to pause or resume and select **Restart** to p
 
 A current browser (Chrome, Edge, Firefox or Safari) with WebGL 2. It downloads about 35 MB to get going; voices and music follow as they are needed. On a modest computer choose *Low* quality.
 
-> **Known limit:** the game has been tested automatically in Chromium. Real graphics cards, phones and gamepads have had little testing so far. If something looks wrong, [open an issue](../../issues) and name the device and the browser.
+> **Known limit:** automated tests cover Chromium and WebKit on desktop. Real graphics cards, phones and gamepads have had little testing so far. If something looks wrong, [open an issue](../../issues) and name the device and the browser.
 
 ## Privacy
 
