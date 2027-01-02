@@ -120,6 +120,14 @@ export class Anim {
       if (this.body === 'ar') { this.airT = 0; this.v0 = Math.max(0, this.vy); this.run = smooth(1.4, 3.2, Math.hypot(this.vx, this.vz)); }
       this.prevBody = this.body;
       for (const p of this.pins) { p.on = false; p.ox = p.oz = p.oy = 0; p.st = -1; }
+      if (this.body === 'entra') for (let i = 0; i < 2; i++) {
+        const a = (i ? thighR : thighL) * 3, q = this.iP[i];
+        for (let j = 0; j < 3; j++) {
+          q[j] = r.P[a + 6 + j];
+          q[7 + j] = (r.P[a + 3 + j] - r.P[a + j]) * 4;
+        }
+        for (let j = 0; j < 4; j++) q[3 + j] = r.W[(i ? footR : footL) * 4 + j];
+      }
     }
     const pz = this.vz; this.vx += (vx - this.vx) * k; this.vz += (vz - this.vz) * k; this.acc += (clamp((this.vz - pz) / Math.max(dt, 1e-3), -16, 16) - this.acc) * damp(9, dt); this.yr += (yr - this.yr) * damp(8, dt); this.cr += (this.crouch - this.cr) * damp(8, dt); if (this.cr < 0.004) this.cr = 0; this.aimW = approach(this.aimW, this.aiming ? 1 : 0, dt * 5.5); this.lw = approach(this.lw, this.loop ? 1 : 0, dt * 3); this.hw = approach(this.hw, this.hold ? 1 : 0, dt * 5); this.land = Math.max(0, this.land - dt * 2.6); this.lt += dt; this.recoil *= Math.exp(-dt * 14); this.guard = Math.max(0, this.guard - dt); this.gd = approach(this.gd, this.guard > 0 && !this.hold ? 1 : 0, dt * 4); if (this.loop !== this.wasLoop) { if (this.wasLoop) this.ease(0.45); this.wasLoop = this.loop; } this.last.set(r.q); for (let i = 0; i < 3; i++) this.lastH[i] = r.hip[i]; this.mid = true; r.clear(); this.legs = false;
     let entry: number | undefined;
@@ -475,7 +483,10 @@ export class Anim {
   }
 
   // ---- vehicles
-  private iq = new Float32Array(NB * 4); private iF = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]; private iH: { w: number; p: number[]; pole: number[]; a: number[]; u: number[]; g: number }[] = [0, 1].map(() => ({ w: 0, p: [0, 0, 0], pole: [0, 0, 0], a: [0, 0, 1], u: [0, 1, 0], g: 0.9 }));
+  private iq = new Float32Array(NB * 4);
+  /** ankles on their way in: place, heading, pitch, and how far the knee turns outwards */
+  private iF = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
+  private iH: { w: number; p: number[]; pole: number[]; a: number[]; u: number[]; g: number }[] = [0, 1].map(() => ({ w: 0, p: [0, 0, 0], pole: [0, 0, 0], a: [0, 0, 1], u: [0, 1, 0], g: 0.9 }));
   /** Stands beside the car, opens the door, steps in with the inner leg first, sits down and pulls the door shut. The trunk is that of a person sitting down. */
   private getIn() {
     const r = this.r, d = r.d, q = r.q, G = this.into!, t = G.t, sd = G.side, S = G.seat, H = d.h, moto = G.kind === 'moto', car = G.kind === 'porta', T = BOARD[G.kind], D = G.door, k = car ? 1 : T / 1.55, at = (a: number, b: number) => smooth(a * k, b * k, t), o = car ? 0 : -0.62; // cars without a door skip the first part
@@ -501,19 +512,48 @@ export class Anim {
     const face = moto ? lerp(-0.5, 0, at(0.2, 0.8)) : car ? lerp(lerp(-1.18, -0.4, at(0.42, 0.98)), 0, at(1.0, 1.55)) : lerp(-0.75, 0, at(0.4, 1.0)), duck = moto ? 0.35 * Math.sin(Math.PI * at(0.3, 1.2)) : Math.sin(Math.PI * at(0.92 + o, 1.72 + o)); r.hip[0] = (x * sd - S[0]) - d.off[0]; r.hip[1] = y - S[1] - d.off[1]; r.hip[2] = z - S[2] - d.off[2];
     r.add(hips, 0.16 * duck, 0, sd * (0.18 * duck)); { const a = (face * sd) / 2; tmp[0] = 0; tmp[1] = Math.sin(a); tmp[2] = 0; tmp[3] = Math.cos(a); qMul(q, 0, tmp, 0, q, 0); } const lean = car ? at(0.04, 0.26) * (1 - at(0.5, 0.8)) : 0, low = D ? clamp(gy + st + 0.46 * H - (D.pivot[1] + D.handle[1]) - 0.36, 0, 0.45) * lean : 0; r.hip[1] -= low * 0.32; r.add(hips, low * 0.75, 0, 0); r.add(spine, low * 0.5); r.add(chest, low * 0.35); r.add(head, -low * 0.5); r.add(spine, 0.12 * duck + 0.16 * lean, 0, sd * 0.10 * duck); r.add(chest, 0.10 * duck + 0.18 * lean, -sd * 0.12 * lean, sd * 0.12 * duck); r.add(neck, 0.16 * duck, 0, sd * 0.08 * duck); if (!moto) { /* eyes on the handle, then on the seat */ const w = 1 - at(1.5 + o, 1.9 + o); if (w > 0) this.overlay(w, [neck, head], () => { const g = 1 - at(0.6, 1); r.set(neck, 0.16 + 0.08 * duck, sd * 0.16 * g, 0); r.set(head, 0.2 + 0.1 * duck, sd * (0.22 * g - 0.12 * duck), sd * 0.06 * duck); }); }
     // feet: outer one first beside the sill, inner one straight into the car, then the outer one follows
-    const c0 = Math.cos(face * sd), s0 = Math.sin(face * sd), fl = (this.ride.floor ?? Math.max(S[1] - 0.31, 0.16)) + d.ank * 0.95, dz = 0.58 * H + clamp(0.31 - S[1] + (this.ride.floor ?? S[1] - 0.31), 0, 0.2) * 0.75, spot = (side: number): number[] => { const a0 = moto ? -0.5 : car ? -1.18 : -0.75, cc = Math.cos(a0), ss = Math.sin(a0), l = side * 0.1 * H; return [P0[0] + l * cc, gy + d.ank, P0[2] - l * ss, a0]; }, arc = (F: number[], a: number[], b: number[], u: number, h: number, pit: number) => { F[0] = lerp(a[0], b[0], u); F[2] = lerp(a[2], b[2], u); const m = Math.max(a[1], b[1]) + h; F[1] = u < 0.5 ? lerp(a[1], m, Math.sin(Math.PI * u)) : lerp(b[1], m, Math.sin(Math.PI * u)); F[3] = lerp(a[3], b[3], u); F[4] = lerp(a[4] ?? 0, b[4] ?? 0, u) + pit * Math.sin(Math.PI * u); };
-    const A = spot(1), I = spot(-1), out = this.iF[0], inn = this.iF[1]; if (moto) { const pg = this.ride.pegs ?? [[0.24, S[1] - 0.5, S[2] + 0.2], [-0.24, S[1] - 0.5, S[2] + 0.2]], gl = [pg[0][0], pg[0][1] + d.ank * 0.9, pg[0][2] - 0.03, 0, 0.05], gr = [-pg[0][0], pg[0][1] + d.ank * 0.9, pg[0][2] - 0.03, 0, 0.05]; const u = at(0.34, 1.12), over = [sx + 0.02, S[1] + 0.30, S[2] - 0.62, -0.2, 0.7]; if (u < 0.5) arc(inn, I, over, smooth(0, 1, u * 2), 0.02, 0.3); else arc(inn, over, gr, smooth(0, 1, u * 2 - 1), 0.03, 0.1); arc(out, A, gl, at(1.12, 1.42), 0.04, 0.2); } else {
+    const c0 = Math.cos(face * sd), s0 = Math.sin(face * sd), fl = (this.ride.floor ?? Math.max(S[1] - 0.31, 0.16)) + d.ank * 0.95, dz = 0.58 * H + clamp(0.31 - S[1] + (this.ride.floor ?? S[1] - 0.31), 0, 0.2) * 0.75, spot = (side: number): number[] => { const a0 = moto ? -0.5 : car ? -1.18 : -0.75, cc = Math.cos(a0), ss = Math.sin(a0), l = side * 0.1 * H; return [P0[0] + l * cc, gy + d.ank, P0[2] - l * ss, a0]; }, arc = (F: number[], a: number[], b: number[], u: number, h: number, pit: number) => { F[0] = lerp(a[0], b[0], u); F[2] = lerp(a[2], b[2], u); const m = Math.max(a[1], b[1]) + h; F[1] = u < 0.5 ? lerp(a[1], m, Math.sin(Math.PI * u)) : lerp(b[1], m, Math.sin(Math.PI * u)); F[3] = lerp(a[3], b[3], u); F[4] = lerp(a[4] ?? 0, b[4] ?? 0, u) + pit * Math.sin(Math.PI * u); F[5] = 0; };
+    const A = spot(1), I = spot(-1), out = this.iF[0], inn = this.iF[1];
+    if (moto) {
+      const pg = this.ride.pegs ?? [[0.24, S[1] - 0.5, S[2] + 0.2], [-0.24, S[1] - 0.5, S[2] + 0.2]], gl = [pg[0][0], pg[0][1] + d.ank * 0.9, pg[0][2] - 0.03, 0, 0.05], gr = [-pg[0][0], pg[0][1] + d.ank * 0.9, pg[0][2] - 0.03, 0, 0.05];
+      const u = at(0.34, 1.12), over = [sx + 0.02, S[1] + 0.30, S[2] - 0.62, -0.2, 0.7];
+      // Interpolate the three poses in one arc, keeping the knee out to avoid a flip over the saddle.
+      for (let i = 0; i < 5; i++) inn[i] = (1 - u) * (1 - 2 * u) * (I[i] ?? 0) + 4 * u * (1 - u) * over[i] + u * (2 * u - 1) * gr[i];
+      inn[5] = smooth(0.1, 0.7, 4 * u * (1 - u));
+      arc(out, A, gl, at(1.12, 1.42), 0.04, 0.2);
+    } else {
       const L1 = [hx + 0.36, gy + d.ank, S[2] + 0.30, -0.35], FO = [sx + 0.1, fl, S[2] + dz, 0.12, -0.45], FI = [sx - 0.1, fl, S[2] + dz + 0.03, -0.12, -0.45], up = Math.max(0.05, sill + 0.17 - Math.max(fl, gy + d.ank)); const a = at(0.44 + o, 0.72 + o), b = at(1.40 + o, 1.84 + o); if (b <= 0) arc(out, A, L1, a, 0.07, 0.35); else arc(out, L1, FO, b, up, 0.55); arc(inn, I, FI, at(0.80 + o, 1.36 + o), up, 0.5); }
     // hands: outer handle, top of the door, wheel, inner pull
     const hl = this.iH[0], hr = this.iH[1]; hl.w = hr.w = 0; if (car && D) {
-      const a = G.open, ca = Math.cos(a), sa = Math.sin(a), on = (v: number[], e: number[]) => { e[0] = hx + v[0] * ca + -v[2] * sa; e[1] = D.pivot[1] + v[1]; e[2] = D.pivot[2] + v[0] * sa * 1 + v[2] * ca; }, w1 = at(0.06, 0.28) * (1 - at(0.74, 0.88)), w2 = at(0.86, 1.06) * (1 - at(1.48, 1.62)), w3 = at(1.6, 1.8) * (1 - at(2.1, 2.2)), ab = [Math.abs(D.handle[0]), D.handle[1], D.handle[2]], pl = [-Math.abs(D.pull[0]), D.pull[1], D.pull[2]];
+      const a = G.open, ca = Math.cos(a), sa = Math.sin(a), on = (v: number[], e: number[]) => { e[0] = hx + v[0] * ca + -v[2] * sa; e[1] = D.pivot[1] + v[1]; e[2] = D.pivot[2] + v[0] * sa * 1 + v[2] * ca; }, w1 = at(0.06, 0.28) * (1 - at(0.74, 0.88)), w2 = at(0.86, 1.06) * (1 - at(1.34, 1.62)), w3 = at(1.6, 1.8) * (1 - at(2.1, 2.2)), ab = [Math.abs(D.handle[0]), D.handle[1], D.handle[2]], pl = [-Math.abs(D.pull[0]), D.pull[1], D.pull[2]];
       if (w1 > 0) { hl.w = w1; on(ab, hl.p); hl.p[0] += 0.03 * (1 - at(0.2, 0.32)); hl.a = [-ca * 0.75, 0.62, -sa * 0.75]; hl.u = [sa * -0.3, 0, 1]; hl.pole = [0.4, -1, 0.35]; hl.g = 0.3 + 0.62 * at(0.24, 0.34); } else if (w2 > 0) { hl.w = w2; on([0.0, D.top - D.pivot[1] - 0.06, -len * 0.62], hl.p); hl.a = [-ca * 0.5, -0.6, -sa * 0.5]; hl.u = [-sa * 0.4, 0.2, 0.9]; hl.pole = [0.9, -0.8, 0.1]; hl.g = 0.55; } else if (w3 > 0) { hl.w = w3; on(pl, hl.p); hl.a = [ca * 0.55, -0.2, 0.75]; hl.u = [0, 1, 0]; hl.pole = [0.6, -0.8, -0.3]; hl.g = 0.85; } }
     const wh = this.ride.steer; if (!moto && wh) { const w = at(1.02 + o, 1.3 + o) * (1 - at(1.96 + o, 2.18 + o)); if (w > 0) { const R = this.ride.helm?.[0] ?? 0.175; hr.w = w; hr.p[0] = Math.abs(wh[0]) - R * 0.95; hr.p[1] = wh[1] + 0.03; hr.p[2] = wh[2] + 0.01; hr.a = [0.42, 0.55, 0.75]; hr.u = [0.2, 0.9, -0.3]; hr.pole = [-0.8, -0.8, -0.2]; hr.g = 0.8; } }
     if (moto && this.ride.bars && !G.garupa) for (let i = 0; i < 2; i++) { const h = this.iH[i], b = this.ride.bars[0]; h.w = i ? at(0.42, 0.66) : at(0.12, 0.36); h.p = [(i ? -1 : 1) * Math.abs(b[0]), b[1], b[2]]; h.a = [i ? -0.44 : 0.44, -0.42, 0.79]; h.u = [i ? 0.87 : -0.87, 0.02, 0.49]; h.pole = [i ? -0.8 : 0.8, -0.35, -0.4]; h.g = 0.9; } void c0; void s0;
   }
-  private getInSolve() {
-    const r = this.r, G = this.into!, S = G.seat, sd = G.side; for (let k = 0; k < 2; k++) { const F = this.iF[k], i = (k === 0) === (sd > 0) ? 0 : 1, up = i ? thighR : thighL; r.ik(up, F[0] * sd - S[0], F[1] - S[1], F[2] - S[2], (i ? -1 : 1) * 0.12 + Math.sin(F[3] * sd) * 0.8, 0.25, 0.9); qEuler(tmp, 0, F[4], F[3] * sd, 0); for (let j = 0; j < 4; j++) r.W[(up + 2) * 4 + j] = tmp[j]; r.bone(up + 3); }
-    for (let k = 0; k < 2; k++) { const h = this.iH[k]; if (h.w <= 0) continue; const i = (k === 0) === (sd > 0) ? 0 : 1; this.clutch(i, h.p[0] * sd - S[0], h.p[1] - S[1], h.p[2] - S[2], h.w, h.pole[0] * sd, h.pole[1], h.pole[2], h.a[0] * sd, h.a[1], h.a[2], h.u[0] * sd, h.u[1], h.u[2], h.g); }
+  /** Legs the moment the movement began: place and rotation of the ankle, side of the knee. The stride that brought them here runs out from there. */
+  private iP = [[0, 0, 0, 0, 0, 0, 1, 0, 0, 1], [0, 0, 0, 0, 0, 0, 1, 0, 0, 1]];
+  private getInSolve(w: number) {
+    const r = this.r, G = this.into!, S = G.seat, sd = G.side;
+    for (let k = 0; k < 2; k++) {
+      const F = this.iF[k], i = (k === 0) === (sd > 0) ? 0 : 1, up = i ? thighR : thighL, q = this.iP[i];
+      const o = i ? -1 : 1, f = F[5];
+      r.ik(up, lerp(q[0], F[0] * sd - S[0], w), lerp(q[1], F[1] - S[1], w), lerp(q[2], F[2] - S[2], w),
+        lerp(q[7], lerp(o * 0.12 + Math.sin(F[3] * sd) * 0.8, o, f), w),
+        lerp(q[8], lerp(0.25, 0.1, f), w), lerp(q[9], lerp(0.9, 0.3, f), w));
+      qEuler(tmp, 0, F[4], F[3] * sd, 0);
+      mixTo(q, 3, tmp, 0, w);
+      for (let j = 0; j < 4; j++) r.W[(up + 2) * 4 + j] = tmp[j];
+      r.bone(up + 3);
+    }
+    for (let k = 0; k < 2; k++) {
+      const h = this.iH[k];
+      if (h.w <= 0) continue;
+      const i = (k === 0) === (sd > 0) ? 0 : 1, a = (i ? armR : armL) * 3;
+      // The elbow comes round along with the hand.
+      const e = (n: number) => lerp((r.P[a + 3 + n] - r.P[a + n]) * 4, h.pole[n] * (n ? 1 : sd), h.w);
+      this.clutch(i, h.p[0] * sd - S[0], h.p[1] - S[1], h.p[2] - S[2], h.w, e(0), e(1), e(2),
+        h.a[0] * sd, h.a[1], h.a[2], h.u[0] * sd, h.u[1], h.u[2], h.g);
+    }
   }
   private up = 0; private down = 0;
   private riding() {
@@ -646,7 +686,7 @@ export class Anim {
   /** Inverse kinematics after the forward pass: feet, then hands on weapons, phones, wheels. */
   private solve(dt: number) {
     if (this.body === 'nado' && this.detalhe) this.scull(this.blend);
-    const r = this.r, P = r.P, w = this.blend, b = this.body; if (this.far) return; if (this.legs) this.feet(dt); else for (const p of this.pins) { p.on = false; p.ox = p.oz = p.oy = p.y = 0; } if (b === 'degrau') { this.hang(w); return; } if (b === 'entra') { this.getInSolve(); return; } if (b === 'volante' || b === 'manche' || b === 'moto' || b === 'jet' || b === 'leme' || b === 'carona' || b === 'garupa') { this.drive(w); return; }
+    const r = this.r, P = r.P, w = this.blend, b = this.body; if (this.far) return; if (this.legs) this.feet(dt); else for (const p of this.pins) { p.on = false; p.ox = p.oz = p.oy = p.y = 0; } if (b === 'degrau') { this.hang(w); return; } if (b === 'entra') { this.getInSolve(w); return; } if (b === 'volante' || b === 'manche' || b === 'moto' || b === 'jet' || b === 'leme' || b === 'carona' || b === 'garupa') { this.drive(w); return; }
     if (this.loop && !this.act && b === 'pe') this.posed(this.gw); if (this.palmaW > 0.01 && b === 'pe') { this.aplaude(this.palmaW); return; } const h = this.hold, k = this.hw * (b === 'pe' || b === 'ar' ? 1 : w); /* on foot the hands keep what they hold while the body changes its stance */ if (!h || (this.act && this.act !== 'atira' && this.act !== 'dano' && this.act !== 'recarrega') || b === 'escala' || b === 'nado') return; const A = this.aim, cx = (P[armL * 3] + P[armR * 3]) / 2, cy = (P[armL * 3 + 1] + P[armR * 3 + 1]) / 2, cz = (P[armL * 3 + 2] + P[armR * 3 + 2]) / 2, a = this.aimW, rx = A[2], rz = -A[0], rl = Math.hypot(rx, rz) || 1, lx = rx / rl, lz = rz / rl, kick = this.recoil;
     // (lx, lz) points to the left of the aiming direction
     const at = (f: number, l: number, u: number): [number, number, number] => [cx + A[0] * f + lx * l, cy + A[1] * f + u, cz + A[2] * f + lz * l], sw = Math.sin(this.t * 1.6) * 0.004;

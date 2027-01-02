@@ -92,9 +92,14 @@ export function exitAt(a: Auto, seat: number, pose?: Vec) {
   return roof;
 }
 
+/** How much faster than the recorded movement the heroes get in. */
+export const PRESSA = { porta: 1.9, aberto: 1.6, moto: 1.5 };
+/** Moment of the movement in which the hips have reached the seat. */
+const SENTOU = { porta: 1.62, aberto: 0.86, moto: 0.76 };
+
 export class Boarding {
   private elapsed = 0;
-  /** Even the longest full door clip only takes 2.08 s for either hero. */
+  /** Even the longest door clip, the way out, only takes 1.67 s for either hero. */
   static readonly limit = 3;
   get stalled() { return this.elapsed > Boarding.limit || !Number.isFinite(this.into.t); }
   p: Person; a: Auto; seat: number; out: boolean; into: Into; rate: number; done = false; private side: number; private jacked = false;
@@ -106,8 +111,8 @@ export class Boarding {
   }
   /** Back out from the current pose without ever taking the seat. */
   reverse() { this.out = true; this.rate = 1.65; this.elapsed = 0; }
-  /** Seconds left. */
-  get left() { return (this.out ? this.into.t : BOARD[this.into.kind] - this.into.t) / this.rate; }
+  /** On the seat already: whoever is in a hurry may drive off, and the door shuts by itself. */
+  get seated() { return !this.out && this.into.t >= SENTOU[this.into.kind]; }
   /** Standing free of the car already? Then the rest may be skipped. */
   get clear() { return this.out && this.into.t < (this.into.kind === 'porta' ? 0.98 : 0.3); }
   tick(dt: number) {

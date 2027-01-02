@@ -53,7 +53,9 @@ export class Touch {
       vis('veiculo', !!P.near || !!P.enter);
       if (P.near || P.enter) {
         const button = this.b.get('veiculo')!;
-        const label = tr(!P.enter ? T('Entrar', 'Get in', 'Entrar') : P.enter.stage === 2 ? T('Sair', 'Get out', 'Salir') : T('Cancelar', 'Cancel', 'Cancelar'));
+        const label = tr(!P.enter ? T('Entrar', 'Get in', 'Entrar')
+          : P.enter.stage === 2 ? T('Sair', 'Get out', 'Salir')
+          : P.canCancelEntry ? T('Cancelar', 'Cancel', 'Cancelar') : T('Entrando', 'Getting in', 'Entrando'));
         if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
       }
     }

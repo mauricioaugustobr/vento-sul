@@ -29,6 +29,14 @@ O controle de resolução busca 60 quadros por segundo e pode passar a 30 sob ca
 
 Se a abertura anterior foi interrompida, o jogo pode iniciar com 400 linhas, sem mapas de sombra. Uma única interrupção ativa essa proteção por até um dia. Interrupções repetidas podem estender a proteção por duas semanas. O jogador pode usar **Tentar a qualidade escolhida** em **Ajustes → Imagem**, salvo nos aparelhos que informam 2 GB de RAM ou menos. Atravessar uma divisa durante a abertura mantém o perfil e as texturas da sessão.
 
+## Entrada em veículos
+
+Use `F` no teclado, `Y` no controle ou **Entrar** no Android e no iPhone. Pode manter o direcional na posição em que estava ao dar o comando. Durante a aproximação, mudar de direção para se afastar do veículo interrompe a entrada.
+
+Toques com menos de meio segundo de intervalo no mesmo veículo contam como um único pedido. Para desistir, aguarde meio segundo depois do último toque e pressione de novo enquanto o personagem ainda estiver entrando. No celular, o rótulo de acessibilidade muda de **Entrando** para **Cancelar** quando essa opção está disponível. Na saída, apertar de novo pode acelerar o desembarque.
+
+Os testes em `tests/embarque.test.ts` cobrem o tempo até o assento, obstáculos, interrupções e o analógico mantido de 10 a 60 quadros por segundo.
+
 ## Enquadramentos a pé e em veículos
 
 No teclado, `N` alterna os três níveis da câmera livre. O botão numerado no celular fica ao lado do ícone de câmera. O nível inicial é 2. As opções **Câmera a pé** e **Câmera em veículos** em **Ajustes → Jogo** são independentes e ficam salvas com as preferências do aparelho. A tecla `V` e o botão com o ícone de câmera continuam disponíveis para as oito vistas. O elevador sempre mantém a primeira pessoa.

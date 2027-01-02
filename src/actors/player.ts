@@ -12,14 +12,24 @@ import { Car } from '../physics/car.ts';
 import { LAYER, mask, type Vec } from '../physics/world.ts';
 import { VELAMES, RUN, Walker } from '../physics/walker.ts';
 import type { Auto } from './auto.ts';
-import { Boarding, exitAt, ladoDe, pierAt, room, standAt, wayIn } from './embarque.ts';
+import { Boarding, PRESSA, exitAt, ladoDe, pierAt, room, standAt, wayIn } from './embarque.ts';
 import { fora } from './solto.ts';
 import { Person } from './person.ts';
 import type { Outfit } from '../gfx/crowd.ts';
 import { COPOS, GOLE, type Bebida } from './copo.ts';
 
-/** stage 0: on the way to the door, 1: getting in, 2: getting out; end: the end of the car one walks around; quick: no movement for this seat */
-type Entering = { a: Auto; seat: number; t: number; stage: 0 | 1 | 2; end: number; quick: boolean; reversing?: boolean; pausedDriver?: { person: Person; brain: Auto['brain'] } };
+type Entering = {
+  a: Auto; seat: number; t: number;
+  /** Approaching, getting in or getting out. */
+  stage: 0 | 1 | 2;
+  /** End of the car to walk around, and whether the seat has no door animation. */
+  end: number; quick: boolean;
+  /** Last accepted direction on the stick, null once released. */
+  push?: number | null;
+  /** Current stretch of the approach, remaining metres, seconds lost on the way. */
+  leg?: number; d?: number; late?: number;
+  reversing?: boolean; pausedDriver?: { person: Person; brain: Auto['brain'] };
+};
 const t: Vec = { x: 0, y: 0, z: 0 }, aim: Vec = { x: 0, y: 0, z: 0 };
 export interface Carga { guns: [Gun, Own][]; gun: Gun; coletes: Partial<Record<Colete, number>>; colete: Colete | ''; coisas: Partial<Record<Coisa, number>> }
 export class Player {
@@ -77,10 +87,43 @@ export class Player {
 
   // ---- vehicles
   private findAuto() {
-    this.near = null; const w = this.walker; if (this.auto || this.enter || this.me.down || w.mode === 'queda' || w.mode === 'paraquedas' || w.mode === 'escada') return; let best = 2.6; for (const a of this.g.autos) { if (a.gone || a.v.dead || a.dist > 14 + a.v.model.L || a.locked || Math.abs(a.v.b.p.y - w.p.y) > 3.2) continue; if (a.v.b.u.y < 0.35 && a.kind === 'carro') continue; const n = a.kind === 'moto' ? 1 : Math.min(2, a.seats.length); for (let i = 0; i < n; i++) { a.door(i, t); const d = Math.hypot(t.x - w.p.x, t.z - w.p.z) - (a.kind === 'barco' || a.kind === 'aviao' || a.kind === 'heli' ? 1.6 : 0.2) - (w.groundCar === a.v ? 3 : 0); if (d < best) { best = d; this.near = { a, seat: 0 }; } } }
+    this.near = null;
+    const w = this.walker;
+    if (this.auto || this.enter || this.me.down || w.mode === 'queda' || w.mode === 'paraquedas' || w.mode === 'escada') return;
+    let best = 4.2; // metres to either front door, including an approach from the bumper
+    for (const a of this.g.autos) {
+      if (a.gone || a.v.dead || a.dist > 14 + a.v.model.L || a.locked || Math.abs(a.v.b.p.y - w.p.y) > 3.2) continue;
+      if (a.v.b.u.y < 0.35 && a.kind === 'carro') continue;
+      const n = a.kind === 'moto' ? 1 : Math.min(2, a.seats.length);
+      for (let i = 0; i < n; i++) {
+        a.door(i, t);
+        const d = Math.hypot(t.x - w.p.x, t.z - w.p.z) - (w.groundCar === a.v ? 3 : 0);
+        if (d < best) { best = d; this.near = { a, seat: 0 }; }
+      }
+    }
   }
   /** Starts getting into a vehicle: first to the door, around the car if need be. */
-  board(a: Auto, seat = 0) { if (this.enter || this.auto || this.me.down || a.gone || a.v.dead || !a.seats[seat]) return; if (a.kind === 'moto') this.lado(a); this.enter = { a, seat, t: 0, stage: 0, end: 0, quick: !wayIn(a, seat) || room(a, seat) < 0.5 }; this.aiming = false; }
+  board(a: Auto, seat = 0) { if (this.enter || this.auto || this.me.down || a.gone || a.v.dead || !a.seats[seat]) return; if (a.kind === 'moto') this.lado(a); this.enter = { a, seat, t: 0, stage: 0, end: 0, quick: !wayIn(a, seat) || room(a, seat) < 0.5, push: this.pushing }; this.aiming = false; }
+  /** Angle of the stick on the screen, null while it is at rest. */
+  private get pushing() { const m = this.g.input.move(); return this.stick > 0.4 ? Math.atan2(m.x, m.y) : null; }
+  /** Is there a wall on the way to this spot? A post leaves room beside it: a wall meets both shoulders. */
+  private walled(x: number, z: number) {
+    const p = this.walker.p, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+    if (d < 1e-5) return false;
+    const ux = dx / d, uz = dz / d;
+    return [-0.3, 0.3].every((s) => this.g.phys.ray(p.x + uz * s, p.y + 1, p.z - ux * s, ux, 0, uz, d));
+  }
+  /** Keep the original run, even around a bend. A new direction must point
+   * towards the car (within one diagonal on the keyboard) to keep boarding. */
+  private givesUp(e: Entering): boolean {
+    const k = this.pushing, b = e.a.v.b.p, w = this.walker.p;
+    if (k === null) { e.push = null; return false; }
+    if (e.push != null && Math.abs(wrapPi(k - e.push)) < Math.PI / 4) return false;
+    const toward = Math.atan2(b.x - w.x, b.z - w.z);
+    if (Math.abs(wrapPi(this.g.cam.yaw - k - toward)) > Math.PI / 4) return true;
+    e.push = k;
+    return false;
+  }
   /** Which side of a motorbike to get on from: where one stands, unless something is in the way there. */
   private lado(a: Auto) { const b = a.v.b, k = a.v as Bike; if (k.fallen || b.u.y < 0.8) k.raise(); ladoDe(a, this.walker.p); }
   // Keep the door transaction until the walker is released or the seat is taken.
@@ -89,7 +132,7 @@ export class Player {
   private startDoor(e: Entering) {
     this.attachedDoor = this.enter = e;
     const out = e.stage === 2;
-    new Boarding(this.me, e.a, e.seat, out, out ? 1.32 : 1.06);
+    new Boarding(this.me, e.a, e.seat, out, out ? 1.32 : PRESSA[wayIn(e.a, e.seat)!]);
   }
   /** The seat, animation and walking controller have separate lifetimes. Release
    * the door before a mission, fall or warp takes ownership of the character. */
@@ -108,13 +151,22 @@ export class Player {
     }
     if (e.stage === 2 && !e.reversing) this.g.exited?.(e.a);
   }
+  // A burst of taps on the same car is one request, even across a change of seat or HUD.
+  private lastPress: Auto | null = null;
+  private repeatTime = 0;
+  get canCancelEntry() { return !!this.enter && this.enter.stage !== 2 && this.lastPress !== this.enter.a; }
+  private vehiclePress(a: Auto) {
+    const fresh = this.lastPress !== a;
+    this.lastPress = a; this.repeatTime = 0.5;
+    return fresh;
+  }
   private entering(dt: number, pressed: boolean) {
     const e = this.enter!, w = this.walker, a = e.a, m = this.me, b = a.v.b, B = m.boarding;
     e.t += dt;
     const invalid = a.gone || a.v.dead || (a.kind === 'carro' && b.u.y < 0.35);
     if (!e.stage || e.quick) {
-      if (invalid || pressed || (!e.stage && this.stick > 0.4 && e.t > 0.25)) {
-        this.stopBoarding(); return;
+      if (invalid || pressed || (!e.stage && this.givesUp(e))) {
+        this.lastPress = null; this.stopBoarding(); return;
       }
     } else {
       // The seat may have been released before the clip was interrupted.
@@ -133,7 +185,7 @@ export class Player {
       const c = a.v.ctl;
       c.gas = c.rev = c.steer = 0; c.hand = true;
       B.tick(dt);
-      if (B.done || (B.left < 0.42 && this.g.input.axes().y > 0.5)) {
+      if (B.done || (B.seated && this.g.input.axes().y > 0.5)) {
         B.end(); c.hand = false; this.attachedDoor = this.enter = null; this.sitIn(a, e.seat, true);
       }
       return;
@@ -141,9 +193,31 @@ export class Player {
     if (e.stage === 0) {
       // in the frame of the car: straight to the door, or round the nearer end when standing on the other side
       const hw = Math.min(a.v.model.W, 2.6) / 2 + 0.5, hl = a.v.model.L / 2 + 0.5, dx = w.p.x - b.p.x, dz = w.p.z - b.p.z, lx = dx * b.l.x + dz * b.l.z, lz = dx * b.f.x + dz * b.f.z, st = e.quick ? null : standAt(a, e.seat); let sx: number, sz: number; if (st) { sx = st.x; sz = st.z; } else { const pier = w.mode === 'chao' && pierAt(a, e.seat); if (pier) Object.assign(t, pier); else a.door(e.seat, t); const qx = t.x - b.p.x, qz = t.z - b.p.z; sx = qx * b.l.x + qz * b.l.z; sz = qx * b.f.x + qz * b.f.z; if (Math.abs(lx + sx) < Math.abs(lx - sx) && a.kind !== 'barco') sx = -sx; }
-      let gx = sx, gz = sz; const sd = Math.sign(sx) || 1; if (st && a.kind === 'carro' && lx * sd < hw * 0.55) { if (!e.end) e.end = hl - lz + hl - sz < hl + lz + hl + sz ? 1 : -1; if (lz * e.end < hl - 0.15) { gx = (lx < 0 ? -1 : 1) * Math.max(hw, Math.abs(lx) * 0.6); gz = e.end * hl; } else { gx = sd * hw; gz = e.end * hl; } } else if (st && Math.abs(lz) > hl && lx * sd < hw * (a.kind === 'moto' ? 0.4 : 1)) { gx = sd * hw; gz = Math.sign(lz) * hl; }
-      const ex = gx - lx, ez = gz - lz, d = Math.hypot(ex, ez), last = gx === sx && gz === sz, D = Math.hypot(sx - lx, sz - lz), ux = (ex * b.l.x + ez * b.f.x) / (d || 1), uz = (ex * b.l.z + ez * b.f.z) / (d || 1); if (st && last && d < 1.1) w.face = b.yaw() + st.yaw; else w.face = null;
-      if (e.quick ? D < 0.5 || e.t > 1.5 || Math.hypot(dx, dz) < 0.9 : (last && d < (a.kind === 'moto' ? 0.3 : 0.16)) || (e.t > (a.kind === 'moto' ? 1.4 : 4.5) && D < 1.4)) {
+      let gx = sx, gz = sz;
+      // Start turning just before the corner, allowing for the runner's momentum.
+      const sd = Math.sign(sx) || 1, turn = 0.09 * Math.hypot(w.v.x - b.v.x, w.v.z - b.v.z);
+      if (st && a.kind === 'carro' && lx * sd < hw * 0.55) {
+        if (!e.end) e.end = lz + sz > 0 ? 1 : -1;
+        const beforeCorner = lz * e.end < hl - 0.15 - turn;
+        gx = beforeCorner ? (lx < 0 ? -1 : 1) * Math.max(hw, Math.abs(lx) * 0.6) : sd * hw;
+        gz = e.end * hl;
+      } else if (st && Math.abs(lz) > hl && lx * sd < (a.kind === 'moto' ? hw * 0.4 : hw - turn)) {
+        gx = sd * hw; gz = Math.sign(lz) * hl;
+      }
+      const ex = gx - lx, ez = gz - lz, d = Math.hypot(ex, ez), last = gx === sx && gz === sz;
+      const D = Math.hypot(sx - lx, sz - lz);
+      const ux = (ex * b.l.x + ez * b.f.x) / (d || 1), uz = (ex * b.l.z + ez * b.f.z) / (d || 1);
+      w.face = st && last && d < 1.1 ? b.yaw() + st.yaw : null;
+      // Time lost piles up while the door comes no closer; a brisk walk makes up for it.
+      const leg = last ? 0 : gx * sd < 0 ? 1 : 2;
+      const progress = Math.max(0, (e.d ?? d) - d);
+      if (e.t >= 0.3 && e.leg === leg) e.late = Math.max(0, (e.late ?? 0) + dt - progress);
+      e.leg = leg; e.d = d;
+      const late = e.late ?? 0;
+      // With a post or a bin on the very spot, a step short of it will do.
+      const reach = late > 0.8 || e.t > (a.kind === 'moto' ? 1.4 : 4.5) ? 1.4 : late > 0.25 ? 1 : 0;
+      const near = e.quick ? D < 0.5 || e.t > 1.5 || Math.hypot(dx, dz) < 0.9 : (last && d < 0.34) || D < reach;
+      if (near && !this.walled(b.p.x + sx * b.l.x + sz * b.f.x, b.p.z + sx * b.l.z + sz * b.f.z)) {
         e.stage = 1; e.t = 0; w.wish.x = w.wish.z = 0; w.face = null;
         if (e.quick) {
           m.an.play('porta'); this.g.audio?.at('porta', w.p.x, w.p.y, w.p.z, 0.6);
@@ -152,10 +226,11 @@ export class Player {
           a.brain = null; w.enable(false); a.setHero(true);
           this.startDoor(e);
         }
-      } else if (e.t > 6) this.stopBoarding();
+      } else if (e.t > 6 || (e.quick ? e.t > 1.5 : late > 1)) this.stopBoarding();
       else {
-        const s = last ? Math.min(4.3, 0.55 + d * 3.1) : 4.3;
-        w.wish.x = ux * s + b.v.x; w.wish.z = uz * s + b.v.z;
+        // Something is in the way: step round it, on the side away from the car first.
+        const s = last ? Math.min(6, 1 + 4.6 * Math.sqrt(d)) : 6, n = late > 0.15 ? (late < 0.6 ? 3 : -3) * (Math.sign(uz * dx - ux * dz) || 1) : 0;
+        w.wish.x = ux * s + uz * n + b.v.x; w.wish.z = uz * s - ux * n + b.v.z;
       }
       return;
     }
@@ -213,6 +288,8 @@ export class Player {
   // ---- per frame, before physics
   think(dt: number) {
     const g = this.g, I = g.input, m = this.me, w = this.walker, free = this.control && !this.locked && !g.cam.shot && !g.cam.free; this.cool -= dt; this.hitT -= dt; this.hurtT = Math.max(0, this.hurtT - dt * 1.4); this.comboT -= dt; if (this.comboT < 0) this.combo = 0; this.health(dt); const mv = free ? I.move() : { x: 0, y: 0 }; this.stick = Math.hypot(mv.x, mv.y); this.findAuto();
+    if (this.lastPress && (this.repeatTime -= dt) <= 1e-6) this.lastPress = null;
+    const f = free && I.hits('veiculo');
     // A fall or an external seat change can detach the person before Player is notified.
     if (!this.auto && m.auto && !this.enter && !m.down) {
       this.auto = m.auto; w.enable(false); this.near = null;
@@ -220,7 +297,11 @@ export class Player {
     if (this.auto && (this.auto.gone || m.auto !== this.auto || this.auto.who[m.seat] !== m)) this.leave(true);
     if (m.down) { this.stopBoarding(); this.fallen(dt); return; }
     if (this.attachedDoor && this.attachedDoor !== this.enter) { this.letGo(); return; }
-    if (this.enter) { this.entering(dt, free && I.hits('veiculo')); return; }
+    if (this.enter) {
+      // Repeated taps may still speed up a departure.
+      this.entering(dt, f && (this.vehiclePress(this.enter.a) || this.enter.stage === 2));
+      return;
+    }
     if (m.riseT > 0) { w.wish.x = w.wish.z = 0; this.aiming = m.an.aiming = false; m.an.hold = ''; m.item = ''; if (m.riseT < 0.55 && this.stick > 0.5) { m.riseT = 0; m.an.act = ''; m.an.ease(0.3); } else return; }
     if (this.auto) {
       if (this.auto.v instanceof Car) this.auto.v.playerDriving = free && m.seat === 0;
@@ -233,7 +314,7 @@ export class Player {
     // The jumping school may still be fading in after the player has leapt.
     if (free && this.busy > 0 && w.mode === 'queda' && I.hits('pular')) w.press();
     if (!free || this.busy > 0) { w.wish.x = w.wish.z = 0; if (this.busy <= 0) w.face = null; w.steer = w.brake = 0; this.aiming = false; m.an.aiming = false; this.crouched = false; const q = this.script; if (q) { const dx = q.x - w.p.x, dz = q.z - w.p.z, d = Math.hypot(dx, dz), v = Math.min(q.speed, d * 2.4 + 0.3); if (d < 0.3) this.script = null; else { w.wish.x = (dx / d) * v; w.wish.z = (dz / d) * v; } } if (this.busy > 0 || g.cam.shot) { m.an.hold = this.grab; m.item = ''; } else this.arms(); return; }
-    if (I.hits('veiculo') && this.near && !g.empina.on) { if (this.load) g.escadas.hands(this.near.a); this.board(this.near.a); return; } if (g.empina.on) { /* flying a kite: the feet stay, the hands work */ w.wish.x = w.wish.z = 0; w.steer = w.brake = 0; w.dive = 0; w.face = g.empina.rumo; this.aiming = false; this.crouched = false; m.an.aiming = false; m.an.crouch = 0; m.an.hold = 'pipa'; m.item = 'carretilha'; this.stamina = approach(this.stamina, 1, dt * 0.16); this.zoomKeys(); return; } const cy = g.cam.yaw, fx = Math.sin(cy), fz = Math.cos(cy), mode = w.mode, foot = mode === 'chao' || mode === 'ar'; this.wheel -= dt;
+    if (f && this.near && !g.empina.on && this.vehiclePress(this.near.a)) { if (this.load) g.escadas.hands(this.near.a); this.board(this.near.a); return; } if (g.empina.on) { /* flying a kite: the feet stay, the hands work */ w.wish.x = w.wish.z = 0; w.steer = w.brake = 0; w.dive = 0; w.face = g.empina.rumo; this.aiming = false; this.crouched = false; m.an.aiming = false; m.an.crouch = 0; m.an.hold = 'pipa'; m.item = 'carretilha'; this.stamina = approach(this.stamina, 1, dt * 0.16); this.zoomKeys(); return; } const cy = g.cam.yaw, fx = Math.sin(cy), fz = Math.cos(cy), mode = w.mode, foot = mode === 'chao' || mode === 'ar'; this.wheel -= dt;
     if (mode === 'escada' && w.stair) { w.wish.x = w.wish.z = 0; w.stair.rise = clamp(mv.y, -1, 1); w.stair.fast = I.held('correr'); if (I.hits('pular')) w.press(); this.aiming = false; this.crouched = false; m.an.aiming = false; m.an.crouch = 0; m.an.hold = ''; m.item = ''; this.zoomKeys(); return; }
     // walking is the rule; only the run key makes anybody run, and it never switches itself on and off
     if (g.set.toggleRun || I.device === 'gamepad' || I.device === 'toque') { if (I.hits('correr')) this.runOn = !this.runOn; if (this.stick < 0.1) this.runOn = false; } else this.runOn = I.held('correr'); const run = this.runOn && this.stick > 0.3 && !this.crouched; if (this.pique > 0) { this.pique -= dt; this.stamina = 1; } else this.stamina = approach(this.stamina, run && foot && !this.load ? 0 : 1, dt * (run && foot ? 0.042 * (g.predios.dentro ? 1 : g.env.ar.desgaste) / (1 + .02 * Math.min(15, g.dir?.save.treinos?.[m.id === 'teo' ? 'teo' : 'nando'] ?? 0)) : 0.16)); if (I.hits('abaixar') && foot) this.crouched = !this.crouched; if (!foot || this.load) this.crouched = false; m.an.crouch = this.crouched ? 1 : 0;
@@ -326,7 +407,7 @@ export class Player {
   get reloading() { return this.reloadT > 0 ? 1 - this.reloadT / GUNS[this.gun].reload : 0; }
 
   private drive(dt: number, free: boolean) {
-    const g = this.g, I = g.input, a = this.auto!, v = a.v, c = v.ctl, k = a.kind, m = this.me, air = k === 'aviao' || k === 'heli'; I.flying = air; if (free && I.hits('veiculo')) { if (g.dir?.taxi?.embarcado) g.dir.taxi.parar(); else this.leave(); return; } if (v.dead) { this.leave(true); m.hurt(200, null, 'explosao'); return; } if (free) this.zoomKeys(); v.assist = this.assist(a); if (m.seat !== 0) return; const ax = free ? I.axes() : { x: 0, y: 0 }; c.hand = false; c.pitch = c.roll = c.yaw = c.lift = 0; if (!free && a.brain) return; if (!free) { c.gas = 0; c.rev = v.speed > 1 && !air ? 0.6 : 0; c.steer = 0; if (k === 'aviao') (v as Plane).aim = null; a.horn = 0; return; }
+    const g = this.g, I = g.input, a = this.auto!, v = a.v, c = v.ctl, k = a.kind, m = this.me, air = k === 'aviao' || k === 'heli'; I.flying = air; if (free && I.hits('veiculo') && this.vehiclePress(a)) { if (g.dir?.taxi?.embarcado) g.dir.taxi.parar(); else this.leave(); return; } if (v.dead) { this.leave(true); m.hurt(200, null, 'explosao'); return; } if (free) this.zoomKeys(); v.assist = this.assist(a); if (m.seat !== 0) return; const ax = free ? I.axes() : { x: 0, y: 0 }; c.hand = false; c.pitch = c.roll = c.yaw = c.lift = 0; if (!free && a.brain) return; if (!free) { c.gas = 0; c.rev = v.speed > 1 && !air ? 0.6 : 0; c.steer = 0; if (k === 'aviao') (v as Plane).aim = null; a.horn = 0; return; }
     if (!v.engineOn && v.hp > 0) v.engineOn = true; if (I.hits('farol')) { if (a.kit === 'patrol') a.siren = !a.siren; } a.horn = I.held('buzina') ? 1 : 0;
     if (!air) {
       c.gas = Math.max(0, ax.y); c.rev = Math.max(0, -ax.y); c.steer = -ax.x; c.hand = I.held('freio'); if (k === 'moto') { c.pitch = I.held('correr') ? 1 : 0; this.garupa = g.par?.montando(this.auto!) ? this.garupa + dt : 0; if (this.garupa > 0 && this.garupa < 1.9 && v.speedAbs < 3) { c.gas = c.rev = 0; c.hand = true; } } this.driveby(dt); if (k === 'moto' || k === 'carro') { this.stats.km += (v.speedAbs * dt) / 1000; } return;
