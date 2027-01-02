@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULTS, loadSettings, saveSettings } from '../src/core/settings.ts';
 import { KEYS } from '../src/core/input.ts';
 import { aBordo, aPe, nivelCamera, proximoNivel } from '../src/game/enquadramento.ts';
-import { MODEL } from '../src/physics/specs.ts';
+import { MODEL, SPEC } from '../src/physics/specs.ts';
 
 const niveis = [1, 2, 3] as const;
 
@@ -44,6 +44,33 @@ describe('enquadramentos em terceira pessoa', () => {
       expect(movel.fov).toBe(pe[n - 1].fov);
       expect(aPe(n, 70, 16 / 9, 0).fov).toBe(movel.fov + 8);
       expect(aPe(n, 62, 16 / 9, 7).distancia).toBeGreaterThan(movel.distancia);
+    }
+  });
+
+  it('preserva três aberturas nos extremos do ajuste, inclusive em velocidade', () => {
+    const falhas: string[] = [];
+    for (const fov of [50, 62, 85]) for (const velocidade of [0, 35, 65]) {
+      const pe = niveis.map(n => aPe(n, fov, 16 / 9, velocidade));
+      expect(pe[0].fov).toBeLessThan(pe[1].fov);
+      expect(pe[1].fov).toBeLessThan(pe[2].fov);
+      for (const [id, modelo] of Object.entries(MODEL)) for (const tela of [16 / 9, 844 / 390, 390 / 844]) {
+        const [a, b, c] = niveis.map(n => aBordo(n, fov, tela, SPEC[id].kind, modelo, velocidade, id === 'traineira'));
+        if (!(a.fov >= 42 && a.fov < b.fov && b.fov < c.fov && c.fov <= 88 &&
+              a.distancia < b.distancia && b.distancia < c.distancia)) {
+          falhas.push(`${id} · ${fov}° · ${velocidade} m/s · ${tela}`);
+        }
+      }
+    }
+    expect(falhas).toEqual([]);
+  });
+
+  it('enquadra a popa da traineira em um celular na vertical com abertura mínima', () => {
+    const m = MODEL.traineira, tela = 390 / 844;
+    for (const n of niveis) {
+      const c = aBordo(n, 50, tela, 'barco', m, 0, true);
+      const recuo = c.distancia - .5 * m.L * Math.cos(c.pitch);
+      const largura = 2 * recuo * Math.tan(c.fov * Math.PI / 360) * tela;
+      expect(m.W / largura).toBeLessThanOrEqual(.921);
     }
   });
 

@@ -39,7 +39,7 @@ No teclado, `N` alterna os três níveis da câmera livre. O botão numerado no 
 | 2 · Média | 2,47 m | 55° | 3,07 m | 54° |
 | 3 · Longe | 3,16 m | 60° | 3,68 m | 58° |
 
-Valores do Vento Sul em repouso, em tela horizontal, com o controle de campo de visão no padrão de 62°. O raio é medido desde o ponto de acompanhamento, deslocado para o lado do ombro. Para o carro, soma-se metade do comprimento ao recuo da tabela. O enquadramento também considera a altura do teto, o espaço para as rodas, a velocidade e a proximidade das paredes. Motos, barcos e aeronaves têm parâmetros próprios. O ajuste manual de abertura desloca os ângulos de referência. A câmera aplica os limites necessários para manter a pista e as rodas visíveis.
+Valores do Vento Sul em repouso, em tela horizontal, com o controle de campo de visão no padrão de 62°. O raio é medido desde o ponto de acompanhamento, deslocado para o lado do ombro. Para o carro, soma-se metade do comprimento ao recuo da tabela. O enquadramento também considera a altura do teto, o espaço para as rodas, a velocidade e a proximidade das paredes. Motos, barcos e aeronaves têm parâmetros próprios. O ajuste manual de abertura desloca os três ângulos juntos. Nos extremos do controle, o jogo mantém uma diferença entre os níveis e limita o deslocamento para preservar a visão da pista, das rodas e da popa dos barcos.
 
 As três posições foram calibradas visualmente com o [comparativo em veículo](https://howtovideogame.com/gta-6-change-camera-view/) e a [descrição das posições a pé e dirigindo](https://gtadojo.com/guides/how-to-zoom-out-camera). Os guias não publicam as distâncias em metros nem os ângulos internos de jogo. A implementação e os valores são próprios.
 
