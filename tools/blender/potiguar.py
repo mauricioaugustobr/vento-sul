@@ -76,7 +76,7 @@ def forte(L):
 def cajueiro(L):
     """The cashew tree that is a wood: limbs that come down to the ground, take root and go on, leaves over eight and a half thousand square metres of the real one; here one walks below them along a path of planks."""
     A, B_ = 33., 25.; P = Prefab(2 * A + 6, 2 * B_ + 6, 9.5, seed=121); b, rg = P.b, P.rg; C = Cards(121); VD, VD2, FR = hexc('4c7a30'), hexc('6f9a3c'), hexc('e0582a'); n = (10, 6, 4)[L]; b.tube([(0, 0, -.4), (.2, .1, .6), (.1, .3, 1.7), (.3, .2, 2.6)], [1.9, 1.35, 1.25, 1.1], CASCA, (14, 9, 6)[L]); P.solid(0, 0, 0, 2.4, 2.4, 3); cen = np.array((0, 0, 0.))
-    folha = lambda x, y, z, r, q=1.: C.blob((x, y, z), (r, r, r * .55), max(3, int((15, 9, 5)[L] * q)), (.62, .85, 1.35)[L], np.array(VD) * (1 - (u := rg.random())) + np.array(VD2) * u, np.array((x * .9, y * .9, z - 2.2)), np.array((r + 1.6, r + 1.6, 3.2)), sway=.35, col2=np.array(FR), p2=.10 if L == 0 else .05, var=.14)
+    folha = lambda x, y, z, r, q=1.: C.blob((x, y, z), (r, r, r * .55), max(3, int((13, 8, 5)[L] * q)), (.62, .85, 1.35)[L], np.array(VD) * (1 - (u := rg.random())) + np.array(VD2) * u, np.array((x * .9, y * .9, z - 2.2)), np.array((r + 1.6, r + 1.6, 3.2)), tile='obovate', sway=.35, col2=np.array(FR), p2=.10 if L == 0 else .05, tile2='obovate', var=.14, bend=.20 if L == 0 else 0.)
     M = 15
     for k in range(M): # a limb: up from the trunk, down to the sand, up again
         a = TAU * k / M + rg.uniform(-.12, .12); R_ = rg.uniform(.82, 1.0); X, Y = A * R_ * math.cos(a), B_ * R_ * math.sin(a); cur = rg.uniform(-.22, .22); pt = []

@@ -250,7 +250,7 @@ def espinho(L, seed=1, h=2.6, hastes=3):
     for i, t in enumerate(T[::[1, 2, 4][L]]):
         u = (t - cen) / Rm + (0, 0, .35)
         for k in range([2, 2, 1][L]): x = u / np.linalg.norm(u) + rg.normal(0, .4, 3); x /= np.linalg.norm(x); y = np.cross(x, rg.normal(0, 1, 3)); y /= np.linalg.norm(y); q = [.36, .55, 1.05][L] * rg.uniform(.75, 1.25); C.card(t + x * q * .7, x * q, y * q * .8, x * .4 + (0, 0, .8), 'grass', np.clip(cz * rg.uniform(.82, 1.18), 0, 1), np.array((.75, 1.)), .2)
-        if i % [9, 5, 3][L] == 0: C.blob(t, np.array((.2, .2, .16)) * [1, 1.4, 2.][L], [2, 1, 1][L], [.2, .34, .6][L], vd * rg.uniform(.85, 1.15), cen, Rm, sway=.25)
+        if i % [9, 5, 3][L] == 0: C.blob(t, np.array((.2, .2, .16)) * [1, 1.4, 2.][L], [2, 1, 1][L], [.24, .36, .6][L], vd * rg.uniform(.85, 1.15), cen, Rm, tile='bipinnate', sway=.25, bend=.18 if L == 0 else 0.)
     P.cards = C.baked(); P.w = P.d = float(Rm[0] + Rm[1]); P.h = float(cen[2] + Rm[2]); P.solid(0, 0, 0, .3, .3, h * .8); return P
 
 

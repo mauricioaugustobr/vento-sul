@@ -209,8 +209,8 @@ def berl_nz(L):
 
 
 def arv_mg(L):
-    """Mango tree, a hundred years old and loaded: whoever parks below it knows the risk."""
-    P = flora.tree(L, h=3.6, r=.46, l=3.0, depth=2, blob=2.55, cards=17, size=1.05, col='376427', col2='a8744a', p2=.05, seed=21, spread=.78, up=.34, flat=.82, buttress=4); b, rg = P.b, R(7); MG = [Mat(c, .45) for c in ('e8b83a', 'd9702a', '9fae3a', 'c84a2a')]
+    """Mango tree (Mangifera indica), a hundred years old and loaded: dense lanceolate pendulous leaves with coppery young flushes."""
+    P = flora.tree(L, h=3.6, r=.46, l=3.0, depth=2, blob=2.55, cards=16, size=1.05, col='346224', col2='b86834', p2=.10, seed=21, spread=.78, up=.34, flat=.82, buttress=4, tile='lanceolate', tile2='lanceolate'); b, rg = P.b, R(7); MG = [Mat(c, .45) for c in ('e8b83a', 'd9702a', '9fae3a', 'c84a2a')]
     if L < 2:
         for i in range(34 if L == 0 else 12): a = rg.uniform(0, TAU); r = rg.uniform(1.2, 4.6); h = rg.uniform(4.0, 5.2) - .10 * r; x, y = r * math.cos(a), r * math.sin(a); b.tube([(x, y, h + .75), (x, y, h + .12)], .012, MAD, 3, caps=False); b.sphere((x, y, h), (.095, .085, .13), MG[i % 4], 6 if L == 0 else 4, 8 if L == 0 else 5)
     return P

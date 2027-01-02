@@ -211,7 +211,7 @@ def figueira(L):
         for t in (2, 3):
             s = p[t]; b.tube([(s[0], s[1], 0), (s[0], s[1], s[2] - .2)], .07, ACO, 7 if L == 0 else 4); L < 2 and b.box((s[0], s[1], s[2] - .24), (.6, .3, .08), ACO, 0, 1, giro(0, 0, a)); P.solid(s[0], s[1], 0, .25, .25, 2.4) if k % 2 == 0 or t == 2 else None
         for s in (-1, 1): q = a + s * .3; e = p[3]; f = (e[0] + 3.4 * math.cos(q), e[1] + 3.4 * math.sin(q), e[2] + rg.uniform(.2, 1.)); b.tube([e, f], [.16, .06], CAS2, 6 if L == 0 else 4); pontas.append(f)
-    for i, p in enumerate(pontas * (1 if L else 2)): o = np.array(p) + (rg.uniform(-1.6, 1.6), rg.uniform(-1.6, 1.6), rg.uniform(.3, 1.6)); C.blob(o, (2.5, 2.5, 1.5), (12, 7, 4)[L], (1.25, 1.8, 2.7)[L], np.array(hexc(('3f6a2e', '4a7a34', '37602a')[i % 3])) * rg.uniform(.9, 1.15), o - (0, 0, 1.6), np.array((13, 13, 5)), sway=.3)
+    for i, p in enumerate(pontas * (1 if L else 2)): o = np.array(p) + (rg.uniform(-1.6, 1.6), rg.uniform(-1.6, 1.6), rg.uniform(.3, 1.6)); C.blob(o, (2.5, 2.5, 1.5), (10, 6, 4)[L], (1.20, 1.75, 2.65)[L], np.array(hexc(('3a662a', '467632', '335d26')[i % 3])) * rg.uniform(.9, 1.15), o - (0, 0, 1.6), np.array((13, 13, 5)), tile='lanceolate' if i % 2 else 'broad', sway=.3, bend=.20 if L == 0 else 0.)
     b.tube([(3.9 * math.cos(a), 3.9 * math.sin(a), .42) for a in np.linspace(0, TAU, 33 if L == 0 else 13)], .18, LAJE, 4, caps=False); L < 2 and b.revolve([(4.1, 0), (4.1, .5), (3.6, .5), (3.6, 0)], LAJE, 32 if L == 0 else 12, 'z', (0, 0, 0)); P.solid(0, 0, 0, 3.2, 3.2, 4); P.cards = C.baked(); return P
 
 

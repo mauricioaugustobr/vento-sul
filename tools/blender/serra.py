@@ -175,8 +175,8 @@ def caixas(L):
 
 # ------------------------------------------------------------------ plants
 def macieira(L):
-    """Apple tree of the highlands, pruned low, red with fruit."""
-    P = flora.tree(L, .85, .085, .80, 2, .62, 10, .46, '4f7d35', None, 0, 243, .95, .2, .8); b, rg = P.b, P.rg; n = (44, 18, 0)[L]; r = (.056, .088, .16)[L]
+    """Apple tree of the highlands (Malus domestica), pruned low, serrated ovate/obovate leaves, red with fruit."""
+    P = flora.tree(L, .85, .085, .80, 2, .62, 11, .46, '497832', None, 0, 243, .95, .2, .8, tile='obovate'); b, rg = P.b, P.rg; n = (44, 18, 0)[L]; r = (.056, .088, .16)[L]
     for i in range(n): z = 1 - 1.7 * (i + .5) / n; q = math.sqrt(max(0, 1 - z * z)); a = i * 2.39996; k = rg.uniform(.78, .98); b.sphere((1.12 * q * math.cos(a) * k, 1.12 * q * math.sin(a) * k, 1.95 + .72 * z * k), (r, r, r * .92), MACA[i % 5], (3, 2, 2)[L] + 1, (6, 5, 4)[L])
     return P
 

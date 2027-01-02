@@ -1544,10 +1544,16 @@ void main(){
 #endif
 }`;
 
-/** The leaf atlas: two rows of tiles as wide as high (kind 23), below them the strip of the araucaria (kind 38). */
+/** The 2048x2048 leaf atlas: 4x4 botanical tiles (kinds 23, 60, 61, 62) and the araucaria strip at bottom-left (kind 38). */
 const FOLHAS = /* glsl */ `
-bool eFolha(float k){ return (k>22.5&&k<23.5)||k>37.5; }
-vec2 folhaUV(vec2 u,float k){ return vec2(u.x,k>37.5?(2.+u.y)/3.:u.y*(2./3.)); }
+bool eFolha(float k){ return (k>22.5&&k<23.5)||(k>37.5&&k<38.5)||(k>59.5&&k<62.5); }
+vec2 folhaUV(vec2 u,float k){
+  if(k>61.5) return vec2(u.x*.5,.5+u.y*.25);
+  if(k>60.5) return vec2(.5,.5)+u*.5;
+  if(k>59.5) return vec2(.5,0.)+u*.5;
+  if(k>37.5) return vec2(u.x*.5,.75+u.y*.25);
+  return u*.5;
+}
 `;
 // A travelling front shared by tree crowns, grass and the distant turf.
 // The second band drifts through the first, rather than rolling as one sheet.
@@ -1626,39 +1632,49 @@ void main(){
     vec3 dPx=dFdx(vP), dPy=dFdy(vP), gn=cross(dPx,dPy);
     vec2 grad=vec2(dFdx(t.g),dFdy(t.g));
     float fc=abs(dot(normalize(gn+1e-9),normalize(uCam-vP)));
-    float bloom=step(1./3.,vU.y)*step(vU.y,2./3.)*step(vU.x,.5), pine=step(37.5,vK);
-    float palm=step(.5,vU.x)*(1.-step(1./3.,vU.y));
-    float edge=mix(.31,.115,max(palm,pine));
-    al=clamp((t.a-.42+.029*palm)/w*.7+.5,0.,1.)*smoothstep(.025,edge,fc);
+    float k23=1.-step(.5,abs(vK-23.)), pine=1.-step(.5,abs(vK-38.));
+    float k60=1.-step(.5,abs(vK-60.)), k61=1.-step(.5,abs(vK-61.)), k62=1.-step(.5,abs(vK-62.));
+    float bloom=max(k23*step(vU.x,.25)*step(.25,vU.y), k62*step(vU.x,.25));
+    float palm=max(max(k23*step(.25,vU.x)*step(vU.y,.25), k60*step(.25,vU.y)), k61*step(.75,vU.x)*step(.75,vU.y));
+    float feathery=max(k60*step(vU.x,.75)*step(vU.y,.25), k61*step(vU.x,.75)*step(.75,vU.y));
+    float waxy=max(palm, max(k61*step(vU.x,.75)*step(vU.y,.75), k62*step(.25,vU.x)));
+    float edge=mix(.22,.105,max(max(palm,pine),feathery));
+    al=clamp((t.a-.42+.032*max(palm,feathery))/w*.7+.5,0.,1.)*smoothstep(.02,edge,fc);
     if(al<.35) discard;
     vec3 lt=toLin(t.rgb);
     float keepTint=max(bloom,pine);
-    lt=mix(vec3(dot(lt,vec3(.32,.58,.10))),lt,.68+.32*keepTint);
-    vec3 pigment=mix(vec3(dot(s.a,vec3(.3,.6,.1))),s.a,.74+.14*keepTint);
+    // Keep woody twigs baked into the Cycles clusters warm brown rather than bright leaf green.
+    float twig=(1.-keepTint)*(1.-palm)*smoothstep(.018,.09,t.r-t.g)*(1.-smoothstep(.34,.60,t.g));
+    lt=mix(vec3(dot(lt,vec3(.30,.58,.12))),lt,.76+.24*max(keepTint,twig));
+    vec3 pigment=mix(vec3(dot(s.a,vec3(.3,.6,.1))),s.a,.78+.16*keepTint);
     // The tips receive more skylight. The centre of a crown stays deep
     // green even where several fronds face straight up at the sun.
-    float tip=smoothstep(.29,.99,s.ao);
-    vec3 hue=mix(vec3(.71,.86,.83),vec3(.98,1.01,.89),tip);
-    s.a=pigment*lt*mix(mix(1.56,.78,pine),.87,bloom)*mix(uFolha,vec3(1.),keepTint*.6)*hue+.002;
-    s.a*=mix(.45,.98,tip)*(1.-.14*bloom);
-    s.ao=mix(.14,.96,s.ao);
-    // The thin outer leaves transmit light when looking into the sun.
-    float back=smoothstep(.61,.98,dot(normalize(vP-uCam),uSun));
-    float scatter=back*tip*(1.-uAtm.w)*clamp(uSunC.y*.51,0.,1.);
-    s.a*=1.+vec3(.52,.37,.09)*scatter;
-    s.trans=mix(mix(.70,.24,pine),.47,bloom);
-    s.r=mix(.72,.94,pine);
+    float tip=smoothstep(.26,.99,s.ao);
+    vec3 hue=mix(vec3(.74,.88,.84),vec3(1.01,1.02,.88),tip);
+    float gain=mix(mix(1.52,.78,pine),1.06,bloom);
+    vec3 leafCol=pigment*lt*gain*mix(uFolha,vec3(1.),keepTint*.65)*hue+.002;
+    vec3 twigCol=lt*vec3(.78,.68,.56)*mix(.55,1.0,tip);
+    s.a=mix(leafCol,twigCol,twig*.85);
+    s.a*=mix(.48,1.00,tip)*(1.-.04*bloom);
+    s.ao=mix(.18,.97,s.ao);
+    // The thin outer leaves and petals transmit warm sunlight when viewed toward the sun.
+    float back=smoothstep(.46,.98,dot(normalize(vP-uCam),uSun));
+    float thin=smoothstep(.25,.88,t.g)*(1.-twig);
+    float scatter=back*tip*thin*(1.-uAtm.w)*clamp(uSunC.y*.54,0.,1.);
+    s.a*=1.+mix(vec3(.56,.42,.11),vec3(.36,.32,.24),bloom)*scatter;
+    s.trans=mix(mix(.74,.26,pine),.60,bloom)*(1.-twig*.8);
+    s.r=mix(mix(.76,.94,pine),.82,bloom);
     // Preserve the fold of each frond on the underside as well. A broad
     // lobe of transmitted light replaces the flat, bright back of a card.
     vec3 up=vec3(0.,1.,0.);
     if(!gl_FrontFacing) s.n=mix(s.n,vec3(s.n.x,-abs(s.n.y),s.n.z),.62+.33*palm);
-    // Use the lobes painted into the leaf atlas as a local height field.
+    // Use the sculpted veins and lobes baked into the leaf atlas as a close-up height field.
     // Fade before sub-pixel leaves can make wet crowns sparkle at a distance.
-    float closeLeaf=(1.-smoothstep(4.,22.,vD))*smoothstep(.55,.97,t.a)*fc;
-    vec3 ridge=(dPx*grad.x+dPy*grad.y)*inversesqrt(max(1.e-9,dot(dPx,dPx)+dot(dPy,dPy)));
-    s.n=normalize(s.n+up*(.21+.09*tip)-ridge*(1.4*closeLeaf));
-    s.r-=closeLeaf*(.17-.10*pine);
-    s.a*=mix(1.,.83+.29*t.g+.15*tip,closeLeaf*(1.-bloom));
+    float closeLeaf=(1.-smoothstep(4.,26.,vD))*smoothstep(.52,.96,t.a)*fc;
+    vec3 ridge=clamp((dPx*grad.x+dPy*grad.y)*inversesqrt(max(1.e-9,dot(dPx,dPx)+dot(dPy,dPy))),vec3(-.38),vec3(.38));
+    s.n=normalize(s.n+up*(.18+.08*tip)-ridge*(.92*closeLeaf));
+    s.r=max(.60,s.r-closeLeaf*(.06+.08*waxy-.06*pine)*(1.-bloom));
+    s.a*=mix(1.,.88+.22*t.g+.10*tip,closeLeaf*(1.-bloom));
   } else {
     vec3 T,B; vec4 q=cube(vLp,s.n,T,B);
     bool bark=vK>.5;

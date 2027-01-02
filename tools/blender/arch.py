@@ -236,9 +236,12 @@ def joinb(bs):
     return Baked(*[np.concatenate([getattr(b, k) for b in bs]) for k in ('pos', 'nrm', 'col', 'pbr')], np.concatenate(I).astype(np.uint32))
 
 
+LEAF_KINDS = (KIND['leaf'], KIND['grimpa'], KIND['leaf2'], KIND['leaf3'], KIND['leaf4'])
+
+
 def reparte(b):
     """The leaves of a house and the rest: walls are not cut out by a picture and leaves are, so the game draws them with different materials."""
-    k = np.round(b.pbr[:, 2] * 255).astype(int); t = b.idx.reshape(-1, 3); f = k[t[:, 0]] == KIND['leaf']; o = []
+    k = np.round(b.pbr[:, 2] * 255).astype(int); t = b.idx.reshape(-1, 3); f = np.isin(k[t[:, 0]], LEAF_KINDS); o = []
     for m in (~f, f):
         q = t[m]
         if not len(q): o.append(None); continue
@@ -248,9 +251,10 @@ def reparte(b):
 
 def run(REG, folhas=()):
     """CLI: names --preview | names --out group. `folhas`: models whose leaves go into a second one, called like the first with _f."""
-    names = list(REG) if sys.argv[1] == 'all' else sys.argv[1].split(','); t = time.time()
-    if '--list' in sys.argv: print(' '.join(names)); return
-    if '--preview' in sys.argv:
+    argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
+    names = list(REG) if argv[0] == 'all' else argv[0].split(','); t = time.time()
+    if '--list' in argv: print(' '.join(names)); return
+    if '--preview' in argv:
         reset(); bk = []; x = 0
         for nm in names:
             for l in map(int, os.environ.get('LODS', '0').split(',')): P, b = bake_prefab(REG, nm, l, 10); bk.append((b, x + P.w / 2, P)); x += P.w + float(os.environ.get('GAP', 2.5)); print(nm, l, 'tris', b.tris, '%.1fs' % (time.time() - t), flush=True)
@@ -258,7 +262,7 @@ def run(REG, folhas=()):
         for i, (b, px, P) in enumerate(bk): c = pal[i % 5]; ob = show(b, loc=(px - x / 2, 0, 0), slots={21: c[0], 22: c[1]}, paint=c[0], paint2=c[1]); cards_material(ob, b)
         stage(True, .085, (.22, .22, .23)); H = max(P.h for _, _, P in bk); D = max(x * 1.05, H * 1.9); a = float(os.environ.get('ANG', .35)); z = float(os.environ.get('CZ', .28)); f = float(os.environ.get('ZOOM', 1))
         render(os.path.join(os.environ.get('PV', '/tmp'), os.environ.get('OUT', names[0]) + '.png'), (math.sin(a) * D / f, -math.cos(a) * D / f, H * z + float(os.environ.get('UP', 3))), (0, 0, H * float(os.environ.get('TZ', .42))), 36, (1100, 620), int(os.environ.get('SPP', 8))); print('ok %.1fs' % (time.time() - t)); return
-    out = sys.argv[sys.argv.index('--out') + 1]; os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); g = Glb()
+    out = argv[argv.index('--out') + 1]; os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); g = Glb()
     for nm in names:
         tr = []
         for L in (0, 1, 2):
@@ -277,8 +281,13 @@ def run(REG, folhas=()):
 def cards_material(ob, b):
     """Preview only: cut the leaf cards with the atlas."""
     k = np.round(b.pbr[:, 2] * 255).astype(int)
-    if not (k == KIND['leaf']).any(): return
-    me = ob.data; uv = me.uv_layers.new(name='uv'); lv = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', lv); q = np.where((k == KIND['leaf'])[:, None], np.c_[b.pbr[:, 0], 1 - b.pbr[:, 1]], (.002, .998))[lv]; uv.data.foreach_set('uv', q.astype(np.float32).ravel())
+    is_leaf = np.isin(k, LEAF_KINDS)
+    if not is_leaf.any(): return
+    me = ob.data; uv = me.uv_layers.new(name='uv'); lv = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', lv)
+    u, v = b.pbr[:, 0], b.pbr[:, 1]
+    ax = np.where(k == KIND['leaf2'], .5 + u * .5, np.where(k == KIND['leaf3'], .5 + u * .5, u * .5))
+    ay = np.where(k == KIND['leaf4'], .5 + v * .25, np.where(k == KIND['leaf3'], .5 + v * .5, np.where(k == KIND['grimpa'], .75 + v * .25, v * .5)))
+    q = np.where(is_leaf[:, None], np.c_[ax, 1 - ay], (.002, .998))[lv]; uv.data.foreach_set('uv', q.astype(np.float32).ravel())
     m = me.materials[0]; nt = m.node_tree; im = nt.nodes.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets-src', 'leaves.png')); bs = [n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'][0]; nt.links.new(im.outputs['Alpha'], bs.inputs['Alpha'])
     for l in list(nt.links):
         if l.to_socket == bs.inputs['Roughness'] or l.to_socket == bs.inputs['Metallic']: nt.links.remove(l)
